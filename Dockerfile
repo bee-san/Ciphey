@@ -10,6 +10,6 @@ COPY src/ src/
 COPY benches/ benches/
 RUN cargo build --release
 
-FROM alpine:3.24@sha256:3f4d6b32e26703c6082839234f43769d5046b3ac7c910033911d1e71d8cd630a
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 COPY --from=builder /app/ciphey/target/release/ciphey /usr/local/bin/ciphey
 ENTRYPOINT [ "/usr/local/bin/ciphey" ]
