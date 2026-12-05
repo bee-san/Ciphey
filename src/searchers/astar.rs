@@ -30,7 +30,7 @@ use crate::checkers::english::EnglishChecker;
 use crate::checkers::lemmeknow_checker::{is_ctf_flag_shaped, is_unmarked_ctf_flag};
 use crate::checkers::CheckerTypes;
 use crate::config::get_config;
-use crate::decoders::freedom::free_steps;
+use crate::decoders::freedom::{counted_free_steps, free_steps};
 use crate::detection::CheckerKind;
 use crate::searchers::helper_functions::{
     calculate_string_worth, check_if_string_cant_be_decoded, edge_cost, generate_heuristic,
@@ -268,6 +268,17 @@ fn should_try_decoder(decoder: &(dyn Crack + Sync), last: Option<&crate::CrackRe
     is_common_sequence(last.decoder, name)
 }
 
+/// Whether the path of decoders `path` followed by `decoder` has two or more free steps
+/// (see [`crate::decoders::freedom`]). Nothing below it can pass the free-step rule: every
+/// step but a final Reverse counts once another follows it, so the count never goes down.
+fn too_free(path: &[&str], decoder: &str) -> bool {
+    let mut extended = Vec::with_capacity(path.len() + 1);
+    extended.extend_from_slice(path);
+    extended.push(decoder);
+    let free = counted_free_steps(&extended).count();
+    free >= 2
+}
+
 /// Whether the decoder of `step` is tagged `program`: its output can be a tiny part of its
 /// input by design. A steganography decoder (Zero-width) returns the hidden message
 /// without its cover text, which can be any length, and an interpreter prints less than
@@ -358,11 +369,24 @@ fn expand_node(
     };
     let last_decoder = current_node.state.path.last();
     let decoders = get_all_decoders();
+    // Without a crib or a wordlist, results of two or more free steps are rejected
+    // (`result_passes_sanity`), so a step that makes the path that free leads nowhere
+    let prune_free = {
+        let config = get_config();
+        config.regex.is_none() && config.wordlist.is_none()
+    };
+    let path_names: Vec<&str> = current_node
+        .state
+        .path
+        .iter()
+        .map(|step| step.decoder)
+        .collect();
 
     decoders
         .components
         .par_iter()
         .filter(|d| should_try_decoder(d.as_ref(), last_decoder))
+        .filter(|d| !prune_free || !too_free(&path_names, d.get_name()))
         .flat_map_iter(|decoder| {
             let mut children = Vec::new();
             if stop.load(AtomicOrdering::Relaxed) || deadline.has_passed() {
@@ -685,9 +709,8 @@ mod tests {
     #[test]
     fn astar_prevents_cycles() {
         // `AAAA` is a fixpoint of several decoders and has no plaintext. The search used to
-        // end on a false positive (`pppp` via ROT47); now nothing is accepted, and without
-        // the timer `perform_cracking` sets, it would search until memory runs out. So
-        // stop it after a second, as the timer would.
+        // end on a false positive (`pppp` via ROT47); now nothing is accepted. In case it
+        // runs on, stop it after a second, as the timer `perform_cracking` sets would.
         let (sender, receiver) = bounded::<Option<DecoderResult>>(1);
         let stop = Arc::new(AtomicBool::new(false));
         let stopper = {
@@ -721,10 +744,10 @@ mod tests {
         let mut sent = Vec::new();
         let started = std::time::Instant::now();
         astar(
-            "AAAA".to_string(),
+            super::super::random_base64_letters(2_000),
             |result| sent.push(result),
             Arc::new(AtomicBool::new(false)),
-            Deadline::after(std::time::Duration::from_millis(500)),
+            Deadline::after(std::time::Duration::from_millis(50)),
         );
         assert!(
             started.elapsed() < std::time::Duration::from_secs(60),
@@ -866,6 +889,16 @@ mod tests {
         let mut last = crate::CrackResult::new(&crate::Decoder::default(), String::new());
         last.decoder = "Quoted-Printable";
         assert!(should_try_decoder(quoted_printable.as_ref(), Some(&last)));
+    }
+
+    #[test]
+    fn steps_that_make_a_path_too_free_are_not_tried() {
+        assert!(!too_free(&[], "Vigenere"));
+        assert!(!too_free(&["Base64"], "caesar"));
+        assert!(too_free(&["Vigenere"], "caesar"));
+        // A final Reverse after a key-fitting step doesn't count, until a step follows it
+        assert!(!too_free(&["Vigenere"], "Reverse"));
+        assert!(too_free(&["Vigenere", "Reverse"], "Base64"));
     }
 
     /// Reports the thread it is dropped on.

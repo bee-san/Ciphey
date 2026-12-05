@@ -76,12 +76,7 @@ pub fn rot47_with_key(text: &str, shift: i64) -> Decoded {
 ///
 /// [`CipheyError::InvalidKey`] if the key is empty or has anything but ASCII letters.
 pub fn vigenere_with_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
-    if key.is_empty() || !key.bytes().all(|byte| byte.is_ascii_alphabetic()) {
-        return Err(invalid_key::<VigenereDecoder>(format!(
-            "{key:?} isn't a key: it must be one or more letters, such as LEMON"
-        )));
-    }
-    let key = key.to_ascii_uppercase();
+    let key = letters_key::<VigenereDecoder>(key)?;
     Ok(decrypted::<VigenereDecoder>(vec![(
         vigenere_decoder::decrypt(text, &key),
         key,
@@ -138,12 +133,7 @@ pub fn vigenere_autokey_with_key(text: &str, primer: &str) -> Result<Decoded, Ci
 ///
 /// [`CipheyError::InvalidKey`] if the key is empty or has anything but ASCII letters.
 pub fn beaufort_with_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
-    if key.is_empty() || !key.bytes().all(|byte| byte.is_ascii_alphabetic()) {
-        return Err(invalid_key::<BeaufortDecoder>(format!(
-            "{key:?} isn't a key: it must be one or more letters, such as LEMON"
-        )));
-    }
-    let key = key.to_ascii_uppercase();
+    let key = letters_key::<BeaufortDecoder>(key)?;
     Ok(decrypted::<BeaufortDecoder>(vec![(
         beaufort_decoder::decrypt(text, &key),
         key,
@@ -167,12 +157,7 @@ pub fn beaufort_with_key(text: &str, key: &str) -> Result<Decoded, CipheyError> 
 ///
 /// [`CipheyError::InvalidKey`] if `a` isn't coprime with 26.
 pub fn affine_with_key(text: &str, a: u32, b: u32) -> Result<Decoded, CipheyError> {
-    let (reduced_a, reduced_b) = ((a % 26) as u8, (b % 26) as u8);
-    if affine_decoder::inverse_mod_26(reduced_a).is_none() {
-        return Err(invalid_key::<AffineDecoder>(format!(
-            "a = {a} isn't coprime with 26: it must be 1, 3, 5, 7, 9, 11, 15, 17, 19, 21, 23 or 25 (mod 26)"
-        )));
-    }
+    let (reduced_a, reduced_b) = affine_coefficients(a, b)?;
     Ok(decrypted::<AffineDecoder>(vec![(
         affine_decoder::decrypt(text, reduced_a, reduced_b),
         format!("a={reduced_a}, b={reduced_b}"),
@@ -529,12 +514,29 @@ fn beaufort_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
 
 /// [`affine_with_key`] with the key written as [`AFFINE`] says.
 fn affine_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
+    let (a, b) = affine_numbers(key)?;
+    affine_with_key(text, a, b)
+}
+
+/// `a` and `b` of an affine key written as [`AFFINE`] says.
+pub(crate) fn affine_numbers(key: &str) -> Result<(u32, u32), CipheyError> {
     match parse_numbers::<AffineDecoder, 2>(key, ["a", "b"], "a=5, b=8")? {
-        [Some(a), Some(b)] => affine_with_key(text, a, b),
+        [Some(a), Some(b)] => Ok((a, b)),
         _ => Err(invalid_key::<AffineDecoder>(format!(
             "{key:?} needs both a and b, as in a=5, b=8"
         ))),
     }
+}
+
+/// `a` and `b` mod 26, if `a` is coprime with 26, so that the cipher can be undone.
+pub(crate) fn affine_coefficients(a: u32, b: u32) -> Result<(u8, u8), CipheyError> {
+    let (reduced_a, reduced_b) = ((a % 26) as u8, (b % 26) as u8);
+    if affine_decoder::inverse_mod_26(reduced_a).is_none() {
+        return Err(invalid_key::<AffineDecoder>(format!(
+            "a = {a} isn't coprime with 26: it must be 1, 3, 5, 7, 9, 11, 15, 17, 19, 21, 23 or 25 (mod 26)"
+        )));
+    }
+    Ok((reduced_a, reduced_b))
 }
 
 /// [`hill_with_key`] with the key written as [`HILL`] says: 4 or 9 whole numbers separated
@@ -573,10 +575,15 @@ fn hill_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
 
 /// [`railfence_with_key`] with the key written as [`RAILFENCE`] says.
 fn railfence_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
+    let (rails, offset) = railfence_numbers(key)?;
+    railfence_with_key(text, rails, offset)
+}
+
+/// The rails and the offset (0 if not given) of a rail fence key written as [`RAILFENCE`]
+/// says.
+pub(crate) fn railfence_numbers(key: &str) -> Result<(usize, usize), CipheyError> {
     match parse_numbers::<RailfenceDecoder, 2>(key, ["rails", "offset"], "rails=3, offset=1")? {
-        [Some(rails), offset] => {
-            railfence_with_key(text, rails as usize, offset.unwrap_or(0) as usize)
-        }
+        [Some(rails), offset] => Ok((rails as usize, offset.unwrap_or(0) as usize)),
         [None, _] => Err(invalid_key::<RailfenceDecoder>(format!(
             "{key:?} doesn't say how many rails there are, as in rails=3, offset=1"
         ))),
@@ -585,6 +592,11 @@ fn railfence_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
 
 /// [`xor_single_byte_with_key`] with the key written as [`XOR_SINGLE_BYTE`] says.
 fn xor_single_byte_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
+    Ok(xor_single_byte_with_key(text, xor_byte(key)?))
+}
+
+/// The byte of a single-byte XOR key written as [`XOR_SINGLE_BYTE`] says.
+pub(crate) fn xor_byte(key: &str) -> Result<u8, CipheyError> {
     let trimmed = key.trim();
     let byte = if !trimmed.is_empty() && trimmed.bytes().all(|byte| byte.is_ascii_digit()) {
         trimmed.parse().ok()
@@ -597,36 +609,53 @@ fn xor_single_byte_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
             _ => None,
         }
     };
-    let byte = byte.ok_or_else(|| {
+    byte.ok_or_else(|| {
         invalid_key::<XorSingleByteDecoder>(format!(
             "{key:?} isn't a byte: write it as 88, 0x58 or X"
         ))
-    })?;
-    Ok(xor_single_byte_with_key(text, byte))
+    })
 }
 
 /// [`xor_repeating_key_with_key`] with the key written as [`XOR_REPEATING_KEY`] says.
 fn xor_repeating_key_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
+    xor_repeating_key_with_key(text, &xor_key_bytes(key)?)
+}
+
+/// The bytes of a repeating XOR key written as [`XOR_REPEATING_KEY`] says: the bytes its
+/// hex digits spell after `0x`, otherwise its own.
+pub(crate) fn xor_key_bytes(key: &str) -> Result<Vec<u8>, CipheyError> {
     let Some(hex) = hex_digits(key.trim()) else {
-        return xor_repeating_key_with_key(text, key.as_bytes());
+        return Ok(key.as_bytes().to_vec());
     };
     if hex.is_empty() || hex.len() % 2 != 0 {
         return Err(invalid_key::<XorRepeatingKeyDecoder>(format!(
             "{key:?} isn't whole bytes: write two hex digits per byte after 0x, as in 0x494345"
         )));
     }
-    let bytes: Vec<u8> = (0..hex.len())
+    Ok((0..hex.len())
         .step_by(2)
         // Two ASCII hex digits, so neither the slice nor the parse can fail
         .filter_map(|start| u8::from_str_radix(&hex[start..start + 2], 16).ok())
-        .collect();
-    xor_repeating_key_with_key(text, &bytes)
+        .collect())
 }
 
 /// [`monoalphabetic_substitution_with_key`] with the key written as
 /// [`MONOALPHABETIC_SUBSTITUTION`] says.
 fn monoalphabetic_substitution_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
     monoalphabetic_substitution_with_key(text, key.trim())
+}
+
+/// A key of one or more ASCII letters, such as `LEMON`, in upper case.
+pub(crate) fn letters_key<T>(key: &str) -> Result<String, CipheyError>
+where
+    Decoder<T>: Crack,
+{
+    if key.is_empty() || !key.bytes().all(|byte| byte.is_ascii_alphabetic()) {
+        return Err(invalid_key::<T>(format!(
+            "{key:?} isn't a key: it must be one or more letters, such as LEMON"
+        )));
+    }
+    Ok(key.to_ascii_uppercase())
 }
 
 /// The digits of `0x...` or `0X...`, if `key` is hex digits after one of those.

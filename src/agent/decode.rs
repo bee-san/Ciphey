@@ -25,7 +25,7 @@ use crate::checkers::checker_type::{Check, Checker};
 use crate::checkers::english::EnglishChecker;
 use crate::config::get_config;
 use crate::decoders::crack_results::CrackResult;
-use crate::decoders::freedom::{freedom, Freedom};
+use crate::decoders::freedom::{counted_free_steps, Freedom};
 use crate::decoders::interface::{Decoder, DefaultDecoder};
 use crate::detection::{detect_plaintext, CheckerKind, DetectOptions};
 use crate::{CipheyError, DecoderResult};
@@ -364,21 +364,18 @@ pub(crate) fn confidence_for<'a>(
     if decoders.is_empty() {
         return if english { base * 0.65 } else { base };
     }
-    let mut confidence = base;
-    let mut free_steps = 0;
-    for decoder in decoders {
-        let factor = match freedom(decoder) {
-            Freedom::Fixed => continue,
-            // The first cipher step is often the whole cipher; the ones after it multiply
-            // the readings a string that says nothing gets
-            _ if free_steps == 0 => 0.95,
-            Freedom::Transform => 0.75,
-            Freedom::Fitting => 0.7,
-        };
-        free_steps += 1;
-        confidence *= factor;
-    }
-    confidence
+    // The first cipher step is often the whole cipher; the ones after it multiply the
+    // readings a string that says nothing gets. They are counted as the search counts them.
+    counted_free_steps(&decoders)
+        .enumerate()
+        .fold(base, |confidence, (index, (_, freedom))| {
+            confidence
+                * match freedom {
+                    _ if index == 0 => 0.95,
+                    Freedom::Transform => 0.75,
+                    _ => 0.7,
+                }
+        })
 }
 
 #[cfg(test)]
@@ -618,6 +615,13 @@ mod tests {
         assert_eq!(with(vec![vigenere()]), 90.0);
         // More cipher steps (only with a crib or wordlist since the free-step rule)
         assert!(with(vec![caesar(), vigenere()]) < 70.0);
+        // Reversing after a key-fitting step isn't counted, as in the search
+        let reverse = step(
+            &Decoder::<crate::decoders::reverse_decoder::ReverseDecoder>::new(),
+            english,
+            "English Checker",
+        );
+        assert_eq!(with(vec![vigenere(), reverse]), 90.0);
         // The input as it is: 6 of 10
         let default = step(
             &Decoder::<DefaultDecoder>::new(),

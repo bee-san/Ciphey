@@ -302,6 +302,20 @@ fn perform_decoding(text: &DecoderResult) -> MyResults {
     decoders.run(&text.text[0], checker)
 }
 
+/// `count` Base64 letters drawn by a fixed linear congruential generator: a text with
+/// no plaintext whose search can't finish in a test's time
+#[cfg(test)]
+fn random_base64_letters(count: usize) -> String {
+    let mut state: u32 = 1;
+    (0..count)
+        .map(|_| {
+            state = state.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+                [(state >> 16) as usize % 64] as char
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -524,11 +538,11 @@ mod tests {
 
     #[test]
     fn search_until_the_deadline_is_a_timeout_error() {
-        // `AAAA` has no plaintext, and without a deadline the search would go on until
-        // memory runs out
+        // Random Base64 letters have no plaintext, and so many of their readings decode
+        // that the search can't try them all by the deadline
         let started = std::time::Instant::now();
-        let deadline = Deadline::after(std::time::Duration::from_millis(500));
-        let result = search_until("AAAA".to_string(), deadline, 7, false);
+        let deadline = Deadline::after(std::time::Duration::from_millis(50));
+        let result = search_until(random_base64_letters(2_000), deadline, 7, false);
         assert!(matches!(result, Err(CipheyError::Timeout { secs: 7 })));
         assert!(
             started.elapsed() < std::time::Duration::from_secs(60),

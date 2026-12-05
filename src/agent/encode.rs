@@ -24,15 +24,19 @@ use base64::Engine;
 use serde::{Deserialize, Serialize};
 
 use crate::decoders::affine_decoder::AffineDecoder;
-use crate::decoders::api::keys::{hex_digits, invalid_key, parse_integer, parse_numbers};
+use crate::decoders::api::keys::{
+    affine_coefficients, affine_numbers, invalid_key, letters_key, parse_integer,
+    railfence_numbers, xor_byte, xor_key_bytes,
+};
 use crate::decoders::api::{decoder_info, list_decoders, DecoderInfo};
 use crate::decoders::beaufort_decoder::{self, BeaufortDecoder};
-use crate::decoders::caesar_decoder::CaesarDecoder;
-use crate::decoders::railfence_decoder::RailfenceDecoder;
+use crate::decoders::caesar_decoder::{self, CaesarDecoder};
+use crate::decoders::railfence_decoder::{self, RailfenceDecoder};
 use crate::decoders::rot47_decoder::ROT47Decoder;
-use crate::decoders::vigenere_decoder::VigenereDecoder;
-use crate::decoders::xor_repeating_key_decoder::XorRepeatingKeyDecoder;
+use crate::decoders::vigenere_decoder::{self, VigenereDecoder};
+use crate::decoders::xor_repeating_key_decoder::{self, XorRepeatingKeyDecoder};
 use crate::decoders::xor_single_byte_decoder::XorSingleByteDecoder;
+use crate::decoders::{atbash_decoder, base100_decoder, morse_code, rot18_decoder};
 use crate::CipheyError;
 
 /// Options for [`encode`].
@@ -71,46 +75,103 @@ pub struct Encoded {
 pub fn encoders() -> impl Iterator<Item = &'static DecoderInfo> {
     list_decoders()
         .iter()
-        .filter(|info| ENCODERS.contains(&info.function))
+        .filter(|info| encoder_of(info.function).is_some())
 }
 
-/// The functions of the decoders [`encode`] has an encoder for.
-const ENCODERS: &[&str] = &[
-    "a1z26",
-    "affine",
-    "ascii85",
-    "atbash",
-    "backslash_escapes",
-    "base100",
-    "base32",
-    "base58_bitcoin",
-    "base58_flickr",
-    "base58_monero",
-    "base58_ripple",
-    "base64",
-    "base65536",
-    "base91",
-    "beaufort",
-    "binary",
-    "caesar",
-    "decimal",
-    "hexadecimal",
-    "html_entities",
-    "morse",
-    "nato_phonetic",
-    "octal",
-    "quoted_printable",
-    "railfence",
-    "reverse",
-    "rot18",
-    "rot47",
-    "unicode_escapes",
-    "url",
-    "vigenere",
-    "xor_repeating_key",
-    "xor_single_byte",
-    "z85",
+/// An encoder: from the text and the key, if one was given, the encoded text and the key
+/// that [`decode_with`](crate::decode_with) decodes it with.
+type Encoder = fn(&str, Option<&str>) -> Made;
+
+/// The encoders, by the function name of the decoder each encodes for.
+const ENCODERS: &[(&str, Encoder)] = &[
+    ("a1z26", |text, _| keyless(a1z26(text))),
+    ("affine", |text, key| {
+        affine(text, required::<AffineDecoder>(key, "a=5, b=8")?)
+    }),
+    ("ascii85", |text, _| keyless(ascii85(text.as_bytes()))),
+    ("atbash", |text, _| {
+        keyless(atbash_decoder::atbash_to_alphabet(text))
+    }),
+    ("backslash_escapes", |text, _| {
+        keyless(text.bytes().map(|b| format!("\\x{b:02x}")).collect())
+    }),
+    ("base100", |text, _| keyless(base100(text.as_bytes()))),
+    ("base32", |text, _| {
+        keyless(data_encoding::BASE32.encode(text.as_bytes()))
+    }),
+    ("base58_bitcoin", |text, _| {
+        keyless(base58(text, bs58::Alphabet::BITCOIN))
+    }),
+    ("base58_flickr", |text, _| {
+        keyless(base58(text, bs58::Alphabet::FLICKR))
+    }),
+    ("base58_monero", |text, _| {
+        keyless(base58(text, bs58::Alphabet::MONERO))
+    }),
+    ("base58_ripple", |text, _| {
+        keyless(base58(text, bs58::Alphabet::RIPPLE))
+    }),
+    ("base64", |text, _| {
+        keyless(base64::engine::general_purpose::STANDARD.encode(text))
+    }),
+    ("base65536", |text, _| {
+        keyless(base65536::encode(text.as_bytes(), None))
+    }),
+    ("base91", |text, _| {
+        keyless(String::from_utf8_lossy(&base91::slice_encode(text.as_bytes())).into_owned())
+    }),
+    ("beaufort", |text, key| {
+        beaufort(text, required::<BeaufortDecoder>(key, "LEMON")?)
+    }),
+    ("binary", |text, _| {
+        keyless(join(text.bytes().map(|b| format!("{b:08b}"))))
+    }),
+    ("caesar", caesar),
+    ("decimal", |text, _| {
+        keyless(join(text.chars().map(|c| u32::from(c).to_string())))
+    }),
+    ("hexadecimal", |text, _| {
+        keyless(data_encoding::HEXLOWER.encode(text.as_bytes()))
+    }),
+    ("html_entities", |text, _| keyless(html_entities(text))),
+    ("morse", |text, _| keyless(morse(text)?)),
+    ("nato_phonetic", |text, _| keyless(nato(text))),
+    ("octal", |text, _| {
+        keyless(join(text.bytes().map(|b| format!("{b:o}"))))
+    }),
+    ("quoted_printable", |text, _| {
+        keyless(quoted_printable(text.as_bytes()))
+    }),
+    ("railfence", |text, key| {
+        railfence(text, required::<RailfenceDecoder>(key, "rails=3")?)
+    }),
+    ("reverse", |text, _| keyless(text.chars().rev().collect())),
+    // ROT13 for letters and ROT5 for digits, its own inverse
+    ("rot18", |text, _| keyless(rot18_decoder::rot(text, 13, 5))),
+    ("rot47", rot47),
+    ("unicode_escapes", |text, _| keyless(unicode_escapes(text))),
+    ("url", |text, _| {
+        keyless(urlencoding::encode(text).into_owned())
+    }),
+    ("vigenere", |text, key| {
+        vigenere(text, required::<VigenereDecoder>(key, "LEMON")?)
+    }),
+    ("xor_repeating_key", |text, key| {
+        xor_repeating_key(text, required::<XorRepeatingKeyDecoder>(key, "ICE")?)
+    }),
+    ("xor_single_byte", |text, key| {
+        xor_single_byte(text, required::<XorSingleByteDecoder>(key, "0x58")?)
+    }),
+    ("z85", |text, _| keyless(z85::encode(text.as_bytes()))),
 ];
+
+/// The encoder for the decoder whose function is `function`, if it has one.
+fn encoder_of(function: &str) -> Option<Encoder> {
+    ENCODERS
+        .iter()
+        .find(|(name, _)| *name == function)
+        .map(|&(_, encoder)| encoder)
+}
 
 /// Encodes `text` for the decoder called `name`, so that
 /// [`decode_with`](crate::decode_with) with that name (and the same key) decodes it back.
@@ -130,70 +191,13 @@ pub fn encode(name: &str, text: &str, options: &EncodeOptions) -> Result<Encoded
     let info = decoder_info(name).ok_or_else(|| CipheyError::UnknownDecoder {
         name: name.to_string(),
     })?;
-    if !ENCODERS.contains(&info.function) {
-        return Err(CipheyError::EncodingNotSupported { decoder: info.name });
-    }
+    let encoder = encoder_of(info.function)
+        .ok_or(CipheyError::EncodingNotSupported { decoder: info.name })?;
     let key = options.key.as_deref();
     if key.is_some() && info.key_format.is_none() {
         return Err(CipheyError::KeyNotSupported { decoder: info.name });
     }
-    let bytes = text.as_bytes();
-    let keyless = |encoded: String| Ok((encoded, None));
-    let (encoded, key) = match info.function {
-        "a1z26" => keyless(a1z26(text)),
-        "affine" => affine(text, required::<AffineDecoder>(key, "a=5, b=8")?),
-        "ascii85" => keyless(ascii85(bytes)),
-        "atbash" => keyless(text.chars().map(atbash_char).collect()),
-        "backslash_escapes" => keyless(bytes.iter().map(|b| format!("\\x{b:02x}")).collect()),
-        "base100" => keyless(base100(bytes)),
-        "base32" => keyless(data_encoding::BASE32.encode(bytes)),
-        "base58_bitcoin" => keyless(
-            bs58::encode(bytes)
-                .with_alphabet(bs58::Alphabet::BITCOIN)
-                .into_string(),
-        ),
-        "base58_flickr" => keyless(
-            bs58::encode(bytes)
-                .with_alphabet(bs58::Alphabet::FLICKR)
-                .into_string(),
-        ),
-        "base58_monero" => keyless(
-            bs58::encode(bytes)
-                .with_alphabet(bs58::Alphabet::MONERO)
-                .into_string(),
-        ),
-        "base58_ripple" => keyless(
-            bs58::encode(bytes)
-                .with_alphabet(bs58::Alphabet::RIPPLE)
-                .into_string(),
-        ),
-        "base64" => keyless(base64::engine::general_purpose::STANDARD.encode(bytes)),
-        "base65536" => keyless(base65536::encode(bytes, None)),
-        "base91" => keyless(String::from_utf8_lossy(&base91::slice_encode(bytes)).into_owned()),
-        "beaufort" => beaufort(text, required::<BeaufortDecoder>(key, "LEMON")?),
-        "binary" => keyless(join(bytes.iter().map(|b| format!("{b:08b}")))),
-        "caesar" => caesar(text, key),
-        "decimal" => keyless(join(text.chars().map(|c| u32::from(c).to_string()))),
-        "hexadecimal" => keyless(bytes.iter().map(|b| format!("{b:02x}")).collect()),
-        "html_entities" => keyless(html_entities(text)),
-        "morse" => keyless(morse(text)?),
-        "nato_phonetic" => keyless(nato(text)),
-        "octal" => keyless(join(bytes.iter().map(|b| format!("{b:o}")))),
-        "quoted_printable" => keyless(quoted_printable(bytes)),
-        "railfence" => railfence(text, required::<RailfenceDecoder>(key, "rails=3")?),
-        "reverse" => keyless(text.chars().rev().collect()),
-        "rot18" => keyless(text.chars().map(rot18_char).collect()),
-        "rot47" => rot47(text, key),
-        "unicode_escapes" => keyless(unicode_escapes(text)),
-        "url" => keyless(urlencoding::encode(text).into_owned()),
-        "vigenere" => vigenere(text, required::<VigenereDecoder>(key, "LEMON")?),
-        "xor_repeating_key" => {
-            xor_repeating_key(bytes, required::<XorRepeatingKeyDecoder>(key, "ICE")?)
-        }
-        "xor_single_byte" => xor_single_byte(bytes, required::<XorSingleByteDecoder>(key, "0x58")?),
-        "z85" => keyless(z85::encode(bytes)),
-        other => unreachable!("{other} is in ENCODERS without an encoder"),
-    }?;
+    let (encoded, key) = encoder(text, key)?;
     Ok(Encoded {
         decoder: info.name.to_string(),
         text: encoded,
@@ -215,8 +219,18 @@ fn join(parts: impl Iterator<Item = String>) -> String {
     parts.collect::<Vec<_>>().join(" ")
 }
 
-/// A result with no key.
+/// The encoded text and the key that decodes it, or why it couldn't be encoded.
 type Made = Result<(String, Option<String>), CipheyError>;
+
+/// `encoded`, which needs no key.
+fn keyless(encoded: String) -> Made {
+    Ok((encoded, None))
+}
+
+/// `text`'s bytes in Base58 with `alphabet`.
+fn base58(text: &str, alphabet: &'static bs58::Alphabet) -> String {
+    bs58::encode(text).with_alphabet(alphabet).into_string()
+}
 
 /// Letters as their place in the alphabet, separated by spaces; anything else is dropped,
 /// as A1Z26 can't say it.
@@ -234,21 +248,8 @@ fn caesar(text: &str, key: Option<&str>) -> Made {
         Some(key) => parse_integer::<CaesarDecoder>(key)?.rem_euclid(26),
         None => 13,
     };
-    let encode_shift = ((26 - shift) % 26) as u8;
-    let encoded = text
-        .chars()
-        .map(|c| shift_letter(c, encode_shift))
-        .collect();
+    let encoded = caesar_decoder::caesar(text, ((26 - shift) % 26) as u8);
     Ok((encoded, Some(shift.to_string())))
-}
-
-/// `c` moved `shift` places along the alphabet, if it is an ASCII letter.
-fn shift_letter(c: char, shift: u8) -> char {
-    if !c.is_ascii_alphabetic() {
-        return c;
-    }
-    let base = if c.is_ascii_lowercase() { b'a' } else { b'A' };
-    (base + (c as u8 - base + shift) % 26) as char
 }
 
 /// ROT47 with the rotation `key` (47 if there is none) undoes.
@@ -268,78 +269,28 @@ fn rot47(text: &str, key: Option<&str>) -> Made {
     Ok((encoded, Some(rotation.to_string())))
 }
 
-/// Atbash of one character: A↔Z, B↔Y and so on, keeping case.
-fn atbash_char(c: char) -> char {
-    match c {
-        'a'..='z' => (b'z' - (c as u8 - b'a')) as char,
-        'A'..='Z' => (b'Z' - (c as u8 - b'A')) as char,
-        _ => c,
-    }
-}
-
-/// ROT13 for letters and ROT5 for digits.
-fn rot18_char(c: char) -> char {
-    match c {
-        '0'..='9' => (b'0' + (c as u8 - b'0' + 5) % 10) as char,
-        _ => shift_letter(c, 13),
-    }
-}
-
-/// Vigenère encryption with `key`, which only letters use up.
+/// Vigenère encryption with `key`, which only letters use up: decryption with the key
+/// whose letters shift the other way.
 fn vigenere(text: &str, key: &str) -> Made {
-    let key = letters_key::<VigenereDecoder>(key)?;
-    let mut index = 0;
-    let encoded = text
-        .chars()
-        .map(|c| {
-            if !c.is_ascii_alphabetic() {
-                return c;
-            }
-            let shift = key[index % key.len()];
-            index += 1;
-            shift_letter(c, shift)
-        })
+    let key = letters_key::<VigenereDecoder>(key.trim())?;
+    let inverse: String = key
+        .bytes()
+        .map(|k| (b'A' + (26 - (k - b'A')) % 26) as char)
         .collect();
-    Ok((
-        encoded,
-        Some(key.iter().map(|&k| (b'A' + k) as char).collect()),
-    ))
+    Ok((vigenere_decoder::decrypt(text, &inverse), Some(key)))
 }
 
 /// Beaufort encryption with `key`: Beaufort is its own inverse.
 fn beaufort(text: &str, key: &str) -> Made {
-    let key = letters_key::<BeaufortDecoder>(key)?;
-    let key: String = key.iter().map(|&k| (b'A' + k) as char).collect();
+    let key = letters_key::<BeaufortDecoder>(key.trim())?;
     Ok((beaufort_decoder::decrypt(text, &key), Some(key)))
-}
-
-/// A key of letters as shifts 0 to 25.
-fn letters_key<T>(key: &str) -> Result<Vec<u8>, CipheyError>
-where
-    crate::decoders::interface::Decoder<T>: crate::decoders::interface::Crack,
-{
-    let key = key.trim();
-    if key.is_empty() || !key.bytes().all(|byte| byte.is_ascii_alphabetic()) {
-        return Err(invalid_key::<T>(format!(
-            "{key:?} isn't a key: it must be one or more letters, such as LEMON"
-        )));
-    }
-    Ok(key.bytes().map(|b| b.to_ascii_uppercase() - b'A').collect())
 }
 
 /// Affine encryption, E(x) = (a*x + b) mod 26, with the key `a=.., b=..`.
 fn affine(text: &str, key: &str) -> Made {
-    let [Some(a), Some(b)] = parse_numbers::<AffineDecoder, 2>(key, ["a", "b"], "a=5, b=8")? else {
-        return Err(invalid_key::<AffineDecoder>(format!(
-            "{key:?} needs both a and b, as in a=5, b=8"
-        )));
-    };
-    let (a, b) = (a % 26, b % 26);
-    if num::integer::gcd(a, 26) != 1 {
-        return Err(invalid_key::<AffineDecoder>(format!(
-            "a={a} shares a factor with 26, so the text couldn't be decrypted"
-        )));
-    }
+    let (a, b) = affine_numbers(key)?;
+    let (a, b) = affine_coefficients(a, b)?;
+    let (a, b) = (u32::from(a), u32::from(b));
     let encoded = text
         .chars()
         .map(|c| {
@@ -357,14 +308,7 @@ fn affine(text: &str, key: &str) -> Made {
 /// The rail fence with `key` (`rails=3`, or `rails=3, offset=1`), as its decoder lays the
 /// zigzag out.
 fn railfence(text: &str, key: &str) -> Made {
-    let [Some(rails), offset] =
-        parse_numbers::<RailfenceDecoder, 2>(key, ["rails", "offset"], "rails=3, offset=1")?
-    else {
-        return Err(invalid_key::<RailfenceDecoder>(format!(
-            "{key:?} doesn't say how many rails there are, as in rails=3, offset=1"
-        )));
-    };
-    let rails = rails as usize;
+    let (rails, offset) = railfence_numbers(key)?;
     let chars: Vec<char> = text.chars().collect();
     if rails < 2 || rails > chars.len().max(2) {
         return Err(invalid_key::<RailfenceDecoder>(format!(
@@ -372,10 +316,9 @@ fn railfence(text: &str, key: &str) -> Made {
              characters"
         )));
     }
-    let offset = offset.unwrap_or(0) as usize % (2 * (rails - 1));
-    let zigzag = (0..rails - 1).chain((1..rails).rev()).cycle().skip(offset);
+    let offset = offset % (2 * (rails - 1));
     let mut lines = vec![String::new(); rails];
-    for (c, rail) in chars.iter().zip(zigzag) {
+    for (c, rail) in chars.iter().zip(railfence_decoder::zigzag(rails, offset)) {
         lines[rail].push(*c);
     }
     Ok((
@@ -384,49 +327,25 @@ fn railfence(text: &str, key: &str) -> Made {
     ))
 }
 
-/// The bytes XOR the key byte, in hex.
-fn xor_single_byte(bytes: &[u8], key: &str) -> Made {
-    let trimmed = key.trim();
-    let byte = if trimmed.bytes().all(|b| b.is_ascii_digit()) {
-        trimmed.parse().ok()
-    } else if let Some(hex) = hex_digits(trimmed) {
-        u8::from_str_radix(hex, 16).ok()
-    } else {
-        let mut chars = key.chars();
-        match (chars.next(), chars.next()) {
-            (Some(c), None) => u8::try_from(c).ok(),
-            _ => None,
-        }
-    };
-    let byte = byte.ok_or_else(|| {
-        invalid_key::<XorSingleByteDecoder>(format!(
-            "{key:?} isn't a byte: write it as 88, 0x58 or X"
-        ))
-    })?;
-    let encoded = bytes.iter().map(|b| format!("{:02x}", b ^ byte)).collect();
-    Ok((encoded, Some(format!("0x{byte:02x}"))))
+/// The text's bytes XOR the key byte, in hex.
+fn xor_single_byte(text: &str, key: &str) -> Made {
+    let byte = xor_byte(key)?;
+    let encoded = xor_repeating_key_decoder::xor_with_key(text.as_bytes(), &[byte]);
+    Ok((
+        data_encoding::HEXLOWER.encode(&encoded),
+        Some(format!("0x{byte:02x}")),
+    ))
 }
 
-/// The bytes XOR the key, repeated, in hex. The key is text (`ICE`) or hex after 0x.
-fn xor_repeating_key(bytes: &[u8], key: &str) -> Made {
-    let key_bytes: Vec<u8> = match hex_digits(key.trim()) {
-        Some(hex) if !hex.is_empty() && hex.len() % 2 == 0 => (0..hex.len())
-            .step_by(2)
-            .filter_map(|start| u8::from_str_radix(&hex[start..start + 2], 16).ok())
-            .collect(),
-        Some(_) => {
-            return Err(invalid_key::<XorRepeatingKeyDecoder>(format!(
-                "{key:?} isn't whole bytes: write two hex digits per byte after 0x"
-            )))
-        }
-        None => key.as_bytes().to_vec(),
-    };
-    let encoded = bytes
-        .iter()
-        .zip(key_bytes.iter().cycle())
-        .map(|(b, k)| format!("{:02x}", b ^ k))
-        .collect();
-    Ok((encoded, Some(key.trim().to_string())))
+/// The text's bytes XOR the key, repeated, in hex. The key is text (`ICE`) or hex after
+/// 0x.
+fn xor_repeating_key(text: &str, key: &str) -> Made {
+    let key_bytes = xor_key_bytes(key)?;
+    let encoded = xor_repeating_key_decoder::xor_with_key(text.as_bytes(), &key_bytes);
+    Ok((
+        data_encoding::HEXLOWER.encode(&encoded),
+        Some(key.trim().to_string()),
+    ))
 }
 
 /// Adobe Ascii85, between `<~` and `~>`, with `z` for four zero bytes.
@@ -451,19 +370,12 @@ fn ascii85(bytes: &[u8]) -> String {
     out
 }
 
-/// Base100: one emoji per byte.
+/// Base100: one emoji per byte, byte `b` as U+1F3F7 + `b`.
 fn base100(bytes: &[u8]) -> String {
-    let mut out = Vec::with_capacity(bytes.len() * 4);
-    for &byte in bytes {
-        let value = u32::from(byte) + 55;
-        out.extend_from_slice(&[
-            0xF0,
-            0x9F,
-            (value / 64 + 0x8F) as u8,
-            (value % 64 + 0x80) as u8,
-        ]);
-    }
-    String::from_utf8(out).unwrap_or_default()
+    bytes
+        .iter()
+        .filter_map(|&byte| char::from_u32(base100_decoder::FIRST_SYMBOL + u32::from(byte)))
+        .collect()
 }
 
 /// Every character as a numeric HTML entity, `&#72;` for `H`: text with only some
@@ -515,63 +427,11 @@ fn morse(text: &str) -> Result<String, CipheyError> {
 
 /// The Morse code of `c`, if it has one.
 fn morse_of(c: char) -> Option<&'static str> {
-    Some(match c.to_ascii_uppercase() {
-        'A' => ".-",
-        'B' => "-...",
-        'C' => "-.-.",
-        'D' => "-..",
-        'E' => ".",
-        'F' => "..-.",
-        'G' => "--.",
-        'H' => "....",
-        'I' => "..",
-        'J' => ".---",
-        'K' => "-.-",
-        'L' => ".-..",
-        'M' => "--",
-        'N' => "-.",
-        'O' => "---",
-        'P' => ".--.",
-        'Q' => "--.-",
-        'R' => ".-.",
-        'S' => "...",
-        'T' => "-",
-        'U' => "..-",
-        'V' => "...-",
-        'W' => ".--",
-        'X' => "-..-",
-        'Y' => "-.--",
-        'Z' => "--..",
-        '0' => "-----",
-        '1' => ".----",
-        '2' => "..---",
-        '3' => "...--",
-        '4' => "....-",
-        '5' => ".....",
-        '6' => "-....",
-        '7' => "--...",
-        '8' => "---..",
-        '9' => "----.",
-        '.' => ".-.-.-",
-        ',' => "--..--",
-        '?' => "..--..",
-        '\'' => ".----.",
-        '!' => "-.-.--",
-        '/' => "-..-.",
-        '(' => "-.--.",
-        ')' => "-.--.-",
-        '&' => ".-...",
-        ':' => "---...",
-        ';' => "-.-.-.",
-        '=' => "-...-",
-        '+' => ".-.-.",
-        '-' => "-....-",
-        '_' => "..--.-",
-        '"' => ".-..-.",
-        '$' => "...-..-",
-        '@' => ".--.-.",
-        _ => return None,
-    })
+    let upper = c.to_ascii_uppercase();
+    morse_code::MORSE
+        .iter()
+        .find(|(character, _)| character.chars().eq([upper]))
+        .map(|&(_, code)| code)
 }
 
 /// The NATO phonetic alphabet: a word's letters joined by `-`, words by spaces. Digits
@@ -702,6 +562,15 @@ mod tests {
         // ENCODERS and the decoders list must agree
         let listed: Vec<&str> = encoders().map(|info| info.function).collect();
         assert_eq!(listed.len(), ENCODERS.len(), "{listed:?}");
+    }
+
+    #[test]
+    fn every_morse_symbol_round_trips() {
+        let symbols: String = crate::decoders::morse_code::MORSE
+            .iter()
+            .map(|(character, _)| *character)
+            .collect();
+        assert_round_trips("morse", &symbols, None, fold);
     }
 
     #[test]

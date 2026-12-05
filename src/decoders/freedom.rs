@@ -31,53 +31,73 @@ pub enum Freedom {
     Fitting,
 }
 
+/// The decoders that are [`Freedom::Transform`]s.
+pub const TRANSFORMS: &[&str] = &[
+    "caesar",
+    "rot47",
+    "atbash",
+    "Reverse",
+    "railfence",
+    "Keyboard shift",
+    "Keyboard layout",
+    "ASCII shift",
+    "Affine",
+    "rot18",
+    "Leetspeak",
+    "Route Transposition",
+    "Pollux",
+];
+
+/// The decoders that are [`Freedom::Fitting`] crackers.
+pub const FITTING: &[&str] = &[
+    "Vigenere",
+    "Vigenere Autokey",
+    "Beaufort",
+    "Hill",
+    "Null cipher",
+    "simplesubstitution",
+    "Monoalphabetic Substitution",
+    "Repeating-key XOR",
+    "Single-byte XOR",
+    "Playfair",
+    "T9",
+    "Multi-tap",
+    "Polybius Square",
+];
+
 /// How much freedom the decoder called `name` has, see [`Freedom`].
 pub fn freedom(name: &str) -> Freedom {
-    match name {
-        "caesar"
-        | "rot47"
-        | "atbash"
-        | "Reverse"
-        | "railfence"
-        | "Keyboard shift"
-        | "Keyboard layout"
-        | "ASCII shift"
-        | "Affine"
-        | "rot18"
-        | "Leetspeak"
-        | "Route Transposition"
-        | "Pollux" => Freedom::Transform,
-        "Vigenere"
-        | "Vigenere Autokey"
-        | "Beaufort"
-        | "Hill"
-        | "Null cipher"
-        | "simplesubstitution"
-        | "Monoalphabetic Substitution"
-        | "Repeating-key XOR"
-        | "Single-byte XOR"
-        | "Playfair"
-        | "T9"
-        | "Multi-tap"
-        | "Polybius Square" => Freedom::Fitting,
-        _ => Freedom::Fixed,
+    if TRANSFORMS.contains(&name) {
+        Freedom::Transform
+    } else if FITTING.contains(&name) {
+        Freedom::Fitting
+    } else {
+        Freedom::Fixed
     }
 }
 
-/// The steps of `path` that aren't [`Freedom::Fixed`], not counting a final Reverse right
-/// after a key-fitting step (see the [module docs](self)).
-pub fn free_steps(path: &[CrackResult]) -> usize {
-    let exempt = match path {
-        [.., fitted, last] => {
-            last.decoder == "Reverse" && freedom(fitted.decoder) == Freedom::Fitting
-        }
+/// The steps of a path of `decoders` (by name) that count as free, with their freedom:
+/// those that aren't [`Freedom::Fixed`], less a final Reverse right after a key-fitting
+/// step (see the [module docs](self)). The search's rule and an answer's confidence both
+/// count these.
+pub fn counted_free_steps<'s, 'a: 's>(
+    decoders: &'s [&'a str],
+) -> impl Iterator<Item = (&'a str, Freedom)> + 's {
+    let exempt = match decoders {
+        [.., fitted, "Reverse"] => freedom(fitted) == Freedom::Fitting,
         _ => false,
     };
-    let free = path
+    let counted = decoders.len() - usize::from(exempt);
+    decoders[..counted]
         .iter()
-        .filter(|step| freedom(step.decoder) != Freedom::Fixed)
-        .count();
-    free - usize::from(exempt)
+        .map(|&name| (name, freedom(name)))
+        .filter(|&(_, freedom)| freedom != Freedom::Fixed)
+}
+
+/// How many steps of `path` count as free, see [`counted_free_steps`].
+pub fn free_steps(path: &[CrackResult]) -> usize {
+    let names: Vec<&str> = path.iter().map(|step| step.decoder).collect();
+    counted_free_steps(&names).count()
 }
 
 #[cfg(test)]
@@ -89,31 +109,7 @@ mod tests {
     fn every_listed_name_is_a_decoder() {
         // A renamed decoder would silently become Fixed
         let names: Vec<&str> = list_decoders().iter().map(|info| info.name).collect();
-        for name in [
-            "caesar",
-            "rot47",
-            "atbash",
-            "Reverse",
-            "railfence",
-            "Keyboard shift",
-            "ASCII shift",
-            "Affine",
-            "rot18",
-            "Leetspeak",
-            "Route Transposition",
-            "Pollux",
-            "Vigenere",
-            "Beaufort",
-            "Hill",
-            "Null cipher",
-            "simplesubstitution",
-            "Repeating-key XOR",
-            "Single-byte XOR",
-            "Playfair",
-            "T9",
-            "Multi-tap",
-            "Polybius Square",
-        ] {
+        for &name in TRANSFORMS.iter().chain(FITTING) {
             assert!(names.contains(&name), "{name} isn't a decoder: {names:?}");
             assert_ne!(freedom(name), Freedom::Fixed);
         }
@@ -135,5 +131,7 @@ mod tests {
         // After a transform a final Reverse counts: rot47 → Reverse found junk
         assert_eq!(free_steps(&[rot47, reverse.clone()]), 2);
         assert_eq!(free_steps(&[reverse]), 1);
+        let counted: Vec<_> = counted_free_steps(&["Base64", "Vigenere", "Reverse"]).collect();
+        assert_eq!(counted, [("Vigenere", Freedom::Fitting)]);
     }
 }
