@@ -142,6 +142,12 @@ fn plausible_base64(span: &str) -> bool {
         && decode_base64(span).is_some()
 }
 
+/// Base64 whose `=`, `+` or `/` are URL-encoded (`%3D`, `%2B`, `%2F`), as in cookies and
+/// query strings: URL decoding gives [`plausible_base64`] text.
+fn url_encoded_base64(span: &str) -> bool {
+    span.contains('%') && urlencoding::decode(span).is_ok_and(|base64| plausible_base64(&base64))
+}
+
 /// A hex run of whole bytes.
 fn whole_bytes(span: &str) -> bool {
     let digits = span.trim_start_matches("0x").trim_start_matches("0X");
@@ -154,7 +160,7 @@ fn plausible_base32(span: &str) -> bool {
 }
 
 /// The shapes, most specific first: when matches overlap, the earlier shape wins.
-fn shapes() -> [Shape; 12] {
+fn shapes() -> [Shape; 13] {
     [
         Shape {
             kind: "JSON Web Token",
@@ -190,11 +196,20 @@ fn shapes() -> [Shape; 12] {
             ),
             accept: always,
         },
+        // Before URL encoding, which would take the `name=` and `;` around it too
+        Shape {
+            kind: "URL-encoded Base64",
+            decoder: "URL",
+            pattern: lazy_regex::regex!(r"(?:[A-Za-z0-9+/]|%2[BbFf]){14,}(?:%3[Dd]){0,2}"),
+            accept: url_encoded_base64,
+        },
+        // Up to a `&`, which separates query parameters (an encoded one is `%26`): each
+        // parameter's value is found by its own shape
         Shape {
             kind: "URL encoding",
             decoder: "URL",
             pattern: lazy_regex::regex!(
-                r"(?:[A-Za-z0-9._~!$'()*+,;=:@/?&#-]*%[0-9A-Fa-f]{2}){2,}[A-Za-z0-9._~!$'()*+,;=:@/?&#-]*"
+                r"(?:[A-Za-z0-9._~!$'()*+,;=:@/?#-]*%[0-9A-Fa-f]{2}){2,}[A-Za-z0-9._~!$'()*+,;=:@/?#-]*"
             ),
             accept: always,
         },
@@ -456,7 +471,21 @@ mod tests {
         };
         assert_eq!(
             extract(get, &options).spans[0].text,
-            "/login?next=%2Fadmin%2Fsettings&x=1"
+            "/login?next=%2Fadmin%2Fsettings"
+        );
+        // Base64 in a cookie or query string, its padding URL-encoded
+        assert_eq!(
+            kinds("Cookie: session=eyJ1c2VyIjoiYWRtaW4ifQ%3D%3D; path=/"),
+            ["URL-encoded Base64"]
+        );
+        assert_eq!(
+            kinds("GET /cb?token=SGVsbG8gd29ybGQ%3D HTTP/1.1"),
+            ["URL-encoded Base64"]
+        );
+        // A query parameter's value isn't hidden in another's URL encoding
+        assert_eq!(
+            kinds("user=YWRtaW5pc3RyYXRvcjpodW50ZXIy&next=%2Fhome%3Fq%3D1"),
+            ["Base64", "URL encoding"]
         );
         // One escape isn't enough to call it encoded
         assert!(kinds("a%20b").is_empty());
@@ -519,6 +548,19 @@ mod tests {
         let second = found.spans[1].decoded.as_ref().unwrap();
         assert_eq!(second.plaintext.as_deref(), Some("hello world"));
         assert!(found.untrusted);
+    }
+
+    #[test]
+    fn url_encoded_base64_is_decoded_through_both_layers() {
+        let found = extract(
+            "Cookie: session=eyJ1c2VyIjoiYWRtaW4ifQ%3D%3D; path=/",
+            &ExtractOptions::default(),
+        );
+        assert_eq!(found.spans[0].text, "eyJ1c2VyIjoiYWRtaW4ifQ%3D%3D");
+        let decoded = found.spans[0].decoded.as_ref().unwrap();
+        assert_eq!(decoded.plaintext.as_deref(), Some(r#"{"user":"admin"}"#));
+        let decoders: Vec<&str> = decoded.path.iter().map(|s| s.decoder.as_str()).collect();
+        assert_eq!(decoders, ["URL", "Base64"]);
     }
 
     #[test]
