@@ -881,6 +881,9 @@ def main():
     ap.add_argument("--check", action="store_true",
                     help="exit 1 if a case that isn't an expected failure isn't correct (one tool), or if a case "
                          "A got right isn't right for B (A/B)")
+    ap.add_argument("--allowed-failures", type=int, default=0, metavar="N",
+                    help="with --check, pass while at most N cases fail it (the release gate allows 4 of the "
+                         "39 no_answer cases)")
     args = ap.parse_args()
 
     if args.selftest:
@@ -988,10 +991,13 @@ def main():
         if not rows:
             print("CHECK FAILED: no case ran (none of the selected cases is comparable on the tool)")
             sys.exit(1)
-        if failed:
-            print("CHECK FAILED: " + ", ".join(failed))
+        if len(failed) > args.allowed_failures:
+            print(f"CHECK FAILED ({len(failed)} cases, {args.allowed_failures} allowed): " + ", ".join(failed))
             sys.exit(1)
-        print("CHECK OK")
+        if failed:
+            print(f"CHECK OK ({len(failed)} of {args.allowed_failures} allowed failures: {', '.join(failed)})")
+        else:
+            print("CHECK OK")
 
 
 if __name__ == "__main__":

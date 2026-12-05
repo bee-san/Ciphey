@@ -32,21 +32,29 @@ jobs:
             target: x86_64-unknown-linux-gnu
             artifact_name: ciphey
             asset_name: ciphey-linux-x86_64.tar.gz
+            mcp_artifact_name: ciphey-mcp
+            mcp_asset_name: ciphey-mcp-linux-x86_64.tar.gz
             archive: tar
           - os: macos-15-intel
             target: x86_64-apple-darwin
             artifact_name: ciphey
             asset_name: ciphey-macos-x86_64.tar.gz
+            mcp_artifact_name: ciphey-mcp
+            mcp_asset_name: ciphey-mcp-macos-x86_64.tar.gz
             archive: tar
           - os: macos-15
             target: aarch64-apple-darwin
             artifact_name: ciphey
             asset_name: ciphey-macos-aarch64.tar.gz
+            mcp_artifact_name: ciphey-mcp
+            mcp_asset_name: ciphey-mcp-macos-aarch64.tar.gz
             archive: tar
           - os: windows-2022
             target: x86_64-pc-windows-msvc
             artifact_name: ciphey.exe
             asset_name: ciphey-windows-x86_64.zip
+            mcp_artifact_name: ciphey-mcp.exe
+            mcp_asset_name: ciphey-mcp-windows-x86_64.zip
             archive: zip
 
     steps:
@@ -64,9 +72,16 @@ jobs:
           MACOSX_DEPLOYMENT_TARGET: "11.0"
         run: cargo build --locked --release --target ${{ matrix.target }}
 
+      # The MCP server for AI assistants, a separate binary behind the `mcp` feature so the
+      # `ciphey` binary above doesn't carry the MCP SDK or an async runtime
+      - name: Build MCP server binary
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
+        run: cargo build --locked --release --target ${{ matrix.target }} --features mcp --bin ciphey-mcp
+
       - name: Strip Unix binary
         if: matrix.archive == 'tar'
-        run: strip target/${{ matrix.target }}/release/${{ matrix.artifact_name }}
+        run: strip target/${{ matrix.target }}/release/${{ matrix.artifact_name }} target/${{ matrix.target }}/release/${{ matrix.mcp_artifact_name }}
 
       - name: Package Unix binary
         if: matrix.archive == 'tar'
@@ -74,15 +89,23 @@ jobs:
         run: |
           tar -C "target/${{ matrix.target }}/release" -czf "${{ matrix.asset_name }}" "${{ matrix.artifact_name }}"
           shasum -a 256 "${{ matrix.asset_name }}" > "${{ matrix.asset_name }}.sha256"
+          tar -C "target/${{ matrix.target }}/release" -czf "${{ matrix.mcp_asset_name }}" "${{ matrix.mcp_artifact_name }}"
+          shasum -a 256 "${{ matrix.mcp_asset_name }}" > "${{ matrix.mcp_asset_name }}.sha256"
 
       - name: Package Windows binary
         if: matrix.archive == 'zip'
         shell: pwsh
         run: |
-          $asset = "${{ matrix.asset_name }}"
-          Compress-Archive -Path "target/${{ matrix.target }}/release/${{ matrix.artifact_name }}" -DestinationPath $asset
-          $hash = (Get-FileHash -Algorithm SHA256 $asset).Hash.ToLower()
-          "$hash  $asset" | Set-Content -NoNewline -Encoding ascii "$asset.sha256"
+          $pairs = @(
+            @("${{ matrix.asset_name }}", "${{ matrix.artifact_name }}"),
+            @("${{ matrix.mcp_asset_name }}", "${{ matrix.mcp_artifact_name }}")
+          )
+          foreach ($pair in $pairs) {
+            $asset = $pair[0]
+            Compress-Archive -Path "target/${{ matrix.target }}/release/$($pair[1])" -DestinationPath $asset
+            $hash = (Get-FileHash -Algorithm SHA256 $asset).Hash.ToLower()
+            "$hash  $asset" | Set-Content -NoNewline -Encoding ascii "$asset.sha256"
+          }
 
       - name: Install cosign
         uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
@@ -91,12 +114,19 @@ jobs:
       #   cosign verify-blob --bundle <asset>.sigstore.json \
       #     --certificate-identity-regexp '^https://github.com/bee-san/Ciphey/' \
       #     --certificate-oidc-issuer https://token.actions.githubusercontent.com <asset>
-      - name: Sign release asset
+      - name: Sign release assets
         shell: bash
-        run: cosign sign-blob --yes --bundle "${{ matrix.asset_name }}.sigstore.json" "${{ matrix.asset_name }}"
+        run: |
+          for asset in "${{ matrix.asset_name }}" "${{ matrix.mcp_asset_name }}"; do
+            cosign sign-blob --yes --bundle "$asset.sigstore.json" "$asset"
+          done
 
       - name: Upload release assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
-        run: gh release upload "$RELEASE_TAG" "${{ matrix.asset_name }}" "${{ matrix.asset_name }}.sha256" "${{ matrix.asset_name }}.sigstore.json" --clobber
+        run: |
+          gh release upload "$RELEASE_TAG" \
+            "${{ matrix.asset_name }}" "${{ matrix.asset_name }}.sha256" "${{ matrix.asset_name }}.sigstore.json" \
+            "${{ matrix.mcp_asset_name }}" "${{ matrix.mcp_asset_name }}.sha256" "${{ matrix.mcp_asset_name }}.sigstore.json" \
+            --clobber

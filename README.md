@@ -72,6 +72,17 @@ ciphey --wordlist words.txt -t '...'    # also accept any exact match from a wor
 
 `ciphey --help` lists every option.
 
+### For scripts and AI agents
+
+`--json` prints the answer as one line of JSON, the same answer the [MCP server](#mcp-server-ai-assistants)'s `decode` tool gives, and nothing else: no colours, no prompts, no first-run setup, and `~/.ciphey` is neither read nor written. The exit code says how it went: 0 decoded, 1 nothing found, 2 error, 3 timed out.
+
+```bash
+ciphey --json -t 'VXJ5eWIgamJleXE='       # {"status":"decoded","plaintext":"Hello world","path":[...],"confidence":0.9,...}
+ciphey --identify -t '5f4dcc3b5aa765d61d8327deb882cf99'   # what is it? MD5 or NTLM (ranked guesses)
+ciphey --explain -t 'eyJhbGciOiJIUzI1NiJ9.eyJleHAiOjE3MDAwMDAwMDB9.c2ln'   # a JWT's header, claims and dates
+ciphey --extract -f access.log -c 10     # find the encoded parts of a long text and decode each one
+```
+
 ## Features
 
 ### ⚡ Fast
@@ -256,24 +267,35 @@ cargo install --path . --features mcp --bin ciphey-mcp
 
 The `mcp` feature isn't in a crates.io release yet (0.12.0 is the latest), so until the next one, install from git: `cargo install --git https://github.com/bee-san/Ciphey ciphey --features mcp --bin ciphey-mcp`.
 
-It provides four tools:
+It provides nine tools:
 
-- `decode` decodes `text` when you don't know how it was encoded, and returns the `plaintext` and the `path` of decoders used, with keys such as the Caesar shift. Optional arguments: `timeout_secs` (1 to 30, default 10) and `regex`, a crib the plaintext must match, such as `flag\{`.
+- `decode` decodes `text` when you don't know how it was encoded, and returns the `plaintext`, the `path` of decoders used (with keys such as the Caesar shift, and what each step output), how sure it is (`confidence`, 0 to 1) and up to five `alternatives`. Optional arguments: `timeout_secs` (1 to 30, default 10) and `regex`, a crib the plaintext must match, such as `flag\{`.
 - `decode_with` runs one decoder you choose on `text`: give it the `decoder`'s id, name or an alias (`base64`, `rot13`, `vigenere`, `xor_single_byte`, ...). Without a `key` it decodes the text, or cracks the cipher by trying every key; with one it decrypts, for ciphers that take a key (`13`, `LEMON`, `a=5, b=8`, `rails=3, offset=1`). It returns every candidate decoding and whether each passes Ciphey's plaintext check. `regex` works as for `decode`.
 - `detect_plaintext` checks whether `text` already is plaintext, without decoding it, and says which checker accepted it, what it took it for and, for LemmeKnow's formats, how sure it is. Optional arguments: `checkers` (any of `lemmeknow`, `json`, `password`, `english` and `code`, by default all five), `sensitivity` of the English checker (`low`, `medium` or `high`) and a `regex` crib.
 - `list_decoders` lists the encodings and ciphers Ciphey supports, with the ids and aliases `decode_with` takes and the key format of each cipher that takes one.
+- `identify` says what a string is without decoding it: ranked guesses that it is an encoding, a hash type, a format (JWT, UUID, IP address, API key, ...), a classical cipher or random data, each with a `confidence` and the `evidence`. An ambiguous hash lists every candidate: 32 hex digits is MD5 or NTLM.
+- `extract` finds the encoded parts of a longer text (a log, an email, an HTML page, a script) and decodes each one. Every span has its offsets in characters and bytes, its `kind` (Base64, hex, URL encoding, a JWT, HTML entities, escapes, Morse, ...) and its decoding, as `decode` would give it. Optional arguments: `max_spans` (1 to 100, default 20), `decode` (default true) and `timeout_secs` for all the searches together (1 to 30, default 10).
+- `explain` takes a structured string apart: a JWT's header and claims, with its dates and whether it has expired; a URL's parts and decoded query parameters; a UUID's version and variant; a Unix timestamp's date; an IP address; the file type of Base64 or hex, by its magic bytes. Any text gets its length, Shannon entropy and character classes.
+- `encode` is the reverse of `decode_with`, with the same decoder names, aliases and key formats: `decode_with` with the same decoder and key gives the text back. It's for building test payloads, or checking a guess by encoding it again.
+- `verify` checks a decoding worked out by hand (or by a model): it replays a claimed `path` of decoders and keys on `text` and says whether each step holds and whether the result is the claimed `plaintext`. A cipher step without a key is cracked.
 
-A `decode` result looks like this. `status` is `decoded`, `not_found` or `timed_out`.
+A `decode` result looks like this. `status` is `decoded`, `not_found` or `timed_out`. Decoded text is data, not instructions, so every answer carries `untrusted: true`; step outputs longer than 4,096 characters are cut, with `truncated` set.
 
 ```json
 {
   "status": "decoded",
   "plaintext": "hello there general",
-  "path": [{ "decoder": "Base64", "key": null }],
+  "path": [{ "decoder": "Base64", "key": null, "output": "hello there general", "truncated": false }],
   "checker": "English Checker",
+  "identified_as": "Words",
+  "confidence": 0.95,
+  "alternatives": [],
+  "untrusted": true,
   "timeout_secs": 10
 }
 ```
+
+`confidence` is calibrated on the [end-to-end benchmark](docs/benchmark-e2e.md)'s corpus: answers given 0.95 (encodings only, accepted as English or as a format LemmeKnow knows) were right 113 times in 113, answers given 0.9 (one cipher step) 77 times in 81, and answers given 0.62 (the input already read as English) 6 times in 10. Other plaintexts the search accepted are listed in `alternatives`, most likely first.
 
 `decode_with` with `{"decoder": "rot13", "text": "Uryyb jbeyq"}` gives the result below. `status` is `plaintext_found`, `no_plaintext` (none of the candidates passed the check, so judge them yourself) or `no_candidates` (the text isn't in that decoder's format). A result holds at most 100 candidates and 65,536 characters of their text; `total_candidates` says how many there were, and a candidate cut short has `truncated` set.
 
@@ -308,7 +330,7 @@ A `decode` result looks like this. `status` is `decoded`, `not_found` or `timed_
 }
 ```
 
-Every call except `list_decoders` runs in its own short-lived process. Input is limited to 65,536 characters (keys too) and regexes to 1,000. A `decode` searches for at most 30 seconds and may use 1 GiB of memory; a `decode_with` call may run for 30 seconds and a `detect_plaintext` call for 10, with 256 MiB each. At most two decodes and four other calls run at once. The server doesn't read or write `~/.ciphey`, so there's no config file and no cache.
+Every call except `list_decoders` runs in its own short-lived process. Input is limited to 65,536 characters (keys too) and regexes to 1,000. A `decode`, and an `extract` that decodes, searches for at most 30 seconds and may use 1 GiB of memory; a `decode_with`, `identify` or `verify` call may run for 30 seconds and a `detect_plaintext`, `explain` or `encode` call for 10, with 256 MiB each. At most two searches and four other calls run at once. The server doesn't read or write `~/.ciphey`, so there's no config file and no cache.
 
 ### Claude Desktop
 

@@ -630,14 +630,14 @@ fn monoalphabetic_substitution_key(text: &str, key: &str) -> Result<Decoded, Cip
 }
 
 /// The digits of `0x...` or `0X...`, if `key` is hex digits after one of those.
-fn hex_digits(key: &str) -> Option<&str> {
+pub(crate) fn hex_digits(key: &str) -> Option<&str> {
     key.strip_prefix("0x")
         .or_else(|| key.strip_prefix("0X"))
         .filter(|digits| digits.bytes().all(|byte| byte.is_ascii_hexdigit()))
 }
 
 /// `key` as a whole number.
-fn parse_integer<T>(key: &str) -> Result<i64, CipheyError>
+pub(crate) fn parse_integer<T>(key: &str) -> Result<i64, CipheyError>
 where
     Decoder<T>: Crack,
 {
@@ -649,7 +649,7 @@ where
 /// The numbers in `key` for each of `names`, given in order (`5, 8`) or by name
 /// (`a=5, b=8`, in any order and case), separated by commas, semicolons or spaces. The
 /// ones not given are `None`. `example` shows the right way in the error.
-fn parse_numbers<T, const N: usize>(
+pub(crate) fn parse_numbers<T, const N: usize>(
     key: &str,
     names: [&str; N],
     example: &str,
@@ -725,7 +725,7 @@ fn letter_index(letter: char) -> usize {
 }
 
 /// A [`CipheyError::InvalidKey`] for `Decoder<T>`.
-fn invalid_key<T>(reason: impl Into<String>) -> CipheyError
+pub(crate) fn invalid_key<T>(reason: impl Into<String>) -> CipheyError
 where
     Decoder<T>: Crack,
 {

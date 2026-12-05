@@ -16,6 +16,12 @@ use log::trace;
 #[command(author = "Bee <bee@skerritt.blog>", about, long_about = None)]
 // Exactly one of --text and --file is required
 #[command(group(ArgGroup::new("input").required(true).args(["text", "file"])))]
+// At most one of the agent tools, which print JSON like --json
+#[command(group(
+    ArgGroup::new("agent_tool")
+        .args(["identify", "explain", "extract"])
+        .conflicts_with_all(["top_results", "api_mode"])
+))]
 pub struct Opts {
     /// The text to decode. Use either this or `--file`
     #[arg(short, long)]
@@ -64,6 +70,62 @@ pub struct Opts {
     /// still accepted so existing scripts keep working.
     #[arg(long, hide = true)]
     enable_enhanced_detection: bool,
+    /// Print the answer as one JSON object, for scripts and AI agents: the answer the
+    /// `decode` tool of ciphey-mcp gives. Implies --disable-human-checker, prints nothing
+    /// else, and neither reads nor writes ~/.ciphey (no config file, cache or first-run
+    /// setup). Exit code: 0 decoded, 1 nothing found, 2 error, 3 timed out
+    #[arg(long, conflicts_with_all = ["top_results", "api_mode"])]
+    json: bool,
+    /// Say what the text is instead of decoding it: ranked guesses at its encoding, hash
+    /// type or format, with the evidence for each, as JSON (the `identify` tool of
+    /// ciphey-mcp). Implies --json
+    #[arg(long)]
+    identify: bool,
+    /// Take a JWT, URL, UUID, Unix timestamp or IP address apart, with the entropy and
+    /// character classes of any text, as JSON (the `explain` tool of ciphey-mcp). Implies
+    /// --json
+    #[arg(long)]
+    explain: bool,
+    /// Find the encoded parts of a longer text, such as a log or an email, and decode each
+    /// one, as JSON (the `extract` tool of ciphey-mcp). --cracking-timeout is how long all
+    /// the searches may take together. Implies --json
+    #[arg(long)]
+    extract: bool,
+}
+
+/// A tool of [`crate::agent`] the command line can run instead of decoding.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum AgentTool {
+    /// `--identify`: [`crate::agent::identify::identify`].
+    Identify,
+    /// `--explain`: [`crate::agent::explain::explain`].
+    Explain,
+    /// `--extract`: [`crate::agent::extract::extract`].
+    Extract,
+}
+
+/// What the command line asks for, see [`parse_cli`].
+#[non_exhaustive]
+pub struct CliRequest {
+    /// The text to decode.
+    pub text: String,
+    /// The settings to decode it with.
+    pub config: Config,
+    /// `--json`: print the answer as JSON, see [`crate::agent::DecodeOutput`]. Also set by
+    /// the agent tools.
+    pub json: bool,
+    /// `--identify`, `--explain` or `--extract`: run that tool instead of decoding.
+    pub tool: Option<AgentTool>,
+}
+
+/// Exit code of `ciphey --json` for an error, such as a file it can't read.
+pub const JSON_ERROR_EXIT_CODE: i32 = 2;
+
+/// Prints `{"error": message}` and exits with [`JSON_ERROR_EXIT_CODE`], for `--json`.
+pub fn exit_with_json_error(message: &str) -> ! {
+    println!("{}", serde_json::json!({ "error": message }));
+    std::process::exit(JSON_ERROR_EXIT_CODE);
 }
 
 /// Parse CLI Arguments turns a Clap Opts struct, seen above
@@ -72,6 +134,15 @@ pub struct Opts {
 ///
 /// Exits with a usage error unless exactly one of `--text` and `--file` is given.
 pub fn parse_cli_args() -> (String, Config) {
+    let request = parse_cli();
+    (request.text, request.config)
+}
+
+/// Parses the command line into the text, the settings and whether to print JSON.
+///
+/// With `--json` the config is the defaults and the command-line options: the config file
+/// is not read or created, and errors are printed as JSON.
+pub fn parse_cli() -> CliRequest {
     let mut opts: Opts = Opts::parse();
     let min_log_level = match opts.verbose {
         0 => "Warn",
@@ -83,8 +154,19 @@ pub fn parse_cli_args() -> (String, Config) {
         env_logger::Env::default().filter_or(env_logger::DEFAULT_FILTER_ENV, min_log_level),
     );
 
+    let tool = if opts.identify {
+        Some(AgentTool::Identify)
+    } else if opts.explain {
+        Some(AgentTool::Explain)
+    } else if opts.extract {
+        Some(AgentTool::Extract)
+    } else {
+        None
+    };
+    let json = opts.json || tool.is_some();
     // clap has already checked that exactly one of these was given
     let input_text: String = match opts.file.take() {
+        Some(file) if json => read_file(&file).unwrap_or_else(|error| exit_with_json_error(&error)),
         Some(file) => read_and_parse_file(file),
         None => opts.text.take().unwrap_or_default(),
     };
@@ -93,7 +175,56 @@ pub fn parse_cli_args() -> (String, Config) {
     trace!("Parsed the arguments");
     trace!("The inputted text is {}", input_text);
 
-    cli_args_into_config_struct(opts, input_text)
+    let (text, config) = if json {
+        json_config(opts, input_text)
+    } else {
+        cli_args_into_config_struct(opts, input_text)
+    };
+    CliRequest {
+        text,
+        config,
+        json,
+        tool,
+    }
+}
+
+/// The contents of the file at `file_path`, without the line breaks at its end, or why it
+/// can't be read.
+fn read_file(file_path: &str) -> Result<String, String> {
+    let mut file =
+        File::open(file_path).map_err(|err| format!("Cannot open file '{file_path}': {err}"))?;
+    let mut contents = String::new();
+    file.read_to_string(&mut contents)
+        .map_err(|err| format!("Cannot read file '{file_path}': {err}"))?;
+    Ok(contents.trim_end_matches(['\n', '\r']).to_owned())
+}
+
+/// The config for `--json`: the defaults and the command-line options, quiet and without
+/// the human checker. The config file isn't read, so the answer only depends on the
+/// command line (and is the answer of ciphey-mcp's `decode` for the same input).
+fn json_config(opts: Opts, text: String) -> (String, Config) {
+    let mut config = Config {
+        api_mode: true,
+        human_checker_on: false,
+        verbose: opts.verbose,
+        ..Config::default()
+    };
+    if let Some(timeout) = opts.cracking_timeout {
+        config.timeout = timeout;
+    }
+    config.regex = opts.regex;
+    if let Some(wordlist_path) = opts.wordlist {
+        match load_wordlist(&wordlist_path) {
+            Ok(wordlist) => {
+                config.wordlist = Some(wordlist);
+                config.wordlist_path = Some(wordlist_path);
+            }
+            Err(e) => {
+                exit_with_json_error(&format!("Can't load wordlist at '{wordlist_path}': {e}"))
+            }
+        }
+    }
+    (text, config)
 }
 
 /// When the CLI is called with `-f` to open a file
@@ -215,6 +346,45 @@ mod tests {
         );
         let help = Opts::command().render_help().to_string();
         assert!(!help.contains("enhanced"), "{help}");
+    }
+
+    #[test]
+    fn json_is_accepted_but_not_with_top_results() {
+        let opts = Opts::try_parse_from(["ciphey", "--json", "-t", "aGVsbG8="]).unwrap();
+        assert!(opts.json);
+        let error = Opts::try_parse_from(["ciphey", "--json", "--top-results", "-t", "aGVsbG8="])
+            .err()
+            .expect("--json with --top-results should be rejected");
+        assert_eq!(error.kind(), ErrorKind::ArgumentConflict);
+    }
+
+    #[test]
+    fn json_config_is_quiet_and_ignores_the_config_file() {
+        let opts = Opts::try_parse_from(["ciphey", "--json", "-c", "7", "-r", "^flag", "-t", "x"])
+            .unwrap();
+        let (text, config) = super::json_config(opts, "x".to_string());
+        assert_eq!(text, "x");
+        assert!(config.api_mode);
+        assert!(!config.human_checker_on);
+        assert_eq!(config.timeout, 7);
+        assert_eq!(config.regex.as_deref(), Some("^flag"));
+        assert!(!config.top_results);
+    }
+
+    #[test]
+    fn agent_tools_are_exclusive_and_refuse_top_results() {
+        let opts = Opts::try_parse_from(["ciphey", "--identify", "-t", "x"]).unwrap();
+        assert!(opts.identify && !opts.json);
+        assert!(Opts::try_parse_from(["ciphey", "--extract", "--json", "-t", "x"]).is_ok());
+        for args in [
+            ["ciphey", "--identify", "--explain", "-t", "x"],
+            ["ciphey", "--extract", "--top-results", "-t", "x"],
+        ] {
+            let error = Opts::try_parse_from(args)
+                .err()
+                .expect("should be rejected");
+            assert_eq!(error.kind(), ErrorKind::ArgumentConflict, "{args:?}");
+        }
     }
 
     #[test]

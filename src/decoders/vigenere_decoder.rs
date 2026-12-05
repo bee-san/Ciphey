@@ -111,6 +111,10 @@ const MIN_WORD_RATIO: f64 = 0.75;
 /// output ended searches on junk such as `afirsadineof` and `cendinheihale`.
 const MIN_LETTERS_PER_KEY_LETTER: usize = 5;
 
+/// How many letters the key search reads, from the start of the text: over 690 for each
+/// letter of the longest key (29), far more than the key search needs.
+const MAX_KEY_SEARCH_LETTERS: usize = 20_000;
+
 /// The Vigenère decoder struct
 pub struct VigenereDecoder;
 
@@ -151,8 +155,11 @@ impl Crack for Decoder<VigenereDecoder> {
         // key nearly as long as the text, the key search can make the text say almost
         // anything, and its junk ended searches (`sheonooninto`, `hathinthethasbec`)
         let max_key_length = (letters.len() / MIN_LETTERS_PER_KEY_LETTER).min(29);
+        // The key is found from the start of the text and the whole text decrypted with
+        // it: searching every letter of 1 MB took 6.7 s, past the search's timeout (#1138)
+        let sample = &letters[..letters.len().min(MAX_KEY_SEARCH_LETTERS)];
         for key_length in 3..=max_key_length {
-            let key = break_vigenere_letters(&letters, key_length);
+            let key = break_vigenere_letters(sample, key_length);
             let key_str = key.as_str().trim();
             if key_str.is_empty() {
                 continue;
@@ -349,6 +356,21 @@ mod tests {
             let result = vigenere_decoder.crack(junk, &get_athena_checker());
             assert!(!result.success, "{junk}");
         }
+    }
+
+    #[test]
+    fn texts_longer_than_the_key_search_sample_decrypt_whole() {
+        let paragraph = "It was the best of times, it was the worst of times, it was the age of \
+            wisdom, it was the age of foolishness, it was the epoch of belief, it was the \
+            epoch of incredulity. ";
+        let plaintext = paragraph.repeat(MAX_KEY_SEARCH_LETTERS / 100 + 50);
+        assert!(cipher_letters(&plaintext).len() > MAX_KEY_SEARCH_LETTERS);
+        let options = crate::agent::encode::EncodeOptions::with_key("LEMON");
+        let encrypted = crate::agent::encode::encode("vigenere", &plaintext, &options).unwrap();
+        let result =
+            Decoder::<VigenereDecoder>::new().crack(&encrypted.text, &get_athena_checker());
+        assert_eq!(result.key.as_deref(), Some("LEMON"));
+        assert_eq!(result.unencrypted_text.unwrap()[0], plaintext);
     }
 
     #[test]

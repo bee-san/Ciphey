@@ -20,6 +20,12 @@ use crate::filtration_system::{filter_and_get_decoders, MyResults};
 #[cfg(not(target_family = "wasm"))]
 use crate::timer;
 use crate::{CipheyError, DecoderResult};
+
+/// A search's answer and its alternatives, see [`search_with_alternatives`].
+pub type Found = (DecoderResult, Vec<DecoderResult>);
+
+/// The most alternatives a search returns.
+pub const MAX_ALTERNATIVES: usize = 5;
 /// This module provides access to the A* search algorithm
 /// which uses a heuristic to prioritize decoders.
 mod astar;
@@ -53,8 +59,12 @@ pub(crate) use helper_functions::reset_decoder_stats;
 /// The search runs on a thread of its own, and a timer thread ends it. WebAssembly has no
 /// threads, so there it runs on this thread and stops at the timeout itself, see
 /// [`search_until`].
+///
+/// Returns the answer with the other results the checkers accepted in the step of the
+/// search that found it, best first (at most [`MAX_ALTERNATIVES`]). In `top_results` mode
+/// there are none: every result goes to the storage instead.
 #[cfg(not(target_family = "wasm"))]
-pub fn search_for_plaintext(input: String) -> Result<Option<DecoderResult>, CipheyError> {
+pub fn search_with_alternatives(input: String) -> Result<Option<Found>, CipheyError> {
     let config = get_config();
     let timeout = config.timeout;
     let timer = timer::start(timeout);
@@ -63,28 +73,48 @@ pub fn search_for_plaintext(input: String) -> Result<Option<DecoderResult>, Ciph
     // For stopping the thread
     let stop = Arc::new(AtomicBool::new(false));
     let s = stop.clone();
+    // Set before the result is sent, so they are there when the result arrives
+    let alternatives = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let found_alternatives = Arc::clone(&alternatives);
     // Use A* search algorithm instead of BFS
     let handle = thread::spawn(move || {
-        astar::astar(
+        astar::astar_with_alternatives(
             input,
             |result| {
                 result_sender
                     .send(result)
                     .expect("Should successfully send the result")
             },
+            |others| {
+                *found_alternatives
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) = others;
+            },
             s,
             Deadline::NEVER,
         )
     });
 
-    wait_for_search_result(
+    let result = wait_for_search_result(
         result_recv,
         timer,
         stop,
         handle,
         config.top_results,
         timeout,
-    )
+    )?;
+    let alternatives = std::mem::take(
+        &mut *alternatives
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner),
+    );
+    Ok(result.map(|result| {
+        let alternatives = alternatives
+            .into_iter()
+            .filter(|other| other.text != result.text)
+            .collect();
+        (result, alternatives)
+    }))
 }
 
 /// Performs the search algorithm on this thread, see [`search_until`]: WebAssembly has no
@@ -94,10 +124,10 @@ pub fn search_for_plaintext(input: String) -> Result<Option<DecoderResult>, Ciph
 /// the timeout passes first. In `top_results` mode the search runs until the timeout or
 /// until the search space is exhausted, and returns the first result, if any.
 #[cfg(target_family = "wasm")]
-pub fn search_for_plaintext(input: String) -> Result<Option<DecoderResult>, CipheyError> {
+pub fn search_with_alternatives(input: String) -> Result<Option<Found>, CipheyError> {
     let config = get_config();
     let deadline = Deadline::after(std::time::Duration::from_secs(u64::from(config.timeout)));
-    search_until(input, deadline, config.timeout, config.top_results)
+    search_until_with_alternatives(input, deadline, config.timeout, config.top_results)
 }
 
 /// Runs the search on this thread until it finds a result, the search space is exhausted or
@@ -113,9 +143,22 @@ pub(crate) fn search_until(
     timeout: u32,
     top_results_mode: bool,
 ) -> Result<Option<DecoderResult>, CipheyError> {
+    search_until_with_alternatives(input, deadline, timeout, top_results_mode)
+        .map(|found| found.map(|(result, _)| result))
+}
+
+/// [`search_until`], with the alternatives [`search_with_alternatives`] returns.
+#[cfg_attr(not(target_family = "wasm"), allow(dead_code))]
+pub(crate) fn search_until_with_alternatives(
+    input: String,
+    deadline: Deadline,
+    timeout: u32,
+    top_results_mode: bool,
+) -> Result<Option<Found>, CipheyError> {
     let mut first_result = None;
+    let mut alternatives = Vec::new();
     let mut exhausted = false;
-    astar::astar(
+    astar::astar_with_alternatives(
         input,
         |result| match result {
             // In top_results mode the search goes on after a result; keep the first
@@ -124,11 +167,16 @@ pub(crate) fn search_until(
             }
             None => exhausted = true,
         },
+        |others| {
+            if alternatives.is_empty() {
+                alternatives = others;
+            }
+        },
         Arc::new(AtomicBool::new(false)),
         deadline,
     );
     match first_result {
-        Some(result) => Ok(Some(result)),
+        Some(result) => Ok(Some((result, alternatives))),
         None if exhausted || top_results_mode => Ok(None),
         None => Err(CipheyError::Timeout { secs: timeout }),
     }
@@ -136,7 +184,7 @@ pub(crate) fn search_until(
 
 /// Waits for the search thread to send a result or for the timer to expire.
 ///
-/// Split out of [`search_for_plaintext`] so it can be tested with hand-built channels.
+/// Split out of [`search_with_alternatives`] so it can be tested with hand-built channels.
 #[cfg(not(target_family = "wasm"))]
 fn wait_for_search_result(
     result_recv: Receiver<Option<DecoderResult>>,

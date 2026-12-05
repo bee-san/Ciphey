@@ -30,6 +30,8 @@ use crate::checkers::english::EnglishChecker;
 use crate::checkers::lemmeknow_checker::{is_ctf_flag_shaped, is_unmarked_ctf_flag};
 use crate::checkers::CheckerTypes;
 use crate::config::get_config;
+use crate::decoders::freedom::free_steps;
+use crate::detection::CheckerKind;
 use crate::searchers::helper_functions::{
     calculate_string_worth, check_if_string_cant_be_decoded, edge_cost, generate_heuristic,
     is_common_sequence, update_decoder_stats,
@@ -116,33 +118,89 @@ impl PartialEq for AStarNode {
 
 impl Eq for AStarNode {}
 
-/// The open set.
+/// Stop queueing nodes past this many: the worst are dropped ([`ThreadSafePriorityQueue::prune`]).
+const MAX_QUEUED_NODES: usize = 250_000;
+
+/// Stop queueing nodes past about this many bytes of text and paths, which long input
+/// reaches long before [`MAX_QUEUED_NODES`].
+const MAX_QUEUED_BYTES: usize = 256 * 1024 * 1024;
+
+/// About how much memory a node holds: its text, and every step of its path with that
+/// step's input and output.
+fn approx_node_bytes(node: &AStarNode) -> usize {
+    let texts: usize = node.state.text.iter().map(String::len).sum();
+    let path: usize = node
+        .state
+        .path
+        .iter()
+        .map(|step| {
+            std::mem::size_of::<crate::CrackResult>()
+                + step.encrypted_text.len()
+                + step
+                    .unencrypted_text
+                    .as_ref()
+                    .map_or(0, |texts| texts.iter().map(String::len).sum())
+                + step.key.as_ref().map_or(0, String::len)
+        })
+        .sum();
+    std::mem::size_of::<AStarNode>() + texts + path
+}
+
+/// The queued nodes and how much memory they hold, about.
+struct Queue {
+    /// The nodes, cheapest first.
+    heap: BinaryHeap<AStarNode>,
+    /// Sum of [`approx_node_bytes`] over `heap`.
+    bytes: usize,
+}
+
+/// The open set. It holds at most `max_nodes` nodes and about `max_bytes` bytes: past
+/// either, [`ThreadSafePriorityQueue::prune`] drops the most expensive nodes, which the
+/// search would expand last (#1144: without a bound a search with no answer grew by about
+/// 100 MB a second).
 struct ThreadSafePriorityQueue {
     /// Backing heap.
-    queue: Mutex<BinaryHeap<AStarNode>>,
+    queue: Mutex<Queue>,
+    /// Most nodes to keep.
+    max_nodes: usize,
+    /// Most bytes to keep, about.
+    max_bytes: usize,
 }
 
 impl ThreadSafePriorityQueue {
-    /// Empty queue.
+    /// Empty queue with the default limits.
     fn new() -> Self {
+        Self::with_limits(MAX_QUEUED_NODES, MAX_QUEUED_BYTES)
+    }
+
+    /// Empty queue that keeps at most `max_nodes` nodes and about `max_bytes` bytes.
+    fn with_limits(max_nodes: usize, max_bytes: usize) -> Self {
         ThreadSafePriorityQueue {
-            queue: Mutex::new(BinaryHeap::new()),
+            queue: Mutex::new(Queue {
+                heap: BinaryHeap::new(),
+                bytes: 0,
+            }),
+            max_nodes: max_nodes.max(1),
+            max_bytes,
         }
     }
 
     /// Push one node.
     fn push(&self, node: AStarNode) {
-        self.queue.lock().unwrap().push(node);
+        let bytes = approx_node_bytes(&node);
+        let mut queue = self.queue.lock().unwrap();
+        queue.bytes += bytes;
+        queue.heap.push(node);
     }
 
     /// Whether the queue is empty.
     fn is_empty(&self) -> bool {
-        self.queue.lock().unwrap().is_empty()
+        self.queue.lock().unwrap().heap.is_empty()
     }
 
     /// Number of queued nodes.
     fn len(&self) -> usize {
-        self.queue.lock().unwrap().len()
+        self.queue.lock().unwrap().heap.len()
     }
 
     /// Pop up to `batch_size` nodes.
@@ -150,12 +208,46 @@ impl ThreadSafePriorityQueue {
         let mut queue = self.queue.lock().unwrap();
         let mut batch = Vec::with_capacity(batch_size);
         for _ in 0..batch_size {
-            match queue.pop() {
-                Some(node) => batch.push(node),
+            match queue.heap.pop() {
+                Some(node) => {
+                    queue.bytes = queue.bytes.saturating_sub(approx_node_bytes(&node));
+                    batch.push(node);
+                }
                 None => break,
             }
         }
         batch
+    }
+
+    /// If the queue holds more than its limits, drops its most expensive nodes until it
+    /// holds three quarters of them, and returns the dropped nodes for the caller to free
+    /// (see [`free_leftovers`]). Pruning to below the limits means it runs once per
+    /// quarter of the limit, not after every batch.
+    fn prune(&self) -> Vec<AStarNode> {
+        let mut queue = self.queue.lock().unwrap();
+        if queue.heap.len() <= self.max_nodes && queue.bytes <= self.max_bytes {
+            return Vec::new();
+        }
+        let target_nodes = self.max_nodes / 4 * 3;
+        let target_bytes = self.max_bytes / 4 * 3;
+        // Ord is reversed (the cheapest node is the greatest), so sorting puts the most
+        // expensive nodes first.
+        let mut nodes = std::mem::take(&mut queue.heap).into_sorted_vec();
+        let mut bytes = queue.bytes;
+        let mut cut = 0;
+        while cut < nodes.len() && (nodes.len() - cut > target_nodes || bytes > target_bytes) {
+            bytes = bytes.saturating_sub(approx_node_bytes(&nodes[cut]));
+            cut += 1;
+        }
+        let kept = nodes.split_off(cut);
+        debug!(
+            "Open set over its limits; dropped the {} most expensive nodes, kept {}",
+            nodes.len(),
+            kept.len()
+        );
+        queue.heap = BinaryHeap::from(kept);
+        queue.bytes = bytes;
+        nodes
     }
 }
 
@@ -186,6 +278,19 @@ fn shrinks_by_design(step: &crate::CrackResult) -> bool {
         .is_some_and(|decoder| decoder.get::<()>().get_tags().contains(&"program"))
 }
 
+/// Whether the checker that accepted `step`'s output was a crib or a wordlist: the user
+/// said what the plaintext looks like.
+fn accepted_by_crib_or_wordlist(step: &crate::CrackResult) -> bool {
+    matches!(
+        step.checker_name.parse::<CheckerKind>(),
+        Ok(CheckerKind::Regex | CheckerKind::Wordlist)
+    )
+}
+
+/// Reject results that two or more free steps produced (see [`crate::decoders::freedom`]),
+/// unless a crib or wordlist accepted them: on inputs with no plaintext those were nearly
+/// every wrong answer, and no right answer of the end-to-end benchmark had them.
+///
 /// Reject results no correct answer could look like: under 3 chars, mostly non-printable,
 /// under 5% of the input length (no decoder shrinks text that much, except the ones in
 /// [`shrinks_by_design`], wherever they are in the path), an English-checker hit that is
@@ -198,6 +303,15 @@ fn result_passes_sanity(node: &AStarNode, original_input_len: usize, input_is_fl
         return false;
     };
     if check_if_string_cant_be_decoded(text) {
+        return false;
+    }
+    if free_steps(&node.state.path) >= 2
+        && !node
+            .state
+            .path
+            .last()
+            .is_some_and(accepted_by_crib_or_wordlist)
+    {
         return false;
     }
     if input_is_flag && is_unmarked_ctf_flag(text) {
@@ -368,9 +482,24 @@ fn keep_first_of_each_text(results: &mut Vec<AStarNode>) {
 /// `Some(result)` on success (repeatedly in `top_results` mode), or `None` if the space is
 /// exhausted. Stops early, without calling `send(None)`, when `stop` is set or `deadline`
 /// passes.
+#[cfg(test)]
 pub fn astar(
     input: String,
+    send: impl FnMut(Option<DecoderResult>),
+    stop: Arc<AtomicBool>,
+    deadline: Deadline,
+) {
+    astar_with_alternatives(input, send, |_| {}, stop, deadline);
+}
+
+/// [`astar`], which also calls `alternatives`, just before it sends a result, with the other
+/// results of the same step that pass the same checks, best first (at most
+/// [`MAX_ALTERNATIVES`](super::MAX_ALTERNATIVES)). It isn't called in `top_results` mode,
+/// which sends every result.
+pub fn astar_with_alternatives(
+    input: String,
     mut send: impl FnMut(Option<DecoderResult>),
+    mut alternatives: impl FnMut(Vec<DecoderResult>),
     stop: Arc<AtomicBool>,
     deadline: Deadline,
 ) {
@@ -431,6 +560,7 @@ pub fn astar(
             });
         }
 
+        let mut accepted: Vec<AStarNode> = Vec::new();
         for node in results {
             let Some(text) = node.state.text.first() else {
                 continue;
@@ -460,41 +590,64 @@ pub fn astar(
                 continue;
             }
 
+            if !get_config().top_results {
+                // The first is the answer; the rest are its alternatives
+                accepted.push(node);
+                continue;
+            }
+
             debug!(
                 "Found result after expanding {} nodes: {:?}",
                 expanded_nodes, node.state.text
             );
             decoded_how_many_times(node.depth);
 
-            if get_config().top_results {
-                if let Some(last) = node.state.path.last() {
-                    if !last.checker_name.is_empty() {
-                        wait_athena_storage::add_plaintext_result(
-                            text.clone(),
-                            format!("Decoded successfully at depth {}", node.depth),
-                            last.checker_name.to_string(),
-                            last.decoder.to_string(),
-                        );
-                    }
+            if let Some(last) = node.state.path.last() {
+                if !last.checker_name.is_empty() {
+                    wait_athena_storage::add_plaintext_result(
+                        text.clone(),
+                        format!("Decoded successfully at depth {}", node.depth),
+                        last.checker_name.to_string(),
+                        last.decoder.to_string(),
+                    );
                 }
             }
 
             send(Some(node.state.clone()));
+        }
 
-            if !get_config().top_results {
-                stop.store(true, AtomicOrdering::Relaxed);
-                let queued_nodes = open_set.len() + children.len();
-                free_leftovers(
-                    (open_set, children, seen_strings, seen_results),
-                    queued_nodes,
-                );
-                return;
-            }
+        if !accepted.is_empty() {
+            let mut accepted = accepted.into_iter();
+            let Some(answer) = accepted.next() else {
+                unreachable!("accepted isn't empty")
+            };
+            debug!(
+                "Found result after expanding {} nodes: {:?}",
+                expanded_nodes, answer.state.text
+            );
+            decoded_how_many_times(answer.depth);
+            alternatives(
+                accepted
+                    .take(super::MAX_ALTERNATIVES)
+                    .map(|node| node.state)
+                    .collect(),
+            );
+            send(Some(answer.state));
+            stop.store(true, AtomicOrdering::Relaxed);
+            let queued_nodes = open_set.len() + children.len();
+            free_leftovers(
+                (open_set, children, seen_strings, seen_results),
+                queued_nodes,
+            );
+            return;
         }
 
         for node in children {
             open_set.push(node);
         }
+        let dropped = open_set.prune();
+        let dropped_nodes = dropped.len();
+        free_leftovers(dropped, dropped_nodes);
 
         if seen_strings.len() > PRUNE_THRESHOLD {
             debug!("Seen-set exceeded {} entries; clearing", PRUNE_THRESHOLD);
@@ -587,6 +740,52 @@ mod tests {
             Deadline::after(std::time::Duration::ZERO),
         );
         assert!(sent.is_empty(), "{sent:?}");
+    }
+
+    fn queued(text: &str, total_cost: f32) -> AStarNode {
+        AStarNode {
+            state: DecoderResult {
+                text: vec![text.to_string()],
+                path: vec![],
+            },
+            depth: 1,
+            cost: 0.0,
+            total_cost,
+            is_result: false,
+        }
+    }
+
+    #[test]
+    fn open_set_drops_its_most_expensive_nodes_past_its_limits() {
+        // #1144: the open set grew for as long as the search ran
+        let queue = ThreadSafePriorityQueue::with_limits(100, usize::MAX);
+        for i in 0..100 {
+            queue.push(queued("a", i as f32));
+        }
+        assert!(queue.prune().is_empty(), "at the limit nothing is dropped");
+        queue.push(queued("a", 1000.0));
+        let dropped = queue.prune();
+        assert_eq!(queue.len(), 75);
+        assert_eq!(dropped.len(), 26);
+        assert!(dropped.iter().all(|node| node.total_cost >= 75.0));
+        // The cheapest nodes stay, in order
+        let batch = queue.extract_batch(3);
+        let costs: Vec<f32> = batch.iter().map(|node| node.total_cost).collect();
+        assert_eq!(costs, [0.0, 1.0, 2.0]);
+
+        // Long texts hit the byte limit first
+        let text = "x".repeat(10_000);
+        let queue = ThreadSafePriorityQueue::with_limits(usize::MAX, 100_000);
+        for i in 0..20 {
+            queue.push(queued(&text, i as f32));
+        }
+        queue.prune();
+        assert!(queue.len() < 10, "{}", queue.len());
+        assert!(queue.queue.lock().unwrap().bytes <= 75_000);
+        assert_eq!(queue.extract_batch(1)[0].total_cost, 0.0);
+        let queue = queue.queue.lock().unwrap();
+        let counted: usize = queue.heap.iter().map(approx_node_bytes).sum();
+        assert_eq!(queue.bytes, counted);
     }
 
     #[test]
