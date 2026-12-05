@@ -2,71 +2,33 @@ use super::checker_type::{Check, Checker};
 use crate::checkers::checker_result::CheckResult;
 use crate::checkers::english::is_known_word as is_english_word;
 use gibberish_or_not::Sensitivity;
-use lemmeknow::{Data, Identifier};
+use once_cell::sync::Lazy;
+use pywhat::{Identifier, RegexEntry};
+use regex::Regex;
 #[cfg(not(target_family = "wasm"))]
-use {rayon::prelude::*, std::sync::Once};
+use std::sync::Once;
 
 /// Patterns rarer than this are ignored: they match too much ordinary text.
-const MIN_RARITY: f32 = 0.1;
+const MIN_RARITY: f64 = 0.1;
 
-/// Tags that split LemmeKnow's patterns into [`warm_up`] tasks of similar compile time.
-/// Discord, URL and YouTube each hold one of the three slowest patterns to compile.
-const WARM_UP_TAGS: [&str; 5] = ["Discord", "URL", "YouTube", "Credentials", "Finance"];
-
-/// Rarity bands that split the [`warm_up`] tasks further. LemmeKnow 0.8 only has
-/// rarities 0.2, 0.3, 0.4, 0.5, 0.7, 0.8 and 1, so the bands leave no pattern out.
-const WARM_UP_BANDS: [(f32, f32); 2] = [(1.0, 1.0), (MIN_RARITY, 0.99)];
-
-/// Starts compiling LemmeKnow's regexes on the rayon pool and returns at once.
+/// Starts compiling the checker's regexes on the rayon pool and returns at once.
 ///
-/// LemmeKnow compiles each of its ~120 regexes the first time `identify` tries it, so
-/// the first check in a process compiles all of them one after another: about 70 ms,
-/// 30 ms of it for the Discord Webhook pattern alone. That is most of a `ciphey` run
-/// on a new input. Each regex is a separate lazy static, and `identify` only tries the
-/// patterns its filter lets through, so each task here is an [`Identifier`] whose
-/// rarity and tag filter selects one share of the patterns, run on "". The shares
-/// don't overlap and together cover every pattern the checker uses, so the slowest
-/// pattern, not the sum of all of them, sets how long compiling takes. A check that
-/// needs a pattern no task has compiled yet compiles it itself, as before: this only
-/// changes when and on which thread the patterns are compiled, not what is matched.
+/// pywhat compiles each regex the first time a check needs it, so the first check in a
+/// process would compile all of them, which is most of a `ciphey` run on a new input.
+/// `Identifier::warm_up` compiles the regexes that the checker's identifier uses, in
+/// parallel. A check that needs a regex before it is compiled compiles it itself: this
+/// only changes when and on which thread the regexes are compiled, not what is matched.
 ///
 /// WebAssembly has no other thread to compile them on, so there this does nothing and
-/// each pattern is compiled when a check first needs it.
+/// each regex is compiled when a check first needs it.
 pub fn warm_up() {
     #[cfg(not(target_family = "wasm"))]
     {
         static STARTED: Once = Once::new();
         STARTED.call_once(|| {
-            rayon::spawn(|| {
-                warm_up_tasks().par_iter().for_each(|identifier| {
-                    identifier.identify("");
-                });
-            });
+            rayon::spawn(|| Checker::<LemmeKnow>::new().lemmeknow_config.warm_up());
         });
     }
-}
-
-/// The [`warm_up`] tasks: for each rarity band, one task per tag in [`WARM_UP_TAGS`]
-/// (skipping patterns an earlier tag's task takes) and one for the patterns with none
-/// of those tags.
-#[cfg_attr(target_family = "wasm", allow(dead_code))]
-fn warm_up_tasks() -> Vec<Identifier> {
-    let mut tasks = Vec::new();
-    for (min, max) in WARM_UP_BANDS {
-        let band = |include: &[&str], exclude: &[&str]| Identifier {
-            min_rarity: min,
-            max_rarity: max,
-            tags: include.iter().map(|tag| tag.to_string()).collect(),
-            exclude_tags: exclude.iter().map(|tag| tag.to_string()).collect(),
-            boundaryless: false,
-            file_support: false,
-        };
-        for (i, tag) in WARM_UP_TAGS.iter().enumerate() {
-            tasks.push(band(&[tag], &WARM_UP_TAGS[..i]));
-        }
-        tasks.push(band(&[], &WARM_UP_TAGS));
-    }
-    tasks
 }
 
 /// The LemmeKnow Checker checks if the text matches a known Regex pattern.
@@ -89,7 +51,7 @@ const EXCLUDED_TAGS: [&str; 5] = ["Credit Card", "Phone", "Bitly", "Visual Studi
 /// pattern (`B` and 9 capitals or digits) is tagged "Amazon" like the SNS topic ARN, and
 /// matches Caesar shifts such as `BYFFIQILFX`. A match is only dropped if no other
 /// pattern matched too.
-const EXCLUDED_NAMES: [&str; 10] = [
+const EXCLUDED_NAMES: [&str; 11] = [
     "Amazon Standard Identification Number (ASIN)",
     "Bitcoin Cash (BCH) Wallet Address",
     "Litecoin (LTC) Wallet Address",
@@ -103,6 +65,9 @@ const EXCLUDED_NAMES: [&str; 10] = [
     "Twilio Account SID",
     "Twilio Application SID",
     "Amazon Web Services Organization Identifier",
+    // An encoding that the JWT decoder decodes, not plaintext: taking the token as the
+    // answer would stop the search before the payload is decoded
+    "JSON Web Token (JWT)",
 ];
 
 /// LemmeKnow's name for its URL pattern. It also matches anything shaped like a domain,
@@ -374,10 +339,10 @@ pub(crate) fn identify(identifier: &Identifier, text: &str) -> Option<String> {
         return None;
     }
     identifier
-        .identify(text)
+        .identify_whole(text)
         .iter()
-        .map(|found| &found.data)
-        .find(|data| is_trusted_match(data, text))
+        .map(|found| found.regex)
+        .find(|entry| is_trusted_match(entry, text))
         .map(format_data_result)
         .or_else(|| is_ctf_flag(text).then(|| CTF_FLAG.to_string()))
         .or_else(|| identify_idn(text))
@@ -396,27 +361,38 @@ pub(crate) fn has_control_characters(text: &str) -> bool {
 
 /// Whether a LemmeKnow match on `text` says something about it, rather than only that it
 /// has the right characters and length.
-fn is_trusted_match(data: &Data, text: &str) -> bool {
-    if EXCLUDED_NAMES.contains(&data.name)
-        || data.tags.iter().any(|tag| EXCLUDED_TAGS.contains(tag))
+fn is_trusted_match(entry: &RegexEntry, text: &str) -> bool {
+    // pywhat tags the patterns that only check which characters a text uses and how
+    // long it is "Charset Only": like the excluded ones, they match decoder junk
+    if entry.charset_only()
+        || EXCLUDED_NAMES.contains(&entry.name.as_str())
+        || has_excluded_tag(entry)
     {
         return false;
     }
-    if data.name == URL {
+    if entry.name == URL {
         let text = text.trim_start().to_ascii_lowercase();
         return text.contains("://") || text.starts_with("www.");
     }
     // `(?i)^(flag\{.*\}|...)$` takes junk with more braces inside, like
     // `THM{UyLgUqMJU}LjUkM^U}` from a chain of wrong decoders: a flag has one pair
-    if data.tags.contains(&"CTF Flag") {
+    if entry.tags.iter().any(|tag| tag == "CTF Flag") {
         return matches_flag_pattern(text.trim());
     }
-    match data.name {
+    match entry.name.as_str() {
         EC2_INSTANCE_ID => is_ec2_instance_id(text),
         ARN => is_arn(text),
         EMAIL => has_known_tld(text),
         _ => true,
     }
+}
+
+/// Whether `entry` has one of [`EXCLUDED_TAGS`].
+fn has_excluded_tag(entry: &RegexEntry) -> bool {
+    entry
+        .tags
+        .iter()
+        .any(|tag| EXCLUDED_TAGS.contains(&tag.as_str()))
 }
 
 /// LemmeKnow's name for EC2 instance IDs. Its pattern, `(?i)^i-[a-z0-9]{8}$` (or 17), takes
@@ -480,19 +456,20 @@ fn has_known_tld(text: &str) -> bool {
         .is_ok()
 }
 
-/// LemmeKnow's name for its phone number pattern.
-const PHONE_NUMBER: &str = "Phone Number";
-
-/// Whether LemmeKnow's phone number pattern matches `text`. The checker ignores that
-/// pattern, which only counts digits (see [`EXCLUDED_TAGS`]); the DTMF decoder uses it
-/// for keys pressed on a telephone keypad, which do make a number.
+/// Whether `text` is a phone number by lemmeknow 0.8's pattern: 10 to 13 digits, which may
+/// be grouped with spaces, dots, dashes or parentheses, with an optional `+` and an
+/// extension. The checker ignores phone numbers, which decoder junk is full of (see
+/// [`EXCLUDED_TAGS`]); the DTMF decoder uses this for keys pressed on a telephone keypad,
+/// which do make a number. pywhat's own Phone Number pattern needs a `+`, parentheses or
+/// separators, so it doesn't take the plain digits that a keypad gives.
 pub(crate) fn is_phone_number(text: &str) -> bool {
-    !has_control_characters(text)
-        && Checker::<LemmeKnow>::new()
-            .lemmeknow_config
-            .identify(text)
-            .iter()
-            .any(|found| found.data.name == PHONE_NUMBER)
+    static PHONE_NUMBER: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(
+            r"^(\s*(?:\+?(\d{1,3}))?[-. (]*(\d{3})[-. )]*(\d{3})[-. ]*(\d{4})(?: *x(\d+))?\s*)$",
+        )
+        .expect("the phone number pattern compiles")
+    });
+    !has_control_characters(text) && PHONE_NUMBER.is_match(text)
 }
 
 /// Shown for an internationalised domain name such as `bücher.example.com`.
@@ -534,8 +511,8 @@ fn identify_idn(text: &str) -> Option<String> {
 
 /// Formats the data result to a string
 /// This is used to display the result in the UI
-fn format_data_result(input: &Data) -> String {
-    input.name.to_string()
+fn format_data_result(input: &RegexEntry) -> String {
+    input.name.clone()
 }
 
 #[cfg(test)]
@@ -615,10 +592,10 @@ mod tests {
 
     #[test]
     fn dropping_excluded_tags_after_matching_equals_exclude_tags() {
-        let excluding = lemmeknow::Identifier::default()
+        let excluding = Identifier::default()
             .min_rarity(MIN_RARITY)
-            .exclude_tags(&EXCLUDED_TAGS.map(String::from));
-        let all = lemmeknow::Identifier::default().min_rarity(MIN_RARITY);
+            .exclude_tags(&EXCLUDED_TAGS);
+        let all = Identifier::default().min_rarity(MIN_RARITY);
         for text in [
             "8888888888",
             "+1 (555) 123-4567",
@@ -633,15 +610,15 @@ mod tests {
             "736563726574",
         ] {
             let expected: Vec<&str> = excluding
-                .identify(text)
+                .identify_whole(text)
                 .iter()
-                .map(|m| m.data.name)
+                .map(|m| m.regex.name.as_str())
                 .collect();
             let filtered: Vec<&str> = all
-                .identify(text)
+                .identify_whole(text)
                 .iter()
-                .filter(|m| !m.data.tags.iter().any(|tag| EXCLUDED_TAGS.contains(tag)))
-                .map(|m| m.data.name)
+                .filter(|m| !has_excluded_tag(m.regex))
+                .map(|m| m.regex.name.as_str())
                 .collect();
             assert_eq!(filtered, expected, "{text}");
         }
@@ -896,6 +873,14 @@ mod tests {
     }
 
     #[test]
+    fn jwts_are_left_to_the_jwt_decoder() {
+        // pywhat knows JWTs, which lemmeknow 0.8 couldn't compile; the checker doesn't
+        // take one as plaintext, so the JWT decoder decodes its payload
+        let token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
+        assert_eq!(identify(token), None);
+    }
+
+    #[test]
     fn phone_numbers_are_recognised_but_not_identified() {
         assert!(is_phone_number("18005551234"));
         assert!(!is_phone_number("hello"));
@@ -921,31 +906,6 @@ mod tests {
     /// The texts in [`IDENTIFIABLE`] that LemmeKnow matches only by their characters and
     /// length (a card number and a phone number), which the checker drops.
     const CHARSET_ONLY: [&str; 2] = ["4111111111111111", "8888888888"];
-
-    #[test]
-    fn warm_up_tasks_split_the_checkers_patterns_without_overlap() {
-        // Each pattern the checker can match is selected by exactly one warm-up task, so
-        // the tasks compile every pattern the checker uses, each of them once.
-        let checker = Checker::<LemmeKnow>::new();
-        let tasks = warm_up_tasks();
-        for text in IDENTIFIABLE {
-            let mut expected: Vec<&str> = checker
-                .lemmeknow_config
-                .identify(text)
-                .iter()
-                .map(|m| m.data.name)
-                .collect();
-            assert!(!expected.is_empty(), "LemmeKnow should identify {text:?}");
-            let mut from_tasks: Vec<&str> = tasks
-                .iter()
-                .flat_map(|task| task.identify(text))
-                .map(|m| m.data.name)
-                .collect();
-            expected.sort_unstable();
-            from_tasks.sort_unstable();
-            assert_eq!(from_tasks, expected, "patterns matching {text:?}");
-        }
-    }
 
     #[test]
     fn checks_after_warm_up_match_as_before() {
