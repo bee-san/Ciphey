@@ -417,6 +417,9 @@ fn fits_alphabet(decoder: &str, text: &str) -> bool {
         "Hexadecimal" => |c| c.is_ascii_hexdigit() || matches!(c, 'x' | 'X'),
         "Octal" => |c| matches!(c, '0'..='7'),
         "Decimal" => |c| c.is_ascii_digit(),
+        // Dots and dashes alone (Morse code) are a Brainfuck program too, but one that
+        // prints text adds to a cell first
+        "Brainfuck" => return text.contains('+'),
         _ => return true,
     };
     text.chars()
@@ -455,14 +458,26 @@ fn encodings(text: &str) -> Vec<Guess> {
         }
         let prior = prior(info.name);
         let printable = printable_share(&candidate.text);
+        // The bytes of UTF-16 text (as in PowerShell's -EncodedCommand) look like binary
+        // data until they are read as UTF-16 too
+        let utf16 = if candidate.detection.is_none() && printable <= 0.95 {
+            decode_with("UTF-16", &candidate.text, &options)
+                .ok()
+                .and_then(|inner| inner.plaintext().cloned())
+        } else {
+            None
+        };
         // Decoders whose alphabet takes in most strings only count when what they give
         // reads as text
-        if WIDE_ALPHABETS.contains(&info.name) && candidate.detection.is_none() && printable <= 0.95
+        if WIDE_ALPHABETS.contains(&info.name)
+            && candidate.detection.is_none()
+            && utf16.is_none()
+            && printable <= 0.95
         {
             continue;
         }
-        let (factor, what) = match &candidate.detection {
-            Some(found) => (
+        let (factor, what) = match (&candidate.detection, &utf16) {
+            (Some(found), _) => (
                 1.0,
                 format!(
                     "it decodes to text the {} accepts ({})",
@@ -470,13 +485,31 @@ fn encodings(text: &str) -> Vec<Guess> {
                     found.description
                 ),
             ),
-            None if printable > 0.95 => (0.65, "it decodes to printable text".to_string()),
-            None if printable > 0.75 => (0.45, "it decodes to mostly printable text".to_string()),
-            None => (0.3, "it decodes, but to binary data".to_string()),
+            (None, Some(inner)) => (
+                1.0,
+                match &inner.detection {
+                    Some(found) => format!(
+                        "it decodes to UTF-16 text the {} accepts ({})",
+                        found.checker.name(),
+                        found.description
+                    ),
+                    None => "it decodes to UTF-16 text".to_string(),
+                },
+            ),
+            (None, None) if printable > 0.95 => (0.65, "it decodes to printable text".to_string()),
+            (None, None) if printable > 0.75 => {
+                (0.45, "it decodes to mostly printable text".to_string())
+            }
+            (None, None) => (0.3, "it decodes, but to binary data".to_string()),
         };
+        let name = match &utf16 {
+            Some(_) => format!("{} of UTF-16 text", info.name),
+            None => info.name.to_string(),
+        };
+        let candidate = utf16.as_ref().unwrap_or(candidate);
         let mut guess = Guess::new(
             "encoding",
-            info.name,
+            &name,
             prior * factor,
             vec![
                 what,
@@ -504,17 +537,8 @@ fn ciphers(text: &str) -> Vec<Guess> {
         .map(|b| b.to_ascii_uppercase())
         .collect();
     let mostly_letters = letters.len() * 10 >= text.len() * 6;
-    let crackers: &[(&str, &str, f64)] = &[
-        ("caesar", "Caesar cipher (ROT13 and other shifts)", 0.85),
-        ("atbash", "Atbash", 0.85),
-        ("reverse", "Reversed text", 0.8),
-        ("rot47", "ROT47", 0.8),
-        ("affine", "Affine cipher", 0.7),
-        ("vigenere", "Vigenère cipher", 0.65),
-        ("railfence", "Rail fence cipher", 0.6),
-    ];
-    for (function, name, confidence) in crackers {
-        if *function != "rot47" && !mostly_letters {
+    for &(function, name, confidence, letters_only) in CRACKERS {
+        if letters_only && !mostly_letters {
             continue;
         }
         let Ok(decoded) = decode_with(function, text, &DecodeOptions::default()) else {
@@ -532,7 +556,7 @@ fn ciphers(text: &str) -> Vec<Guess> {
         if let Some(key) = &answer.key {
             evidence.push(format!("key {key}"));
         }
-        let mut guess = Guess::new("cipher", name, *confidence, evidence);
+        let mut guess = Guess::new("cipher", name, confidence, evidence);
         guess.decoder = Some(decoded.decoder.to_string());
         guess.preview = Some(preview(&answer.text));
         guesses.push(guess);
@@ -542,6 +566,66 @@ fn ciphers(text: &str) -> Vec<Guess> {
     }
     guesses
 }
+
+/// The ciphers and transforms [`ciphers`] tries, by decoder: the name of the guess, its
+/// confidence when the cracker finds a decryption the plaintext checks accept, and whether
+/// it only applies to text that is mostly letters. Every cracker is cheap on a string
+/// [`MAX_TRIAL_DECODE_BYTES`] long (under 0.1 s each). A transform has a few readings of any
+/// text and a key-fitting cracker chooses its key to make the output read well, so the more
+/// freedom, the less a passing decryption says.
+const CRACKERS: &[(&str, &str, f64, bool)] = &[
+    (
+        "caesar",
+        "Caesar cipher (ROT13 and other shifts)",
+        0.85,
+        true,
+    ),
+    ("atbash", "Atbash", 0.85, true),
+    ("Reverse", "Reversed text", 0.8, false),
+    ("rot47", "ROT47", 0.8, false),
+    ("rot18", "ROT18 (ROT13 and ROT5)", 0.75, false),
+    ("Pollux", "Pollux cipher", 0.8, false),
+    ("Polybius Square", "Polybius square", 0.8, false),
+    ("Multi-tap", "Multi-tap phone keypad", 0.8, false),
+    ("T9", "T9 phone keypad", 0.7, false),
+    ("Keyboard shift", "Keyboard shift", 0.7, false),
+    (
+        "Keyboard layout",
+        "Typed on another keyboard layout",
+        0.7,
+        false,
+    ),
+    ("ASCII shift", "ASCII shift", 0.7, false),
+    ("Affine", "Affine cipher", 0.7, true),
+    ("Single-byte XOR", "Single-byte XOR", 0.7, false),
+    ("Vigenere", "Vigenère cipher", 0.65, true),
+    ("Leetspeak", "Leetspeak", 0.6, false),
+    ("railfence", "Rail fence cipher", 0.6, true),
+    ("Repeating-key XOR", "Repeating-key XOR", 0.6, false),
+    ("Beaufort", "Beaufort cipher", 0.55, true),
+    ("Vigenere Autokey", "Vigenère autokey cipher", 0.55, true),
+    ("Route Transposition", "Route transposition", 0.55, true),
+    ("Playfair", "Playfair cipher", 0.55, true),
+    (
+        "simplesubstitution",
+        "Monoalphabetic substitution",
+        0.55,
+        true,
+    ),
+    (
+        "Monoalphabetic Substitution",
+        "Monoalphabetic substitution",
+        0.55,
+        true,
+    ),
+    ("Hill", "Hill cipher", 0.5, true),
+    (
+        "Null cipher",
+        "Null cipher (hidden in the first letters)",
+        0.45,
+        false,
+    ),
+];
 
 /// Guesses from the index of coincidence and letter frequencies of `letters` (upper case).
 fn letter_statistics(letters: &[u8]) -> Option<Guess> {
@@ -619,6 +703,41 @@ fn random(text: &str) -> Option<Guess> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn morse_code_isnt_brainfuck() {
+        let found = identify("-.-. .. .--. .... . -.--");
+        assert!(
+            found.guesses.iter().all(|g| g.name != "Brainfuck"),
+            "{found:?}"
+        );
+        assert_eq!(found.guesses[0].name, "Morse Code");
+    }
+
+    #[test]
+    fn base64_of_utf16_is_named() {
+        // PowerShell's -EncodedCommand
+        let found = identify("JABjAGwAaQBlAG4AdAAgAD0AIABOAGUAdwAtAE8AYgBqAGUAYwB0AA==");
+        let top = &found.guesses[0];
+        assert_eq!(top.name, "Base64 of UTF-16 text");
+        assert_eq!(top.decoder.as_deref(), Some("Base64"));
+        assert!(top.confidence >= 0.9, "{top:?}");
+        assert_eq!(top.preview.as_deref(), Some("$client = New-Object"));
+    }
+
+    #[test]
+    fn every_cipher_and_transform_is_tried() {
+        use crate::decoders::freedom::{FITTING, TRANSFORMS};
+        for name in TRANSFORMS.iter().chain(FITTING) {
+            assert!(
+                CRACKERS.iter().any(|(decoder, ..)| decoder == name),
+                "{name} isn't in CRACKERS"
+            );
+        }
+        for (decoder, ..) in CRACKERS {
+            assert_ne!(freedom(decoder), Freedom::Fixed, "{decoder} isn't a cipher");
+        }
+    }
 
     #[test]
     fn the_tables_name_encodings_that_are_tried() {
