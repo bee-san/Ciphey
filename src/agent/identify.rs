@@ -27,7 +27,7 @@ use crate::decoders::api::{decode_with, list_decoders, DecodeOptions};
 use crate::decoders::freedom::{freedom, Freedom};
 use crate::detection::{detect_plaintext, CheckerKind, DetectOptions};
 
-use super::{capped, round2};
+use super::{capped, printable_share, round2};
 
 /// The most guesses [`identify`] returns.
 pub const MAX_GUESSES: usize = 10;
@@ -94,8 +94,6 @@ pub fn identify(text: &str) -> Identification {
     }
     let plain = as_plaintext(trimmed);
     let input_is_english = plain.as_ref().is_some_and(|g| g.name == "English text");
-    // A format or hash this certain leaves nothing for the crackers to find
-    let certain = plain.as_ref().is_some_and(|g| g.kind == "format");
     guesses.extend(plain);
     let hashes = hashes(trimmed);
     let trial = trimmed.len() <= MAX_TRIAL_DECODE_BYTES;
@@ -116,8 +114,12 @@ pub fn identify(text: &str) -> Identification {
         }
         g
     }));
-    let certain = certain || hashes_certain(&guesses);
     guesses.extend(encodings);
+    // A format, crypt hash or encoding this certain leaves nothing for the crackers to
+    // find, and an encoding's letter statistics say nothing about ciphers
+    let certain = guesses
+        .iter()
+        .any(|g| g.kind != "plaintext" && g.confidence >= 0.9);
     if trial && !certain {
         guesses.extend(ciphers(trimmed).into_iter().map(|mut g| {
             if input_is_english {
@@ -144,13 +146,6 @@ pub fn identify(text: &str) -> Identification {
         guesses,
         untrusted: true,
     }
-}
-
-/// Whether a hash guess in `guesses` is all but certain, as a crypt format is.
-fn hashes_certain(guesses: &[Guess]) -> bool {
-    guesses
-        .iter()
-        .any(|g| g.kind == "hash" && g.confidence >= 0.9)
 }
 
 /// The text as it is: plaintext, or a format the checkers know (LemmeKnow's, JSON).
@@ -332,21 +327,6 @@ fn prior(decoder: &str) -> f64 {
         | "Polybius Square" => 0.6,
         _ => 0.45,
     }
-}
-
-/// The share of characters of `text` that are printable (letters, digits, punctuation,
-/// spaces), from 0 to 1.
-fn printable_share(text: &str) -> f64 {
-    let total = text.chars().count();
-    if total == 0 {
-        return 0.0;
-    }
-    let printable = text
-        .chars()
-        .filter(|c| !c.is_control() || matches!(c, '\n' | '\r' | '\t'))
-        .filter(|c| *c != '\u{fffd}')
-        .count();
-    printable as f64 / total as f64
 }
 
 /// The share of characters of `text` that are letters, digits or spaces, from 0 to 1.
@@ -646,6 +626,17 @@ mod tests {
         assert_eq!(sha1.guesses[0].kind, "hash");
         let sha256 = identify(&"a".repeat(64));
         assert!(names(&sha256).contains(&"SHA-256"));
+    }
+
+    #[test]
+    fn a_certain_encoding_gets_no_cipher_guesses() {
+        let jwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
+        let found = identify(jwt);
+        assert_eq!(found.guesses[0].name, "JWT");
+        assert!(
+            found.guesses.iter().all(|g| g.kind != "cipher"),
+            "{found:?}"
+        );
     }
 
     #[test]

@@ -49,6 +49,21 @@ pub(crate) fn round2(value: f64) -> f64 {
     (value.clamp(0.0, 1.0) * 100.0).round() / 100.0
 }
 
+/// The share of characters of `text` that are printable (letters, digits, punctuation,
+/// spaces), from 0 to 1.
+pub(crate) fn printable_share(text: &str) -> f64 {
+    let total = text.chars().count();
+    if total == 0 {
+        return 0.0;
+    }
+    let printable = text
+        .chars()
+        .filter(|c| !c.is_control() || matches!(c, '\n' | '\r' | '\t'))
+        .filter(|c| *c != '\u{fffd}')
+        .count();
+    printable as f64 / total as f64
+}
+
 #[cfg(test)]
 mod tests {
     use super::{capped, round2};

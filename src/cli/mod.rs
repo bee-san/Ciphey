@@ -124,8 +124,22 @@ pub const JSON_ERROR_EXIT_CODE: i32 = 2;
 
 /// Prints `{"error": message}` and exits with [`JSON_ERROR_EXIT_CODE`], for `--json`.
 pub fn exit_with_json_error(message: &str) -> ! {
-    println!("{}", serde_json::json!({ "error": message }));
+    print_json_line(&serde_json::json!({ "error": message }).to_string());
     std::process::exit(JSON_ERROR_EXIT_CODE);
+}
+
+/// Prints one line of `--json` output. A reader that stopped reading (`ciphey --json ... |
+/// head -c 1`) is no error: the exit code still says how it went. Any other failure to
+/// write is reported on stderr, and ciphey exits with [`JSON_ERROR_EXIT_CODE`].
+pub fn print_json_line(line: &str) {
+    use std::io::Write;
+    let mut stdout = std::io::stdout().lock();
+    if let Err(error) = writeln!(stdout, "{line}").and_then(|()| stdout.flush()) {
+        if error.kind() != std::io::ErrorKind::BrokenPipe {
+            eprintln!("ciphey: could not print the answer: {error}");
+            std::process::exit(JSON_ERROR_EXIT_CODE);
+        }
+    }
 }
 
 /// Parse CLI Arguments turns a Clap Opts struct, seen above

@@ -63,7 +63,7 @@ fn print_json(text: &str, config: ciphey::config::Config) -> i32 {
     match DecodeOutput::from_crack(found, timeout_secs) {
         Ok(answer) => match serde_json::to_string(&answer) {
             Ok(line) => {
-                println!("{line}");
+                ciphey::cli::print_json_line(&line);
                 answer.status.exit_code()
             }
             Err(error) => ciphey::cli::exit_with_json_error(&error.to_string()),
@@ -103,7 +103,7 @@ fn print_tool(tool: ciphey::cli::AgentTool, text: &str, config: ciphey::config::
     };
     match answer {
         Ok(line) => {
-            println!("{line}");
+            ciphey::cli::print_json_line(&line);
             0
         }
         Err(error) => ciphey::cli::exit_with_json_error(&error.to_string()),

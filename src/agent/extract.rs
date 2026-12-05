@@ -32,7 +32,7 @@ use crate::config::Config;
 use crate::decoders::api::{decode_with, DecodeOptions};
 
 use super::decode::{confidence_for, DecodeOutput, DecodeStatus, DecodeStep};
-use super::{capped, round2, MAX_STEP_OUTPUT_CHARS};
+use super::{capped, printable_share, round2, MAX_STEP_OUTPUT_CHARS};
 
 /// The most spans [`extract`] returns, whatever [`ExtractOptions::max_spans`] says.
 pub const MAX_SPANS: usize = 100;
@@ -98,8 +98,8 @@ pub struct Span {
     pub kind: String,
     /// Its decoding, as `decode` would answer, or null if it wasn't decoded (decoding was
     /// off, or the time budget had run out). When no decoding passes the plaintext checks
-    /// but the span decodes as its `kind` (a URL path, binary data), that decoding is the
-    /// answer, with a null `checker` and a confidence of 0.5.
+    /// but the span decodes as its `kind` to printable text (a URL path), that decoding is
+    /// the answer, with a null `checker` and a confidence of 0.5.
     pub decoded: Option<DecodeOutput>,
 }
 
@@ -360,10 +360,14 @@ fn decode_span(
             }
         }
     }
-    // The span's own decoding, which the checks didn't accept: a URL path, binary data
+    // The span's own decoding, which the checks didn't accept, if it reads as text: a URL
+    // path, yes, but not the bytes of a hash in hex
     let fallback = one_step.as_ref().and_then(|decoded| {
         let candidate = decoded.candidates.first()?;
-        (!candidate.text.trim().is_empty() && candidate.text != span).then(|| {
+        let readable = !candidate.text.trim().is_empty()
+            && candidate.text != span
+            && printable_share(&candidate.text) > 0.95;
+        readable.then(|| {
             one_step_answer(
                 decoded.decoder,
                 candidate,
@@ -540,6 +544,10 @@ mod tests {
         assert_eq!(decoded.path[0].decoder, "URL");
         assert_eq!(decoded.checker, None);
         assert_eq!(decoded.confidence, Some(UNCHECKED_CONFIDENCE));
+        // The bytes of a hash aren't an answer
+        let found = extract("commit 3f786850e387550fdab836ed7e6dc881de23001b", &options);
+        let decoded = found.spans[0].decoded.as_ref().unwrap();
+        assert_ne!(decoded.status, DecodeStatus::Decoded, "{decoded:?}");
     }
 
     #[test]
