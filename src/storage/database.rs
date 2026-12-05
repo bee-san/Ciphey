@@ -117,7 +117,7 @@ fn default_database_path() -> std::path::PathBuf {
 }
 
 /// The in-memory database of the library's unit tests, shared by their connections.
-const TEST_DB_PATH: &str = "file::memory:?cache=shared";
+pub(crate) const TEST_DB_PATH: &str = "file::memory:?cache=shared";
 
 /// Public wrapper for setting up database
 ///

@@ -472,6 +472,13 @@ pub fn get_test_dir_path() -> std::path::PathBuf {
 #[doc(hidden)]
 #[cfg(not(target_family = "wasm"))]
 pub fn set_test_db_path() {
+    // The library's own unit tests share the in-memory database of `storage::database`'s
+    // tests: a file that another test's `TestDatabase` deletes could vanish mid-test
+    if cfg!(test) {
+        let path = std::path::PathBuf::from(storage::database::TEST_DB_PATH);
+        let _ = crate::storage::database::DB_PATH.set(Some(path));
+        return;
+    }
     let mut path = get_test_dir_path();
     std::fs::create_dir_all(&path).expect("Could not create .ciphey directory");
     path.push("database.sqlite");
@@ -490,16 +497,32 @@ pub struct TestDatabase {
 #[cfg(not(target_family = "wasm"))]
 impl Default for TestDatabase {
     fn default() -> Self {
+        *LIVE_TEST_DATABASES
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) += 1;
         TestDatabase {
             path: get_test_dir_path(),
         }
     }
 }
 
+/// How many [`TestDatabase`]s are alive. Tests running in parallel share the one database
+/// file, so only the last to finish removes it: removing it under another test failed that
+/// test's [`set_test_db_path`] (the directory vanished while it was being created).
+#[cfg(not(target_family = "wasm"))]
+static LIVE_TEST_DATABASES: std::sync::Mutex<usize> = std::sync::Mutex::new(0);
+
 #[doc(hidden)]
 #[cfg(not(target_family = "wasm"))]
 impl Drop for TestDatabase {
     fn drop(&mut self) {
+        let mut live = LIVE_TEST_DATABASES
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *live = live.saturating_sub(1);
+        if *live > 0 {
+            return;
+        }
         let mut db_file_path = self.path.as_path().to_path_buf();
         db_file_path.push("database.sqlite");
         let _ = std::fs::remove_file(&db_file_path);
