@@ -42,7 +42,7 @@ use log::{debug, info, trace};
 pub struct Base100Decoder;
 
 /// The code point of byte 0. Byte `b` is `U+1F3F7 + b`.
-const FIRST_SYMBOL: u32 = 0x1F3F7;
+pub(crate) const FIRST_SYMBOL: u32 = 0x1F3F7;
 
 /// Variation selector-16. Chat clients and editors add it after emoji that have a text
 /// form, such as 🏷️ or 🐿️, when the text is copied.

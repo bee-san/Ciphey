@@ -68,7 +68,7 @@
 //! mod.rs file and give it a function in `api/functions.rs`;
 //! you will also need to make it a public module in this file.
 
-mod api;
+pub(crate) mod api;
 pub use api::*;
 
 /// The a1z26_decoder module decodes A1Z26
@@ -93,6 +93,8 @@ pub mod base32_decoder;
 pub mod base32_variants_decoder;
 /// The base36_decoder module decodes Base36 (bytes as one big-endian radix-36 integer)
 pub mod base36_decoder;
+/// What the Base58 decoders share
+mod base58;
 /// The base58_bitcoin_decoder module decodes base58 bitcoin
 pub mod base58_bitcoin_decoder;
 /// The base58_monero_decoder module decodes base58 monero
@@ -113,6 +115,8 @@ pub mod decimal_decoder;
 pub mod dna_codon_decoder;
 /// The dtmf_decoder module decodes DTMF (touch-tone) frequency pairs
 pub mod dtmf_decoder;
+/// How freely each decoder can bend junk into text the checkers accept
+pub(crate) mod freedom;
 /// The hexadecimal_decoder module decodes hexadecimal
 pub mod hexadecimal_decoder;
 /// The hexdump_decoder module decodes the output of xxd, hexdump and od

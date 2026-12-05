@@ -205,7 +205,7 @@ pub(crate) fn railfence_decoder(text: &str, rails: usize, offset: usize) -> Stri
 }
 
 /// Returns an iterator that yields the indexes of a zigzag pattern with the specified number of rails and offset
-fn zigzag(n: usize, offset: usize) -> impl Iterator<Item = usize> {
+pub(crate) fn zigzag(n: usize, offset: usize) -> impl Iterator<Item = usize> {
     (0..n - 1).chain((1..n).rev()).cycle().skip(offset)
 }
 

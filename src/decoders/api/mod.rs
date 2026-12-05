@@ -3,7 +3,7 @@
 //! [`decode_with`] and [`list_decoders`].
 
 mod functions;
-mod keys;
+pub(crate) mod keys;
 #[cfg(test)]
 mod tests;
 

@@ -111,6 +111,10 @@ const MIN_WORD_RATIO: f64 = 0.75;
 /// output ended searches on junk such as `afirsadineof` and `cendinheihale`.
 const MIN_LETTERS_PER_KEY_LETTER: usize = 5;
 
+/// How many letters the key search reads, from the start of the text: over 690 for each
+/// letter of the longest key (29), far more than the key search needs.
+const MAX_KEY_SEARCH_LETTERS: usize = 20_000;
+
 /// The Vigenère decoder struct
 pub struct VigenereDecoder;
 
@@ -130,14 +134,6 @@ impl Crack for Decoder<VigenereDecoder> {
         trace!("Attempting Vigenère decryption on text: {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
 
-        // Clean the input text (remove non-alphabetic characters)
-        let clean_text: String = text.chars().filter(|c| c.is_ascii_alphabetic()).collect();
-
-        if clean_text.is_empty() {
-            debug!("No valid characters found in input text");
-            return results;
-        }
-
         let checker_with_sensitivity = checker.with_sensitivity(Sensitivity::Low);
         let mut checker_result = CheckResult::new(&Checker::<Athena>::new());
 
@@ -146,7 +142,13 @@ impl Crack for Decoder<VigenereDecoder> {
             // Vigenère keeps JSON's shape, so every key would pass as JSON
             return results;
         }
-        let letters = cipher_letters(text);
+        // The key is found from the start of the text and the whole text decrypted with
+        // it: searching every letter of 1 MB took 6.7 s, past the search's timeout (#1138)
+        let letters: Vec<usize> = letter_values(text).take(MAX_KEY_SEARCH_LETTERS).collect();
+        if letters.is_empty() {
+            debug!("No valid characters found in input text");
+            return results;
+        }
         // A key needs enough ciphertext under each of its letters to be broken: with a
         // key nearly as long as the text, the key search can make the text say almost
         // anything, and its junk ended searches (`sheonooninto`, `hathinthethasbec`)
@@ -215,6 +217,11 @@ fn break_vigenere(text: &str, key_length: usize) -> String {
 
 /// The ASCII letters of `text` as 0..26, which is what the key search works on.
 pub(crate) fn cipher_letters(text: &str) -> Vec<usize> {
+    letter_values(text).collect()
+}
+
+/// [`cipher_letters`], one at a time.
+fn letter_values(text: &str) -> impl Iterator<Item = usize> + '_ {
     // Must be ASCII: `is_alphabetic` also accepts e.g. 'À', whose
     // `to_ascii_uppercase() as u8 - b'A'` lands outside the 26-entry
     // VIGENERE_SQUARE and panics. `decrypt` below uses the same filter.
@@ -223,7 +230,6 @@ pub(crate) fn cipher_letters(text: &str) -> Vec<usize> {
     text.bytes()
         .filter(u8::is_ascii_alphabetic)
         .map(|c| (c.to_ascii_uppercase() - b'A') as usize)
-        .collect()
 }
 
 /// [`break_vigenere`] on text already reduced to letters by [`cipher_letters`].
@@ -349,6 +355,21 @@ mod tests {
             let result = vigenere_decoder.crack(junk, &get_athena_checker());
             assert!(!result.success, "{junk}");
         }
+    }
+
+    #[test]
+    fn texts_longer_than_the_key_search_sample_decrypt_whole() {
+        let paragraph = "It was the best of times, it was the worst of times, it was the age of \
+            wisdom, it was the age of foolishness, it was the epoch of belief, it was the \
+            epoch of incredulity. ";
+        let plaintext = paragraph.repeat(MAX_KEY_SEARCH_LETTERS / 100 + 50);
+        assert!(cipher_letters(&plaintext).len() > MAX_KEY_SEARCH_LETTERS);
+        let options = crate::agent::encode::EncodeOptions::with_key("LEMON");
+        let encrypted = crate::agent::encode::encode("vigenere", &plaintext, &options).unwrap();
+        let result =
+            Decoder::<VigenereDecoder>::new().crack(&encrypted.text, &get_athena_checker());
+        assert_eq!(result.key.as_deref(), Some("LEMON"));
+        assert_eq!(result.unencrypted_text.unwrap()[0], plaintext);
     }
 
     #[test]
@@ -573,7 +594,9 @@ mod tests {
     }
 
     /// The key search as it was before it used `KEY_SEARCH_TABLES`, kept to check
-    /// that the faster version picks exactly the same keys.
+    /// that the faster version picks exactly the same keys. Kept as it was, so its loops
+    /// index by key letter.
+    #[allow(clippy::needless_range_loop)]
     fn break_vigenere_reference(text: &str, key_length: usize) -> String {
         let mut cipher_text: Vec<usize> = Vec::new();
         for c in text.chars() {

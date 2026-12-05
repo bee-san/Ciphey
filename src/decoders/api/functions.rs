@@ -273,10 +273,10 @@ decoder_functions! {
     /// ```
     base58_flickr: Base58FlickrDecoder, aliases [], key None;
 
-    /// Decodes Base58 the way Monero writes it.
+    /// Decodes Monero's Base58: blocks of 8 bytes, each written in 11 digits.
     ///
     /// ```
-    /// let decoded = ciphey::decoders::base58_monero("StV1DL6CwTryKyV");
+    /// let decoded = ciphey::decoders::base58_monero("JTmsyNwG6XQ1fS9Z");
     /// assert_eq!(decoded.candidates[0].text, "hello world");
     /// ```
     base58_monero: Base58MoneroDecoder, aliases [], key None;

@@ -88,81 +88,94 @@ impl Crack for Decoder<MorseCodeDecoder> {
     }
 }
 
-/// Replace new lines, line breaks, and other delimiters with the standard delimiter '/'
+/// Replace new lines, line breaks, and other delimiters with the standard delimiter '/', and
+/// dashes and dots written with other symbols with `-` and `.`
 fn normalise_morse_string(text: &str) -> String {
     // The replace function supports patterns https://doc.rust-lang.org/std/str/pattern/trait.Pattern.html#impl-Pattern%3C%27a%3E-3
     // Spaces are included before and after so that '/' gets split into a separate token
     text.to_lowercase()
         .replace(['/', '\\', ':', ',', '\n', '\r'], " / ")
+        .replace(DASHES, "-")
+        .replace(DOTS, ".")
 }
 
+/// What Morse code is written with for a dash, besides `-`: underscore, minus sign, en and em
+/// dash
+pub(crate) const DASHES: [char; 4] = ['_', '\u{2212}', '\u{2013}', '\u{2014}'];
+
+/// What Morse code is written with for a dot, besides `.`: middle dot, bullet and bullet
+/// operator
+pub(crate) const DOTS: [char; 3] = ['\u{00B7}', '\u{2022}', '\u{2219}'];
+
+/// The Morse code of each letter, digit and punctuation mark: decoding and
+/// [`encode`](crate::agent::encode) read the same table.
+pub(crate) const MORSE: [(&str, &str); 53] = [
+    ("A", ".-"),
+    ("B", "-..."),
+    ("C", "-.-."),
+    ("D", "-.."),
+    ("E", "."),
+    ("F", "..-."),
+    ("G", "--."),
+    ("H", "...."),
+    ("I", ".."),
+    ("J", ".---"),
+    ("K", "-.-"),
+    ("L", ".-.."),
+    ("M", "--"),
+    ("N", "-."),
+    ("O", "---"),
+    ("P", ".--."),
+    ("Q", "--.-"),
+    ("R", ".-."),
+    ("S", "..."),
+    ("T", "-"),
+    ("U", "..-"),
+    ("V", "...-"),
+    ("W", ".--"),
+    ("X", "-..-"),
+    ("Y", "-.--"),
+    ("Z", "--.."),
+    ("1", ".----"),
+    ("2", "..---"),
+    ("3", "...--"),
+    ("4", "....-"),
+    ("5", "....."),
+    ("6", "-...."),
+    ("7", "--..."),
+    ("8", "---.."),
+    ("9", "----."),
+    ("0", "-----"),
+    ("&", ".-..."),
+    ("@", ".--.-."),
+    (":", "---..."),
+    (",", "--..--"),
+    (".", ".-.-.-"),
+    ("'", ".----."),
+    ("?", "..--.."),
+    ("/", "-..-."),
+    ("=", "-...-"),
+    ("+", ".-.-."),
+    ("-", "-....-"),
+    ("(", "-.--."),
+    (")", "-.--.-"),
+    ("!", "-.-.--"),
+    (";", "-.-.-."),
+    ("_", "..--.-"),
+    ("$", "...-..-"),
+];
+
 /// Maps morse code to its alphanumeric character, returns None for invalid morse-code
-pub(crate) fn morse_to_alphanumeric(text: &str) -> Option<&str> {
-    let result = match text {
-        ".-" => "A",
-        "-..." => "B",
-        "-.-." => "C",
-        "-.." => "D",
-        "." => "E",
-        "..-." => "F",
-        "--." => "G",
-        "...." => "H",
-        ".." => "I",
-        ".---" => "J",
-        "-.-" => "K",
-        ".-.." => "L",
-        "--" => "M",
-        "-." => "N",
-        "---" => "O",
-        ".--." => "P",
-        "--.-" => "Q",
-        ".-." => "R",
-        "..." => "S",
-        "-" => "T",
-        "..-" => "U",
-        "...-" => "V",
-        ".--" => "W",
-        "-..-" => "X",
-        "-.--" => "Y",
-        "--.." => "Z",
-
-        ".----" => "1",
-        "..---" => "2",
-        "...--" => "3",
-        "....-" => "4",
-        "....." => "5",
-        "-...." => "6",
-        "--..." => "7",
-        "---.." => "8",
-        "----." => "9",
-        "-----" => "0",
-
-        ".-..." => "&",
-        ".--.-." => "@",
-        "---..." => ":",
-        "--..--" => ",",
-        ".-.-.-" => ".",
-        ".----." => "'",
-        ".-..-." => "\"",
-        "..--.." => "?",
-        "-..-." => "/",
-        "-...-" => "=",
-        ".-.-." => "+",
-        "-....-" => "-",
-        "-.--." => "(",
-        "-.--.-" => ")",
-        "/" => " ",
-        "-.-.--" => "!",
-        " " => " ",
-        "" => "",
-        // Turns line breaks and new lines into space. This may break what the plaintext is supposed to be
-        // But enables us to support them
-        "\n" => " ",
-        "\r" => " ",
-        _ => return None,
-    };
-
-    Some(result)
+pub(crate) fn morse_to_alphanumeric(text: &str) -> Option<&'static str> {
+    match text {
+        // Word separators, and line breaks, which may not be what the plaintext had
+        "/" | " " | "\n" | "\r" => Some(" "),
+        "" => Some(""),
+        _ => MORSE
+            .iter()
+            .find(|(_, code)| *code == text)
+            .map(|(character, _)| *character),
+    }
 }
 
 #[cfg(test)]
@@ -188,6 +201,20 @@ mod tests {
         );
         assert_eq!(result.unencrypted_text.unwrap()[0], "192.168.0.1");
     }
+    #[test]
+    fn dashes_and_dots_may_be_other_symbols() {
+        let decoder = Decoder::<MorseCodeDecoder>::new();
+        for text in [
+            "__ . . _ / __ .",
+            "\u{2212}\u{2212} . . \u{2212} / \u{2212}\u{2212} .",
+            "\u{2014}\u{2014} \u{00B7} \u{00B7} \u{2014} / \u{2014}\u{2014} \u{00B7}",
+            "\u{2013}\u{2013} \u{2022} \u{2022} \u{2013} / \u{2013}\u{2013} \u{2219}",
+        ] {
+            let result = decoder.crack(text, &get_athena_checker());
+            assert_eq!(result.unencrypted_text.unwrap()[0], "MEET ME", "{text}");
+        }
+    }
+
     #[test]
     fn test_morse_code_new_line() {
         let decoder = Decoder::<MorseCodeDecoder>::new();

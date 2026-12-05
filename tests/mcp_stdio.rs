@@ -156,7 +156,17 @@ fn initialize_list_tools_and_decode() {
     names.sort_unstable();
     assert_eq!(
         names,
-        ["decode", "decode_with", "detect_plaintext", "list_decoders"]
+        [
+            "decode",
+            "decode_with",
+            "detect_plaintext",
+            "encode",
+            "explain",
+            "extract",
+            "identify",
+            "list_decoders",
+            "verify"
+        ]
     );
     for tool in tools {
         assert_eq!(tool["annotations"]["readOnlyHint"], true, "{tool}");
@@ -178,9 +188,16 @@ fn initialize_list_tools_and_decode() {
     assert_eq!(output["plaintext"], "hello there general", "{result}");
     assert_eq!(
         output["path"],
-        json!([{ "decoder": "Base64", "key": null }]),
+        json!([{
+            "decoder": "Base64",
+            "key": null,
+            "output": "hello there general",
+            "truncated": false,
+        }]),
         "{result}"
     );
+    assert_eq!(output["untrusted"], true, "{result}");
+    assert!(output["confidence"].as_f64().unwrap() > 0.5, "{result}");
     // Clients without structured output support read the same JSON from the text block.
     let text: Value = serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
     assert_eq!(&text, output);
@@ -737,4 +754,192 @@ fn worker_exits_when_the_server_goes_away() {
         "{:?}",
         String::from_utf8_lossy(&output.stdout)
     );
+}
+
+#[test]
+fn identify_and_explain_say_what_a_string_is() {
+    let mut client = initialized_client();
+
+    // 32 hex digits: MD5 or NTLM, and both are listed.
+    let found = successful_call(
+        &mut client,
+        "identify",
+        json!({ "text": "5f4dcc3b5aa765d61d8327deb882cf99" }),
+    );
+    let names: Vec<&str> = found["guesses"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|guess| guess["name"].as_str().unwrap())
+        .collect();
+    assert!(names.contains(&"MD5") && names.contains(&"NTLM"), "{found}");
+    assert_eq!(found["untrusted"], true, "{found}");
+
+    let found = successful_call(
+        &mut client,
+        "identify",
+        json!({ "text": "aGVsbG8gdGhlcmUgZ2VuZXJhbA==" }),
+    );
+    let first = &found["guesses"][0];
+    assert_eq!(first["name"], "Base64", "{found}");
+    assert_eq!(first["kind"], "encoding", "{found}");
+    assert_eq!(first["preview"], "hello there general", "{found}");
+
+    // {"alg":"none"}.{"sub":"42","exp":1700000000}.
+    let jwt = "eyJhbGciOiJub25lIn0.eyJzdWIiOiI0MiIsImV4cCI6MTcwMDAwMDAwMH0.";
+    let explained = successful_call(&mut client, "explain", json!({ "text": jwt }));
+    assert_eq!(explained["jwt"]["header"]["alg"], "none", "{explained}");
+    assert_eq!(explained["jwt"]["claims"]["sub"], "42", "{explained}");
+    assert!(explained["jwt"]["dates"].is_array(), "{explained}");
+    assert!(
+        explained["stats"]["entropy_bits_per_char"].is_number(),
+        "{explained}"
+    );
+
+    assert_eq!(client.shut_down().code(), Some(0));
+}
+
+#[test]
+fn encode_then_verify_round_trips() {
+    let mut client = initialized_client();
+
+    let base64 = successful_call(
+        &mut client,
+        "encode",
+        json!({ "decoder": "b64", "text": "Uryyb jbeyq" }),
+    );
+    assert_eq!(base64["decoder"], "Base64", "{base64}");
+    assert_eq!(base64["text"], "VXJ5eWIgamJleXE=", "{base64}");
+    let vigenere = successful_call(
+        &mut client,
+        "encode",
+        json!({ "decoder": "vigenere", "text": "attack at dawn", "key": "lemon" }),
+    );
+    assert_eq!(vigenere["text"], "lxfopv ef rnhr", "{vigenere}");
+
+    let checked = successful_call(
+        &mut client,
+        "verify",
+        json!({
+            "text": "VXJ5eWIgamJleXE=",
+            "path": [{ "decoder": "base64" }, { "decoder": "caesar", "key": "13" }],
+            "plaintext": "Hello world",
+        }),
+    );
+    assert_eq!(checked["verdict"], "confirmed", "{checked}");
+    assert_eq!(checked["steps"][0]["output"], "Uryyb jbeyq", "{checked}");
+    let checked = successful_call(
+        &mut client,
+        "verify",
+        json!({
+            "text": "VXJ5eWIgamJleXE=",
+            "path": [{ "decoder": "hex" }],
+        }),
+    );
+    assert_eq!(checked["verdict"], "path_fails", "{checked}");
+    assert_eq!(checked["steps"][0]["holds"], false, "{checked}");
+
+    // Unknown names and missing keys are tool errors that say what to fix.
+    let result = client.call_tool("encode", json!({ "decoder": "vigenere", "text": "x" }));
+    assert_eq!(result["isError"], true, "{result}");
+    let message = result["content"][0]["text"].as_str().unwrap();
+    assert!(message.contains("key"), "{message}");
+
+    assert_eq!(client.shut_down().code(), Some(0));
+}
+
+#[test]
+fn extract_finds_and_decodes_spans() {
+    let mut client = initialized_client();
+
+    let log = "2026-11-30 GET /login?next=%2Fadmin%2Fsettings 302 \
+               cookie=session=YWRtaW5pc3RyYXRvcjpodW50ZXIy; trace=68656c6c6f20776f726c64";
+    let found = successful_call(&mut client, "extract", json!({ "text": log }));
+    let spans = found["spans"].as_array().unwrap();
+    let kinds: Vec<&str> = spans
+        .iter()
+        .map(|span| span["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(kinds, ["URL encoding", "Base64", "Hexadecimal"], "{found}");
+    let base64 = &spans[1];
+    let start = base64["start"].as_u64().unwrap() as usize;
+    let end = base64["end"].as_u64().unwrap() as usize;
+    assert_eq!(&log[start..end], "YWRtaW5pc3RyYXRvcjpodW50ZXIy");
+    assert_eq!(
+        base64["decoded"]["plaintext"], "administrator:hunter2",
+        "{found}"
+    );
+    assert_eq!(spans[2]["decoded"]["plaintext"], "hello world", "{found}");
+
+    let found = successful_call(
+        &mut client,
+        "extract",
+        json!({ "text": log, "decode": false, "max_spans": 1 }),
+    );
+    assert_eq!(found["spans"].as_array().unwrap().len(), 1, "{found}");
+    assert_eq!(found["total_found"], 3, "{found}");
+    assert!(found["spans"][0]["decoded"].is_null(), "{found}");
+
+    let result = client.call_tool("extract", json!({ "text": log, "max_spans": 0 }));
+    assert_eq!(result["isError"], true, "{result}");
+
+    assert_eq!(client.shut_down().code(), Some(0));
+}
+
+/// `ciphey --json` on `text`, as JSON, and its exit code.
+fn ciphey_json(text: &str) -> (Value, Option<i32>) {
+    let output = Command::new(env!("CARGO_BIN_EXE_ciphey"))
+        .args(["--json", "-t", text])
+        .env("HOME", std::env::temp_dir().join("ciphey-json-parity-home"))
+        .output()
+        .expect("failed to run ciphey --json");
+    let stdout = String::from_utf8(output.stdout).expect("stdout is UTF-8");
+    let value = serde_json::from_str(stdout.trim())
+        .unwrap_or_else(|error| panic!("stdout is not one JSON value ({error}): {stdout}"));
+    (value, output.status.code())
+}
+
+#[test]
+fn ciphey_json_answers_like_the_decode_tool() {
+    let mut client = initialized_client();
+
+    for text in [
+        // Base64
+        "aGVsbG8gdGhlcmUgZ2VuZXJhbA==",
+        // Base64, then ROT13
+        "VXJ5eWIgamJleXE=",
+        // Already plaintext
+        "the quick brown fox jumps over the lazy dog",
+    ] {
+        let tool = successful_call(
+            &mut client,
+            "decode",
+            json!({ "text": text, "timeout_secs": 5 }),
+        );
+        let (cli, code) = ciphey_json(text);
+        assert_eq!(code, Some(0), "{cli}");
+        // The same answer, field for field: the two share their types.
+        assert_eq!(cli, tool, "for {text}");
+    }
+
+    // A search that finds nothing: the same answer, and an exit code that says so. The
+    // search runs out of paths to try in well under a second; the timeout is long so that a
+    // slow runner doesn't time out on one side only.
+    let random = "qzxjvkwpfmdhgtlbnrcysa";
+    let tool = successful_call(
+        &mut client,
+        "decode",
+        json!({ "text": random, "timeout_secs": 20 }),
+    );
+    let output = Command::new(env!("CARGO_BIN_EXE_ciphey"))
+        .args(["--json", "--cracking-timeout", "20", "-t", random])
+        .env("HOME", std::env::temp_dir().join("ciphey-json-parity-home"))
+        .output()
+        .expect("failed to run ciphey --json");
+    let cli: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(cli, tool);
+    assert_eq!(cli["status"], "not_found", "{cli}");
+    assert_eq!(output.status.code(), Some(1), "{cli}");
+
+    assert_eq!(client.shut_down().code(), Some(0));
 }

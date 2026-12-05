@@ -1,4 +1,7 @@
-//! Decodes a base58 monero string
+//! Decodes Monero's Base58, which writes the bytes in blocks of 8, each a big-endian number
+//! in 11 digits of Bitcoin's alphabet (the last, shorter block in fewer). Unlike the other
+//! Base58 variants it isn't the text read as one big number: the same bytes give different
+//! text, and decoding takes linear time.
 //! Performs error handling and returns a string
 //! Call base58_monero_decoder.crack to use. It returns `Option<String>` and check with
 //! `result.is_some()` to see if it returned okay.
@@ -26,7 +29,7 @@ use log::{debug, info, trace};
 /// let athena_checker = Checker::<Athena>::new();
 /// let checker = CheckerTypes::CheckAthena(athena_checker);
 ///
-/// let result = decode_base58_monero.crack("StV1DL6CwTryKyV", &checker).unencrypted_text;
+/// let result = decode_base58_monero.crack("JTmsyNwG6XQ1fS9Z", &checker).unencrypted_text;
 /// assert!(result.is_some());
 /// assert_eq!(result.unwrap()[0], "hello world");
 /// ```
@@ -36,7 +39,7 @@ impl Crack for Decoder<Base58MoneroDecoder> {
     fn new() -> Decoder<Base58MoneroDecoder> {
         Decoder {
             name: "Base58 Monero",
-            description: "Base58 is a group of binary-to-text encoding schemes that represent binary data (more specifically, a sequence of 8-bit bytes) in an ASCII string format by translating the data into a radix-32 representation.",
+            description: "Monero's Base58 writes binary data in blocks of 8 bytes, each as an 11-digit Base58 number in Bitcoin's alphabet, the last block in fewer digits. Monero addresses are written in it.",
             link: "https://en.wikipedia.org/wiki/Base58",
             tags: vec!["base58_monero", "base58", "monero", "cryptocurrency", "decoder", "base"],
             popularity: 0.2,
@@ -95,17 +98,62 @@ impl Crack for Decoder<Base58MoneroDecoder> {
     }
 }
 
-/// helper function
+/// `text` decoded from Monero's Base58, as lossy UTF-8
 fn decode_base58_monero_no_error_handling(text: &str) -> Option<String> {
-    // Runs the code to decode base58_monero
-    // Doesn't perform error handling, call from_base58_monero
-    if let Ok(decoded_text) = bs58::decode(text)
-        .with_alphabet(bs58::Alphabet::MONERO)
-        .into_vec()
-    {
-        return Some(String::from_utf8_lossy(&decoded_text).to_string());
+    decode(text).map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// Bitcoin's alphabet, which Monero's Base58 uses
+const ALPHABET: &[u8; 58] = b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+
+/// The bytes in a full block
+const FULL_BLOCK: usize = 8;
+
+/// The digits a block of 0 to 8 bytes is written in
+const ENCODED_BLOCK_SIZES: [usize; FULL_BLOCK + 1] = [0, 2, 3, 5, 6, 7, 9, 10, 11];
+
+/// The digits a full block is written in
+const FULL_ENCODED_BLOCK: usize = ENCODED_BLOCK_SIZES[FULL_BLOCK];
+
+/// `bytes` in Monero's Base58, as `src/common/base58.cpp` in Monero writes them
+pub(crate) fn encode(bytes: &[u8]) -> String {
+    let mut text = String::with_capacity(bytes.len().div_ceil(FULL_BLOCK) * FULL_ENCODED_BLOCK);
+    for block in bytes.chunks(FULL_BLOCK) {
+        let mut number = block
+            .iter()
+            .fold(0u64, |number, &byte| number << 8 | u64::from(byte));
+        let mut digits = [0u8; FULL_ENCODED_BLOCK];
+        let digits = &mut digits[..ENCODED_BLOCK_SIZES[block.len()]];
+        for digit in digits.iter_mut().rev() {
+            *digit = ALPHABET[(number % 58) as usize];
+            number /= 58;
+        }
+        text.extend(digits.iter().map(|&digit| char::from(digit)));
     }
-    None
+    text
+}
+
+/// The bytes `text` is Monero's Base58 of, or `None` if it isn't: a character outside the
+/// alphabet, a last block of a length no block is written in, or a block whose number is
+/// too big for its bytes
+pub(crate) fn decode(text: &str) -> Option<Vec<u8>> {
+    let mut bytes = Vec::with_capacity(text.len() / FULL_ENCODED_BLOCK * FULL_BLOCK + FULL_BLOCK);
+    for block in text.as_bytes().chunks(FULL_ENCODED_BLOCK) {
+        let size = ENCODED_BLOCK_SIZES
+            .iter()
+            .position(|&digits| digits == block.len())?;
+        // 11 digits reach 58^11, past 2^64
+        let mut number: u128 = 0;
+        for &character in block {
+            let digit = ALPHABET.iter().position(|&letter| letter == character)?;
+            number = number * 58 + digit as u128;
+        }
+        if number >> (8 * size) != 0 {
+            return None;
+        }
+        bytes.extend_from_slice(&number.to_be_bytes()[16 - size..]);
+    }
+    Some(bytes)
 }
 
 #[cfg(test)]
@@ -129,8 +177,63 @@ mod tests {
     #[test]
     fn successful_decoding() {
         let base58_monero_decoder = Decoder::<Base58MoneroDecoder>::new();
-        let result = base58_monero_decoder.crack("StV1DL6CwTryKyV", &get_athena_checker());
+        let result = base58_monero_decoder.crack("JTmsyNwG6XQ1fS9Z", &get_athena_checker());
         assert_eq!(result.unencrypted_text.unwrap()[0], "hello world");
+    }
+
+    #[test]
+    fn decodes_blocks_as_monero_writes_them() {
+        // As benches/e2e/corpus.py's port of Monero's src/common/base58.cpp writes them: a
+        // block of 1 to 8 bytes is 2, 3, 5, 6, 7, 9, 10 or 11 digits
+        for (hex, text) in [
+            ("00", "11"),
+            ("39", "1z"),
+            ("ff", "5Q"),
+            ("0000", "111"),
+            ("ffff", "LUv"),
+            ("ffffff", "2UzHL"),
+            ("ffffffff", "7YXq9G"),
+            ("ffffffffff", "VtB5VXc"),
+            ("ffffffffffff", "3CUsUpv9t"),
+            ("ffffffffffffff", "Ahg1opVcGW"),
+            ("ffffffffffffffff", "jpXCZedGfVQ"),
+            ("0000000000000000", "11111111111"),
+            ("06156013762879f7ffffffffff", "22222222222VtB5VXc"),
+        ] {
+            let bytes = (0..hex.len())
+                .step_by(2)
+                .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+                .collect::<Vec<u8>>();
+            assert_eq!(super::encode(&bytes), text, "{hex}");
+            assert_eq!(super::decode(text), Some(bytes), "{text}");
+        }
+    }
+
+    #[test]
+    fn rejects_what_monero_rejects() {
+        // A last block of 1, 4 or 8 digits: no block is written in that many
+        assert_eq!(super::decode("1"), None);
+        assert_eq!(super::decode("1111"), None);
+        assert_eq!(super::decode("11111111111z"), None);
+        // Bigger than the bytes the block's length stands for
+        assert_eq!(super::decode("5R"), None);
+        assert_eq!(super::decode("jpXCZedGfVR"), None);
+        // Outside the alphabet
+        assert_eq!(super::decode("0O"), None);
+    }
+
+    #[test]
+    fn plain_base58_is_not_monero() {
+        // Bitcoin's Base58 of "hello world": the Bitcoin decoder's, not this one's
+        let base58_monero_decoder = Decoder::<Base58MoneroDecoder>::new();
+        let result = base58_monero_decoder.crack("StV1DL6CwTryKyV", &get_athena_checker());
+        assert_ne!(
+            result
+                .unencrypted_text
+                .map(|text| text[0].clone())
+                .as_deref(),
+            Some("hello world")
+        );
     }
 
     #[test]

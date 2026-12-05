@@ -33,6 +33,8 @@
     clippy::missing_panics_doc
 )]
 
+/// Answers for AI agents and scripts: `ciphey --json` and the `ciphey-mcp` tools
+pub mod agent;
 /// The main crate for the ciphey project.
 /// This provides the library API interface for ciphey.
 mod api_library_input_struct;
@@ -158,6 +160,25 @@ pub use error::CipheyError;
 /// * [`CipheyError::Timeout`] if `config.timeout` expires before the search finishes.
 ///   Never returned in `top_results` mode, which always runs until the timeout.
 pub fn perform_cracking(text: &str, config: Config) -> Result<Option<DecoderResult>, CipheyError> {
+    perform_cracking_with_alternatives(text, config).map(|found| found.map(|(result, _)| result))
+}
+
+/// [`perform_cracking`], with the other plaintexts the checkers accepted in the step of the
+/// search that found the answer, best first, at most five. They are other readings of the
+/// input worth a look when the answer is wrong. There are none when the answer comes from
+/// the cache or the input is already plaintext, or in `top_results` mode, which keeps every
+/// result in [`storage::wait_athena_storage`] instead.
+///
+/// [`agent::DecodeOutput::from_crack`] turns what this returns into the answer that
+/// `ciphey --json` prints and the `decode` tool of `ciphey-mcp` returns.
+///
+/// # Errors
+///
+/// As [`perform_cracking`].
+pub fn perform_cracking_with_alternatives(
+    text: &str,
+    config: Config,
+) -> Result<Option<(DecoderResult, Vec<DecoderResult>)>, CipheyError> {
     #[cfg(not(target_family = "wasm"))]
     let start_time = SystemTime::now();
 
@@ -180,9 +201,18 @@ pub fn perform_cracking(text: &str, config: Config) -> Result<Option<DecoderResu
     // * in top_results mode: every candidate has to be found by searching, and the one
     //   returned is just the first candidate, not a confirmed plaintext
     // WebAssembly builds have no cache: it is a SQLite database in the home directory.
+    // * without a database: `DB_PATH` set to `None` (ciphey-mcp's workers and `ciphey --json`)
+    // * in the library's unit tests: storage's tests count the rows of the database they
+    //   share with every other test, so searches running alongside mustn't add any
     #[cfg(not(target_family = "wasm"))]
-    let use_cache = modified_config.regex.is_none() && !modified_config.top_results;
+    let use_cache = modified_config.regex.is_none()
+        && !modified_config.top_results
+        && !matches!(storage::database::DB_PATH.get(), Some(None))
+        && !cfg!(test);
 
+    // The search runs for this call's timeout; the rest of the config is the process's,
+    // which the first call sets
+    let timeout = modified_config.timeout;
     config::set_global_config(modified_config);
     let text = text.to_string();
 
@@ -215,7 +245,7 @@ pub fn perform_cracking(text: &str, config: Config) -> Result<Option<DecoderResu
         Ok(Some(row)) => {
             log::debug!("Cache hit for text: {}", text);
             if let Some(result) = cached_result(row) {
-                return Ok(Some(result));
+                return Ok(Some((result, Vec::new())));
             }
             if let Err(e) = storage::database::delete_cache(&text) {
                 log::warn!("Could not remove a rejected plaintext from the cache: {e}");
@@ -262,24 +292,25 @@ pub fn perform_cracking(text: &str, config: Config) -> Result<Option<DecoderResu
             };
         }
 
-        return Ok(Some(output));
+        return Ok(Some((output, Vec::new())));
     }
 
     // Build a new search tree
     // This starts us with a node with no parents
     // let search_tree = searchers::Tree::new(text.to_string());
     cli_pretty_printing::success(&format!(
-        "DEBUG: lib.rs - Calling search_for_plaintext with text: {}",
+        "DEBUG: lib.rs - Calling search_with_alternatives with text: {}",
         text
     ));
     // Perform the search algorithm
     // It will either return a failure or success.
-    let result = searchers::search_for_plaintext(text.clone())?;
+    let found = searchers::search_with_alternatives(text.clone(), timeout)?;
+    let result = found.as_ref().map(|(result, _)| result);
     cli_pretty_printing::success(&format!(
-        "DEBUG: lib.rs - Result from search_for_plaintext: {:?}",
+        "DEBUG: lib.rs - Result from search_with_alternatives: {:?}",
         result.is_some()
     ));
-    if let Some(ref res) = result {
+    if let Some(res) = result {
         cli_pretty_printing::success(&format!(
             "DEBUG: lib.rs - Result has {} decoders in path",
             res.path.len()
@@ -287,7 +318,7 @@ pub fn perform_cracking(text: &str, config: Config) -> Result<Option<DecoderResu
     }
 
     #[cfg(not(target_family = "wasm"))]
-    if let Some(output) = &result {
+    if let Some(output) = result {
         if use_cache {
             let cache_result = success_result_to_cache(&text, start_time, output);
             match cache_result {
@@ -302,7 +333,7 @@ pub fn perform_cracking(text: &str, config: Config) -> Result<Option<DecoderResu
         }
     }
 
-    Ok(result)
+    Ok(found)
 }
 
 /// The result stored in a cache row, if its plaintext still passes the checkers (and the
@@ -441,6 +472,13 @@ pub fn get_test_dir_path() -> std::path::PathBuf {
 #[doc(hidden)]
 #[cfg(not(target_family = "wasm"))]
 pub fn set_test_db_path() {
+    // The library's own unit tests share the in-memory database of `storage::database`'s
+    // tests: a file that another test's `TestDatabase` deletes could vanish mid-test
+    if cfg!(test) {
+        let path = std::path::PathBuf::from(storage::database::TEST_DB_PATH);
+        let _ = crate::storage::database::DB_PATH.set(Some(path));
+        return;
+    }
     let mut path = get_test_dir_path();
     std::fs::create_dir_all(&path).expect("Could not create .ciphey directory");
     path.push("database.sqlite");
@@ -459,16 +497,32 @@ pub struct TestDatabase {
 #[cfg(not(target_family = "wasm"))]
 impl Default for TestDatabase {
     fn default() -> Self {
+        *LIVE_TEST_DATABASES
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) += 1;
         TestDatabase {
             path: get_test_dir_path(),
         }
     }
 }
 
+/// How many [`TestDatabase`]s are alive. Tests running in parallel share the one database
+/// file, so only the last to finish removes it: removing it under another test failed that
+/// test's [`set_test_db_path`] (the directory vanished while it was being created).
+#[cfg(not(target_family = "wasm"))]
+static LIVE_TEST_DATABASES: std::sync::Mutex<usize> = std::sync::Mutex::new(0);
+
 #[doc(hidden)]
 #[cfg(not(target_family = "wasm"))]
 impl Drop for TestDatabase {
     fn drop(&mut self) {
+        let mut live = LIVE_TEST_DATABASES
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *live = live.saturating_sub(1);
+        if *live > 0 {
+            return;
+        }
         let mut db_file_path = self.path.as_path().to_path_buf();
         db_file_path.push("database.sqlite");
         let _ = std::fs::remove_file(&db_file_path);
