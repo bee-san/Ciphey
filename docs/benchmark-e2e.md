@@ -344,6 +344,13 @@ Base58, because bs58's `MONERO` alphabet is Bitcoin's), which solves `enc.base58
 with `_` or other dash and dot symbols is decoded as Morse instead of being cracked as a
 substitution; no verdict changed.
 
+**Stacked encodings.** The search rejected any answer under a twentieth of the input's
+length, but stacked encodings multiply (the URL encoding of Base58 of binary is 37 times its
+plaintext), so chains of encodings found the plaintext and threw it away. Each step is now
+measured on its own, and the whole path only when a free step comes before its last step.
+That solves six chains of three to five encodings: 269/376, with no verdict lost, no new
+wrong answer and `no_answer` still at 1 false positive.
+
 **The gate.** Before a release is created, `.github/workflows/release.yml` builds `ciphey`
 and runs
 
