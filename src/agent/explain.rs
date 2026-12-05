@@ -15,10 +15,11 @@
 //! assert_eq!(explained.timestamp.unwrap().utc, "2023-11-14T22:13:20Z");
 //! ```
 
-use base64::Engine;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+use crate::decoders::xor_single_byte_decoder::decode_base64;
 
 /// What [`explain`] found in a string.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -252,14 +253,6 @@ pub fn explain(text: &str) -> Explanation {
     }
 }
 
-/// `bytes` of Base64, in either alphabet, with or without padding.
-fn base64_any(text: &str) -> Option<Vec<u8>> {
-    use base64::engine::general_purpose::{STANDARD, STANDARD_NO_PAD, URL_SAFE, URL_SAFE_NO_PAD};
-    [URL_SAFE_NO_PAD, URL_SAFE, STANDARD_NO_PAD, STANDARD]
-        .iter()
-        .find_map(|engine| engine.decode(text).ok())
-}
-
 /// The date `unix` seconds stand for, RFC 3339 in UTC.
 fn utc(unix: i64) -> Option<String> {
     DateTime::<Utc>::from_timestamp(unix, 0)
@@ -282,13 +275,13 @@ fn jwt(text: &str) -> Option<JwtParts> {
     if !(parts.len() == 3 || parts.len() == 2) {
         return None;
     }
-    let header: Value = serde_json::from_slice(&base64_any(parts[0])?).ok()?;
-    let claims: Value = serde_json::from_slice(&base64_any(parts[1])?).ok()?;
+    let header: Value = serde_json::from_slice(&decode_base64(parts[0])?).ok()?;
+    let claims: Value = serde_json::from_slice(&decode_base64(parts[1])?).ok()?;
     if !header.is_object() || header.get("alg").is_none() {
         return None;
     }
     let signature_bytes = match parts.get(2) {
-        Some(signature) if !signature.is_empty() => base64_any(signature)?.len(),
+        Some(signature) if !signature.is_empty() => decode_base64(signature)?.len(),
         _ => 0,
     };
     let dates: Vec<ClaimDate> = ["exp", "iat", "nbf"]
@@ -321,26 +314,13 @@ fn jwt(text: &str) -> Option<JwtParts> {
 /// `text` percent-decoded, with `+` as a space if `plus_is_space`. Bytes that aren't
 /// UTF-8 are replaced.
 fn percent_decode(text: &str, plus_is_space: bool) -> String {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        match bytes[i] {
-            b'%' if i + 2 < bytes.len()
-                && bytes[i + 1].is_ascii_hexdigit()
-                && bytes[i + 2].is_ascii_hexdigit() =>
-            {
-                let digit = |b: u8| (b as char).to_digit(16).unwrap_or(0) as u8;
-                out.push(digit(bytes[i + 1]) * 16 + digit(bytes[i + 2]));
-                i += 3;
-                continue;
-            }
-            b'+' if plus_is_space => out.push(b' '),
-            byte => out.push(byte),
-        }
-        i += 1;
-    }
-    String::from_utf8_lossy(&out).into_owned()
+    // A `+` that stands for itself is `%2B`, so only literal ones are spaces
+    let text = if plus_is_space {
+        std::borrow::Cow::Owned(text.replace('+', " "))
+    } else {
+        std::borrow::Cow::Borrowed(text)
+    };
+    String::from_utf8_lossy(&urlencoding::decode_binary(text.as_bytes())).into_owned()
 }
 
 /// The parts of `text` if it is a URL with an authority, `scheme://host...`.
@@ -673,7 +653,7 @@ fn file_type(text: &str) -> Option<FileType> {
                 .collect(),
         ));
     } else if compact.len() >= 8 {
-        if let Some(bytes) = base64_any(&compact) {
+        if let Some(bytes) = decode_base64(&compact) {
             readings.push(("base64", bytes));
         }
     }

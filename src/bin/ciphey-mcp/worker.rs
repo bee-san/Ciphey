@@ -163,11 +163,7 @@ fn run_job(request: WorkerRequest) -> ExitCode {
             respond(&detect::run(&request))
         }
         Job::Tool(job) => {
-            let config = quiet_config();
-            ciphey::config::set_global_config(Config {
-                timeout: job.config_timeout().unwrap_or(config.timeout),
-                ..config
-            });
+            ciphey::config::set_global_config(quiet_config());
             respond(&job.run())
         }
     }

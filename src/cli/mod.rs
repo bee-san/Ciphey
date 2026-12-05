@@ -203,7 +203,8 @@ pub fn parse_cli() -> CliRequest {
 }
 
 /// The contents of the file at `file_path`, without the line breaks at its end, or why it
-/// can't be read.
+/// can't be read. On Unix a file's last line ends in a line break
+/// (<https://stackoverflow.com/a/729795>), which isn't part of the text to decode.
 fn read_file(file_path: &str) -> Result<String, String> {
     let mut file =
         File::open(file_path).map_err(|err| format!("Cannot open file '{file_path}': {err}"))?;
@@ -244,22 +245,10 @@ fn json_config(opts: Opts, text: String) -> (String, Config) {
 /// When the CLI is called with `-f` to open a file
 /// this function opens it
 pub fn read_and_parse_file(file_path: String) -> String {
-    let mut file = File::open(&file_path).unwrap_or_else(|err| {
-        eprintln!("Error: Cannot open file '{}': {}", file_path, err);
+    read_file(&file_path).unwrap_or_else(|error| {
+        eprintln!("Error: {error}");
         std::process::exit(1);
-    });
-
-    let mut contents = String::new();
-    file.read_to_string(&mut contents).unwrap_or_else(|err| {
-        eprintln!("Error: Cannot read file '{}': {}", file_path, err);
-        std::process::exit(1);
-    });
-    // We can just put the file into the `Opts.text` and the program will work as normal
-    // On Unix systems a line is defined as "\n{text}\n"
-    // https://stackoverflow.com/a/729795
-    // Which means if a user creates a file on Unix, it'll have a new line appended.
-    // This is probably not what they wanted to decode (it is not what I wanted) so we are removing them
-    contents.trim_end_matches(['\n', '\r']).to_owned()
+    })
 }
 
 /// Turns our CLI arguments into a config struct

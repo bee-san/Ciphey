@@ -210,6 +210,9 @@ pub fn perform_cracking_with_alternatives(
         && !matches!(storage::database::DB_PATH.get(), Some(None))
         && !cfg!(test);
 
+    // The search runs for this call's timeout; the rest of the config is the process's,
+    // which the first call sets
+    let timeout = modified_config.timeout;
     config::set_global_config(modified_config);
     let text = text.to_string();
 
@@ -301,7 +304,7 @@ pub fn perform_cracking_with_alternatives(
     ));
     // Perform the search algorithm
     // It will either return a failure or success.
-    let found = searchers::search_with_alternatives(text.clone())?;
+    let found = searchers::search_with_alternatives(text.clone(), timeout)?;
     let result = found.as_ref().map(|(result, _)| result);
     cli_pretty_printing::success(&format!(
         "DEBUG: lib.rs - Result from search_with_alternatives: {:?}",

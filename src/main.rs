@@ -10,6 +10,9 @@ fn main() {
     // Turn CLI arguments into a library object
     let request = parse_cli();
     if request.json {
+        // No database path: the cache is an empty in-memory database, so ~/.ciphey isn't
+        // touched and the answer doesn't depend on earlier runs.
+        let _ = ciphey::storage::database::DB_PATH.set(None);
         let code = match request.tool {
             Some(tool) => print_tool(tool, &request.text, request.config),
             None => print_json(&request.text, request.config),
@@ -55,19 +58,13 @@ fn main() {
 #[cfg(not(target_family = "wasm"))]
 fn print_json(text: &str, config: ciphey::config::Config) -> i32 {
     use ciphey::agent::DecodeOutput;
-    // No database path: the cache is an empty in-memory database, so ~/.ciphey isn't
-    // touched and the answer doesn't depend on earlier runs.
-    let _ = ciphey::storage::database::DB_PATH.set(None);
     let timeout_secs = config.timeout;
     let found = ciphey::perform_cracking_with_alternatives(text, config);
     match DecodeOutput::from_crack(found, timeout_secs) {
-        Ok(answer) => match serde_json::to_string(&answer) {
-            Ok(line) => {
-                ciphey::cli::print_json_line(&line);
-                answer.status.exit_code()
-            }
-            Err(error) => ciphey::cli::exit_with_json_error(&error.to_string()),
-        },
+        Ok(answer) => {
+            print_answer(&answer);
+            answer.status.exit_code()
+        }
         Err(message) => ciphey::cli::exit_with_json_error(&message),
     }
 }
@@ -78,34 +75,28 @@ fn print_json(text: &str, config: ciphey::config::Config) -> i32 {
 fn print_tool(tool: ciphey::cli::AgentTool, text: &str, config: ciphey::config::Config) -> i32 {
     use ciphey::agent::{explain, extract, identify};
     use ciphey::cli::AgentTool;
-    let _ = ciphey::storage::database::DB_PATH.set(None);
-    let answer = match tool {
-        AgentTool::Identify => {
-            ciphey::config::set_global_config(config);
-            serde_json::to_string(&identify::identify(text))
-        }
-        AgentTool::Explain => {
-            ciphey::config::set_global_config(config);
-            serde_json::to_string(&explain::explain(text))
-        }
+    let timeout = config.timeout;
+    ciphey::config::set_global_config(config);
+    match tool {
+        AgentTool::Identify => print_answer(&identify::identify(text)),
+        AgentTool::Explain => print_answer(&explain::explain(text)),
         AgentTool::Extract => {
             // The timeout is the budget of all the searches; each span gets a short one
             let mut options = extract::ExtractOptions::default();
-            options.search_budget = std::time::Duration::from_secs(u64::from(config.timeout));
-            let span_timeout = options.search_timeout_secs.min(config.timeout).max(1);
-            ciphey::config::set_global_config(ciphey::config::Config {
-                timeout: span_timeout,
-                ..config
-            });
-            serde_json::to_string(&extract::extract(text, &options))
+            options.search_budget = std::time::Duration::from_secs(u64::from(timeout));
+            options.search_timeout_secs = options.search_timeout_secs.min(timeout);
+            print_answer(&extract::extract(text, &options));
         }
         _ => ciphey::cli::exit_with_json_error("this tool isn't supported"),
-    };
-    match answer {
-        Ok(line) => {
-            ciphey::cli::print_json_line(&line);
-            0
-        }
+    }
+    0
+}
+
+/// Prints `answer` as one line of JSON, or exits with an error if it can't be encoded.
+#[cfg(not(target_family = "wasm"))]
+fn print_answer<T: serde::Serialize>(answer: &T) {
+    match serde_json::to_string(answer) {
+        Ok(line) => ciphey::cli::print_json_line(&line),
         Err(error) => ciphey::cli::exit_with_json_error(&error.to_string()),
     }
 }

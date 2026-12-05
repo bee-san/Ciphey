@@ -38,6 +38,8 @@ use crate::searchers::helper_functions::{
 };
 use crate::storage::wait_athena_storage;
 use crate::DecoderResult;
+
+use super::Found;
 use gibberish_or_not::Sensitivity;
 
 /// Clear the seen-set once it grows past this many entries.
@@ -503,27 +505,15 @@ fn keep_first_of_each_text(results: &mut Vec<AStarNode>) {
 }
 
 /// Search for a decoder sequence that turns `input` into plaintext. Calls `send` with
-/// `Some(result)` on success (repeatedly in `top_results` mode), or `None` if the space is
-/// exhausted. Stops early, without calling `send(None)`, when `stop` is set or `deadline`
-/// passes.
-#[cfg(test)]
+/// `Some((result, alternatives))` on success, or `None` if the space is exhausted. Stops
+/// early, without calling `send(None)`, when `stop` is set or `deadline` passes.
+///
+/// The alternatives are the other results of the same step that pass the same checks,
+/// each a different text, best first (at most [`MAX_ALTERNATIVES`](super::MAX_ALTERNATIVES)).
+/// In `top_results` mode every result is sent, with none.
 pub fn astar(
     input: String,
-    send: impl FnMut(Option<DecoderResult>),
-    stop: Arc<AtomicBool>,
-    deadline: Deadline,
-) {
-    astar_with_alternatives(input, send, |_| {}, stop, deadline);
-}
-
-/// [`astar`], which also calls `alternatives`, just before it sends a result, with the other
-/// results of the same step that pass the same checks, best first (at most
-/// [`MAX_ALTERNATIVES`](super::MAX_ALTERNATIVES)). It isn't called in `top_results` mode,
-/// which sends every result.
-pub fn astar_with_alternatives(
-    input: String,
-    mut send: impl FnMut(Option<DecoderResult>),
-    mut alternatives: impl FnMut(Vec<DecoderResult>),
+    mut send: impl FnMut(Option<Found>),
     stop: Arc<AtomicBool>,
     deadline: Deadline,
 ) {
@@ -617,6 +607,9 @@ pub fn astar_with_alternatives(
             if !get_config().top_results {
                 // The first is the answer; the rest are its alternatives
                 accepted.push(node);
+                if accepted.len() > super::MAX_ALTERNATIVES {
+                    break;
+                }
                 continue;
             }
 
@@ -637,7 +630,7 @@ pub fn astar_with_alternatives(
                 }
             }
 
-            send(Some(node.state.clone()));
+            send(Some((node.state, Vec::new())));
         }
 
         if !accepted.is_empty() {
@@ -650,13 +643,11 @@ pub fn astar_with_alternatives(
                 expanded_nodes, answer.state.text
             );
             decoded_how_many_times(answer.depth);
-            alternatives(
-                accepted
-                    .take(super::MAX_ALTERNATIVES)
-                    .map(|node| node.state)
-                    .collect(),
-            );
-            send(Some(answer.state));
+            let alternatives = accepted
+                .take(super::MAX_ALTERNATIVES)
+                .map(|node| node.state)
+                .collect();
+            send(Some((answer.state, alternatives)));
             stop.store(true, AtomicOrdering::Relaxed);
             let queued_nodes = open_set.len() + children.len();
             free_leftovers(
@@ -694,7 +685,7 @@ mod tests {
 
     #[test]
     fn astar_handles_empty_input() {
-        let (sender, receiver) = bounded::<Option<DecoderResult>>(1);
+        let (sender, receiver) = bounded::<Option<Found>>(1);
         let stop = Arc::new(AtomicBool::new(false));
         astar(
             "".to_string(),
@@ -711,7 +702,7 @@ mod tests {
         // `AAAA` is a fixpoint of several decoders and has no plaintext. The search used to
         // end on a false positive (`pppp` via ROT47); now nothing is accepted. In case it
         // runs on, stop it after a second, as the timer `perform_cracking` sets would.
-        let (sender, receiver) = bounded::<Option<DecoderResult>>(1);
+        let (sender, receiver) = bounded::<Option<Found>>(1);
         let stop = Arc::new(AtomicBool::new(false));
         let stopper = {
             let stop = Arc::clone(&stop);
@@ -731,7 +722,7 @@ mod tests {
             started.elapsed() < std::time::Duration::from_secs(60),
             "the search didn't stop"
         );
-        if let Ok(Some(result)) = receiver.try_recv() {
+        if let Ok(Some((result, _))) = receiver.try_recv() {
             panic!("junk accepted as the plaintext of AAAA: {:?}", result.text);
         }
         stopper.join().unwrap();
@@ -833,7 +824,7 @@ mod tests {
 
     #[test]
     fn test_parallel_astar() {
-        let (sender, receiver) = bounded::<Option<DecoderResult>>(1);
+        let (sender, receiver) = bounded::<Option<Found>>(1);
         let stop = Arc::new(AtomicBool::new(false));
         let input = "SGVsbG8gV29ybGQ=".to_string();
         let stop_clone = stop.clone();
@@ -847,7 +838,7 @@ mod tests {
         });
         let result = receiver.recv().unwrap();
         assert!(result.is_some());
-        if let Some(decoder_result) = result {
+        if let Some((decoder_result, _)) = result {
             assert!(!decoder_result.path.is_empty());
         }
     }

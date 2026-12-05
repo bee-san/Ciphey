@@ -134,14 +134,6 @@ impl Crack for Decoder<VigenereDecoder> {
         trace!("Attempting Vigenère decryption on text: {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
 
-        // Clean the input text (remove non-alphabetic characters)
-        let clean_text: String = text.chars().filter(|c| c.is_ascii_alphabetic()).collect();
-
-        if clean_text.is_empty() {
-            debug!("No valid characters found in input text");
-            return results;
-        }
-
         let checker_with_sensitivity = checker.with_sensitivity(Sensitivity::Low);
         let mut checker_result = CheckResult::new(&Checker::<Athena>::new());
 
@@ -150,16 +142,19 @@ impl Crack for Decoder<VigenereDecoder> {
             // Vigenère keeps JSON's shape, so every key would pass as JSON
             return results;
         }
-        let letters = cipher_letters(text);
+        // The key is found from the start of the text and the whole text decrypted with
+        // it: searching every letter of 1 MB took 6.7 s, past the search's timeout (#1138)
+        let letters: Vec<usize> = letter_values(text).take(MAX_KEY_SEARCH_LETTERS).collect();
+        if letters.is_empty() {
+            debug!("No valid characters found in input text");
+            return results;
+        }
         // A key needs enough ciphertext under each of its letters to be broken: with a
         // key nearly as long as the text, the key search can make the text say almost
         // anything, and its junk ended searches (`sheonooninto`, `hathinthethasbec`)
         let max_key_length = (letters.len() / MIN_LETTERS_PER_KEY_LETTER).min(29);
-        // The key is found from the start of the text and the whole text decrypted with
-        // it: searching every letter of 1 MB took 6.7 s, past the search's timeout (#1138)
-        let sample = &letters[..letters.len().min(MAX_KEY_SEARCH_LETTERS)];
         for key_length in 3..=max_key_length {
-            let key = break_vigenere_letters(sample, key_length);
+            let key = break_vigenere_letters(&letters, key_length);
             let key_str = key.as_str().trim();
             if key_str.is_empty() {
                 continue;
@@ -222,6 +217,11 @@ fn break_vigenere(text: &str, key_length: usize) -> String {
 
 /// The ASCII letters of `text` as 0..26, which is what the key search works on.
 pub(crate) fn cipher_letters(text: &str) -> Vec<usize> {
+    letter_values(text).collect()
+}
+
+/// [`cipher_letters`], one at a time.
+fn letter_values(text: &str) -> impl Iterator<Item = usize> + '_ {
     // Must be ASCII: `is_alphabetic` also accepts e.g. 'À', whose
     // `to_ascii_uppercase() as u8 - b'A'` lands outside the 26-entry
     // VIGENERE_SQUARE and panics. `decrypt` below uses the same filter.
@@ -230,7 +230,6 @@ pub(crate) fn cipher_letters(text: &str) -> Vec<usize> {
     text.bytes()
         .filter(u8::is_ascii_alphabetic)
         .map(|c| (c.to_ascii_uppercase() - b'A') as usize)
-        .collect()
 }
 
 /// [`break_vigenere`] on text already reduced to letters by [`cipher_letters`].

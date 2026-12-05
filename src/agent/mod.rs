@@ -64,6 +64,15 @@ pub(crate) fn printable_share(text: &str) -> f64 {
     printable as f64 / total as f64
 }
 
+/// `text`'s letters and digits, in lower case: what is left of a plaintext after a cipher
+/// that drops spaces and punctuation.
+pub(crate) fn letters_and_digits(text: &str) -> String {
+    text.chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::{capped, round2};

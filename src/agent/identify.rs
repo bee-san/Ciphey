@@ -21,13 +21,15 @@
 //! told apart; all of them are listed. Confidences are heuristic, from 0 to 1, and only
 //! comparable within one answer.
 
+use once_cell::sync::Lazy;
+use regex::Regex;
 use serde::{Deserialize, Serialize};
 
 use crate::decoders::api::{decode_with, list_decoders, DecodeOptions};
 use crate::decoders::freedom::{freedom, Freedom};
 use crate::detection::{detect_plaintext, CheckerKind, DetectOptions};
 
-use super::{capped, printable_share, round2};
+use super::{capped, letters_and_digits, printable_share, round2};
 
 /// The most guesses [`identify`] returns.
 pub const MAX_GUESSES: usize = 10;
@@ -177,6 +179,45 @@ fn as_plaintext(text: &str) -> Option<Guess> {
     ))
 }
 
+/// Modular crypt and other password hash formats, which say what they are: a pattern of
+/// each, and its name.
+const CRYPT_FORMATS: &[(&str, &str)] = &[
+    (r"^\$2[abxy]?\$\d{2}\$[./A-Za-z0-9]{53}$", "bcrypt"),
+    (r"^\$1\$[^$]{0,8}\$[./A-Za-z0-9]{22}$", "md5crypt"),
+    (
+        r"^\$apr1\$[^$]{0,8}\$[./A-Za-z0-9]{22}$",
+        "Apache apr1 (MD5)",
+    ),
+    (
+        r"^\$5\$(rounds=\d+\$)?[^$]{0,16}\$[./A-Za-z0-9]{43}$",
+        "sha256crypt",
+    ),
+    (
+        r"^\$6\$(rounds=\d+\$)?[^$]{0,16}\$[./A-Za-z0-9]{86}$",
+        "sha512crypt",
+    ),
+    (
+        r"^\$argon2(id|i|d)\$(v=\d+\$)?m=\d+,t=\d+,p=\d+\$[A-Za-z0-9+/]+\$[A-Za-z0-9+/]+$",
+        "Argon2",
+    ),
+    (
+        r"^\$y\$[./A-Za-z0-9]+\$[./A-Za-z0-9]*\$[./A-Za-z0-9]{43}$",
+        "yescrypt",
+    ),
+    (r"^\$7\$[./A-Za-z0-9]{11,}\$[./A-Za-z0-9]{43}$", "scrypt"),
+    (
+        r"^pbkdf2_sha256\$\d+\$[^$]+\$[A-Za-z0-9+/=]{44}$",
+        "Django PBKDF2-SHA256",
+    ),
+    (
+        r"^\$pbkdf2(-sha(1|256|512))?\$\d+\$[./A-Za-z0-9]+\$[./A-Za-z0-9]+$",
+        "PBKDF2 (passlib)",
+    ),
+    (r"^\*[0-9A-Fa-f]{40}$", "MySQL 4.1+ password"),
+    (r"^\{SSHA\}[A-Za-z0-9+/]+=*$", "LDAP salted SHA-1"),
+    (r"^\{SHA\}[A-Za-z0-9+/]{27}=$", "LDAP SHA-1"),
+];
+
 /// Hash types that fit `text` by length and alphabet.
 fn hashes(text: &str) -> Vec<Guess> {
     let mut guesses = Vec::new();
@@ -189,44 +230,14 @@ fn hashes(text: &str) -> Vec<Guess> {
         ));
     };
     // Modular crypt formats say what they are
-    let crypt: &[(&str, &str)] = &[
-        (r"^\$2[abxy]?\$\d{2}\$[./A-Za-z0-9]{53}$", "bcrypt"),
-        (r"^\$1\$[^$]{0,8}\$[./A-Za-z0-9]{22}$", "md5crypt"),
-        (
-            r"^\$apr1\$[^$]{0,8}\$[./A-Za-z0-9]{22}$",
-            "Apache apr1 (MD5)",
-        ),
-        (
-            r"^\$5\$(rounds=\d+\$)?[^$]{0,16}\$[./A-Za-z0-9]{43}$",
-            "sha256crypt",
-        ),
-        (
-            r"^\$6\$(rounds=\d+\$)?[^$]{0,16}\$[./A-Za-z0-9]{86}$",
-            "sha512crypt",
-        ),
-        (
-            r"^\$argon2(id|i|d)\$(v=\d+\$)?m=\d+,t=\d+,p=\d+\$[A-Za-z0-9+/]+\$[A-Za-z0-9+/]+$",
-            "Argon2",
-        ),
-        (
-            r"^\$y\$[./A-Za-z0-9]+\$[./A-Za-z0-9]*\$[./A-Za-z0-9]{43}$",
-            "yescrypt",
-        ),
-        (r"^\$7\$[./A-Za-z0-9]{11,}\$[./A-Za-z0-9]{43}$", "scrypt"),
-        (
-            r"^pbkdf2_sha256\$\d+\$[^$]+\$[A-Za-z0-9+/=]{44}$",
-            "Django PBKDF2-SHA256",
-        ),
-        (
-            r"^\$pbkdf2(-sha(1|256|512))?\$\d+\$[./A-Za-z0-9]+\$[./A-Za-z0-9]+$",
-            "PBKDF2 (passlib)",
-        ),
-        (r"^\*[0-9A-Fa-f]{40}$", "MySQL 4.1+ password"),
-        (r"^\{SSHA\}[A-Za-z0-9+/]+=*$", "LDAP salted SHA-1"),
-        (r"^\{SHA\}[A-Za-z0-9+/]{27}=$", "LDAP SHA-1"),
-    ];
-    for (pattern, name) in crypt {
-        if regex::Regex::new(pattern).is_ok_and(|re| re.is_match(text)) {
+    static CRYPT: Lazy<Vec<(Regex, &str)>> = Lazy::new(|| {
+        CRYPT_FORMATS
+            .iter()
+            .map(|(pattern, name)| (Regex::new(pattern).expect("a valid pattern"), *name))
+            .collect()
+    });
+    for (pattern, name) in CRYPT.iter() {
+        if pattern.is_match(text) {
             add(name, 0.97, "its prefix and layout are that format's");
             return guesses;
         }
@@ -278,55 +289,89 @@ fn hashes(text: &str) -> Vec<Guess> {
 /// How likely a decoder is the encoding, before looking at what it decodes to: an
 /// encoding with a distinctive alphabet or layout is a better guess than one most strings
 /// happen to decode with.
+const PRIORS: &[(f64, &[&str])] = &[
+    (
+        0.97,
+        &[
+            "JWT",
+            "MIME Encoded-Word",
+            "Uuencode",
+            "AAEncode",
+            "JSFuck",
+            "Brainfuck",
+            "Ook!",
+            "Zero-width",
+            "Braille",
+            "Base100",
+            "Unicode Escapes",
+            "Backslash Escapes",
+            "Gzip",
+            "Bzip2",
+            "XZ",
+            "Zlib",
+            "NATO Phonetic Alphabet",
+        ],
+    ),
+    (
+        0.92,
+        &[
+            "Hexadecimal",
+            "Binary",
+            "Base64",
+            "Base32",
+            "URL",
+            "HTML Entities",
+            "Ascii85",
+            "Base65536",
+            "Hexdump",
+            "Quoted-Printable",
+            "Unicode Fancy Text",
+            "Punycode",
+            "Morse Code",
+        ],
+    ),
+    (
+        0.8,
+        &[
+            "Octal",
+            "Decimal",
+            "Base32 Variants",
+            "Base64 Alt",
+            "Baconian",
+            "a1z26",
+            "Tap Code",
+            "DNA Codon",
+            "DTMF",
+            "Baudot",
+            "UTF-16",
+            "01248 (Yunying)",
+            "Core Socialist Values",
+            "Standard Galactic Alphabet",
+            "Raw DEFLATE",
+        ],
+    ),
+    (
+        0.6,
+        &[
+            "Base58 Bitcoin",
+            "Base58 Flickr",
+            "Base58 Monero",
+            "Base58 Ripple",
+            "Base85",
+            "Z85",
+            "Base36",
+            "Big integer to bytes",
+            "Citrix Ctx1",
+        ],
+    ),
+];
+
+/// The prior of `decoder`, see [`PRIORS`]: 0.45 for any other.
 fn prior(decoder: &str) -> f64 {
-    match decoder {
-        "JWT"
-        | "MIME Encoded-Word"
-        | "Uuencode"
-        | "AAEncode"
-        | "JSFuck"
-        | "Brainfuck"
-        | "Ook!"
-        | "Zero-width"
-        | "Braille"
-        | "Base100"
-        | "Unicode Escapes"
-        | "Backslash Escapes"
-        | "Gzip"
-        | "Bzip2"
-        | "XZ"
-        | "Zlib"
-        | "NATO Phonetic Alphabet" => 0.97,
-        "Hexadecimal" | "Binary" | "Base64" | "Base32" | "URL" | "HTML Entities" | "Ascii85"
-        | "Base65536" | "Hexdump" | "Quoted-Printable" | "Unicode Fancy Text" | "Punycode"
-        | "Morse Code" => 0.92,
-        "Octal"
-        | "Decimal"
-        | "Base32 Variants"
-        | "Base64 Alt"
-        | "Baconian"
-        | "a1z26"
-        | "Tap Code"
-        | "DNA Codon"
-        | "DTMF"
-        | "Baudot"
-        | "UTF-16"
-        | "01248 (Yunying)"
-        | "Core Socialist Values"
-        | "Standard Galactic Alphabet"
-        | "Raw DEFLATE" => 0.8,
-        "Base58 Bitcoin"
-        | "Base58 Flickr"
-        | "Base58 Monero"
-        | "Base58 Ripple"
-        | "Base85"
-        | "Z85"
-        | "Base36"
-        | "Big integer to bytes"
-        | "Citrix Ctx1"
-        | "Polybius Square" => 0.6,
-        _ => 0.45,
-    }
+    PRIORS
+        .iter()
+        .find(|(_, names)| names.contains(&decoder))
+        .map_or(0.45, |(prior, _)| *prior)
 }
 
 /// The share of characters of `text` that are letters, digits or spaces, from 0 to 1.
@@ -479,7 +524,7 @@ fn ciphers(text: &str) -> Vec<Guess> {
             continue;
         };
         // A cracker that only changed case or spacing found nothing
-        if loose(&answer.text) == loose(text) {
+        if letters_and_digits(&answer.text) == letters_and_digits(text) {
             continue;
         }
         let mut evidence =
@@ -498,14 +543,6 @@ fn ciphers(text: &str) -> Vec<Guess> {
     guesses
 }
 
-/// `text`'s letters and digits, in lower case.
-fn loose(text: &str) -> String {
-    text.chars()
-        .filter(|c| c.is_alphanumeric())
-        .flat_map(char::to_lowercase)
-        .collect()
-}
-
 /// Guesses from the index of coincidence and letter frequencies of `letters` (upper case).
 fn letter_statistics(letters: &[u8]) -> Option<Guess> {
     let mut counts = [0usize; 26];
@@ -518,16 +555,11 @@ fn letter_statistics(letters: &[u8]) -> Option<Guess> {
         .map(|&c| (c * c.saturating_sub(1)) as f64)
         .sum::<f64>()
         / (n * (n - 1.0));
-    // English letter frequencies, A to Z
-    const ENGLISH: [f64; 26] = [
-        8.2, 1.5, 2.8, 4.3, 12.7, 2.2, 2.0, 6.1, 7.0, 0.15, 0.77, 4.0, 2.4, 6.7, 7.5, 1.9, 0.095,
-        6.0, 6.3, 9.1, 2.8, 0.98, 2.4, 0.15, 2.0, 0.074,
-    ];
     let chi2: f64 = counts
         .iter()
-        .zip(ENGLISH)
+        .zip(crate::storage::ENGLISH_FREQS)
         .map(|(&c, p)| {
-            let expected = n * p / 100.0;
+            let expected = n * p;
             (c as f64 - expected).powi(2) / expected
         })
         .sum();
@@ -587,6 +619,19 @@ fn random(text: &str) -> Option<Guess> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_tables_name_encodings_that_are_tried() {
+        let decoders: Vec<&str> = list_decoders().iter().map(|info| info.name).collect();
+        let tabled = PRIORS
+            .iter()
+            .flat_map(|(_, names)| names.iter())
+            .chain(WIDE_ALPHABETS);
+        for name in tabled {
+            assert!(decoders.contains(name), "{name} isn't a decoder's name");
+            assert_eq!(freedom(name), Freedom::Fixed, "{name} isn't tried");
+        }
+    }
 
     fn names(found: &Identification) -> Vec<&str> {
         found.guesses.iter().map(|g| g.name.as_str()).collect()

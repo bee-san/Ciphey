@@ -23,11 +23,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::checkers::checker_type::{Check, Checker};
 use crate::checkers::english::EnglishChecker;
-use crate::config::get_config;
 use crate::decoders::crack_results::CrackResult;
 use crate::decoders::freedom::{counted_free_steps, Freedom};
 use crate::decoders::interface::{Decoder, DefaultDecoder};
-use crate::detection::{detect_plaintext, CheckerKind, DetectOptions};
+use crate::detection::CheckerKind;
 use crate::{CipheyError, DecoderResult};
 use gibberish_or_not::Sensitivity;
 
@@ -146,8 +145,8 @@ impl DecodeOutput {
     /// of `timeout_secs` seconds. A timeout is a `timed_out` answer; other errors become
     /// an `Err` message.
     ///
-    /// `identified_as` is found by checking the plaintext again with the crib and wordlist
-    /// of the config, so call this in the process that searched.
+    /// `identified_as` is found by running the checker that accepted the plaintext again,
+    /// with the crib and wordlist of the config, so call this in the process that searched.
     ///
     /// # Errors
     ///
@@ -178,14 +177,13 @@ impl DecodeOutput {
                 timeout_secs,
             ));
         };
-        let options = detect_options();
         let alternatives = others
             .iter()
             .filter_map(Reading::of)
             .filter(|other| other.plaintext != answer.plaintext)
             .take(crate::searchers::MAX_ALTERNATIVES)
             .map(|other| Alternative {
-                identified_as: identified_as(&other.plaintext, &options),
+                identified_as: identified_as(other.result),
                 confidence: round2(confidence(other.result)),
                 plaintext: other.plaintext,
                 path: other.path,
@@ -194,7 +192,7 @@ impl DecodeOutput {
             .collect();
         Ok(Self {
             status: DecodeStatus::Decoded,
-            identified_as: identified_as(&answer.plaintext, &options),
+            identified_as: identified_as(answer.result),
             confidence: Some(round2(confidence(answer.result))),
             plaintext: Some(answer.plaintext),
             path: answer.path,
@@ -270,24 +268,11 @@ impl From<&CrackResult> for DecodeStep {
     }
 }
 
-/// The checks of the config: its crib or its wordlist, if it has one, as in the search.
-fn detect_options() -> DetectOptions {
-    let config = get_config();
-    let mut options = DetectOptions::new();
-    if let Some(pattern) = &config.regex {
-        if let Ok(with_crib) = DetectOptions::new().regex(pattern) {
-            options = with_crib;
-        }
-    }
-    if let Some(words) = &config.wordlist {
-        options = options.wordlist(words.clone());
-    }
-    options
-}
-
-/// What the checks take `plaintext` for, such as "Words".
-fn identified_as(plaintext: &str, options: &DetectOptions) -> Option<String> {
-    detect_plaintext(plaintext, options)
+/// What the checker that accepted `result` takes its text for, such as "Words".
+fn identified_as(result: &DecoderResult) -> Option<String> {
+    let step = result.path.last()?;
+    let text = result.text.first()?;
+    crate::detection::for_accepted_decoding(step.checker_name, step.checker_description, text)
         .map(|found| found.description)
         .filter(|description| !description.is_empty())
 }

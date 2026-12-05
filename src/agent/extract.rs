@@ -21,15 +21,18 @@
 //! long as the time budget lasts. A span the checks accept as it is (a long word that
 //! looks like Base64) isn't encoded, and is left out.
 //!
-//! The search uses the process's config ([`crate::config::get_config`]): set one with
-//! `human_checker_on: false` first, or [`extract`] sets one with its own timeout.
+//! The search uses the process's config ([`crate::config::get_config`]) with the timeout
+//! [`ExtractOptions::search_timeout_secs`]: set one with `human_checker_on: false` first,
+//! or [`extract`] sets one.
 
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
+use crate::clock::Instant;
 use crate::config::Config;
 use crate::decoders::api::{decode_with, DecodeOptions};
+use crate::decoders::xor_single_byte_decoder::decode_base64;
 
 use super::decode::{confidence_for, DecodeOutput, DecodeStatus, DecodeStep};
 use super::{capped, printable_share, round2, MAX_STEP_OUTPUT_CHARS};
@@ -45,7 +48,7 @@ pub struct ExtractOptions {
     pub max_spans: usize,
     /// Whether to decode the spans. Without it only their places and kinds are found.
     pub decode: bool,
-    /// How long one span's search may run, in seconds, if the config isn't set yet.
+    /// How long one span's search may run, in seconds.
     pub search_timeout_secs: u32,
     /// How long all the spans' searches may run together. Spans not searched by then
     /// have no `decoded`.
@@ -136,14 +139,7 @@ fn plausible_base64(span: &str) -> bool {
     classes.iter().filter(|&&c| c).count() >= 2
         && body.len() % 4 != 1
         && (!span.ends_with('=') || span.len().is_multiple_of(4))
-        && decodes_as_base64(span)
-}
-
-/// Whether `span` decodes as Base64, padded or not.
-fn decodes_as_base64(span: &str) -> bool {
-    use base64::engine::general_purpose::{STANDARD, STANDARD_NO_PAD};
-    use base64::Engine;
-    STANDARD.decode(span).is_ok() || STANDARD_NO_PAD.decode(span.trim_end_matches('=')).is_ok()
+        && decode_base64(span).is_some()
 }
 
 /// A hex run of whole bytes.
@@ -289,7 +285,7 @@ pub fn extract(text: &str, options: &ExtractOptions) -> Extraction {
     let shapes = shapes();
     let found = find_spans(text);
     let max_spans = options.max_spans.min(MAX_SPANS);
-    let started = web_time::Instant::now();
+    let started = Instant::now();
     let mut spans = Vec::new();
     let mut total_found = 0;
     for f in found {
@@ -341,9 +337,9 @@ fn decode_span(
     span: &str,
     decoder: &str,
     options: &ExtractOptions,
-    started: web_time::Instant,
+    started: Instant,
 ) -> Option<DecodeOutput> {
-    let timeout_secs = crate::config::get_config().timeout;
+    let timeout = options.search_timeout_secs.max(1);
     let one_step = decode_with(decoder, span, &DecodeOptions::default()).ok();
     if let Some(decoded) = &one_step {
         if let Some(candidate) = decoded.plaintext() {
@@ -355,7 +351,7 @@ fn decode_span(
                     candidate,
                     Some(found),
                     confidence,
-                    timeout_secs,
+                    timeout,
                 ));
             }
         }
@@ -373,25 +369,19 @@ fn decode_span(
                 candidate,
                 None,
                 UNCHECKED_CONFIDENCE,
-                timeout_secs,
+                timeout,
             )
         })
     });
+    if started.elapsed() + Duration::from_secs(u64::from(timeout)) > options.search_budget {
+        return fallback;
+    }
     let config = Config {
-        timeout: options.search_timeout_secs.max(1),
+        timeout,
         api_mode: true,
         human_checker_on: false,
         ..Config::default()
     };
-    // The global config wins if it is set; its timeout is the one that applies
-    let timeout = if crate::config::is_global_config_set() {
-        crate::config::get_config().timeout
-    } else {
-        config.timeout
-    };
-    if started.elapsed() + Duration::from_secs(u64::from(timeout)) > options.search_budget {
-        return fallback;
-    }
     match DecodeOutput::from_crack(
         crate::perform_cracking_with_alternatives(span, config),
         timeout,

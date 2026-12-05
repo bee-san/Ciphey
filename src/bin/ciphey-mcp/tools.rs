@@ -3,24 +3,22 @@
 
 use std::time::Duration;
 
-use ciphey::agent::encode::{EncodeOptions, Encoded};
-use ciphey::agent::explain::Explanation;
-use ciphey::agent::extract::{ExtractOptions, Extraction, MAX_SPANS};
-use ciphey::agent::identify::Identification;
-use ciphey::agent::verify::{ClaimedStep, Verification};
+use ciphey::agent::encode::EncodeOptions;
+use ciphey::agent::extract::{ExtractOptions, MAX_SPANS};
+use ciphey::agent::verify::ClaimedStep;
 use rmcp::schemars;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::decode_with::{string_or_number, MAX_DECODER_NAME_CHARS};
-use crate::server::{check_length, DEFAULT_TIMEOUT_SECS, MAX_INPUT_CHARS, MAX_TIMEOUT_SECS};
+use crate::server::{
+    check_length, checked_text, checked_timeout, MAX_INPUT_CHARS, MAX_TIMEOUT_SECS,
+};
 
 /// Longest `key` that `encode` and `verify` accept, in characters, as for `decode_with`.
 pub const MAX_KEY_CHARS: usize = MAX_INPUT_CHARS;
 /// Most steps a `verify` path may have.
 pub const MAX_PATH_STEPS: usize = 20;
-/// How long one span's search may run in `extract`.
-pub const EXTRACT_SPAN_TIMEOUT_SECS: u32 = 2;
 
 /// Arguments of the `identify` tool.
 #[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
@@ -109,13 +107,15 @@ pub struct StepParam {
     pub key: Option<String>,
 }
 
-/// The text of a tool call, checked: not empty, and at most [`MAX_INPUT_CHARS`].
-fn checked_text(text: String, what: &str) -> Result<String, String> {
-    if text.trim().is_empty() {
-        return Err(format!("`text` is empty: pass the {what}"));
+/// `decoder`, trimmed, checked: not empty (else the error is `if_empty`), and at most
+/// [`MAX_DECODER_NAME_CHARS`].
+fn checked_decoder(decoder: &str, if_empty: &str) -> Result<String, String> {
+    let decoder = decoder.trim();
+    if decoder.is_empty() {
+        return Err(if_empty.to_string());
     }
-    check_length("text", &text, MAX_INPUT_CHARS)?;
-    Ok(text)
+    check_length("decoder", decoder, MAX_DECODER_NAME_CHARS)?;
+    Ok(decoder.to_string())
 }
 
 /// `key`, if it isn't empty (clients often send "" for an optional argument they don't
@@ -156,17 +156,11 @@ impl ExtractParams {
                 "`max_spans` must be between 1 and {MAX_SPANS}, got {max_spans}"
             ));
         }
-        let timeout_secs = self.timeout_secs.unwrap_or(DEFAULT_TIMEOUT_SECS);
-        if !(1..=MAX_TIMEOUT_SECS).contains(&timeout_secs) {
-            return Err(format!(
-                "`timeout_secs` must be between 1 and {MAX_TIMEOUT_SECS}, got {timeout_secs}"
-            ));
-        }
         Ok(ToolJob::Extract {
             text,
             max_spans,
             decode: self.decode.unwrap_or(true),
-            timeout_secs,
+            timeout_secs: checked_timeout(self.timeout_secs)?,
         })
     }
 }
@@ -174,15 +168,11 @@ impl ExtractParams {
 impl EncodeParams {
     /// Checks the input limits. An `Err` tells the caller what to fix.
     pub fn into_job(self) -> Result<ToolJob, String> {
-        let decoder = self.decoder.trim().to_string();
-        if decoder.is_empty() {
-            return Err(
-                "`decoder` is empty: pass an encoding or cipher, such as `base64` (see \
-                 `list_decoders`)"
-                    .to_string(),
-            );
-        }
-        check_length("decoder", &decoder, MAX_DECODER_NAME_CHARS)?;
+        let decoder = checked_decoder(
+            &self.decoder,
+            "`decoder` is empty: pass an encoding or cipher, such as `base64` (see \
+             `list_decoders`)",
+        )?;
         check_length("text", &self.text, MAX_INPUT_CHARS)?;
         Ok(ToolJob::Encode {
             decoder,
@@ -206,13 +196,8 @@ impl VerifyParams {
             .path
             .into_iter()
             .map(|step| {
-                let decoder = step.decoder.trim();
-                if decoder.is_empty() {
-                    return Err("a step of `path` has no `decoder`".to_string());
-                }
-                check_length("decoder", decoder, MAX_DECODER_NAME_CHARS)?;
                 Ok(ClaimedStep {
-                    decoder: decoder.to_string(),
+                    decoder: checked_decoder(&step.decoder, "a step of `path` has no `decoder`")?,
                     key: checked_key(step.key, "key")?,
                 })
             })
@@ -303,14 +288,6 @@ impl ToolJob {
         matches!(self, ToolJob::Extract { decode: true, .. })
     }
 
-    /// The search timeout the worker's config needs.
-    pub fn config_timeout(&self) -> Option<u32> {
-        match self {
-            ToolJob::Extract { .. } => Some(EXTRACT_SPAN_TIMEOUT_SECS),
-            _ => None,
-        }
-    }
-
     /// Runs the job, in a worker whose config is already set.
     pub fn run(self) -> Result<Value, String> {
         fn json<T: Serialize>(value: &T) -> Result<Value, String> {
@@ -328,7 +305,6 @@ impl ToolJob {
                 let mut options = ExtractOptions::default();
                 options.max_spans = max_spans;
                 options.decode = decode;
-                options.search_timeout_secs = EXTRACT_SPAN_TIMEOUT_SECS;
                 options.search_budget = Duration::from_secs(u64::from(timeout_secs));
                 json(&ciphey::agent::extract::extract(&text, &options))
             }
@@ -354,20 +330,10 @@ impl ToolJob {
     }
 }
 
-/// What each tool answers, for the server to read a worker's [`Value`] back as.
-pub type IdentifyOutput = Identification;
-/// What `explain` answers.
-pub type ExplainOutput = Explanation;
-/// What `extract` answers.
-pub type ExtractOutput = Extraction;
-/// What `encode` answers.
-pub type EncodeOutput = Encoded;
-/// What `verify` answers.
-pub type VerifyOutput = Verification;
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::server::DEFAULT_TIMEOUT_SECS;
 
     #[test]
     fn empty_and_long_text_is_refused() {

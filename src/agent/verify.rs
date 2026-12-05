@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 use crate::decoders::api::{decode_with, DecodeOptions};
 use crate::detection::{detect_plaintext, DetectOptions};
 
-use super::{capped, MAX_STEP_OUTPUT_CHARS};
+use super::{capped, letters_and_digits, MAX_STEP_OUTPUT_CHARS};
 
 /// The most readings [`verify`] follows at once.
 pub const MAX_BRANCHES: usize = 32;
@@ -124,93 +124,114 @@ pub struct VerifiedStep {
     pub error: Option<String>,
 }
 
-/// One reading being followed: the text so far, and each step's output and key.
-#[derive(Clone)]
-struct Branch {
-    /// The text this reading has reached.
+/// One reading being followed, as a step left it.
+struct Reading {
+    /// The text the step gave.
     text: String,
-    /// Each step's output and key so far.
-    trail: Vec<(String, Option<String>)>,
+    /// The key the step used.
+    key: Option<String>,
+    /// Which reading of the step before this one it decoded.
+    parent: usize,
+}
+
+/// A claimed step that ran.
+struct RanStep {
+    /// The decoder's name, as `list_decoders` gives it if it has one.
+    decoder: String,
+    /// How many readings it gave.
+    readings: usize,
+    /// Why it doesn't hold, if it doesn't.
+    error: Option<String>,
 }
 
 /// Replays `path` on `text` and compares the result with `claimed`, if given. See the
 /// [module docs](self).
 pub fn verify(text: &str, path: &[ClaimedStep], claimed: Option<&str>) -> Verification {
-    let mut branches = vec![Branch {
+    // The readings after each step, after the input itself
+    let mut levels = vec![vec![Reading {
         text: text.to_string(),
-        trail: Vec::new(),
-    }];
-    // (decoder name, readings, error) per step that ran
-    let mut step_info: Vec<(String, usize, Option<String>)> = Vec::new();
+        key: None,
+        parent: 0,
+    }]];
+    let mut ran = Vec::new();
     for step in path {
         let options = match &step.key {
             Some(key) => DecodeOptions::with_key(key.clone()),
             None => DecodeOptions::default(),
         };
+        let mut this = RanStep {
+            decoder: step.decoder.clone(),
+            readings: 0,
+            error: None,
+        };
         let mut next = Vec::new();
-        let mut name = step.decoder.clone();
-        let mut error = None;
-        let mut readings = 0;
-        for branch in &branches {
+        for (parent, reading) in levels[levels.len() - 1].iter().enumerate() {
             if next.len() >= MAX_BRANCHES {
                 break;
             }
-            match decode_with(&step.decoder, &branch.text, &options) {
+            match decode_with(&step.decoder, &reading.text, &options) {
                 Ok(decoded) => {
-                    name = decoded.decoder.to_string();
-                    readings += decoded.candidates.len();
-                    for candidate in decoded.candidates {
-                        if next.len() >= MAX_BRANCHES {
-                            break;
-                        }
-                        let mut trail = branch.trail.clone();
-                        trail.push((candidate.text.clone(), candidate.key.clone()));
-                        next.push(Branch {
+                    this.decoder = decoded.decoder.to_string();
+                    this.readings += decoded.candidates.len();
+                    let room = MAX_BRANCHES - next.len();
+                    next.extend(decoded.candidates.into_iter().take(room).map(|candidate| {
+                        Reading {
                             text: candidate.text,
-                            trail,
-                        });
-                    }
+                            key: candidate.key,
+                            parent,
+                        }
+                    }));
                 }
                 Err(e) => {
-                    error = Some(e.to_string());
+                    this.error = Some(e.to_string());
                     break;
                 }
             }
         }
-        if next.is_empty() && error.is_none() {
-            error = Some(format!("{name} doesn't decode its input"));
+        if next.is_empty() && this.error.is_none() {
+            this.error = Some(format!("{} doesn't decode its input", this.decoder));
         }
-        step_info.push((name, readings, error.clone()));
+        ran.push(this);
         if next.is_empty() {
-            return failed(path, branches, step_info);
+            return Verification {
+                verdict: Verdict::PathFails,
+                steps: steps(path, &trail(&levels, 0), &ran),
+                plaintext: None,
+                matched: None,
+                checker: None,
+                identified_as: None,
+                untrusted: true,
+            };
         }
-        branches = next;
+        levels.push(next);
     }
 
     let detect = DetectOptions::default();
-    let matching = |branch: &Branch| claimed.and_then(|claim| match_kind(&branch.text, claim));
+    let matching = |reading: &Reading| claimed.and_then(|claim| match_kind(&reading.text, claim));
     // The reading that matches the claim, or else one the checks accept, or else the first
-    let chosen = branches
-        .iter()
-        .find(|branch| matching(branch).is_some())
-        .or_else(|| {
-            branches
-                .iter()
-                .find(|b| detect_plaintext(&b.text, &detect).is_some())
-        })
-        .unwrap_or(&branches[0])
-        .clone();
-    let matched = matching(&chosen);
-    let detection = detect_plaintext(&chosen.text, &detect);
+    let last = &levels[levels.len() - 1];
+    let (chosen, detection) = match last.iter().position(|reading| matching(reading).is_some()) {
+        Some(index) => (index, detect_plaintext(&last[index].text, &detect)),
+        None => last
+            .iter()
+            .enumerate()
+            .find_map(|(index, reading)| {
+                detect_plaintext(&reading.text, &detect).map(|found| (index, Some(found)))
+            })
+            .unwrap_or((0, None)),
+    };
+    let matched = matching(&last[chosen]);
     let verdict = match (claimed, matched) {
         (None, _) => Verdict::PathHolds,
         (Some(_), Some(_)) => Verdict::Confirmed,
         (Some(_), None) => Verdict::Mismatch,
     };
+    let steps = steps(path, &trail(&levels, chosen), &ran);
+    let plaintext = levels.pop().map(|mut last| last.swap_remove(chosen).text);
     Verification {
         verdict,
-        steps: steps(path, &chosen, &step_info),
-        plaintext: Some(chosen.text),
+        steps,
+        plaintext,
         matched: matched.map(str::to_string),
         checker: detection.as_ref().map(|d| d.checker.name().to_string()),
         identified_as: detection.map(|d| d.description),
@@ -218,56 +239,46 @@ pub fn verify(text: &str, path: &[ClaimedStep], claimed: Option<&str>) -> Verifi
     }
 }
 
-/// The answer for a path whose last step in `step_info` didn't decode any of `branches`.
-fn failed(
-    path: &[ClaimedStep],
-    branches: Vec<Branch>,
-    step_info: Vec<(String, usize, Option<String>)>,
-) -> Verification {
-    let partial = branches.into_iter().next().unwrap_or(Branch {
-        text: String::new(),
-        trail: Vec::new(),
-    });
-    Verification {
-        verdict: Verdict::PathFails,
-        steps: steps(path, &partial, &step_info),
-        plaintext: None,
-        matched: None,
-        checker: None,
-        identified_as: None,
-        untrusted: true,
-    }
+/// The readings that lead to reading `index` of the last of `levels`, one per step.
+fn trail(levels: &[Vec<Reading>], mut index: usize) -> Vec<&Reading> {
+    let mut trail: Vec<&Reading> = levels[1..]
+        .iter()
+        .rev()
+        .map(|level| {
+            let reading = &level[index];
+            index = reading.parent;
+            reading
+        })
+        .collect();
+    trail.reverse();
+    trail
 }
 
-/// The answer's steps: those that ran, along `branch`, then the ones that didn't.
-fn steps(
-    path: &[ClaimedStep],
-    branch: &Branch,
-    step_info: &[(String, usize, Option<String>)],
-) -> Vec<VerifiedStep> {
+/// The answer's steps: those that ran, along `trail`, then the ones that didn't.
+fn steps(path: &[ClaimedStep], trail: &[&Reading], ran: &[RanStep]) -> Vec<VerifiedStep> {
     path.iter()
         .enumerate()
         .map(|(i, claimed)| {
-            let ran = step_info.get(i);
-            let reached = branch.trail.get(i);
+            let ran = ran.get(i);
+            let reached = trail.get(i);
             let (output, truncated) = match reached {
-                Some((text, _)) => {
-                    let (text, cut) = capped(text, MAX_STEP_OUTPUT_CHARS);
+                Some(reading) => {
+                    let (text, cut) = capped(&reading.text, MAX_STEP_OUTPUT_CHARS);
                     (Some(text), cut)
                 }
                 None => (None, false),
             };
             VerifiedStep {
-                decoder: ran.map_or_else(|| claimed.decoder.clone(), |(name, _, _)| name.clone()),
+                decoder: ran.map_or_else(|| claimed.decoder.clone(), |ran| ran.decoder.clone()),
                 key: reached
-                    .and_then(|(_, key)| key.clone())
+                    .and_then(|reading| reading.key.clone())
                     .or_else(|| claimed.key.clone()),
                 holds: reached.is_some(),
                 output,
                 truncated,
-                readings: ran.map_or(0, |(_, readings, _)| *readings),
+                readings: ran.map_or(0, |ran| ran.readings),
                 error: match ran {
-                    Some((_, _, error)) => error.clone(),
+                    Some(ran) => ran.error.clone(),
                     None => Some("not reached: an earlier step failed".to_string()),
                 },
             }
@@ -290,14 +301,8 @@ fn match_kind(result: &str, claim: &str) -> Option<&'static str> {
     if fold(result) == fold(claim) {
         return Some("case_and_whitespace");
     }
-    let alnum = |s: &str| {
-        s.chars()
-            .filter(|c| c.is_alphanumeric())
-            .flat_map(char::to_lowercase)
-            .collect::<String>()
-    };
-    let letters = alnum(claim);
-    (!letters.is_empty() && alnum(result) == letters).then_some("letters_and_digits")
+    let letters = letters_and_digits(claim);
+    (!letters.is_empty() && letters_and_digits(result) == letters).then_some("letters_and_digits")
 }
 
 #[cfg(test)]

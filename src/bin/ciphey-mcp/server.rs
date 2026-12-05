@@ -16,10 +16,14 @@ use serde_json::Value;
 use crate::decode_with::{DecodeWithOutput, DecodeWithParams, DecodeWithRequest, DecoderList};
 use crate::detect::{DetectOutput, DetectParams, DetectRequest};
 use crate::tools::{
-    EncodeOutput, EncodeParams, ExplainOutput, ExplainParams, ExtractOutput, ExtractParams,
-    IdentifyOutput, IdentifyParams, ToolJob, VerifyOutput, VerifyParams,
+    EncodeParams, ExplainParams, ExtractParams, IdentifyParams, ToolJob, VerifyParams,
 };
 use crate::worker::{CrackRequest, ProcessRunner};
+use ciphey::agent::encode::Encoded;
+use ciphey::agent::explain::Explanation;
+use ciphey::agent::extract::Extraction;
+use ciphey::agent::identify::Identification;
+use ciphey::agent::verify::Verification;
 
 /// Longest `text` the tools accept, in characters.
 pub const MAX_INPUT_CHARS: usize = 65_536;
@@ -81,6 +85,26 @@ pub fn check_length(name: &str, value: &str, limit: usize) -> Result<(), String>
     Ok(())
 }
 
+/// `text`, checked: not blank, and at most [`MAX_INPUT_CHARS`]. The error asks for `what`.
+pub fn checked_text(text: String, what: &str) -> Result<String, String> {
+    if text.trim().is_empty() {
+        return Err(format!("`text` is empty: pass the {what}"));
+    }
+    check_length("text", &text, MAX_INPUT_CHARS)?;
+    Ok(text)
+}
+
+/// `timeout_secs`, or [`DEFAULT_TIMEOUT_SECS`], checked: from 1 to [`MAX_TIMEOUT_SECS`].
+pub fn checked_timeout(timeout_secs: Option<u32>) -> Result<u32, String> {
+    let timeout_secs = timeout_secs.unwrap_or(DEFAULT_TIMEOUT_SECS);
+    if !(1..=MAX_TIMEOUT_SECS).contains(&timeout_secs) {
+        return Err(format!(
+            "`timeout_secs` must be between 1 and {MAX_TIMEOUT_SECS}, got {timeout_secs}"
+        ));
+    }
+    Ok(timeout_secs)
+}
+
 /// Checks an optional `regex` argument: `None` if it's missing or empty (clients often send
 /// "" for an optional argument they don't use), otherwise a valid pattern of at most
 /// [`MAX_REGEX_CHARS`] characters.
@@ -115,19 +139,9 @@ pub struct DecodeParams {
 impl DecodeParams {
     /// Checks the input limits and fills in defaults. An `Err` tells the caller what to fix.
     pub fn into_request(self) -> Result<CrackRequest, String> {
-        if self.text.trim().is_empty() {
-            return Err("`text` is empty: pass the encoded text to decode".to_string());
-        }
-        check_length("text", &self.text, MAX_INPUT_CHARS)?;
-        let timeout_secs = self.timeout_secs.unwrap_or(DEFAULT_TIMEOUT_SECS);
-        if !(1..=MAX_TIMEOUT_SECS).contains(&timeout_secs) {
-            return Err(format!(
-                "`timeout_secs` must be between 1 and {MAX_TIMEOUT_SECS}, got {timeout_secs}"
-            ));
-        }
         Ok(CrackRequest {
-            text: self.text,
-            timeout_secs,
+            text: checked_text(self.text, "encoded text to decode")?,
+            timeout_secs: checked_timeout(self.timeout_secs)?,
             regex: check_regex(self.regex)?,
         })
     }
@@ -202,6 +216,18 @@ impl CipheyMcp {
     /// Creates a server that runs tool calls with `runner`.
     pub fn new(runner: Arc<dyn Runner>) -> Self {
         Self { runner }
+    }
+
+    /// Runs `job`, a tool call's validated arguments, until done or until the client
+    /// cancels the call, and returns its answer.
+    async fn answer<T: DeserializeOwned>(
+        &self,
+        job: Result<ToolJob, String>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<Json<T>, String> {
+        run_tool(self.runner.as_ref(), job, context.ct.cancelled())
+            .await
+            .map(Json)
     }
 
     #[tool(
@@ -302,14 +328,8 @@ impl CipheyMcp {
         &self,
         Parameters(params): Parameters<IdentifyParams>,
         context: RequestContext<RoleServer>,
-    ) -> Result<Json<IdentifyOutput>, String> {
-        run_tool(
-            self.runner.as_ref(),
-            params.into_job(),
-            context.ct.cancelled(),
-        )
-        .await
-        .map(Json)
+    ) -> Result<Json<Identification>, String> {
+        self.answer(params.into_job(), context).await
     }
 
     #[tool(
@@ -328,14 +348,8 @@ impl CipheyMcp {
         &self,
         Parameters(params): Parameters<ExtractParams>,
         context: RequestContext<RoleServer>,
-    ) -> Result<Json<ExtractOutput>, String> {
-        run_tool(
-            self.runner.as_ref(),
-            params.into_job(),
-            context.ct.cancelled(),
-        )
-        .await
-        .map(Json)
+    ) -> Result<Json<Extraction>, String> {
+        self.answer(params.into_job(), context).await
     }
 
     #[tool(
@@ -354,14 +368,8 @@ impl CipheyMcp {
         &self,
         Parameters(params): Parameters<ExplainParams>,
         context: RequestContext<RoleServer>,
-    ) -> Result<Json<ExplainOutput>, String> {
-        run_tool(
-            self.runner.as_ref(),
-            params.into_job(),
-            context.ct.cancelled(),
-        )
-        .await
-        .map(Json)
+    ) -> Result<Json<Explanation>, String> {
+        self.answer(params.into_job(), context).await
     }
 
     #[tool(
@@ -379,14 +387,8 @@ impl CipheyMcp {
         &self,
         Parameters(params): Parameters<EncodeParams>,
         context: RequestContext<RoleServer>,
-    ) -> Result<Json<EncodeOutput>, String> {
-        run_tool(
-            self.runner.as_ref(),
-            params.into_job(),
-            context.ct.cancelled(),
-        )
-        .await
-        .map(Json)
+    ) -> Result<Json<Encoded>, String> {
+        self.answer(params.into_job(), context).await
     }
 
     #[tool(
@@ -405,14 +407,8 @@ impl CipheyMcp {
         &self,
         Parameters(params): Parameters<VerifyParams>,
         context: RequestContext<RoleServer>,
-    ) -> Result<Json<VerifyOutput>, String> {
-        run_tool(
-            self.runner.as_ref(),
-            params.into_job(),
-            context.ct.cancelled(),
-        )
-        .await
-        .map(Json)
+    ) -> Result<Json<Verification>, String> {
+        self.answer(params.into_job(), context).await
     }
 }
 
@@ -975,7 +971,7 @@ mod tests {
             text: "hi".to_string(),
             key: None,
         };
-        let encoded: EncodeOutput = run_tool(&runner, params.into_job(), std::future::pending())
+        let encoded: Encoded = run_tool(&runner, params.into_job(), std::future::pending())
             .await
             .unwrap();
         assert_eq!(encoded, answer);
@@ -998,7 +994,7 @@ mod tests {
         let empty = IdentifyParams {
             text: String::new(),
         };
-        let error = run_tool::<IdentifyOutput>(&runner, empty.into_job(), std::future::pending())
+        let error = run_tool::<Identification>(&runner, empty.into_job(), std::future::pending())
             .await
             .unwrap_err();
         assert!(error.contains("`text` is empty"), "{error}");
@@ -1007,7 +1003,7 @@ mod tests {
         let params = IdentifyParams {
             text: "abc".to_string(),
         };
-        let error = run_tool::<IdentifyOutput>(&runner, params.into_job(), std::future::pending())
+        let error = run_tool::<Identification>(&runner, params.into_job(), std::future::pending())
             .await
             .unwrap_err();
         assert!(
@@ -1022,7 +1018,7 @@ mod tests {
             text: "abc".to_string(),
         };
         let error =
-            run_tool::<ExplainOutput>(&StuckRunner, params.into_job(), std::future::ready(()))
+            run_tool::<Explanation>(&StuckRunner, params.into_job(), std::future::ready(()))
                 .await
                 .unwrap_err();
         assert_eq!(error, "the call was cancelled");
