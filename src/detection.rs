@@ -529,10 +529,10 @@ pub(crate) fn for_accepted_decoding(
 fn lemmeknow_rarity(text: &str, name: &str) -> Option<f32> {
     Checker::<LemmeKnow>::new()
         .lemmeknow_config
-        .identify(text)
+        .identify_whole(text)
         .into_iter()
-        .find(|found| found.data.name == name)
-        .map(|found| found.data.rarity)
+        .find(|found| found.regex.name == name)
+        .map(|found| found.regex.rarity as f32)
 }
 
 #[cfg(test)]

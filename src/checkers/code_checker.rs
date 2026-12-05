@@ -1,6 +1,6 @@
 use crate::checkers::checker_result::CheckResult;
 use gibberish_or_not::Sensitivity;
-use lemmeknow::Identifier;
+use pywhat::Identifier;
 
 use crate::checkers::checker_type::{Check, Checker};
 use crate::checkers::english::is_known_word;

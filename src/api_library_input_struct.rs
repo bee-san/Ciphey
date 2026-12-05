@@ -3,7 +3,7 @@ use crate::checkers::{
     checker_type::{Check, Checker},
     default_checker::DefaultChecker,
 };
-use lemmeknow::Identifier;
+use pywhat::Identifier;
 use std::collections::HashSet;
 
 /// Library input is the default API input
@@ -28,14 +28,9 @@ pub struct LibraryInput<Type> {
 // Only reachable through `LibraryInput::default()`, which is currently unused
 // (see `cli_input_parser::_main`). Kept for the library API.
 #[allow(dead_code)]
-const LEMMEKNOW_DEFAULT_CONFIG: Identifier = Identifier {
-    min_rarity: 0.0,
-    max_rarity: 0.0,
-    tags: vec![],
-    exclude_tags: vec![],
-    file_support: false,
-    boundaryless: false,
-};
+fn lemmeknow_default_config() -> Identifier {
+    Identifier::default().min_rarity(0.0).max_rarity(0.0)
+}
 
 impl Default for LibraryInput<DefaultChecker> {
     fn default() -> Self {
@@ -44,7 +39,7 @@ impl Default for LibraryInput<DefaultChecker> {
             // this will be of type Checker<DefaultChecker>
             verbose: 0,
             checker: Checker::new(),
-            lemmeknow_config: LEMMEKNOW_DEFAULT_CONFIG,
+            lemmeknow_config: lemmeknow_default_config(),
             wordlist: None,
         }
     }

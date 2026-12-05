@@ -1,6 +1,6 @@
-/// import general checker
-use lemmeknow::Identifier;
 use once_cell::sync::{Lazy, OnceCell};
+/// import general checker
+use pywhat::Identifier;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 // The config file and wordlist files: native targets only (WebAssembly has no files)
@@ -121,26 +121,25 @@ pub(crate) fn is_global_config_set() -> bool {
     CONFIG.get().is_some()
 }
 
-/// Creates a default lemmeknow config
-const LEMMEKNOW_DEFAULT_CONFIG: Identifier = Identifier {
-    min_rarity: 0.0_f32,
-    max_rarity: 0.0_f32,
-    tags: vec![],
-    exclude_tags: vec![],
-    file_support: false,
-    boundaryless: false,
-};
+/// Creates a default lemmeknow config: rarity 0 to 0, every tag, matching the whole text.
+fn lemmeknow_default_config() -> Identifier {
+    Identifier::default().min_rarity(0.0).max_rarity(0.0)
+}
 
 /// Convert Config fields into an Identifier
 #[cfg(not(target_family = "wasm"))]
 fn make_identifier_from_config(config: &Config) -> Identifier {
-    Identifier {
-        min_rarity: config.lemmeknow_min_rarity,
-        max_rarity: config.lemmeknow_max_rarity,
-        tags: config.lemmeknow_tags.clone(),
-        exclude_tags: config.lemmeknow_exclude_tags.clone(),
-        file_support: false, // Always false as per LEMMEKNOW_DEFAULT_CONFIG
-        boundaryless: config.lemmeknow_boundaryless,
+    let identifier = Identifier::default()
+        .min_rarity(config.lemmeknow_min_rarity.into())
+        .max_rarity(config.lemmeknow_max_rarity.into())
+        .exclude_tags(&config.lemmeknow_exclude_tags)
+        .boundaryless(config.lemmeknow_boundaryless);
+    // An empty list of tags means every tag, as in lemmeknow; pywhat's include_tags(&[])
+    // would include nothing
+    if config.lemmeknow_tags.is_empty() {
+        identifier
+    } else {
+        identifier.include_tags(&config.lemmeknow_tags)
     }
 }
 
@@ -155,7 +154,7 @@ impl Default for Config {
         #[allow(deprecated)]
         let mut config = Config {
             verbose: 0,
-            lemmeknow_config: LEMMEKNOW_DEFAULT_CONFIG,
+            lemmeknow_config: lemmeknow_default_config(),
             lemmeknow_min_rarity: 0.0_f32,
             lemmeknow_max_rarity: 0.0_f32,
             lemmeknow_tags: vec![],

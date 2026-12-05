@@ -60,17 +60,20 @@ is the one that has to be fast.
 
 ### LemmeKnow and CTF flags
 
-`src/checkers/lemmeknow_checker.rs`. [LemmeKnow](https://github.com/swanandx/lemmeknow) 0.8
-(the Rust port of pyWhat) matches the text against about 130 anchored regexes; those with
+`src/checkers/lemmeknow_checker.rs`. The [pywhat](https://github.com/bee-san/pyWhat) crate
+(pyWhat's own Rust crate, which replaced [LemmeKnow](https://github.com/swanandx/lemmeknow)
+0.8; the checker keeps its name) matches the whole text against pyWhat's regexes; those with
 a rarity below 0.1, which match by chance (timestamps, `key:value` pairs), are skipped.
 Many of the others only check which characters a string has and how long it is, so
 decoder junk matches them. Ignored:
 
-- every pattern tagged `Credit Card`, `Phone`, `Bitly`, `Visual Studio` or `Turkish`;
+- every pattern pyWhat tags `Charset Only`, or tagged `Credit Card`, `Phone`, `Bitly`,
+  `Visual Studio` or `Turkish`;
 - by name: ASIN, the Bitcoin Cash, Litecoin, Ripple and Dogecoin wallets, the Google
   ReCaptcha key, and two letters followed by a character class of fixed length: Facebook
   Access Token (`EA` and 190+), Twilio Account and Application SIDs (`AC`/`AP` and 32) and
-  the AWS Organization ID (`o-` and 10 to 32);
+  the AWS Organization ID (`o-` and 10 to 32); and JSON Web Tokens, which the JWT decoder
+  decodes;
 - URLs without `://` or a leading `www.`;
 - EC2 instance IDs that aren't `i-` and 8 or 17 lower-case hex digits (the pattern is
   case-insensitive alphanumeric);
