@@ -97,15 +97,7 @@ impl Crack for Decoder<Base58RippleDecoder> {
 
 /// helper function
 fn decode_base58_ripple_no_error_handling(text: &str) -> Option<String> {
-    // Runs the code to decode base58_ripple
-    // Doesn't perform error handling, call from_base58_ripple
-    if let Ok(decoded_text) = bs58::decode(text)
-        .with_alphabet(bs58::Alphabet::RIPPLE)
-        .into_vec()
-    {
-        return Some(String::from_utf8_lossy(&decoded_text).to_string());
-    }
-    None
+    super::base58::decode(text, bs58::Alphabet::RIPPLE)
 }
 
 #[cfg(test)]

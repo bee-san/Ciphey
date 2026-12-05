@@ -215,6 +215,31 @@ fn human_checker_rejection_is_final() {
 }
 
 #[test]
+fn json_output_to_a_closed_pipe_is_not_a_crash() {
+    let home = TempHome::new("closed-pipe");
+    for args in [
+        &["--json", "-c", "2", "--text", "aGVsbG8gd29ybGQ="][..],
+        &["--explain", "--text", "1700000000"][..],
+    ] {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_ciphey"))
+            .args(args)
+            .env("HOME", &home.path)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("Could not run ciphey");
+        // The reader goes away before ciphey prints, like `ciphey --json ... | head -c 0`
+        drop(child.stdout.take());
+        let stderr = read_in_background(child.stderr.take().expect("stderr is piped"));
+        let status = child.wait().expect("Could not wait for ciphey");
+        let stderr = stderr.join().expect("stderr reader panicked");
+        assert!(!stderr.contains("panicked"), "{args:?}: {stderr}");
+        assert_ne!(status.code(), Some(101), "{args:?}: {stderr}");
+    }
+}
+
+#[test]
 fn missing_input_is_a_usage_error() {
     // Used to panic ("Error. No input was provided") and exit with 101
     let home = TempHome::new("missing-input");

@@ -19,7 +19,7 @@ Magic. Decoder PRs use its quick subset to show they don't make Ciphey slower or
 
 ```sh
 cargo build --release
-python3 benches/e2e/run.py target/release/ciphey                        # every case, ~6 minutes
+python3 benches/e2e/run.py target/release/ciphey                        # every case, ~1-6 minutes
 python3 benches/e2e/run.py --subset quick OLD/ciphey target/release/ciphey   # A/B, ~1 minute
 python3 benches/e2e/run.py --ids 'chain5.*' target/release/ciphey      # ids by substring or glob
 benches/e2e/setup.sh                                                    # the other tools, in .tools/
@@ -28,6 +28,7 @@ python3 benches/e2e/run.py python-ciphey:.tools/pyciphey/bin/python
 python3 benches/e2e/run.py cyberchef:.tools/node cyberchef-intensive:.tools/node
 python3 benches/e2e/run.py --summarize target/e2e/*/results.tsv          # one table from saved runs
 python3 benches/e2e/run.py --selftest           # the output parsers and verdict rules, no binary
+python3 benches/e2e/run.py --category no_answer --check --allowed-failures 4 target/release/ciphey   # the release gate
 ```
 
 A tool is `[name=][adapter:]path`, the adapter one of `ciphey` (the default: any ciphey
@@ -293,6 +294,59 @@ lists 43 changed verdicts there and `--check` fails, as it should.
   of 18 letters.
 * CyberChef's intensive mode makes Magic worse at first suggestions: its text-encoding
   brute force ranks CJK readings of Base64 above the right answer.
+
+## Inputs with no answer: the release gate
+
+The baseline's weak spot was answering inputs that have no plaintext: master returned
+gibberish for 27 of the 39 `no_answer` cases. An agent reading `ciphey --json` or the MCP
+server can't tell such an answer from a real one, so it matters more there than at a terminal.
+
+**What the junk had in common.** Every right answer in corpus v1 used at most one decoder
+that can bend its input freely: a *transform* (Caesar, ROT47, Atbash, reversing, the rail
+fence, keyboard shifts, ...: a few dozen readings of any text) or a *key-fitting* cracker
+(Vigenère, Beaufort, substitution, XOR, T9, Playfair, ...: a key chosen to make the output
+read well). Every wrong answer with two or more of them was junk. Encodings are *fixed*: their
+input has one reading. [`src/decoders/freedom.rs`](../src/decoders/freedom.rs) sorts the
+decoders, and the search now rejects a plaintext reached through two or more free steps,
+unless a crib (`--regex`) or a wordlist accepted it: those can't be fooled by text that only
+looks like English. One exception: a final Reverse right after a key-fitting step doesn't
+count. "Repeating-key XOR, then reverse" is a real layering, the reversal adds one reading,
+and none of the 78 junk answers ended that way. (After a transform it counts: `rot47 →
+Reverse` found junk for `enc.manchester.1`.)
+
+**Result** (2026-12-05: `run.py` with its defaults, timeout 5 s and `RAYON_NUM_THREADS=4`,
+on a VM with 4 logical CPUs and Linux 6.18. The master column is the
+[2026-11-04 baseline](#baseline-2026-11-04), run on the build host):
+
+| | master (baseline) | with the rule |
+|---|---:|---:|
+| `no_answer` answered (false positives) | 27/39 | 1/39 |
+| all cases correct | 234/376 | 262/376 |
+| cases the baseline got right that are now wrong | | 0 |
+| chain cases | 25/40 | 26/40 |
+
+The one left is `none.bigram_english.1`, read as ROT47 then Baconian (`FLUB`): Baconian is a
+fixed encoding, and four letters pass the English checker.
+
+**Giving up early.** A path with two free steps can never be accepted, so the search no longer
+tries steps that would make one (again unless a crib or wordlist is set). Most of the search
+space of an input with no plaintext is such paths, so the search runs out of them and answers
+"not found" instead of running to the timeout. An A/B against the build before this change,
+over the whole corpus (2026-12-05, same host and settings): 262/376 correct for both and no
+verdict changed, while the 39 `no_answer` cases took 0.16 s each at the median instead of
+5.09 s, and the whole corpus 55 s of run time instead of 727 s (p90 0.26 s instead of 5.10 s,
+p99 1.58 s instead of 5.15 s). Running every case now takes about a minute; older builds,
+which run each input without a plaintext to the timeout, take about six.
+
+**The gate.** Before a release is created, `.github/workflows/release.yml` builds `ciphey`
+and runs
+
+```sh
+python3 benches/e2e/run.py --category no_answer --check --allowed-failures 4 target/release/ciphey
+```
+
+which fails if more than 4 of the 39 get an answer. It takes a few seconds: each case ends as
+"not found" well before the 5 s timeout (6 s for the 39 on the host above).
 
 ## Limitations
 

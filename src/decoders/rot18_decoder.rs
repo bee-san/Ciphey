@@ -373,7 +373,7 @@ fn rank_shifts(counts: &[u32; 26]) -> Vec<u8> {
 /// digit `digit_shift` places forward among the digits, both wrapping around, and keeps
 /// everything else. Encrypting with letter shift k is `rot(text, k, 5)`, and
 /// `rot(text, 26 - k, 5)` decrypts it.
-fn rot(text: &str, letter_shift: u8, digit_shift: u8) -> String {
+pub(crate) fn rot(text: &str, letter_shift: u8, digit_shift: u8) -> String {
     /// `c` moved `shift` places forward in the range of `size` characters from `first`.
     fn rotate(c: char, first: u8, size: u8, shift: u8) -> char {
         char::from(first + (c as u8 - first + shift % size) % size)

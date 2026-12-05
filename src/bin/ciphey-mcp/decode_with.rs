@@ -101,7 +101,7 @@ pub struct DecodeWithParams {
 
 /// Reads an optional key given as a string or, as models often send a Caesar shift, as a
 /// number (`13`).
-fn string_or_number<'de, D: Deserializer<'de>>(
+pub fn string_or_number<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<String>, D::Error> {
     match Option::<Value>::deserialize(deserializer)? {

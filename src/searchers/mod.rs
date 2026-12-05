@@ -20,6 +20,12 @@ use crate::filtration_system::{filter_and_get_decoders, MyResults};
 #[cfg(not(target_family = "wasm"))]
 use crate::timer;
 use crate::{CipheyError, DecoderResult};
+
+/// A search's answer and its alternatives, see [`search_with_alternatives`].
+pub type Found = (DecoderResult, Vec<DecoderResult>);
+
+/// The most alternatives a search returns.
+pub const MAX_ALTERNATIVES: usize = 5;
 /// This module provides access to the A* search algorithm
 /// which uses a heuristic to prioritize decoders.
 mod astar;
@@ -53,13 +59,17 @@ pub(crate) use helper_functions::reset_decoder_stats;
 /// The search runs on a thread of its own, and a timer thread ends it. WebAssembly has no
 /// threads, so there it runs on this thread and stops at the timeout itself, see
 /// [`search_until`].
+///
+/// Returns the answer with the other results the checkers accepted in the step of the
+/// search that found it, best first (at most [`MAX_ALTERNATIVES`]). In `top_results` mode
+/// there are none: every result goes to the storage instead.
+///
+/// `timeout` is in seconds; the rest of the config is the process's.
 #[cfg(not(target_family = "wasm"))]
-pub fn search_for_plaintext(input: String) -> Result<Option<DecoderResult>, CipheyError> {
-    let config = get_config();
-    let timeout = config.timeout;
+pub fn search_with_alternatives(input: String, timeout: u32) -> Result<Option<Found>, CipheyError> {
     let timer = timer::start(timeout);
 
-    let (result_sender, result_recv) = bounded::<Option<DecoderResult>>(1);
+    let (result_sender, result_recv) = bounded::<Option<Found>>(1);
     // For stopping the thread
     let stop = Arc::new(AtomicBool::new(false));
     let s = stop.clone();
@@ -67,9 +77,9 @@ pub fn search_for_plaintext(input: String) -> Result<Option<DecoderResult>, Ciph
     let handle = thread::spawn(move || {
         astar::astar(
             input,
-            |result| {
+            |found| {
                 result_sender
-                    .send(result)
+                    .send(found)
                     .expect("Should successfully send the result")
             },
             s,
@@ -82,7 +92,7 @@ pub fn search_for_plaintext(input: String) -> Result<Option<DecoderResult>, Ciph
         timer,
         stop,
         handle,
-        config.top_results,
+        get_config().top_results,
         timeout,
     )
 }
@@ -94,41 +104,41 @@ pub fn search_for_plaintext(input: String) -> Result<Option<DecoderResult>, Ciph
 /// the timeout passes first. In `top_results` mode the search runs until the timeout or
 /// until the search space is exhausted, and returns the first result, if any.
 #[cfg(target_family = "wasm")]
-pub fn search_for_plaintext(input: String) -> Result<Option<DecoderResult>, CipheyError> {
-    let config = get_config();
-    let deadline = Deadline::after(std::time::Duration::from_secs(u64::from(config.timeout)));
-    search_until(input, deadline, config.timeout, config.top_results)
+pub fn search_with_alternatives(input: String, timeout: u32) -> Result<Option<Found>, CipheyError> {
+    let deadline = Deadline::after(std::time::Duration::from_secs(u64::from(timeout)));
+    search_until(input, deadline, timeout, get_config().top_results)
 }
 
 /// Runs the search on this thread until it finds a result, the search space is exhausted or
 /// `deadline` passes, which the search checks before each step and before each decoder.
 /// This replaces the search thread and the timer thread of native targets, and returns what
-/// they do: the first result, `Ok(None)` once the search space is exhausted (and in
-/// `top_results` mode when nothing was found), or a [`CipheyError::Timeout`] for `timeout`
-/// seconds. `top_results_mode` is the config's `top_results`.
+/// they do: the first result and its alternatives, `Ok(None)` once the search space is
+/// exhausted (and in `top_results` mode when nothing was found), or a
+/// [`CipheyError::Timeout`] for `timeout` seconds. `top_results_mode` is the config's
+/// `top_results`.
 #[cfg_attr(not(target_family = "wasm"), allow(dead_code))]
 pub(crate) fn search_until(
     input: String,
     deadline: Deadline,
     timeout: u32,
     top_results_mode: bool,
-) -> Result<Option<DecoderResult>, CipheyError> {
-    let mut first_result = None;
+) -> Result<Option<Found>, CipheyError> {
+    let mut first = None;
     let mut exhausted = false;
     astar::astar(
         input,
-        |result| match result {
+        |found| match found {
             // In top_results mode the search goes on after a result; keep the first
-            Some(result) => {
-                first_result.get_or_insert(result);
+            Some(found) => {
+                first.get_or_insert(found);
             }
             None => exhausted = true,
         },
         Arc::new(AtomicBool::new(false)),
         deadline,
     );
-    match first_result {
-        Some(result) => Ok(Some(result)),
+    match first {
+        Some(found) => Ok(Some(found)),
         None if exhausted || top_results_mode => Ok(None),
         None => Err(CipheyError::Timeout { secs: timeout }),
     }
@@ -136,10 +146,10 @@ pub(crate) fn search_until(
 
 /// Waits for the search thread to send a result or for the timer to expire.
 ///
-/// Split out of [`search_for_plaintext`] so it can be tested with hand-built channels.
+/// Split out of [`search_with_alternatives`] so it can be tested with hand-built channels.
 #[cfg(not(target_family = "wasm"))]
-fn wait_for_search_result(
-    result_recv: Receiver<Option<DecoderResult>>,
+fn wait_for_search_result<T>(
+    result_recv: Receiver<Option<T>>,
     timer: Receiver<()>,
     stop: Arc<AtomicBool>,
     handle: thread::JoinHandle<()>,
@@ -147,7 +157,7 @@ fn wait_for_search_result(
     // as the timer will display all results when it expires
     top_results_mode: bool,
     timeout: u32,
-) -> Result<Option<DecoderResult>, CipheyError> {
+) -> Result<Option<T>, CipheyError> {
     // If we're in top_results mode, we'll store the first result to return
     // at the end of the timer
     let mut first_result = None;
@@ -159,7 +169,6 @@ fn wait_for_search_result(
         match result_recv.try_recv() {
             Ok(res) => {
                 log::info!("Found potential plaintext result");
-                log::trace!("Result details: {:?}", res);
 
                 // In top_results mode, we store the first result but don't stop the search
                 if top_results_mode {
@@ -224,11 +233,11 @@ fn wait_for_search_result(
 /// can be blocked sending a result into the bounded channel, so joining it without
 /// receiving would deadlock.
 #[cfg(not(target_family = "wasm"))]
-fn stop_search(
+fn stop_search<T>(
     stop: &AtomicBool,
     handle: thread::JoinHandle<()>,
-    result_recv: &Receiver<Option<DecoderResult>>,
-) -> Option<DecoderResult> {
+    result_recv: &Receiver<Option<T>>,
+) -> Option<T> {
     stop.store(true, std::sync::atomic::Ordering::Relaxed);
 
     let mut late_result = None;
@@ -252,6 +261,20 @@ fn perform_decoding(text: &DecoderResult) -> MyResults {
     let athena_checker = Checker::<Athena>::new();
     let checker = CheckerTypes::CheckAthena(athena_checker);
     decoders.run(&text.text[0], checker)
+}
+
+/// `count` Base64 letters drawn by a fixed linear congruential generator: a text with
+/// no plaintext whose search can't finish in a test's time
+#[cfg(test)]
+fn random_base64_letters(count: usize) -> String {
+    let mut state: u32 = 1;
+    (0..count)
+        .map(|_| {
+            state = state.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+                [(state >> 16) as usize % 64] as char
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -301,7 +324,7 @@ mod tests {
 
     #[test]
     fn timer_expiry_is_a_timeout_error() {
-        let (_result_tx, result_rx) = bounded(1);
+        let (_result_tx, result_rx) = bounded::<Option<DecoderResult>>(1);
         let (timer_tx, timer_rx) = bounded(1);
         timer_tx.send(()).unwrap();
         let stop = Arc::new(AtomicBool::new(false));
@@ -321,7 +344,7 @@ mod tests {
 
     #[test]
     fn exhausted_search_is_ok_none() {
-        let (result_tx, result_rx) = bounded(1);
+        let (result_tx, result_rx) = bounded::<Option<DecoderResult>>(1);
         let (_timer_tx, timer_rx) = bounded(1);
         result_tx.send(None).unwrap();
 
@@ -458,7 +481,7 @@ mod tests {
     fn search_until_returns_the_plaintext() {
         let deadline = Deadline::after(std::time::Duration::from_secs(60));
         let result = search_until("SGVsbG8gV29ybGQ=".to_string(), deadline, 60, false);
-        let result = result
+        let (result, _) = result
             .unwrap()
             .expect("Base64 of Hello World should be decoded");
         assert_eq!(result.text[0], "Hello World");
@@ -476,11 +499,11 @@ mod tests {
 
     #[test]
     fn search_until_the_deadline_is_a_timeout_error() {
-        // `AAAA` has no plaintext, and without a deadline the search would go on until
-        // memory runs out
+        // Random Base64 letters have no plaintext, and so many of their readings decode
+        // that the search can't try them all by the deadline
         let started = std::time::Instant::now();
-        let deadline = Deadline::after(std::time::Duration::from_millis(500));
-        let result = search_until("AAAA".to_string(), deadline, 7, false);
+        let deadline = Deadline::after(std::time::Duration::from_millis(50));
+        let result = search_until(random_base64_letters(2_000), deadline, 7, false);
         assert!(matches!(result, Err(CipheyError::Timeout { secs: 7 })));
         assert!(
             started.elapsed() < std::time::Duration::from_secs(60),

@@ -143,12 +143,8 @@ pub fn calculate_string_quality(s: &str) -> f32 {
 
 /// Check if string is worth being decoded
 pub fn calculate_string_worth(s: &str) -> bool {
-    // check if string is less than 3 chars
-    if calculate_string_quality(s) < 0.2 {
-        return false;
-    }
-
-    true
+    // Too short, too long or mostly invisible characters: not worth it
+    calculate_string_quality(s) >= 0.2
 }
 
 /// Calculate the ratio of non-printable characters in a string
@@ -271,12 +267,7 @@ pub fn check_if_string_cant_be_decoded(text: &str) -> bool {
     }
 
     // Check for strings with high non-printable character ratio
-    let non_printable_ratio = calculate_non_printable_ratio(text);
-    if non_printable_ratio > 0.3 {
-        return true;
-    }
-
-    false
+    calculate_non_printable_ratio(text) > 0.3
 }
 
 #[cfg(test)]

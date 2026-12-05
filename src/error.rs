@@ -42,4 +42,16 @@ pub enum CipheyError {
         /// The name that was asked for.
         name: String,
     },
+    /// [`encode`](crate::agent::encode::encode) has no encoder for this decoder.
+    #[error("{decoder} can't encode: encode::encoders() lists the decoders that can")]
+    EncodingNotSupported {
+        /// The decoder's name.
+        decoder: &'static str,
+    },
+    /// The input can't be used, for example text the encoding has no code for.
+    #[error("{reason}")]
+    InvalidInput {
+        /// What is wrong with it.
+        reason: String,
+    },
 }

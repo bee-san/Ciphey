@@ -1,0 +1,137 @@
+//! How freely each decoder can turn a string that says nothing into one that passes the
+//! plaintext checks.
+//!
+//! On corpus v1 of the end-to-end benchmark every correct answer had at most one step
+//! that wasn't [`Freedom::Fixed`], and nearly every wrong answer to an input with no
+//! plaintext had two or more: `rot47 → Affine`, `railfence → Null cipher`, `Reverse →
+//! Keyboard layout → Vigenere`. Each such step multiplies the readings the checkers see,
+//! until one of them passes by chance. So the search rejects such results unless a crib
+//! or a wordlist accepted them ([`free_steps`]), and the answer's confidence counts them.
+//!
+//! One exception: reversing the text right after a key-fitting step, as the last step.
+//! "XOR with a repeating key, then reverse" is a real layering: the XOR cracker fits its
+//! key by letter frequencies, which reversed English has too, and reversing then adds one
+//! reading. None of the 78 wrong answers with two or more free steps ended that way. After
+//! a transform it isn't exempt: `rot47 → Reverse` is as good as `Reverse → rot47`, which
+//! the search also tries, and it found junk that way.
+
+use crate::decoders::crack_results::CrackResult;
+
+/// How a decoder can turn text that says nothing into text that passes the checks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Freedom {
+    /// Its output is fixed by its input, and most inputs aren't valid: Base64, hex, and
+    /// other encodings.
+    Fixed,
+    /// It applies to any text and has a few readings of it, one of which may happen to
+    /// pass: Reverse, ROT47, the Caesar shifts, the rail fence.
+    Transform,
+    /// It picks, out of a huge number of keys, the one whose output looks most like
+    /// English: Vigenère, the Null cipher, XOR with a repeating key.
+    Fitting,
+}
+
+/// The decoders that are [`Freedom::Transform`]s.
+pub const TRANSFORMS: &[&str] = &[
+    "caesar",
+    "rot47",
+    "atbash",
+    "Reverse",
+    "railfence",
+    "Keyboard shift",
+    "Keyboard layout",
+    "ASCII shift",
+    "Affine",
+    "rot18",
+    "Leetspeak",
+    "Route Transposition",
+    "Pollux",
+];
+
+/// The decoders that are [`Freedom::Fitting`] crackers.
+pub const FITTING: &[&str] = &[
+    "Vigenere",
+    "Vigenere Autokey",
+    "Beaufort",
+    "Hill",
+    "Null cipher",
+    "simplesubstitution",
+    "Monoalphabetic Substitution",
+    "Repeating-key XOR",
+    "Single-byte XOR",
+    "Playfair",
+    "T9",
+    "Multi-tap",
+    "Polybius Square",
+];
+
+/// How much freedom the decoder called `name` has, see [`Freedom`].
+pub fn freedom(name: &str) -> Freedom {
+    if TRANSFORMS.contains(&name) {
+        Freedom::Transform
+    } else if FITTING.contains(&name) {
+        Freedom::Fitting
+    } else {
+        Freedom::Fixed
+    }
+}
+
+/// The steps of a path of `decoders` (by name) that count as free, with their freedom:
+/// those that aren't [`Freedom::Fixed`], less a final Reverse right after a key-fitting
+/// step (see the [module docs](self)). The search's rule and an answer's confidence both
+/// count these.
+pub fn counted_free_steps<'s, 'a: 's>(
+    decoders: &'s [&'a str],
+) -> impl Iterator<Item = (&'a str, Freedom)> + 's {
+    let exempt = match decoders {
+        [.., fitted, "Reverse"] => freedom(fitted) == Freedom::Fitting,
+        _ => false,
+    };
+    let counted = decoders.len() - usize::from(exempt);
+    decoders[..counted]
+        .iter()
+        .map(|&name| (name, freedom(name)))
+        .filter(|&(_, freedom)| freedom != Freedom::Fixed)
+}
+
+/// How many steps of `path` count as free, see [`counted_free_steps`].
+pub fn free_steps(path: &[CrackResult]) -> usize {
+    let names: Vec<&str> = path.iter().map(|step| step.decoder).collect();
+    counted_free_steps(&names).count()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::decoders::api::list_decoders;
+
+    #[test]
+    fn every_listed_name_is_a_decoder() {
+        // A renamed decoder would silently become Fixed
+        let names: Vec<&str> = list_decoders().iter().map(|info| info.name).collect();
+        for &name in TRANSFORMS.iter().chain(FITTING) {
+            assert!(names.contains(&name), "{name} isn't a decoder: {names:?}");
+            assert_ne!(freedom(name), Freedom::Fixed);
+        }
+        assert_eq!(freedom("Base64"), Freedom::Fixed);
+    }
+
+    #[test]
+    fn a_final_reverse_after_a_fitting_step_is_not_counted() {
+        use crate::decoders::interface::{Crack, Decoder};
+        use crate::decoders::reverse_decoder::ReverseDecoder;
+        use crate::decoders::rot47_decoder::ROT47Decoder;
+        use crate::decoders::vigenere_decoder::VigenereDecoder;
+        let reverse = CrackResult::new(&Decoder::<ReverseDecoder>::new(), String::new());
+        let vigenere = CrackResult::new(&Decoder::<VigenereDecoder>::new(), String::new());
+        let rot47 = CrackResult::new(&Decoder::<ROT47Decoder>::new(), String::new());
+        assert_eq!(free_steps(&[vigenere.clone(), reverse.clone()]), 1);
+        assert_eq!(free_steps(&[reverse.clone(), vigenere.clone()]), 2);
+        assert_eq!(free_steps(&[reverse.clone(), vigenere, reverse.clone()]), 2);
+        // After a transform a final Reverse counts: rot47 → Reverse found junk
+        assert_eq!(free_steps(&[rot47, reverse.clone()]), 2);
+        assert_eq!(free_steps(&[reverse]), 1);
+        let counted: Vec<_> = counted_free_steps(&["Base64", "Vigenere", "Reverse"]).collect();
+        assert_eq!(counted, [("Vigenere", Freedom::Fitting)]);
+    }
+}
