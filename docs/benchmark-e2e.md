@@ -338,6 +338,12 @@ verdict changed, while the 39 `no_answer` cases took 0.16 s each at the median i
 p99 1.58 s instead of 5.15 s). Running every case now takes about a minute; older builds,
 which run each input without a plaintext to the timeout, take about six.
 
+**Decoder fixes since.** Base58 Monero now decodes Monero's block format (it read Bitcoin's
+Base58, because bs58's `MONERO` alphabet is Bitcoin's), which solves `enc.base58_monero.1`:
+263/376, with no other verdict changed in an A/B over the whole corpus. Morse code written
+with `_` or other dash and dot symbols is decoded as Morse instead of being cracked as a
+substitution; no verdict changed.
+
 **The gate.** Before a release is created, `.github/workflows/release.yml` builds `ciphey`
 and runs
 
