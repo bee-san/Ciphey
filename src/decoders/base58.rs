@@ -1,4 +1,5 @@
-//! What the four Base58 decoders share: a length cap and the decoding itself.
+//! What the Bitcoin, Flickr and Ripple Base58 decoders share: a length cap and the decoding
+//! itself. Monero's Base58 is written in blocks, so its decoder has neither problem nor cap.
 
 /// The longest input the Base58 decoders try, in bytes.
 ///
@@ -39,7 +40,6 @@ mod tests {
         for alphabet in [
             bs58::Alphabet::BITCOIN,
             bs58::Alphabet::FLICKR,
-            bs58::Alphabet::MONERO,
             bs58::Alphabet::RIPPLE,
         ] {
             assert_eq!(decode(&"a".repeat(1_000_000), alphabet), None);

@@ -106,7 +106,9 @@ const ENCODERS: &[(&str, Encoder)] = &[
         keyless(base58(text, bs58::Alphabet::FLICKR))
     }),
     ("base58_monero", |text, _| {
-        keyless(base58(text, bs58::Alphabet::MONERO))
+        keyless(crate::decoders::base58_monero_decoder::encode(
+            text.as_bytes(),
+        ))
     }),
     ("base58_ripple", |text, _| {
         keyless(base58(text, bs58::Alphabet::RIPPLE))

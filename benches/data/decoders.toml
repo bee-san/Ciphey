@@ -13,6 +13,8 @@
 # base64.b64encode(zlib.compress(text)); the Zlib decoder reads the Base64 itself.
 # Raw DEFLATE inputs are the Base64 of Python's raw DEFLATE at level 9,
 # zlib.compressobj(9, zlib.DEFLATED, -15); the decoder reads the Base64 itself too.
+# Base58 Monero inputs are Monero's block Base58 (8 bytes to 11 digits), as
+# benches/e2e/corpus.py's b58_monero writes it; bs58's MONERO alphabet is Bitcoin's.
 # Single-byte XOR uses key 0x2a written as hex (medium) and key 0xc3 written as Base64
 # (long). Repeating-key XOR uses the key Ciphey, shown as hex (medium) and Base64 (long).
 #
@@ -304,14 +306,14 @@ expected = "Ciphey is an automated decoding tool. You give it encrypted or encod
 decoder = "Base58 Monero"
 size = "medium"
 success = true
-input = "6X6FW9Fv3pE3p6JtGkbStCFRnzXNxB2FpZzj3qrCm9DJAyJXHm7eixRZfy9rkN8nTwk8SRHWUDmeoc7qJTrURpjgfxQqR3oSt9wR67mGcrjWXhrx2Zb"
+input = "Dwqf8GwyhAwHJRVFdNazc6K8XihgP38gKJU9wGor7bKBLUBzynShnCmJdYuyGMc1Uo6RAuWbw4mqDJTmE8RvcVPmLUJUwvaBqtKHJCt4vTUEnr3vayjK"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
 decoder = "Base58 Monero"
 size = "long"
 success = true
-input = "4FgqMZjTE2C8JjApSJqchoHDRqm3METe2erGcoESnN3k3Wg3nXTDMLRc3GBTKsgWUgnnvJbMnAhxzfSHXSYJ4JycrtCYka2d1kVvekK7mQwvqwqN8m5ZR8zeWRJageVf8HWiUQyzPAmJWnd1hH82RVG3eaGUvapp4cqkGQxqAncH5G7pgTSXCd8R5Zt8hSm8FD9aFxM4VqdjKQcDyERNuVvPBzLw6hh38D9pAmkXZD4wXMEZyNXPZrMNtV4V9KADrZqbgsfv45WSLUAJf9Eczy8RYFQusVXyMUbWZp6cH9Fr8swbCVpDfpVBh9DnjnDf1ck9kFL2J8m5XdEiy6GB5gG2PtB7Q2RsANjznrmSeykEsa4W5yWrBAmJftE4BCQd3WmrcPZkqkoAdXTjRcg7P75N1RubVPxAegnx9pWBjBAx6Sj72oS1uDiTvEcx4aRBoTAL6RXWWbaP1bwrW4Hh8Xvow19KFCa3nAGsDDF2tQTM3LZbhCYtq2D5UjBzVQg4csWCuyazaoWNu2wynUR8xxg9tG6UbE5i1SJdKzc3crgQ5f2FYbvSynPYFw9ZLjFrDnnu87LwJocwVHtuar9EmGwvabr9jiDzAUzW6eKV1mVtzD8hCkjTpou2UpvWCErdLsL8QLwtpYNVi4CA77H2wxjD1Thd2CmZX32tnBjbNouLx9ecuiNJKX4GcNWtttg7BgA16kwwwAKsJAdZ65SfZADjXUL1LHMEU6NLsQ2kRiCUWmDmbVh18btTvnVhN8XHwgAzTzyRXuQ4XqymDzu"
+input = "CGypN4qBpCYLFsXVh19cFVKdz5TBhHmGFHxbVSxYfXVHLUZxSPRJoFcLbGvW5ATnvtLRaEW4EP511LUBt1S4doXrKTuYaDp7baKHyPgtyKPtATJe2sN6BPAk26RrSXPbHtDg6RfWGmgLjBELRaPSUh7N54KTyGE4zaz5q8P5xTG7kQk4LRaQTphfwzGLok75KwLHnPJyDhrVCcwuW6RWaPjhQfifHyKAcmViExt6RD2XKW1aoF6QDyMNjAc2dHdP3sXrpLzuKeHiG4Hk3nVMG5h3vBxU4HK8ZvAeQf8AXJdpHqNJC78KHxbTV693tB4JRA9K9Gd91uHJS5T318RFGHxfD795mHCBHy9nKt1TEjgKduqHrNnkZa6Q58acBnNhV6RfUcgTVCdGJTmwJyUecWyKeNAZtNCZj9HyAT2TrhZTu6R8iPNcHGVaKJ8RdFaSnFmL8nfcPS8ELdHkMbGB8YNuVLyQW97WxgEBJ8XLr7KQqLiKJHK226n19RLUJT7qdQsP6HoVJoH2WMWfKoeYxtHYgJjLS6QoeKrkUFKdi8ik7vgCsJdn5CQCFcVp6RrKhVUQi9HHyCgzkEKZ8R6R81DWQqhMwHkoFhivCkpF6RawLQ7dJ4xLRaFyExvv4fJ8kZbBXBtEfLeP8mSRJV9RJ8dppZ1pCQ8K8qtukF5Rud6RhhmMiip1DJUP4fyQpJdTHkMUn9DruJVMK5JzkBixA26RpHhWw8jJCLFsXUV7xANv6R81DWoAXkHJJ4Z8JrVNxuJFTXK4Zr8nwKdkLB31qQF7"
 expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
 
 [[case]]

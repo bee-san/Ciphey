@@ -298,7 +298,7 @@ fn base58_flickr_decodes() {
 
 #[test]
 fn base58_monero_decodes() {
-    assert_plaintext(&base58_monero("StV1DL6CwTryKyV"), "hello world");
+    assert_plaintext(&base58_monero("JTmsyNwG6XQ1fS9Z"), "hello world");
 }
 
 #[test]
