@@ -351,8 +351,8 @@ impl Matrix {
             size: self.size,
             rows: [[0; 3]; 3],
         };
-        for row in 0..self.size {
-            for column in 0..self.size {
+        for (row, inverse_row) in inverse.rows.iter_mut().enumerate().take(self.size) {
+            for (column, cell) in inverse_row.iter_mut().enumerate().take(self.size) {
                 // The adjugate is the transpose of the matrix of cofactors
                 let adjugate = if self.size == 2 {
                     let sign = if row == column { 1 } else { -1 };
@@ -360,7 +360,7 @@ impl Matrix {
                 } else {
                     self.cofactor(column, row)
                 };
-                inverse.rows[row][column] = (adjugate * determinant_inverse).rem_euclid(26) as u8;
+                *cell = (adjugate * determinant_inverse).rem_euclid(26) as u8;
             }
         }
         Some(inverse)
@@ -1137,12 +1137,12 @@ mod tests {
             size,
             rows: [[0; 3]; 3],
         };
-        for row in 0..size {
-            for column in 0..size {
+        for (row, product_row) in product.rows.iter_mut().enumerate().take(size) {
+            for (column, cell) in product_row.iter_mut().enumerate().take(size) {
                 let sum: i32 = (0..size)
                     .map(|k| left.at(row, k) * right.at(k, column))
                     .sum();
-                product.rows[row][column] = (sum % 26) as u8;
+                *cell = (sum % 26) as u8;
             }
         }
         product

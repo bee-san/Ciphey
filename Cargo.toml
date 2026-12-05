@@ -41,13 +41,15 @@ termcolor = "1.4"
 gibberish-or-not = "5.0.7"
 lazy-regex = "3.6.0"
 lazy_static = "1.4.0"
-lemmeknow = "0.8.0"
 log = "0.4"
 # Lets `ciphey-mcp` workers watch their own memory use (feature `mcp`).
 memory-stats = { version = "1.2.0", optional = true }
 num = "0.4"
 once_cell = "1.21.4"
 proc-macro2 = "1.0.106" # Required due to https://github.com/rust-lang/rust/issues/113152
+# pyWhat's regexes and identification (the pywhat crate, which replaces lemmeknow). From
+# pyWhat's main branch until pywhat 6 is on crates.io: then `pywhat = { version = "6", ... }`.
+pywhat = { git = "https://github.com/bee-san/pyWhat", rev = "8e979148baa46e096e5846e61b4e5d663a0bd3fe", default-features = false }
 regex = "1.12.4"
 # Official MCP Rust SDK, only used by `ciphey-mcp` (feature `mcp`). Pinned exactly so
 # `cargo install` (which ignores Cargo.lock) builds against the version we tested.
@@ -96,6 +98,9 @@ env_logger = "0.11.10"
 half = "=2.3.1"  # Required for candle-core compatibility
 memmap2 = "0.9.10"
 rand = "0.8"  # Required for candle-core compatibility
+# pywhat compiles its regexes on rayon's thread pool (warm_up) and searches long texts in
+# parallel. Not on WebAssembly, which has no threads.
+pywhat = { git = "https://github.com/bee-san/pyWhat", rev = "8e979148baa46e096e5846e61b4e5d663a0bd3fe", default-features = false, features = ["parallel"] }
 rayon = "1.12.0"
 rusqlite = { version = "0.37", features = ["bundled"] }
 text_io = "0.1.13"

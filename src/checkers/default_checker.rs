@@ -1,5 +1,5 @@
 use gibberish_or_not::Sensitivity;
-use lemmeknow::Identifier;
+use pywhat::Identifier;
 
 use super::{
     checker_result::CheckResult,

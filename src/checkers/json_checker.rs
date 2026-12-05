@@ -1,6 +1,6 @@
 use crate::checkers::checker_result::CheckResult;
 use gibberish_or_not::Sensitivity;
-use lemmeknow::Identifier;
+use pywhat::Identifier;
 use serde_json::Value;
 
 use crate::checkers::checker_type::{Check, Checker};

@@ -124,7 +124,7 @@ More are on the way: [#1030](https://github.com/bee-san/Ciphey/issues/1030) trac
 
 <sub>▶ <a href="https://cdn.jsdelivr.net/gh/bee-san/Ciphey@d41d19946234477346fede14dadf8c351cc469e6/media/tui-video/out/lemmeknow.mp4">Watch the clip</a> (21 s)</sub>
 
-Every candidate plaintext also goes through [LemmeKnow](https://github.com/swanandx/lemmeknow), the Rust port of [pyWhat](https://github.com/bee-san/pyWhat), which recognises more than 120 formats. So Ciphey doesn't just decode the string, it tells you what it is: a password in a `mount` or `sshpass` command, a TOTP secret, a GitHub token or Stripe key, an IP or MAC address, an email address or URL, a crypto wallet, an AWS ARN, JSON or a CTF flag in any format (`flag{…}`, `picoCTF{…}`, `DUCTF{…}`). LemmeKnow patterns that only check which characters a string has and how long it is (card and phone numbers, for example) are ignored: decoder junk matches them all the time.
+Every candidate plaintext also goes through [pyWhat](https://github.com/bee-san/pyWhat)'s Rust crate (the LemmeKnow checker, named after [LemmeKnow](https://github.com/swanandx/lemmeknow), the Rust port of pyWhat it used before), which recognises about 150 formats. So Ciphey doesn't just decode the string, it tells you what it is: a password in a `mount` or `sshpass` command, a TOTP secret, a GitHub token or Stripe key, an IP or MAC address, an email address or URL, a crypto wallet, an AWS ARN, JSON or a CTF flag in any format (`flag{…}`, `picoCTF{…}`, `DUCTF{…}`). Patterns that only check which characters a string has and how long it is (card and phone numbers, for example) are ignored: decoder junk matches them all the time.
 
 ```console
 $ ciphey -t '3139322e3136382e302e31'
@@ -369,7 +369,7 @@ Bug reports, ideas and pull requests are welcome in [issues](https://github.com/
 
 ## Credits
 
-- [LemmeKnow](https://github.com/swanandx/lemmeknow) by [@swanandx](https://github.com/swanandx) identifies what Ciphey finds, and [gibberish-or-not](https://github.com/bee-san/gibberish-or-not) decides whether it's English.
+- [pyWhat](https://github.com/bee-san/pyWhat) identifies what Ciphey finds (its regexes and their sources are credited in [pyWhat's NOTICE](https://github.com/bee-san/pyWhat/blob/main/NOTICE)), as [LemmeKnow](https://github.com/swanandx/lemmeknow) by [@swanandx](https://github.com/swanandx) did before, and [gibberish-or-not](https://github.com/bee-san/gibberish-or-not) decides whether it's English.
 - [Rayon](https://github.com/rayon-rs/rayon) runs the decoders in parallel.
 - Ciphey started as a Python project; Python Ciphey 5.x is still on [PyPI](https://pypi.org/project/ciphey/). Thank you to everyone who worked on it.
 - The videos are made with [HyperFrames](https://hyperframes.heygen.com/) from real terminal recordings. The source, recordings and build script are in [`media/tui-video`](https://github.com/bee-san/Ciphey/tree/media/readme-videos/media/tui-video) on the `media/readme-videos` branch.

@@ -594,6 +594,9 @@ mod tests {
             let mut best_key_ch1 = ' ';
             best_fitness = 0;
 
+            // key_ch1 and key_ch2 are columns of the square, and each text position reads
+            // them in a different row, so there is no one row to iterate over
+            #[allow(clippy::needless_range_loop)]
             for key_ch1 in 0..26 {
                 for key_ch2 in 0..26 {
                     let mut fitness = 0;
