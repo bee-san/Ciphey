@@ -922,21 +922,24 @@ fn ciphey_json_answers_like_the_decode_tool() {
         assert_eq!(cli, tool, "for {text}");
     }
 
-    // A search that finds nothing: the same answer, and an exit code that says so.
+    // A search that finds nothing: the same answer, and an exit code that says so. The
+    // search runs out of paths to try in well under a second; the timeout is long so that a
+    // slow runner doesn't time out on one side only.
     let random = "qzxjvkwpfmdhgtlbnrcysa";
     let tool = successful_call(
         &mut client,
         "decode",
-        json!({ "text": random, "timeout_secs": 1 }),
+        json!({ "text": random, "timeout_secs": 20 }),
     );
     let output = Command::new(env!("CARGO_BIN_EXE_ciphey"))
-        .args(["--json", "--cracking-timeout", "1", "-t", random])
+        .args(["--json", "--cracking-timeout", "20", "-t", random])
         .env("HOME", std::env::temp_dir().join("ciphey-json-parity-home"))
         .output()
         .expect("failed to run ciphey --json");
     let cli: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(cli["status"], tool["status"], "{cli} vs {tool}");
-    assert_ne!(output.status.code(), Some(0), "{cli}");
+    assert_eq!(cli, tool);
+    assert_eq!(cli["status"], "not_found", "{cli}");
+    assert_eq!(output.status.code(), Some(1), "{cli}");
 
     assert_eq!(client.shut_down().code(), Some(0));
 }

@@ -38,8 +38,7 @@ use ciphey::{CipheyError, DecoderResult};
 use serde::Deserialize;
 
 /// Seconds a search may take. Each search here takes under a second unoptimised, natively
-/// and on WebAssembly under Node.js, so this leaves room for slow CI runners. The timeout
-/// test waits this long.
+/// and on WebAssembly under Node.js, so this leaves room for slow CI runners.
 const TIMEOUT: u32 = 10;
 
 /// The config of every search in this file.
@@ -124,15 +123,21 @@ fn search_with_an_invalid_regex_is_an_error() {
 
 /// On WebAssembly the search itself checks the clock and stops at the timeout. Natively a
 /// timer thread stops it; `searchers::search_until`'s unit tests check the WebAssembly
-/// way there, so this doesn't spend [`TIMEOUT`] seconds of every core on native test runs.
+/// way there, including a search stopped part way.
 #[cfg(target_family = "wasm")]
 #[test]
 fn search_stops_at_the_timeout() {
-    // `AAAA` has no plaintext: without the timeout the search would go on until memory
-    // runs out
+    // With no time at all the search stops before its first step. A search of text with no
+    // plaintext, such as `AAAA`, gives up by itself, often within a second, so it can't be
+    // counted on to run into a longer timeout. The timeout is this call's own, whatever
+    // config the first search of this file set.
+    let config = Config {
+        timeout: 0,
+        ..config()
+    };
     assert!(matches!(
-        search("AAAA"),
-        Err(CipheyError::Timeout { secs: TIMEOUT })
+        perform_cracking("AAAA", config),
+        Err(CipheyError::Timeout { secs: 0 })
     ));
 }
 
