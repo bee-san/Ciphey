@@ -74,7 +74,7 @@ ciphey --wordlist words.txt -t '...'    # also accept any exact match from a wor
 
 ### For scripts and AI agents
 
-`--json` prints the answer as one line of JSON, the same answer the [MCP server](#mcp-server-ai-assistants)'s `decode` tool gives, and nothing else: no colours, no prompts, no first-run setup, and `~/.ciphey` is neither read nor written. The exit code says how it went: 0 decoded, 1 nothing found, 2 error, 3 timed out.
+`--json` prints the answer as one line of JSON, the same answer the [MCP server](#mcp-server-ai-assistants)'s `decode` tool gives, and nothing else: no colours, no prompts, no first-run setup, and `~/.ciphey` is neither read nor written. The exit code says how it went: 0 decoded, 1 nothing found, 2 error, 3 timed out. Errors, including a mistyped option, are JSON too: `{"error": "..."}`.
 
 ```bash
 ciphey --json -t 'VXJ5eWIgamJleXE='       # {"status":"decoded","plaintext":"Hello world","path":[...],"confidence":0.9,...}

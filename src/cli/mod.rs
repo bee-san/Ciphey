@@ -13,7 +13,7 @@ use log::trace;
 
 /// The struct for Clap CLI arguments
 #[derive(Parser)]
-#[command(author = "Bee <bee@skerritt.blog>", about, long_about = None)]
+#[command(author = "Bee <bee@skerritt.blog>", version, about, long_about = None)]
 // Exactly one of --text and --file is required
 #[command(group(ArgGroup::new("input").required(true).args(["text", "file"])))]
 // At most one of the agent tools, which print JSON like --json
@@ -23,8 +23,9 @@ use log::trace;
         .conflicts_with_all(["top_results", "api_mode"])
 ))]
 pub struct Opts {
-    /// The text to decode. Use either this or `--file`
-    #[arg(short, long)]
+    /// The text to decode. Use either this or `--file`. It may start with `-`, as Morse
+    /// code does
+    #[arg(short, long, allow_hyphen_values = true)]
     text: Option<String>,
 
     /// A level of verbosity, and can be used multiple times
@@ -157,7 +158,19 @@ pub fn parse_cli_args() -> (String, Config) {
 /// With `--json` the config is the defaults and the command-line options: the config file
 /// is not read or created, and errors are printed as JSON.
 pub fn parse_cli() -> CliRequest {
-    let mut opts: Opts = Opts::parse();
+    let mut opts = Opts::try_parse().unwrap_or_else(|error| {
+        // A caller that asked for JSON reads only JSON, errors included
+        let wants_json = std::env::args().any(|arg| {
+            matches!(
+                arg.as_str(),
+                "--json" | "--identify" | "--explain" | "--extract"
+            )
+        });
+        if wants_json && error.use_stderr() {
+            exit_with_json_error(&usage_error_message(&error.to_string()))
+        }
+        error.exit()
+    });
     let min_log_level = match opts.verbose {
         0 => "Warn",
         1 => "Info",
@@ -200,6 +213,19 @@ pub fn parse_cli() -> CliRequest {
         json,
         tool,
     }
+}
+
+/// A usage error of clap's as one line: its message, without the usage and the advice
+/// after it.
+fn usage_error_message(rendered: &str) -> String {
+    rendered
+        .split("\n\n")
+        .next()
+        .unwrap_or_default()
+        .trim_start_matches("error: ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// The contents of the file at `file_path`, without the line breaks at its end, or why it

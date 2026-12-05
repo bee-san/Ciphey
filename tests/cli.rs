@@ -250,6 +250,51 @@ fn missing_input_is_a_usage_error() {
 }
 
 #[test]
+fn usage_errors_are_json_in_json_mode() {
+    let home = TempHome::new("json-usage-error");
+    for args in [
+        &["--json"][..],
+        &["--json", "--no-such-flag", "-t", "x"][..],
+        &["--extract", "-t", "x", "-f", "y"][..],
+    ] {
+        let output = run(&home, args);
+        assert_eq!(output.code, Some(2), "{args:?}: {output}");
+        let answer: serde_json::Value = serde_json::from_str(output.stdout.trim())
+            .unwrap_or_else(|error| panic!("{args:?}: not JSON ({error}): {output}"));
+        let message = answer["error"].as_str().unwrap_or_default();
+        assert!(
+            !message.is_empty() && !message.contains('\n'),
+            "{args:?}: {output}"
+        );
+    }
+    // Without JSON, clap's own message
+    let output = run(&home, &["--no-such-flag", "-t", "x"]);
+    assert_eq!(output.code, Some(2), "{output}");
+    assert!(output.stdout.is_empty(), "{output}");
+    assert!(output.stderr.contains("--no-such-flag"), "{output}");
+}
+
+#[test]
+fn text_may_start_with_a_hyphen() {
+    // Morse code does; it used to be taken for an unknown option
+    let home = TempHome::new("hyphen-text");
+    let output = run(&home, &["--json", "-c", "5", "-t", "-- --- .-. ... ."]);
+    assert_eq!(output.code, Some(0), "{output}");
+    assert!(
+        output.stdout.contains("\"plaintext\":\"MORSE\""),
+        "{output}"
+    );
+}
+
+#[test]
+fn version_is_printed() {
+    let home = TempHome::new("version");
+    let output = run(&home, &["--version"]);
+    assert_eq!(output.code, Some(0), "{output}");
+    assert!(output.stdout.starts_with("ciphey "), "{output}");
+}
+
+#[test]
 fn malformed_config_file_falls_back_to_defaults() {
     // A value of the wrong type in config.toml used to panic at startup
     let home = TempHome::with_config("malformed-config", "timeout = \"ten\"\n");
