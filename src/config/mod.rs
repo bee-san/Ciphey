@@ -358,7 +358,13 @@ pub fn get_config_file_into_struct() -> Config {
     let path = get_config_file_path();
 
     if !path.exists() {
-        // First run - get user preferences
+        // First run - get user preferences, unless there's nobody to ask: in a script, a
+        // CI job or a container stdin isn't a terminal, and at its end the setup's
+        // questions would be asked again and again until the stack overflowed. Use the
+        // defaults this time and save nothing, so a run from a terminal still asks.
+        if !std::io::IsTerminal::is_terminal(&std::io::stdin()) {
+            return Config::default();
+        }
         let mut config = config_from_first_run(crate::cli::run_first_time_setup());
 
         // Load the wordlist if one was chosen

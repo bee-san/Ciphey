@@ -35,12 +35,19 @@ impl TempHome {
     /// Creates a home directory whose `.ciphey/config.toml` contains `config`.
     /// It lives in Cargo's scratch directory for integration tests (`target/tmp`).
     fn with_config(name: &str, config: &str) -> Self {
+        let home = Self::without_config(name);
+        fs::create_dir_all(home.path.join(".ciphey")).expect("Could not create temporary home");
+        fs::write(home.path.join(".ciphey").join("config.toml"), config)
+            .expect("Could not create config file");
+        home
+    }
+
+    /// Creates an empty home directory, as on ciphey's first run.
+    fn without_config(name: &str) -> Self {
         let dir_name = format!("ciphey-cli-{}-{}", name, std::process::id());
         let path = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(dir_name);
         let _ = fs::remove_dir_all(&path);
-        fs::create_dir_all(path.join(".ciphey")).expect("Could not create temporary home");
-        fs::write(path.join(".ciphey").join("config.toml"), config)
-            .expect("Could not create config file");
+        fs::create_dir_all(&path).expect("Could not create temporary home");
         TempHome { path }
     }
 }
@@ -192,6 +199,24 @@ fn regex_crib_is_respected() {
     assert_eq!(output.code, Some(0), "{output}");
     assert!(!output.stdout.contains("The plaintext is"), "{output}");
     assert!(output.stdout.contains("failed to decode"), "{output}");
+}
+
+#[test]
+fn first_run_without_a_terminal_uses_the_defaults() {
+    // stdin isn't a terminal, so the first-run setup can't ask its questions. It used to
+    // ask anyway, and at the end of stdin asked again until the stack overflowed.
+    let home = TempHome::without_config("first-run-no-terminal");
+    for _ in 0..2 {
+        let output = run(
+            &home,
+            &["-d", "-c", "5", "-t", "aGVsbG8gdGhlcmUgZ2VuZXJhbA=="],
+        );
+        assert_eq!(output.code, Some(0), "{output}");
+        assert!(output.stdout.contains("hello there general"), "{output}");
+        assert!(!output.stdout.contains("first time"), "{output}");
+        // Nothing is saved, so a run from a terminal still asks
+        assert!(!home.path.join(".ciphey").join("config.toml").exists());
+    }
 }
 
 #[test]
