@@ -595,7 +595,9 @@ mod tests {
     }
 
     /// The key search as it was before it used `KEY_SEARCH_TABLES`, kept to check
-    /// that the faster version picks exactly the same keys.
+    /// that the faster version picks exactly the same keys. Kept as it was, so its loops
+    /// index by key letter.
+    #[allow(clippy::needless_range_loop)]
     fn break_vigenere_reference(text: &str, key_length: usize) -> String {
         let mut cipher_text: Vec<usize> = Vec::new();
         for c in text.chars() {

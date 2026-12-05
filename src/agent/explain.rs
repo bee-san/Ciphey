@@ -5,11 +5,11 @@
 //! ```
 //! use ciphey::agent::explain::explain;
 //!
-//! let explained = explain("https://example.com:8080/search?q=caf%C3%A9&page=2#top");
+//! let explained = explain("https://example.com:8080/search?q=Z%C3%BCrich&page=2#top");
 //! let url = explained.url.unwrap();
 //! assert_eq!(url.host, "example.com");
 //! assert_eq!(url.port, Some(8080));
-//! assert_eq!(url.query[0].value, "café");
+//! assert_eq!(url.query[0].value, "Zürich");
 //!
 //! let explained = explain("1700000000");
 //! assert_eq!(explained.timestamp.unwrap().utc, "2023-11-14T22:13:20Z");
@@ -807,7 +807,7 @@ mod tests {
     #[test]
     fn url_parts() {
         let explained =
-            explain("HTTPS://user:secret@xn--bcher-kva.example:8443/a%20b/c?q=caf%C3%A9+au+lait&flag&x=1#frag%21");
+            explain("HTTPS://user:secret@xn--bcher-kva.example:8443/a%20b/c?q=caf%C3%A9+au+lait&flag&x=1#frag%21"); // codespell:ignore caf
         assert_eq!(explained.kinds, ["url"]);
         let url = explained.url.unwrap();
         assert_eq!(url.scheme, "https");
