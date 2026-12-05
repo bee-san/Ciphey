@@ -88,13 +88,24 @@ impl Crack for Decoder<MorseCodeDecoder> {
     }
 }
 
-/// Replace new lines, line breaks, and other delimiters with the standard delimiter '/'
+/// Replace new lines, line breaks, and other delimiters with the standard delimiter '/', and
+/// dashes and dots written with other symbols with `-` and `.`
 fn normalise_morse_string(text: &str) -> String {
     // The replace function supports patterns https://doc.rust-lang.org/std/str/pattern/trait.Pattern.html#impl-Pattern%3C%27a%3E-3
     // Spaces are included before and after so that '/' gets split into a separate token
     text.to_lowercase()
         .replace(['/', '\\', ':', ',', '\n', '\r'], " / ")
+        .replace(DASHES, "-")
+        .replace(DOTS, ".")
 }
+
+/// What Morse code is written with for a dash, besides `-`: underscore, minus sign, en and em
+/// dash
+pub(crate) const DASHES: [char; 4] = ['_', '\u{2212}', '\u{2013}', '\u{2014}'];
+
+/// What Morse code is written with for a dot, besides `.`: middle dot, bullet and bullet
+/// operator
+pub(crate) const DOTS: [char; 3] = ['\u{00B7}', '\u{2022}', '\u{2219}'];
 
 /// The Morse code of each letter, digit and punctuation mark: decoding and
 /// [`encode`](crate::agent::encode) read the same table.
@@ -190,6 +201,20 @@ mod tests {
         );
         assert_eq!(result.unencrypted_text.unwrap()[0], "192.168.0.1");
     }
+    #[test]
+    fn dashes_and_dots_may_be_other_symbols() {
+        let decoder = Decoder::<MorseCodeDecoder>::new();
+        for text in [
+            "__ . . _ / __ .",
+            "\u{2212}\u{2212} . . \u{2212} / \u{2212}\u{2212} .",
+            "\u{2014}\u{2014} \u{00B7} \u{00B7} \u{2014} / \u{2014}\u{2014} \u{00B7}",
+            "\u{2013}\u{2013} \u{2022} \u{2022} \u{2013} / \u{2013}\u{2013} \u{2219}",
+        ] {
+            let result = decoder.crack(text, &get_athena_checker());
+            assert_eq!(result.unencrypted_text.unwrap()[0], "MEET ME", "{text}");
+        }
+    }
+
     #[test]
     fn test_morse_code_new_line() {
         let decoder = Decoder::<MorseCodeDecoder>::new();

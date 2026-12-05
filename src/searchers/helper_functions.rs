@@ -182,7 +182,12 @@ pub fn looks_like_known_encoding(text: &str) -> bool {
         // Binary
         &|c| matches!(c, '0' | '1') || c.is_whitespace(),
         // Morse
-        &|c| matches!(c, '.' | '-' | '/' | '·' | '−') || c.is_whitespace(),
+        &|c| {
+            matches!(c, '.' | '-' | '/')
+                || crate::decoders::morse_code::DASHES.contains(&c)
+                || crate::decoders::morse_code::DOTS.contains(&c)
+                || c.is_whitespace()
+        },
         // a1z26 and other numeric encodings
         &|c| c.is_ascii_digit() || c.is_whitespace() || matches!(c, '-' | ',' | '.'),
         // Braille
