@@ -30,7 +30,7 @@ use crate::checkers::english::EnglishChecker;
 use crate::checkers::lemmeknow_checker::{is_ctf_flag_shaped, is_unmarked_ctf_flag};
 use crate::checkers::CheckerTypes;
 use crate::config::get_config;
-use crate::decoders::freedom::{counted_free_steps, free_steps};
+use crate::decoders::freedom::{counted_free_steps, free_steps, freedom, Freedom};
 use crate::detection::CheckerKind;
 use crate::searchers::helper_functions::{
     calculate_string_worth, check_if_string_cant_be_decoded, edge_cost, generate_heuristic,
@@ -291,6 +291,52 @@ fn shrinks_by_design(step: &crate::CrackResult) -> bool {
         .is_some_and(|decoder| decoder.get::<()>().get_tags().contains(&"program"))
 }
 
+/// Whether `node`'s path shrank its text too much: 40 or more characters to under a
+/// twentieth as many. No decoder shrinks text that much, except the ones in
+/// [`shrinks_by_design`].
+///
+/// Each step is measured on its own, since stacked encodings multiply: the URL encoding of
+/// Base58 of binary is 37 times as long as its plaintext. So the steps after a program are
+/// measured from what it printed: in AAEncode -> Base64 the Base64 shrinks by a third.
+///
+/// But when a free step (a transform or a cracker, see [`crate::decoders::freedom`]) comes
+/// before the last step, the whole path is measured too: the steps after it decode one of
+/// many readings, and encodings that accept nearly any text, like Base91, can shrink one
+/// to a word. Hexadecimal -> ROT47 -> Base91 three times turned Polish text into `stet`.
+fn shrinks_too_much(node: &AStarNode) -> bool {
+    let path = &node.state.path;
+    let Some(answer) = node.state.text.first() else {
+        return false;
+    };
+    // A step's output is the next step's input, and the last one's the answer
+    let outputs = path
+        .iter()
+        .skip(1)
+        .map(|step| step.encrypted_text.as_str())
+        .chain([answer.as_str()]);
+    if path.iter().zip(outputs).any(|(step, output)| {
+        is_under_a_twentieth(output, &step.encrypted_text) && !shrinks_by_design(step)
+    }) {
+        return true;
+    }
+    let free_before_the_last_step = path.split_last().is_some_and(|(_, before)| {
+        before
+            .iter()
+            .any(|step| freedom(step.decoder) != Freedom::Fixed)
+    });
+    free_before_the_last_step
+        && !path.iter().any(shrinks_by_design)
+        && path
+            .first()
+            .is_some_and(|first| is_under_a_twentieth(answer, &first.encrypted_text))
+}
+
+/// Whether `output` is under a twentieth as long as `input`, of 40 or more characters
+fn is_under_a_twentieth(output: &str, input: &str) -> bool {
+    let input = input.chars().count();
+    input >= 40 && output.chars().count() * 20 < input
+}
+
 /// Whether the checker that accepted `step`'s output was a crib or a wordlist: the user
 /// said what the plaintext looks like.
 fn accepted_by_crib_or_wordlist(step: &crate::CrackResult) -> bool {
@@ -305,13 +351,12 @@ fn accepted_by_crib_or_wordlist(step: &crate::CrackResult) -> bool {
 /// every wrong answer, and no right answer of the end-to-end benchmark had them.
 ///
 /// Reject results no correct answer could look like: under 3 chars, mostly non-printable,
-/// under 5% of the input length (no decoder shrinks text that much, except the ones in
-/// [`shrinks_by_design`], wherever they are in the path), an English-checker hit that is
-/// more than a third punctuation, or a CTF flag without a flag word in its prefix
+/// from a step that shrank its text too much (see [`shrinks_too_much`]), an English-checker
+/// hit that is more than a third punctuation, or a CTF flag without a flag word in its prefix
 /// (`SEKAI{...}`) when the input was already shaped like a flag: Caesar, Atbash, Vigenère
 /// and their combinations with Reverse keep that shape, so such a result is just the input
 /// with its letters changed.
-fn result_passes_sanity(node: &AStarNode, original_input_len: usize, input_is_flag: bool) -> bool {
+fn result_passes_sanity(node: &AStarNode, input_is_flag: bool) -> bool {
     let Some(text) = node.state.text.first() else {
         return false;
     };
@@ -330,12 +375,7 @@ fn result_passes_sanity(node: &AStarNode, original_input_len: usize, input_is_fl
     if input_is_flag && is_unmarked_ctf_flag(text) {
         return false;
     }
-    // The steps after a program-tagged one can't undo its shrinking: in
-    // AAEncode -> Base64 the answer is a fraction of the Base64 the program printed.
-    if original_input_len >= 40
-        && text.chars().count() * 20 < original_input_len
-        && !node.state.path.iter().any(shrinks_by_design)
-    {
+    if shrinks_too_much(node) {
         return false;
     }
     // gibberish_or_not at Medium passes strings like `-t{)-+&it|{})h"#/,")isoe'$h` on bigrams.
@@ -517,7 +557,6 @@ pub fn astar(
     stop: Arc<AtomicBool>,
     deadline: Deadline,
 ) {
-    let original_input_len = input.chars().count();
     // With a crib the crib decides what the flag looks like
     let input_is_flag = is_ctf_flag_shaped(&input) && get_config().regex.is_none();
     let initial = DecoderResult {
@@ -583,7 +622,7 @@ pub fn astar(
                 debug!("Skipping duplicate result: {:?}", text);
                 continue;
             }
-            if !result_passes_sanity(&node, original_input_len, input_is_flag) {
+            if !result_passes_sanity(&node, input_is_flag) {
                 debug!(
                     "Rejected implausible result {:?} from path {:?}; continuing search",
                     text,
@@ -916,29 +955,45 @@ mod tests {
 
     #[test]
     fn sanity_rejects_tiny_outputs_from_long_inputs() {
-        let node = AStarNode {
-            state: DecoderResult {
-                text: vec!["\u{2}".to_string()],
-                path: vec![],
-            },
-            depth: 1,
-            cost: 1.0,
-            total_cost: 0.0,
-            is_result: true,
-        };
-        assert!(!result_passes_sanity(&node, 800, false));
+        let node = chain(&[("Base64", 800)], "\u{2}", "English Checker");
+        assert!(!result_passes_sanity(&node, false));
 
-        let node = AStarNode {
-            state: DecoderResult {
-                text: vec!["Hello World".to_string()],
-                path: vec![],
-            },
-            depth: 1,
-            cost: 1.0,
-            total_cost: 0.0,
-            is_result: true,
-        };
-        assert!(result_passes_sanity(&node, 16, false));
+        let node = chain(&[("Base64", 16)], "Hello World", "English Checker");
+        assert!(result_passes_sanity(&node, false));
+    }
+
+    #[test]
+    fn sanity_measures_each_step_of_stacked_encodings() {
+        // corpus v1's chain4.05 from its URL encoding on: 2,136 characters to 58, but no
+        // step shrinks its text to a twentieth
+        let answer = "Your appointment with the dentist is on Thursday at three.";
+        let stacked = [("URL", 2_136), ("Base58 Bitcoin", 712), ("Binary", 522)];
+        assert!(result_passes_sanity(
+            &chain(&stacked, answer, "English Checker"),
+            false
+        ));
+        // So are stacked encodings with a free step last, which doesn't shrink text
+        assert!(result_passes_sanity(
+            &chain(
+                &[("Decimal", 1_000), ("Hexadecimal", 250), ("Reverse", 58)],
+                answer,
+                "English Checker"
+            ),
+            false
+        ));
+        // One step that does is still rejected, wherever it is
+        assert!(!result_passes_sanity(
+            &chain(&[("Base64", 2_136)], answer, "English Checker"),
+            false
+        ));
+        assert!(!result_passes_sanity(
+            &chain(
+                &[("Base64", 2_136), ("Base58 Bitcoin", 80)],
+                answer,
+                "English Checker"
+            ),
+            false
+        ));
     }
 
     #[test]
@@ -980,40 +1035,47 @@ mod tests {
             is_result: true,
         };
         // e.g. Reverse -> Atbash -> Reverse of FRXNV{l0h_s0haq_z3}
-        assert!(!result_passes_sanity(
-            &flag("UICME{o0s_h0szj_a3}"),
-            19,
-            true
-        ));
+        assert!(!result_passes_sanity(&flag("UICME{o0s_h0szj_a3}"), true));
         // From input that wasn't a flag (Base64, hex ...) it may be the answer
-        assert!(result_passes_sanity(
-            &flag("SEKAI{y0u_f0und_m3}"),
-            28,
-            false
-        ));
+        assert!(result_passes_sanity(&flag("SEKAI{y0u_f0und_m3}"), false));
         // A flag word in the prefix is always fine
-        assert!(result_passes_sanity(
-            &flag("flag{this_is_the_flag}"),
-            22,
-            true
-        ));
+        assert!(result_passes_sanity(&flag("flag{this_is_the_flag}"), true));
     }
 
-    /// A result node whose path is one step by `decoder`, checked by `checker_name`
-    fn result_node(text: &str, decoder: &'static str, checker_name: &'static str) -> AStarNode {
-        let mut step = crate::CrackResult::new(&crate::Decoder::default(), String::new());
-        step.decoder = decoder;
-        step.checker_name = checker_name;
+    /// A result node with the answer `text`, which `checker_name` accepted, and a path of
+    /// `steps`: each a decoder and the length of its input
+    fn chain(steps: &[(&'static str, usize)], text: &str, checker_name: &'static str) -> AStarNode {
+        let path: Vec<crate::CrackResult> = steps
+            .iter()
+            .map(|&(decoder, input)| {
+                let mut step =
+                    crate::CrackResult::new(&crate::Decoder::default(), "x".repeat(input));
+                step.decoder = decoder;
+                step.checker_name = checker_name;
+                step
+            })
+            .collect();
         AStarNode {
             state: DecoderResult {
                 text: vec![text.to_string()],
-                path: vec![step],
+                path,
             },
-            depth: 1,
-            cost: 1.0,
+            depth: steps.len() as u32,
+            cost: steps.len() as f32,
             total_cost: 0.0,
             is_result: true,
         }
+    }
+
+    /// A result node whose path is one step by `decoder` of `input` characters, checked by
+    /// `checker_name`
+    fn result_node(
+        text: &str,
+        decoder: &'static str,
+        checker_name: &'static str,
+        input: usize,
+    ) -> AStarNode {
+        chain(&[(decoder, input)], text, checker_name)
     }
 
     #[test]
@@ -1021,35 +1083,36 @@ mod tests {
         // A 23-character flag hidden in a 615-character cover: 23 * 20 < 615
         let flag = "flag{zero_width_is_fun}";
         assert!(result_passes_sanity(
-            &result_node(flag, "Zero-width", "LemmeKnow Checker"),
-            615,
+            &result_node(flag, "Zero-width", "LemmeKnow Checker", 615),
             false
         ));
         // The same result from a decoder without the tag is still too short
         assert!(!result_passes_sanity(
-            &result_node(flag, "Base64", "LemmeKnow Checker"),
-            615,
+            &result_node(flag, "Base64", "LemmeKnow Checker", 615),
             false
         ));
         // The tag only skips the length rule: unprintable and tiny results are still
         // rejected, and so is an English-checker hit that is mostly punctuation
         assert!(!result_passes_sanity(
-            &result_node("\u{2}\u{3}\u{4}\u{5}", "Zero-width", "LemmeKnow Checker"),
-            615,
+            &result_node(
+                "\u{2}\u{3}\u{4}\u{5}",
+                "Zero-width",
+                "LemmeKnow Checker",
+                615
+            ),
             false
         ));
         assert!(!result_passes_sanity(
-            &result_node("hi", "Zero-width", "LemmeKnow Checker"),
-            615,
+            &result_node("hi", "Zero-width", "LemmeKnow Checker", 615),
             false
         ));
         assert!(!result_passes_sanity(
             &result_node(
                 "-t{)-+&it|{})h\"#/,\")isoe'$h",
                 "Zero-width",
-                "English Checker"
+                "English Checker",
+                615
             ),
-            615,
             false
         ));
     }
@@ -1059,19 +1122,40 @@ mod tests {
         // 1,329 characters of Ook! print `hello world`, 11: under 5% of the input. Fine for
         // an interpreter (tag `program`), not for Base64.
         assert!(result_passes_sanity(
-            &result_node("hello world", "Ook!", "English Checker"),
-            1_329,
+            &result_node("hello world", "Ook!", "English Checker", 1_329),
             false
         ));
         assert!(!result_passes_sanity(
-            &result_node("hello world", "Base64", "English Checker"),
-            1_329,
+            &result_node("hello world", "Base64", "English Checker", 1_329),
             false
         ));
         // Two characters are still too few
         assert!(!result_passes_sanity(
-            &result_node("hi", "Ook!", "English Checker"),
-            299,
+            &result_node("hi", "Ook!", "English Checker", 299),
+            false
+        ));
+    }
+
+    #[test]
+    fn sanity_measures_the_whole_path_after_a_free_step() {
+        // corpus v1's lang.pl.hex: Polish text in hex, read as ROT47 then Base91 three
+        // times. No step shrank its text to a twentieth, the path did: 88 characters to 4.
+        let junk = [
+            ("Hexadecimal", 88),
+            ("rot47", 40),
+            ("Base91", 40),
+            ("Base91", 32),
+            ("Base91", 22),
+        ];
+        assert!(!result_passes_sanity(
+            &chain(&junk, "stet", "English Checker"),
+            false
+        ));
+        // The same steps without the free one are encodings of encodings
+        let mut encodings = junk.to_vec();
+        encodings.remove(1);
+        assert!(result_passes_sanity(
+            &chain(&encodings, "stet", "English Checker"),
             false
         ));
     }
@@ -1079,36 +1163,21 @@ mod tests {
     #[test]
     fn sanity_lets_steps_after_a_program_decoder_shrink_text() {
         // An 11-character answer from a 1,405-character AAEncode program: 11 * 20 < 1,405
-        let path = |decoders: &[&'static str]| {
-            let mut node = result_node("hello world", "AAEncode", "English Checker");
-            node.state.path = decoders
-                .iter()
-                .map(|&decoder| {
-                    let mut step =
-                        crate::CrackResult::new(&crate::Decoder::default(), String::new());
-                    step.decoder = decoder;
-                    step.checker_name = "English Checker";
-                    step
-                })
-                .collect();
-            node
-        };
-        assert!(result_passes_sanity(&path(&["AAEncode"]), 1405, false));
-        assert!(!result_passes_sanity(&path(&["Base64"]), 1405, false));
+        let path = |steps: &[(&'static str, usize)]| chain(steps, "hello world", "English Checker");
+        assert!(result_passes_sanity(&path(&[("AAEncode", 1405)]), false));
+        assert!(!result_passes_sanity(&path(&[("Base64", 1405)]), false));
         // The program printed Base64, which the next step decoded
         assert!(result_passes_sanity(
-            &path(&["AAEncode", "Base64"]),
-            1405,
+            &path(&[("AAEncode", 1405), ("Base64", 16)]),
             false
         ));
+        // Base64 of the program
         assert!(result_passes_sanity(
-            &path(&["Base64", "AAEncode"]),
-            1405,
+            &path(&[("Base64", 1876), ("AAEncode", 1405)]),
             false
         ));
         assert!(!result_passes_sanity(
-            &path(&["Base64", "Base64"]),
-            1405,
+            &path(&[("Base64", 1405), ("Base64", 16)]),
             false
         ));
     }
@@ -1117,13 +1186,11 @@ mod tests {
     fn sanity_lets_jsfuck_shrink_text() {
         // jsfuck.js 0.4.0 writes `hello world` in 4,103 characters: 11 * 20 < 4,103
         assert!(result_passes_sanity(
-            &result_node("hello world", "JSFuck", "English Checker"),
-            4103,
+            &result_node("hello world", "JSFuck", "English Checker", 4103),
             false
         ));
         assert!(!result_passes_sanity(
-            &result_node("hello world", "Base64", "English Checker"),
-            4103,
+            &result_node("hello world", "Base64", "English Checker", 4103),
             false
         ));
     }
