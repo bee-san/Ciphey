@@ -32,7 +32,7 @@
 cargo install ciphey
 ```
 
-Prebuilt binaries for Linux (x86_64), macOS (Intel and Apple silicon) and Windows (x86_64) are on the [releases page](https://github.com/bee-san/Ciphey/releases/latest), each with a `.sha256` checksum.
+Prebuilt binaries for Linux (x86_64), macOS (Intel and Apple silicon) and Windows (x86_64 and ARM64/aarch64) are on the [releases page](https://github.com/bee-san/Ciphey/releases/latest), each with a `.sha256` checksum.
 
 To build from source, you need a Rust toolchain:
 
