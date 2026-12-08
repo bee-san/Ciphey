@@ -101,7 +101,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p "$HOME/.cosign"
-          curl -fsSL --retry 5 -o "$HOME/.cosign/cosign.exe" \
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 5 -o "$HOME/.cosign/cosign.exe" \
             https://github.com/sigstore/cosign/releases/download/v3.1.4/cosign-windows-amd64.exe
           echo "cbe953787074611f1334cbf37dc1cf953995bb8c45398eb4fc7bb781d29c1f2a  $HOME/.cosign/cosign.exe" | sha256sum -c -
           cygpath -w "$HOME/.cosign" >> "$GITHUB_PATH"
