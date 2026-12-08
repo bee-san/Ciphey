@@ -71,7 +71,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest, windows-11-arm, macos-latest]
     # NOTE: this must reference the matrix, otherwise every job runs on Linux
     # and the Windows/macOS entries are no-ops.
     runs-on: ${{ matrix.os }}
