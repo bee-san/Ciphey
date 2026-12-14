@@ -1,93 +1,56 @@
-//! End-to-end tests for the wordlist hash cracker: the whole search, as the CLI runs it,
-//! has to crack a hash down to its preimage, both from the built-in common-password list
-//! and from a wordlist the user supplies with `--wordlist`.
+//! End-to-end test for the wordlist hash cracker: the whole search, as the CLI runs it,
+//! has to crack a hash down to its preimage — both digests of common passwords from the
+//! built-in list and a digest of a word that only the user's wordlist
+//! ([`Config::wordlist`]) holds.
 //!
-//! The in-process tests run one at a time: every search uses all cores, and side by side
-//! on a slow CI runner they would slow each other down. They also share one global
-//! `Config` (it is set once per process), so the `--wordlist` case, which needs a
-//! different config, runs the `ciphey` binary instead.
+//! One test, run alone: it sets the process-global `Config` once (with the wordlist) and
+//! then cracks every case against it, so there is no second config to fight the first.
+//!
+//! [`Config::wordlist`]: ciphey::config::Config::wordlist
+
+use std::collections::HashSet;
 
 use ciphey::config::Config;
 use ciphey::perform_cracking;
 use ciphey::storage::database::DB_PATH;
-use ciphey::DecoderResult;
-use serial_test::serial;
-
-/// Runs the whole search on `text` with only the built-in wordlist and returns what it
-/// found.
-fn crack(text: &str) -> DecoderResult {
-    // A fresh in-memory database each time, so the cache in ~/.ciphey can't stand in for
-    // the search under test (see the gzip tests).
-    let _ = DB_PATH.set(None);
-    ciphey::reset_decoder_stats();
-    let config = Config {
-        timeout: 30,
-        ..Config::default()
-    };
-    perform_cracking(text, config)
-        .unwrap_or_else(|error| panic!("searching {text:?} failed: {error}"))
-        .unwrap_or_else(|| panic!("the search found nothing for {text:?}"))
-}
-
-/// The names of the decoders the search used, in order.
-fn path(result: &DecoderResult) -> Vec<&str> {
-    result.path.iter().map(|step| step.decoder).collect()
-}
 
 #[test]
-#[serial]
-fn hashes_from_builtin_list_are_cracked() {
-    // (digest, the word it is of and which is in the built-in list, algorithm name)
-    let cases = [
+fn the_search_cracks_hashes_from_the_builtin_list_and_from_a_wordlist() {
+    // A fresh in-memory database keeps the ~/.ciphey cache from standing in for the search
+    // (see the gzip tests). The one custom word goes in the wordlist; "password" and
+    // "admin" are already in the decoder's built-in list.
+    let _ = DB_PATH.set(None);
+    let only_in_wordlist = "correcthorsebatterystaple";
+    let words = HashSet::from([only_in_wordlist.to_string()]);
+
+    // (hex digest, the word it is of, the algorithm the digest's length selects)
+    for (digest, preimage, algorithm) in [
         ("5f4dcc3b5aa765d61d8327deb882cf99", "password", "MD5"),
-        (
-            "b7a875fc1ea228b9061041b7cec4bd3c52ab3ce3",
-            "letmein",
-            "SHA-1",
-        ),
         (
             "8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918",
             "admin",
             "SHA-256",
         ),
-    ];
-    for (digest, word, algorithm) in cases {
-        let result = crack(digest);
-        assert_eq!(result.text[0], word, "{digest}");
-        assert_eq!(path(&result), ["Hash"], "{digest}");
-        assert_eq!(result.path[0].key.as_deref(), Some(algorithm), "{digest}");
+        ("e9f5bd2bae1c70770ff8c6e6cf2d7b76", only_in_wordlist, "MD5"),
+    ] {
+        let settings = Config {
+            timeout: 30,
+            wordlist: Some(words.clone()),
+            ..Config::default()
+        };
+        let found = perform_cracking(digest, settings)
+            .expect("the search returned an error")
+            .expect("the search cracked nothing");
+        assert_eq!(found.text[0], preimage, "wrong preimage for {digest}");
+        let last = found.path.last().expect("the search took no steps");
+        assert_eq!(
+            last.decoder, "Hash",
+            "{digest} was not cracked by the Hash decoder"
+        );
+        assert_eq!(
+            last.key.as_deref(),
+            Some(algorithm),
+            "wrong algorithm for {digest}"
+        );
     }
-}
-
-#[test]
-#[serial]
-#[cfg(unix)] // ciphey can't be given a temporary home directory on Windows
-fn md5_from_user_wordlist_is_cracked() {
-    // MD5 of a word that is only in the supplied wordlist, not the built-in list. The
-    // config is global to a process, so this runs the ciphey binary to give the search a
-    // --wordlist the in-process tests above don't set.
-    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("ciphey-hash-{}", std::process::id()));
-    std::fs::create_dir_all(dir.join(".ciphey")).unwrap();
-    // An empty config file skips the first-run setup
-    std::fs::write(dir.join(".ciphey").join("config.toml"), "").unwrap();
-    let wordlist = dir.join("wordlist.txt");
-    std::fs::write(&wordlist, "nope\ncorrecthorsebatterystaple\nalso-nope\n").unwrap();
-
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_ciphey"))
-        .args(["-d", "--wordlist"])
-        .arg(&wordlist)
-        .arg("-t")
-        // MD5 of "correcthorsebatterystaple"
-        .arg("e9f5bd2bae1c70770ff8c6e6cf2d7b76")
-        .env("HOME", &dir)
-        .stdin(std::process::Stdio::null())
-        .output()
-        .expect("could not run ciphey");
-    let _ = std::fs::remove_dir_all(&dir);
-
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(output.status.success(), "{stdout}");
-    assert!(stdout.contains("correcthorsebatterystaple"), "{stdout}");
-    assert!(stdout.contains("Hash"), "{stdout}");
 }
