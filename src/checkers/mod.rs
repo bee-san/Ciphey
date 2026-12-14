@@ -353,6 +353,11 @@ pub static CHECKER_MAP: Lazy<HashMap<&str, CheckerBox>> = Lazy::new(|| {
             "JWT Structure",
             CheckerBox::new(crate::decoders::jwt_decoder::jwt_structure_checker()),
         ),
+        // Names hashes cracked with a wordlist, see the hash decoder
+        (
+            "Hash Match",
+            CheckerBox::new(crate::decoders::hash_decoder::hash_match_checker()),
+        ),
     ])
 });
 
