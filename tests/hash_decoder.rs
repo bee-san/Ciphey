@@ -36,32 +36,27 @@ fn path(result: &DecoderResult) -> Vec<&str> {
 
 #[test]
 #[serial]
-fn md5_from_builtin_list_is_cracked() {
-    // MD5 of "password"
-    let result = crack("5f4dcc3b5aa765d61d8327deb882cf99");
-    assert_eq!(result.text[0], "password");
-    assert_eq!(path(&result), ["Hash"]);
-    assert_eq!(result.path[0].key.as_deref(), Some("MD5"));
-}
-
-#[test]
-#[serial]
-fn sha1_from_builtin_list_is_cracked() {
-    // SHA-1 of "letmein"
-    let result = crack("b7a875fc1ea228b9061041b7cec4bd3c52ab3ce3");
-    assert_eq!(result.text[0], "letmein");
-    assert_eq!(path(&result), ["Hash"]);
-    assert_eq!(result.path[0].key.as_deref(), Some("SHA-1"));
-}
-
-#[test]
-#[serial]
-fn sha256_from_builtin_list_is_cracked() {
-    // SHA-256 of "admin"
-    let result = crack("8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918");
-    assert_eq!(result.text[0], "admin");
-    assert_eq!(path(&result), ["Hash"]);
-    assert_eq!(result.path[0].key.as_deref(), Some("SHA-256"));
+fn hashes_from_builtin_list_are_cracked() {
+    // (digest, the word it is of and which is in the built-in list, algorithm name)
+    let cases = [
+        ("5f4dcc3b5aa765d61d8327deb882cf99", "password", "MD5"),
+        (
+            "b7a875fc1ea228b9061041b7cec4bd3c52ab3ce3",
+            "letmein",
+            "SHA-1",
+        ),
+        (
+            "8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918",
+            "admin",
+            "SHA-256",
+        ),
+    ];
+    for (digest, word, algorithm) in cases {
+        let result = crack(digest);
+        assert_eq!(result.text[0], word, "{digest}");
+        assert_eq!(path(&result), ["Hash"], "{digest}");
+        assert_eq!(result.path[0].key.as_deref(), Some(algorithm), "{digest}");
+    }
 }
 
 #[test]

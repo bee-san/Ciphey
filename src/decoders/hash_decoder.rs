@@ -241,85 +241,55 @@ mod tests {
     }
 
     #[test]
-    fn cracks_md5() {
-        // MD5 of "password"
-        let result = crack("5f4dcc3b5aa765d61d8327deb882cf99");
-        assert!(result.success);
-        assert_eq!(result.unencrypted_text.unwrap()[0], "password");
-        assert_eq!(result.key.unwrap(), "MD5");
+    fn cracks_every_supported_algorithm() {
+        // (digest, the word it is of and which is in the built-in list, algorithm name)
+        let cases = [
+            ("5f4dcc3b5aa765d61d8327deb882cf99", "password", "MD5"),
+            // The same hash in upper case: the input is matched case-insensitively
+            ("5F4DCC3B5AA765D61D8327DEB882CF99", "password", "MD5"),
+            ("b7a875fc1ea228b9061041b7cec4bd3c52ab3ce3", "letmein", "SHA-1"),
+            (
+                "8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918",
+                "admin",
+                "SHA-256",
+            ),
+            (
+                "bd2b1aaf7ef4f09be9f52ce2d8d599674d81aa9d6a4421696dc4d93dd0619d682ce56b4d64a9ef097761ced99e0f67265b5f76085e5b0ee7ca4696b2ad6fe2b2",
+                "secret",
+                "SHA-512",
+            ),
+        ];
+        for (digest, word, algorithm) in cases {
+            let result = crack(digest);
+            assert!(result.success, "{digest}");
+            assert_eq!(
+                result.unencrypted_text.as_deref().unwrap()[0],
+                word,
+                "{digest}"
+            );
+            assert_eq!(result.key.as_deref(), Some(algorithm), "{digest}");
+        }
     }
 
     #[test]
-    fn cracks_md5_uppercase() {
-        // The same hash in upper case
-        let result = crack("5F4DCC3B5AA765D61D8327DEB882CF99");
-        assert!(result.success);
-        assert_eq!(result.unencrypted_text.unwrap()[0], "password");
-    }
-
-    #[test]
-    fn cracks_md5_with_surrounding_whitespace() {
+    fn surrounding_whitespace_is_trimmed() {
         let result = crack("  5f4dcc3b5aa765d61d8327deb882cf99\n");
         assert!(result.success);
         assert_eq!(result.unencrypted_text.unwrap()[0], "password");
     }
 
     #[test]
-    fn cracks_sha1() {
-        // SHA-1 of "letmein"
-        let result = crack("b7a875fc1ea228b9061041b7cec4bd3c52ab3ce3");
-        assert!(result.success);
-        assert_eq!(result.unencrypted_text.unwrap()[0], "letmein");
-        assert_eq!(result.key.unwrap(), "SHA-1");
-    }
-
-    #[test]
-    fn cracks_sha256() {
-        // SHA-256 of "admin"
-        let result = crack("8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918");
-        assert!(result.success);
-        assert_eq!(result.unencrypted_text.unwrap()[0], "admin");
-        assert_eq!(result.key.unwrap(), "SHA-256");
-    }
-
-    #[test]
-    fn cracks_sha512() {
-        // SHA-512 of "secret"
-        let result = crack(
-            "bd2b1aaf7ef4f09be9f52ce2d8d599674d81aa9d6a4421696dc4d93dd0619d682ce56b4d64a9ef097761ced99e0f67265b5f76085e5b0ee7ca4696b2ad6fe2b2",
-        );
-        assert!(result.success);
-        assert_eq!(result.unencrypted_text.unwrap()[0], "secret");
-        assert_eq!(result.key.unwrap(), "SHA-512");
-    }
-
-    #[test]
-    fn unknown_hash_is_not_cracked() {
-        // MD5 of a string that is in no wordlist here
-        let result = crack("e2fc714c4727ee9395f324cd2e7f331f");
-        assert!(!result.success);
-        assert!(result.unencrypted_text.is_none());
-    }
-
-    #[test]
-    fn non_hash_text_is_rejected() {
-        let result = crack("hello world");
-        assert!(!result.success);
-        assert!(result.unencrypted_text.is_none());
-    }
-
-    #[test]
-    fn hex_of_unsupported_length_is_rejected() {
-        // Valid hex, but not the length of any supported digest
-        let result = crack("deadbeef");
-        assert!(!result.success);
-        assert!(result.unencrypted_text.is_none());
-    }
-
-    #[test]
-    fn empty_string_is_rejected() {
-        let result = crack("");
-        assert!(!result.success);
-        assert!(result.unencrypted_text.is_none());
+    fn non_hashes_are_rejected() {
+        let inputs = [
+            "e2fc714c4727ee9395f324cd2e7f331f", // a real MD5, but of a word in no wordlist
+            "hello world",                      // not hex
+            "deadbeef",                         // hex, but not the length of any digest
+            "",                                 // empty
+        ];
+        for input in inputs {
+            let result = crack(input);
+            assert!(!result.success, "{input:?}");
+            assert!(result.unencrypted_text.is_none(), "{input:?}");
+        }
     }
 }
