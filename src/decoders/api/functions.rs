@@ -41,6 +41,7 @@ use crate::decoders::decimal_decoder::DecimalDecoder;
 use crate::decoders::dna_codon_decoder::DnaCodonDecoder;
 use crate::decoders::dtmf_decoder::DtmfDecoder;
 use crate::decoders::gzip_decoder::GzipDecoder;
+use crate::decoders::hash_decoder::HashDecoder;
 use crate::decoders::hexadecimal_decoder::HexadecimalDecoder;
 use crate::decoders::hexdump_decoder::HexdumpDecoder;
 use crate::decoders::hill_decoder::HillDecoder;
@@ -495,6 +496,23 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "The quick brown fox jumps over the lazy dog");
     /// ```
     gzip: GzipDecoder, aliases [], key None;
+
+    /// Cracks an unsalted MD5, SHA-1, SHA-224, SHA-256, SHA-384 or SHA-512 hash with a
+    /// wordlist, picking the algorithm from the digest's length. A built-in list of common
+    /// passwords is tried first, then the wordlist set with [`Config::wordlist`] (the CLI's
+    /// `--wordlist`) if there is one. The cracked word is the plaintext and the algorithm,
+    /// e.g. `"MD5"`, is the key.
+    ///
+    /// ```
+    /// // MD5 of "password"
+    /// let decoded = ciphey::decoders::hash("5f4dcc3b5aa765d61d8327deb882cf99");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "password");
+    /// assert_eq!(plaintext.key.as_deref(), Some("MD5"));
+    /// ```
+    ///
+    /// [`Config::wordlist`]: crate::config::Config::wordlist
+    hash: HashDecoder, aliases ["hash_cracker", "dictionary"], key None;
 
     /// Decodes hexadecimal.
     ///

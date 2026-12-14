@@ -52,6 +52,7 @@ use crate::decoders::citrix_ctx1_decoder::CitrixCTX1Decoder;
 use crate::decoders::core_socialist_values_decoder::CoreSocialistValuesDecoder;
 use crate::decoders::crack_results::CrackResult;
 use crate::decoders::gzip_decoder::GzipDecoder;
+use crate::decoders::hash_decoder::HashDecoder;
 use crate::decoders::hill_decoder::HillDecoder;
 use crate::decoders::interface::{Crack, Decoder};
 use crate::decoders::jsfuck_decoder::JsFuckDecoder;
@@ -375,6 +376,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let keyboard_layout = Decoder::<KeyboardLayoutDecoder>::new();
     let keyboard_shift = Decoder::<KeyboardShiftDecoder>::new();
     let null_cipher = Decoder::<NullCipherDecoder>::new();
+    let hash = Decoder::<HashDecoder>::new();
 
     Decoders {
         components: vec![
@@ -382,6 +384,12 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // path cost, then keeps this order. Railfence rearranges a JWT into strings the
             // LemmeKnow checker takes for URLs, which must not beat the decoded JWT.
             Box::new(jwt),
+            // Before the number and hex decoders: a cracked hash is the word itself, and no
+            // other decoder produces a real plaintext from a hash's hex digits, so this only
+            // settles a tie if one ever reads those digits as something the checker accepts.
+            // Its first check rejects anything that isn't hex of a digest's length, so
+            // running early costs the search next to nothing.
+            Box::new(hash),
             // Before every decoder that reads the cover text around a hidden message
             // (Vigenere, Reverse, the classical ciphers, simplesubstitution): when two find
             // plaintext in the same step, the search reports the one listed first.

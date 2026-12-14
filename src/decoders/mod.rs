@@ -113,6 +113,8 @@ pub mod decimal_decoder;
 pub mod dna_codon_decoder;
 /// The dtmf_decoder module decodes DTMF (touch-tone) frequency pairs
 pub mod dtmf_decoder;
+/// The hash_decoder module cracks unsalted MD5/SHA hashes with a wordlist
+pub mod hash_decoder;
 /// The hexadecimal_decoder module decodes hexadecimal
 pub mod hexadecimal_decoder;
 /// The hexdump_decoder module decodes the output of xxd, hexdump and od
@@ -311,6 +313,7 @@ use caesar_decoder::CaesarDecoder;
 use citrix_ctx1_decoder::CitrixCTX1Decoder;
 use core_socialist_values_decoder::CoreSocialistValuesDecoder;
 use gzip_decoder::GzipDecoder;
+use hash_decoder::HashDecoder;
 use hill_decoder::HillDecoder;
 use jsfuck_decoder::JsFuckDecoder;
 use jwt_decoder::JwtDecoder;
@@ -407,6 +410,8 @@ pub enum DecoderType {
     DnaCodonDecoder(dna_codon_decoder::DnaCodonDecoder),
     /// DTMF decoder
     DtmfDecoder(dtmf_decoder::DtmfDecoder),
+    /// wordlist hash cracker
+    HashDecoder(hash_decoder::HashDecoder),
     /// hexadecimal decoder
     HexadecimalDecoder(hexadecimal_decoder::HexadecimalDecoder),
     /// hexdump decoder
@@ -590,6 +595,7 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             "DNA Codon",
             DecoderBox::new(Decoder::<DnaCodonDecoder>::new()),
         ),
+        ("Hash", DecoderBox::new(Decoder::<HashDecoder>::new())),
         (
             "Hexadecimal",
             DecoderBox::new(Decoder::<HexadecimalDecoder>::new()),
