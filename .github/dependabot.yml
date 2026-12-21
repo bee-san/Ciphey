@@ -20,3 +20,12 @@ updates:
       # docs/wasm.md): bump the crates and the CLI together, by hand.
       - dependency-name: "wasm-bindgen"
       - dependency-name: "wasm-bindgen-test"
+  # Keeps the SHA-pinned actions and digest-pinned Docker images current
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "monthly"
