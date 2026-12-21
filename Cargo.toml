@@ -130,6 +130,11 @@ codegen-units = 1
 [profile.dist]
 inherits = "release"
 
+# gemm-f16 (via gibberish-or-not and candle) only builds for Windows ARM64 when its inline
+# FP16 assembly helpers are inlined, which needs optimisation
+[profile.dev.package.gemm-f16]
+opt-level = 3
+
 [[test]]
 name = "mcp_stdio"
 path = "tests/mcp_stdio.rs"
@@ -171,4 +176,4 @@ ci = ["github"]
 # The installers to generate for each app
 installers = []
 # Target platforms to build apps for (Rust target-triple syntax)
-targets = ["x86_64-unknown-linux-gnu", "x86_64-apple-darwin", "x86_64-pc-windows-msvc", "aarch64-apple-darwin"]
+targets = ["x86_64-unknown-linux-gnu", "x86_64-apple-darwin", "x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc", "aarch64-apple-darwin"]

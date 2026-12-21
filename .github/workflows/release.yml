@@ -99,6 +99,8 @@ jobs:
           dist-args: "--artifacts=local --target=x86_64-apple-darwin"
         - os: "windows-2022"
           dist-args: "--artifacts=local --target=x86_64-pc-windows-msvc"
+        - os: "windows-11-arm"
+          dist-args: "--artifacts=local --target=aarch64-pc-windows-msvc"
         - os: "ubuntu-22.04"
           dist-args: "--artifacts=local --target=x86_64-unknown-linux-gnu"
 
@@ -112,7 +114,15 @@ jobs:
         with:
           submodules: recursive
       - name: Install cargo-dist
+        if: ${{ matrix.os != 'windows-11-arm' }}
         run: cargo install cargo-dist --version 0.1.0 --locked
+      - name: Install cargo-dist (Windows ARM64)
+        # cargo-dist 0.1.0 needs ring 0.16, which does not build for an ARM64 host, so the
+        # tool itself is built for x64 and runs under emulation. Ciphey is built natively.
+        if: ${{ matrix.os == 'windows-11-arm' }}
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal --force-non-host
+          cargo +stable-x86_64-pc-windows-msvc install cargo-dist --version 0.1.0 --locked
       - name: Run cargo-dist
         # This logic is a bit janky because it's trying to be a polyglot between
         # powershell and bash since this will run on windows, macos, and linux!
