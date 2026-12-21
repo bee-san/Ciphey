@@ -130,6 +130,19 @@ async function open(path, { width = 1280, height = 900, theme = "light", reduced
   return page;
 }
 
+/** A page's HTML as the server sent it, before any script ran. */
+async function sourceHtml(path) {
+  const context = await browser.createBrowserContext();
+  const page = await context.newPage();
+  try {
+    const response = await page.goto(base + path, { waitUntil: "load" });
+    assert(response, `no response for ${path || "decode"}`);
+    return await response.text();
+  } finally {
+    await context.close();
+  }
+}
+
 async function engineReady(page, timeout = 60_000) {
   await page.waitForFunction(() => /is ready/.test(document.getElementById("engine-status")?.textContent ?? ""), { timeout });
 }
@@ -967,7 +980,7 @@ await language.closeAll();
 
 for (const path of ["", "identify/", "language/"]) {
   await check(`csp: ${path || "decode"} carries exactly the policy, as its first element after the charset`, async () => {
-    const html = await (await fetch(base + path)).text();
+    const html = await sourceHtml(path);
     const head = html.slice(0, html.indexOf("</head>"));
     const tags = [...head.matchAll(/<(meta|script|link|style|title|base)\b[^>]*>/gi)].map((m) => m[0]);
     assert(/^<meta charset=/i.test(tags[0] ?? ""), `first tag ${tags[0]}`);
@@ -1073,7 +1086,7 @@ await check("narrow screens: no page scrolls sideways at 320 px", async () => {
 
 await check("every page's footer states the privacy promise and its one exception", async () => {
   for (const path of ["", "identify/", "language/"]) {
-    const html = await (await fetch(base + path)).text();
+    const html = await sourceHtml(path);
     assert(/What you paste stays on this page, unless you open one of Identify's lookup links/.test(html), `${path || "decode"}: footer`);
     assert(/Tatoeba/.test(html) && /CC BY-SA 4\.0/.test(html), `${path || "decode"}: data credits`);
   }
