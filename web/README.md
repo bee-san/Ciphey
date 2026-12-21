@@ -102,20 +102,17 @@ tests/unit/, tests/e2e/                                  the tests
 
   | Module | Raw | gzip -9 |
   | --- | ---: | ---: |
-  | Decode (Ciphey) | 5,524,685 B | 2,249,665 B |
-  | Identify (pyWhat) | 1,371,295 B | 482,092 B |
-  | Is it language? (gibberish-or-not) | 1,246,330 B | 1,025,539 B |
-  | One module for all three (an earlier scratch build) | 6,840,303 B | 3,244,570 B |
+  | Decode (Ciphey) | 4,474,125 B | 2,301,519 B |
+  | Identify (pyWhat) | 1,529,257 B | 525,903 B |
+  | Is it language? (gibberish-or-not) | 1,255,545 B | 1,029,302 B |
 
   `scripts/build-wasm.sh` writes the source paths the modules embed (in panic messages)
   relative to the cargo home, the repository and the target directory, so a build is the same
   on every machine with the same toolchain: GitHub's runner builds these three byte for byte.
 
-  With one module, Identify would load 3.2 MB instead of 0.5 MB, and every page would wait
-  for the biggest one. (Ciphey links gibberish-or-not and pyWhat itself, so once it uses
-  their version 6 a shared module will be smaller than this one, which has both versions,
-  but still about Decode's size.) Separate modules cost a visitor who opens all three pages
-  about 0.5 MB more in total.
+  With one module, Identify would load 3.9 MB instead of 0.5 MB, and every page would wait
+  for the biggest one. Separate modules cost a visitor who opens all three pages about
+  0.5 MB more in total.
 - **The search tree.** Ciphey reports the nodes it *expands* (runs every decoder on), each
   with its parent, so the tree is always connected. The page draws the first 300 and every
   node on the way to a plaintext, folds a parent's outputs from one decoder (Caesar's 25

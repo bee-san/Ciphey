@@ -97,7 +97,7 @@ jobs:
           restore-keys: pages-cargo-${{ runner.os }}-
 
       # BRANCH ONLY (ciphey-web): Ciphey's WebAssembly build needs ciphey-wasm's temporary
-      # patches until it depends on gibberish-or-not 6 and pywhat 6. Removed before landing.
+      # lemmeknow patch until lemmeknow builds for wasm32 as it is. Removed before landing.
       - name: Patch Ciphey's dependencies for WebAssembly (temporary)
         run: bash web/scripts/branch-only-wasm-proof.sh
 

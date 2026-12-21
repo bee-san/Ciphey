@@ -30,6 +30,15 @@ const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-
 
 const args = process.argv.slice(2);
 const urlArg = args.includes("--url") ? args[args.indexOf("--url") + 1] : null;
+if (urlArg !== null) {
+  // The test fetches this URL: only the live site or a local server
+  const live = urlArg.startsWith("https://bee-san.github.io/");
+  const local = urlArg.startsWith("http://127.0.0.1:") || urlArg.startsWith("http://localhost:");
+  if (!live && !local) {
+    console.error(`e2e: --url must be https://bee-san.github.io/... or http://127.0.0.1:<port>/..., got ${urlArg}`);
+    process.exit(2);
+  }
+}
 const only = args.includes("--only") ? args[args.indexOf("--only") + 1] : null;
 const chrome = process.env.CHROME;
 if (!chrome) {
