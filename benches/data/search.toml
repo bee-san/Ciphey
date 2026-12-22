@@ -535,11 +535,11 @@ input = "M  ge hbh y eaoh mtret tetltai i haot dhfdanmenr t otnnga dcmhlueid pk 
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
-# Every 5th character, spaces included
+# Every 11th character, spaces included
 kind = "single"
 name = "skip"
 layers = ["Skip"]
-input = "Mm oioa iartahy reetlgufmgnihpe ace hdhstihdne, a htae teedt g  knt. t lh rn b mtedo"
+input = "Mthe te  oui mycalagn dehtrah tmlsdba htifhgt eeh nekoedenrpa. gtt hat omd er   ii,n"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
@@ -836,7 +836,7 @@ expected = "Meet me at the old lighthouse after midnight and bring the map, the 
 kind = "multi"
 name = "skip_base64"
 layers = ["Skip", "Base64"]
-input = "TW0gb2lvYSBpYXJ0YWh5IHJlZXRsZ3VmbWduaWhwZSBhY2UgaGRoc3RpaGRuZSwgYSBodGFlIHRlZWR0IGcgIGtudC4gdCBsaCBybiBiIG10ZWRv"
+input = "TXRoZSB0ZSAgb3VpIG15Y2FsYWduIGRlaHRyYWggdG1sc2RiYSBodGlmaGd0IGVlaCBuZWtvZWRlbnJwYS4gZ3R0IGhhdCBvbWQgZXIgICBpaSxu"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]

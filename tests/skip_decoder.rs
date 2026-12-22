@@ -28,8 +28,8 @@ fn another_start_is_cracked() {
 #[test]
 #[serial]
 fn skip_inside_base64_is_cracked() {
-    // base64.b64encode() of LIGHTHOUSE with a skip of 5
-    let ciphertext = "TW0gb2lvYSBpYXJ0YWh5IHJlZXRsZ3VmbWduaWhwZSBhY2UgaGRoc3RpaGRuZSwgYSBodGFlIHRlZWR0IGcgIGtudC4gdCBsaCBybiBiIG10ZWRv";
+    // base64.b64encode() of LIGHTHOUSE with a skip of 11
+    let ciphertext = "TXRoZSB0ZSAgb3VpIG15Y2FsYWduIGRlaHRyYWggdG1sc2RiYSBodGlmaGd0IGVlaCBuZWtvZWRlbnJwYS4gZ3R0IGhhdCBvbWQgZXIgICBpaSxu";
     assert_cracked(ciphertext, LIGHTHOUSE, &["Base64", "Skip"]);
 }
 
