@@ -43,6 +43,13 @@ describe("flattenMatches", () => {
     ]);
     expect(matches[0]?.tags).toEqual(["Identifiers", "IP"]);
   });
+  it("gives each format’s regular expression once, by its name", () => {
+    const list = (Name: string, Regex?: string) => ({ Matched: "x", "Regex Pattern": { Name, Regex } });
+    const regexes = new Map<string, string>();
+    const matches = flattenMatches(JSON.stringify({ Regexes: { text: [list("A", "^a$"), list("A", "^a$"), list("B")] } }), regexes) as IdentifyMatch[];
+    expect(matches).toHaveLength(3);
+    expect([...regexes]).toEqual([["A", "^a$"]]);
+  });
   it("reports pyWhat’s errors and empty results", () => {
     expect(flattenMatches('{"error": "options: bad"}')).toEqual({ error: "options: bad" });
     expect(flattenMatches('{"File Signatures": null, "Regexes": null}')).toEqual([]);
