@@ -461,6 +461,14 @@ input = "25316498032567901832695047143769825018473214697514071382467147950147138
 expected = "MEET ME AT THE OLD LIGHTHOUSE AFTER MIDNIGHT AND BRING THE MAP THE KEY AND A TORCH"
 
 [[case]]
+# Morbit, the key of the keyword WISECRACK
+kind = "single"
+name = "morbit"
+layers = ["Morbit"]
+input = "211362165367991627593965918289931982797988179431146218484182899365384839858938283198837512831988351357174396567275844198"
+expected = "MEET ME AT THE OLD LIGHTHOUSE AFTER MIDNIGHT AND BRING THE MAP THE KEY AND A TORCH"
+
+[[case]]
 # DNA codons: each letter as its alphabetically first codon in the standard genetic code,
 # each space as the stop codon TAA. The codon alphabet has no O, U or B, so the usual
 # plaintext loses letters; this one doesn't.
