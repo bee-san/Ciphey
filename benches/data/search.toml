@@ -615,6 +615,14 @@ input = '$=~[];$={___:++$,$$$$:(![]+"")[$],__$:++$,$_$_:(![]+"")[$],_$_:++$,$_$$
 expected = "hello world"
 
 [[case]]
+# The program on https://en.wikipedia.org/wiki/Malbolge
+kind = "single"
+name = "malbolge"
+layers = ["Malbolge"]
+input = "(=<`#9]~6ZY327Uv4-QsqpMn&+Ij\"'E%e{Ab~w=_:]Kw%o44Uqp0/Q?xNvL:`H%c#DD2^WV>gY;dts76qKJImZkj"
+expected = "Hello, world."
+
+[[case]]
 # npm jsfuck@0.4.0 (4,103 characters)
 kind = "single"
 name = "jsfuck"
@@ -1196,6 +1204,14 @@ kind = "multi"
 name = "jjencode_base64"
 layers = ["JJEncode", "Base64"]
 input = "JD1+W107JD17X19fOisrJCwkJCQkOighW10rIiIpWyRdLF9fJDorKyQsJF8kXzooIVtdKyIiKVskXSxfJF86KyskLCRfJCQ6KHt9KyIiKVskXSwkJF8kOigkWyRdKyIiKVskXSxfJCQ6KyskLCQkJF86KCEiIisiIilbJF0sJF9fOisrJCwkXyQ6KyskLCQkX186KHt9KyIiKVskXSwkJF86KyskLCQkJDorKyQsJF9fXzorKyQsJF9fJDorKyR9OyQuJF89KCQuJF89JCsiIilbJC4kXyRdKygkLl8kPSQuJF9bJC5fXyRdKSsoJC4kJD0oJC4kKyIiKVskLl9fJF0pKygoISQpKyIiKVskLl8kJF0rKCQuX189JC4kX1skLiQkX10pKygkLiQ9KCEiIisiIilbJC5fXyRdKSsoJC5fPSghIiIrIiIpWyQuXyRfXSkrJC4kX1skLiRfJF0rJC5fXyskLl8kKyQuJDskLiQkPSQuJCsoISIiKyIiKVskLl8kJF0rJC5fXyskLl8rJC4kKyQuJCQ7JC4kPSgkLl9fXylbJC4kX11bJC4kX107JC4kKCQuJCgkLiQkKyJcIiIrIlxcIiskLl9fJCskLiRfJCskLl9fXyskLiQkJF8rKCFbXSsiIilbJC5fJF9dKyghW10rIiIpWyQuXyRfXSskLl8kKyJcXCIrJC4kX18rJC5fX18rIlxcIiskLl9fJCskLiQkXyskLiQkJCskLl8kKyJcXCIrJC5fXyQrJC4kJF8rJC5fJF8rKCFbXSsiIilbJC5fJF9dKyQuJCRfJCsiXCIiKSgpKSgpOw=="
+expected = "hello world"
+
+[[case]]
+# Base64 of a 222-character program that jumps to address 99, like the ones in decoders.toml
+kind = "multi"
+name = "malbolge_base64"
+layers = ["Malbolge", "Base64"]
+input = "YkNCQUA/Pj08Ozo5ODc2NTQzMjEwLy4tLCsqKSgnJiUkIyIhfn18e3p5eHd2dXRzcnFwb25tbGtqaWhnZmVkY2JhYF9eXVxbWllYV1ZVVFNSUVBPTk1MS0pJSEdGRURDQkFAPyE9PDs6M1c3NnY0LVExMCkoJywlSUgoIX5EJCMiIX59fHt6eXh3dnV0c3JxcG9ubWxOamliZ2ZfZGNcYWBfWHxcW1pZWFdWVVRNUlFKT05NTEVpSUgqRkU+Qzw7Oj8+N1s7OjkyNzY1LlJzMTAvKEwsKyopIiF+fUMw"
 expected = "hello world"
 
 [[case]]
