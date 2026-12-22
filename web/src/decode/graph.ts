@@ -5,7 +5,7 @@ import { count, preview } from "../lib/format";
 import { BOX, type Box, edges, layout, type Layout, nodeKey } from "../lib/layout";
 import { decoderName } from "../lib/names";
 import type { SessionNode, Tree } from "../lib/session";
-import { h, printable } from "../shell/dom";
+import { h, icon, printable } from "../shell/dom";
 
 const FIRST_CAP = 60;
 const MORE = 100;
@@ -64,9 +64,10 @@ export class Graph {
     controls.zoomFit.addEventListener("click", () => this.fit());
     controls.pathOnly.addEventListener("click", () => {
       this.pathOnly = !this.pathOnly;
-      controls.pathOnly.setAttribute("aria-pressed", String(this.pathOnly));
+      this.labelPathOnly();
       this.draw();
     });
+    this.labelPathOnly();
     // Ctrl or Cmd with the wheel, which is also how browsers report a trackpad pinch
     pane.addEventListener(
       "wheel",
@@ -150,12 +151,17 @@ export class Graph {
     this.hint(l);
   }
 
+  /** The button says what a press does, so it has no pressed state to read. */
+  private labelPathOnly(): void {
+    this.controls.pathOnly.replaceChildren(this.pathOnly ? icon("tree") : icon("filter"), this.pathOnly ? "Show All Texts" : "Show Path Only");
+  }
+
   private hint(l: Layout): void {
     const more = l.left && !this.pathOnly;
-    this.controls.hint.replaceChildren("Select a box to continue from it");
+    this.controls.hint.replaceChildren("Select a box to continue from it.");
     if (more) {
       this.controls.hint.append(
-        `. ${count(l.left)} more tried. `,
+        ` ${count(l.left)} more tried.`,
         h(
           "button",
           {
@@ -166,7 +172,7 @@ export class Graph {
               this.draw();
             },
           },
-          "Show more",
+          "Show More",
         ),
       );
     }
@@ -183,7 +189,7 @@ export class Graph {
     const { node, group } = b;
     const name = node ? (node.decoder === null ? "Input" : decoderName(node.decoder)) : decoderName(group?.decoder ?? "");
     const tag = node ? this.tag(node) : `×${count(group?.count ?? 0)}`;
-    const text = node ? printable(preview(node.text, 60)) : "Show them all";
+    const text = node ? printable(preview(node.text, 60)) : "Show all";
     const [head, body] = button.children as unknown as [HTMLElement, HTMLElement];
     setText(head.children[0] as HTMLElement, name);
     setText(head.children[1] as HTMLElement, tag);
@@ -201,10 +207,10 @@ export class Graph {
   }
 
   private tag(n: SessionNode): string {
-    if (n.parent === null) return this.isAnswer(n) || this.tree?.session.identity ? "Identified" : "";
-    if (n.plain !== undefined) return "Plaintext";
+    if (n.parent === null) return this.isAnswer(n) || this.tree?.session.identity ? "✓ Identified" : "";
+    if (n.plain !== undefined) return "✓ Decoded";
     if (n.key) return `key ${preview(n.key, 8)}`;
-    return n.byHand ? "by you" : "";
+    return n.byHand ? "by hand" : "";
   }
 
   private press(key: string): void {
@@ -265,7 +271,7 @@ export class Graph {
   private showZoom(): void {
     const percent = `${Math.round(this.zoom * 100)}%`;
     this.controls.zoomReset.textContent = percent;
-    this.controls.zoomReset.setAttribute("aria-label", `Zoom is ${percent}. Reset to 100%`);
+    this.controls.zoomReset.setAttribute("aria-label", `Zoom: ${percent}. Reset Zoom`);
   }
 
   /** Zooms to `z`, keeping the point (`x`, `y`) of the pane where it is. */

@@ -50,7 +50,6 @@ const check = async (page, ...ids) => {
   for (const id of ids) {
     await page.click("#new");
     await page.click(`#examples [data-example="${id}"]`);
-    await page.click("#identify");
     await page.waitForFunction(() => document.getElementById("progress").hidden && document.querySelector("#answer .answer__text"), { timeout: 30_000 });
   }
 };
@@ -58,7 +57,7 @@ const ALL = ["aws", "jwt", "morse", "ctf-flag", "base64x3"];
 /** Selects the plaintext's box and waits for the panel to fill. */
 const selectAnswer = async (page) => {
   await page.click("#graph .box--answer");
-  await page.waitForFunction(() => /can't read this text/.test(document.getElementById("panel").textContent), { timeout: 30_000 });
+  await page.waitForFunction(() => /can’t read this text/.test(document.getElementById("panel").textContent), { timeout: 30_000 });
 };
 const pickTheme = async (page, name) => {
   await page.click("#open-settings");

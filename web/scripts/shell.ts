@@ -11,7 +11,7 @@ export type PageId = "decode" | "identify" | "language";
 const PAGES: ReadonlyArray<{ id: PageId; path: string; label: string }> = [
   { id: "decode", path: "", label: "Home" },
   { id: "identify", path: "identify/", label: "Identify" },
-  { id: "language", path: "language/", label: "Is it language?" },
+  { id: "language", path: "language/", label: "Is It Language?" },
 ];
 
 /**
@@ -47,9 +47,11 @@ function readVersions(file: string): Versions {
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string);
 
-const SUN = `<svg class="icon icon--sun" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>`;
-const MOON = `<svg class="icon icon--moon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M20 14.6A8.5 8.5 0 0 1 9.4 4a8.5 8.5 0 1 0 10.6 10.6z"/></svg>`;
-const CODE = `<svg class="icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5"/></svg>`;
+// Breeze-style icons: a 16-unit grid, one-pixel lines (the .icon class)
+const svg = (cls: string, paths: string) => `<svg class="${cls}" viewBox="0 0 16 16" width="22" height="22" aria-hidden="true" focusable="false">${paths}</svg>`;
+const SUN = svg("icon icon--sun", '<circle cx="8" cy="8" r="2.5"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/>');
+const MOON = svg("icon icon--moon", '<path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7z"/>');
+const CODE = svg("icon", '<path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"/>');
 
 export function header(base: string, page: PageId): string {
   const links = PAGES.map(
@@ -58,11 +60,11 @@ export function header(base: string, page: PageId): string {
   return `<a class="skip-link" href="#main">Skip to main content</a>
 <header class="site-header">
   <div class="site-header__inner">
-    <a class="brand" href="${base}"><img class="brand__mark" src="${base}logo.png" alt="" width="28" height="36"><span class="brand__name">Ciphey</span></a>
+    <a class="brand" href="${base}"><img class="brand__mark" src="${base}logo.svg" alt="" width="32" height="32"><span class="brand__name">Ciphey</span></a>
     <nav class="tools-nav" aria-label="Tools"><ul>${links}</ul></nav>
     <div class="site-header__actions">
-      <button type="button" class="icon-button" id="theme-toggle" aria-pressed="false" title="Dark theme">${SUN}${MOON}<span class="visually-hidden">Dark theme</span></button>
-      <a class="icon-button" href="https://github.com/bee-san/Ciphey" title="Source code on GitHub">${CODE}<span class="visually-hidden">Source code on GitHub</span></a>
+      <button type="button" class="icon-button" id="theme-toggle" aria-pressed="false" data-tip="Dark Theme">${SUN}${MOON}<span class="visually-hidden">Dark theme</span></button>
+      <a class="icon-button" href="https://github.com/bee-san/Ciphey" data-tip="Source Code on GitHub" data-tip-at="end">${CODE}<span class="visually-hidden">Source code on GitHub</span></a>
     </div>
   </div>
 </header>`;
@@ -70,9 +72,9 @@ export function header(base: string, page: PageId): string {
 
 const CREDITS = `<ul>
         <li>Formats identified with <a href="https://github.com/bee-san/pyWhat">pyWhat</a> (MIT). Some of its regexes are based on <a href="https://regex101.com/library">regex101</a> community library entries, and on Dora (Siddharth Dushantha, MIT) and gf (Tom Hudson, MIT).</li>
-        <li>pyWhat's file signatures come from Wikipedia's <a href="https://en.wikipedia.org/wiki/List_of_file_signatures">List of file signatures</a> (CC BY-SA 4.0).</li>
-        <li>gibberish-or-not's English model is built from <a href="https://tatoeba.org">Tatoeba</a> sentences (CC BY 2.0 FR, by the Tatoeba contributors), public-domain Project Gutenberg books and the public-domain Moby word lists.</li>
-        <li>The rest is in pyWhat's <a href="https://github.com/bee-san/pyWhat/blob/main/docs/data-sources.md">data sources</a> and gibberish-or-not's <a href="https://github.com/bee-san/gibberish-or-not/blob/main/NOTICE">NOTICE</a>.</li>
+        <li>pyWhat’s file signatures come from Wikipedia’s <a href="https://en.wikipedia.org/wiki/List_of_file_signatures">List of file signatures</a> (CC BY-SA 4.0).</li>
+        <li>gibberish-or-not’s English model is built from <a href="https://tatoeba.org">Tatoeba</a> sentences (CC BY 2.0 FR, by the Tatoeba contributors), public-domain Project Gutenberg books and the public-domain Moby word lists.</li>
+        <li>The rest is in pyWhat’s <a href="https://github.com/bee-san/pyWhat/blob/main/docs/data-sources.md">data sources</a> and gibberish-or-not’s <a href="https://github.com/bee-san/gibberish-or-not/blob/main/NOTICE">NOTICE</a>.</li>
       </ul>`;
 
 function versionsLine(v: Versions, commit: string | undefined): string {
@@ -85,10 +87,10 @@ function versionsLine(v: Versions, commit: string | undefined): string {
 export function footer(v: Versions, commit: string | undefined): string {
   return `<footer class="site-footer">
   <div class="site-footer__inner">
-    <p class="site-footer__privacy">Everything runs in your browser: no server, no analytics, no cookies. What you paste stays on this page, unless you open one of Identify's lookup links, which sends that match to the site it names.</p>
+    <p class="site-footer__privacy">Everything runs in the browser: no server, no analytics, no cookies. Pasted text stays on this page, except that opening one of Identify’s lookup links sends that match to the site it names.</p>
     <p class="site-footer__meta">${versionsLine(v, commit)}</p>
     <details class="site-footer__credits">
-      <summary>Credits and data licences</summary>
+      <summary>Credits & Data Licences</summary>
       ${CREDITS}
     </details>
   </div>
@@ -101,7 +103,7 @@ export function homeFooter(base: string, v: Versions, commit: string | undefined
     <p>More tools: <a href="${base}identify/">every match in a long text</a> and <a href="${base}language/">is it language?</a></p>
     <p>${versionsLine(v, commit)}</p>
     <details>
-      <summary>Credits and data licences</summary>
+      <summary>Credits & Data Licences</summary>
       ${CREDITS}
     </details>
   </footer>`;

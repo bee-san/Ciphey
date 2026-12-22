@@ -265,6 +265,16 @@ fn base100_decodes() {
 }
 
 #[test]
+fn base2048_decodes() {
+    let decoded = base2048("ڵϠɲණæஊಢࢷ");
+    assert_plaintext(&decoded, "hello world");
+    assert_eq!(plaintext_key(&decoded), "qntm");
+    let decoded = base2048("ӜțƘ໐û౩ൻট");
+    assert_plaintext(&decoded, "hello world");
+    assert_eq!(plaintext_key(&decoded), "rust-base2048");
+}
+
+#[test]
 fn base32_decodes() {
     assert_plaintext(
         &base32("KRUGKIDROVUWG2ZAMJZG653OEBTG66BANJ2W24DTEBXXMZLSEB2GQZJANRQXU6JAMRXWO==="),
@@ -441,6 +451,18 @@ fn brainfuck_runs() {
         &brainfuck("++++++++[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.>---.+++++++..+++.>>.<-.<.+++.------.--------.>>+.>++."),
         "Hello World!\n",
     );
+}
+
+#[test]
+fn brainfuck_dialects_run() {
+    // dCode's ReverseFuck example
+    let decoded = brainfuck_dialects(
+        "----------]<-<---<-------<---------->>>>+[<<<------------,+++++++++++++,<++++++++++++++,>,<++++,-,>,",
+    );
+    assert_first(&decoded, "REVERSE");
+    assert_eq!(decoded.candidates[0].key.as_deref(), Some("ReverseFuck"));
+    assert!(brainfuck_dialects("hello world").is_empty());
+    assert_eq!(decoder_info("pikalang").unwrap().name, "Brainfuck dialects");
 }
 
 #[test]

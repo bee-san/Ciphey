@@ -6,7 +6,7 @@ import type { Ending } from "../lib/session";
 
 /** What the crib field says when Ciphey can't read the crib as a regular expression. */
 export const CRIB_INVALID =
-  "This isn't a valid regular expression. To match a symbol such as { ( [ . * + ? as itself, put a backslash before it: flag\\{ matches flag{.";
+  "This isn’t a valid regular expression. To match a symbol such as { ( [ . * + ? as itself, put a backslash before it: flag\\{ matches flag{.";
 
 /** The most characters Ciphey's search takes here (the MCP server's limit too). */
 export const MAX_INPUT_CHARS = 65_536;
@@ -46,7 +46,7 @@ export function checkInput(text: string, max = MAX_INPUT_CHARS): InputCheck {
       max < MAX_INPUT_CHARS
         ? `On this device Ciphey takes up to ${max.toLocaleString("en")}, to stay within its memory; a computer takes up to ${MAX_INPUT_CHARS.toLocaleString("en")}.`
         : `Ciphey takes up to ${max.toLocaleString("en")} here.`;
-    return { ok: false, message: `That's ${n.toLocaleString("en")} characters. ${where}` };
+    return { ok: false, message: `That’s ${n.toLocaleString("en")} characters. ${where}` };
   }
   return { ok: true };
 }
@@ -57,23 +57,23 @@ export function nothingFound(ending: Ending, o: { timeout: number; crib: boolean
   let title: string;
   switch (ending) {
     case "stopped":
-      return { title: "You stopped the search before it found any plaintext.", tips };
+      return { title: "The search was stopped before it found an answer.", tips };
     case "memory":
-      title = `Ciphey stopped after ${duration(o.elapsedMs)}, before your browser ran out of memory. It had found no plaintext.`;
+      title = `Ciphey stopped after ${duration(o.elapsedMs)}, before the browser ran out of memory. It had found no answer.`;
       break;
     case "timed_out":
-      title = `No plaintext found in ${o.timeout} ${o.timeout === 1 ? "second" : "seconds"}.`;
+      title = `No answer found in ${o.timeout} ${o.timeout === 1 ? "second" : "seconds"}.`;
       if (o.timeout < 60) tips.push("Give it more time in Settings.");
       break;
     default:
-      title = "Ciphey tried everything it knows and found no plaintext.";
+      title = "Ciphey tried everything it knows and found no answer.";
   }
   tips.push(
     o.crib
-      ? "Only text that matches your crib counts as plaintext. Check it in Settings."
-      : "If you know part of the answer, add it in Settings. That helps most when the answer isn't English.",
+      ? "Only text that matches the required text counts as an answer. Check it in Settings."
+      : "Add a known part of the answer as required text in Settings. That helps most when the answer isn’t English.",
   );
-  tips.push("Or select a box below and choose a decoder yourself.");
+  tips.push("Or select a box below and choose a decoder by hand.");
   return { title, tips };
 }
 
@@ -85,7 +85,7 @@ export function checkTimeout(raw: string): { ok: true; value: number } | { ok: f
 }
 
 export function checkCrib(raw: string): InputCheck {
-  if (raw.length > 1000) return { ok: false, message: "The crib is limited to 1,000 characters." };
+  if (raw.length > 1000) return { ok: false, message: "The required text is limited to 1,000 characters." };
   return { ok: true };
 }
 

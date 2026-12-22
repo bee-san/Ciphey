@@ -6,7 +6,8 @@ import type { IdentifyEvent, IdentifyMatch, IdentifyOptions, IdentifyRequest } f
 import { type Card, formatColours, groupMatches, lookupHref, sortMatches, type SortKey } from "../lib/pywhat";
 import { decodeHash } from "../lib/share";
 import { assignRanges, segment } from "../lib/spans";
-import { announce, byId, characterCount, copyButton, h, icon, readTextFile, wireFileInput } from "../shell/dom";
+import { announce, byId, characterCount, copyButton, drawIcons, h, icon, readTextFile, wireFileInput } from "../shell/dom";
+drawIcons();
 import { EngineClient, LatestRequest } from "../shell/engine";
 import { handOff, pickUp } from "../shell/handoff";
 import { initPage } from "../shell/page";
@@ -95,7 +96,7 @@ engine.on((event) => {
     case "error":
       if (event.id === null) {
         ready = false;
-        engineStatus.replaceChildren(h("span", { class: "field__error" }, event.message), " ", h("button", { type: "button", class: "link-button", onclick: () => restart() }, "Try again"));
+        engineStatus.replaceChildren(h("span", { class: "field__error" }, event.message), " ", h("button", { type: "button", class: "link-button", onclick: () => restart() }, "Try Again"));
         loadError = event.message;
         refresh();
       } else {
@@ -260,7 +261,7 @@ function refresh(): void {
   const chars = Array.from(value).length;
   if (chars > MAX_TEXT_CHARS) {
     latest.reset();
-    const message = `That's ${count(chars)} characters. pyWhat identifies up to ${count(MAX_TEXT_CHARS)} here.`;
+    const message = `That’s ${count(chars)} characters. pyWhat identifies up to ${count(MAX_TEXT_CHARS)} here.`;
     window.clearTimeout(sayTimer); // the count of the text before mustn't be said now
     lastSaid = "";
     showTextError(message, false); // the panel's alert says it, once
@@ -355,7 +356,7 @@ function showError(message: string): void {
     filtersError.hidden = false;
     byId<HTMLDetailsElement>("filters").open = true;
   } else {
-    matchesError.replaceChildren(h("p", { class: "notice__title" }, "pyWhat couldn't identify this text."), h("p", {}, message));
+    matchesError.replaceChildren(h("p", { class: "notice__title" }, "pyWhat couldn’t identify this text."), h("p", {}, message));
     matchesError.hidden = false;
     if (/Filters/.test(message)) byId<HTMLDetailsElement>("filters").open = true;
   }
@@ -496,7 +497,7 @@ function card(c: Card): HTMLLIElement {
       "div",
       { class: "match__actions" },
       group
-        ? copyButton("Copy all", () => members.map((x) => x.matched).join("\n"), { spoken: `${count(members.length)} matches copied` })
+        ? copyButton("Copy All", () => members.map((x) => x.matched).join("\n"), { spoken: `${count(members.length)} matches copied` })
         : copyButton("Copy", () => m.matched, { spoken: `${m.name} copied` }),
       !group && lookup(m)
         ? h(

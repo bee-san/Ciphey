@@ -5,15 +5,16 @@ import type { Bench, Identifier } from "./engines";
 import { plural } from "../lib/format";
 import { SENSITIVITIES } from "../lib/protocol";
 import { addWords, DEFAULTS, listChars, loadLists, loadSettings, MAX_LIST_CHARS, parseTags, saveLists, saveSettings, type Settings, type WordList, wordsOf } from "../lib/settings";
-import { announce, byId, h, readTextFile, wireFileInput } from "../shell/dom";
+import { announce, byId, h, icon, notify, readTextFile, wireFileInput } from "../shell/dom";
 import { chosenTheme, setTheme, systemTheme, THEMES } from "../shell/theme";
 
-const FULL = "Your browser has no room to save this list. Remove another one first.";
+const FULL = "The browser has no room to save this list. Remove another one first.";
 
 export interface SettingsHost {
   bench: Bench;
   identifier: Identifier;
-  clearHistory(): void;
+  /** Empties the history, and returns what puts it back. */
+  clearHistory(): () => void;
 }
 
 export class SettingsView {
@@ -49,26 +50,19 @@ export class SettingsView {
     });
     this.ignore.addEventListener("change", () => this.saveIgnored());
     this.keep.addEventListener("change", () => this.change({ keepHistory: this.keep.checked }));
-    this.clear.addEventListener("click", () => {
-      if (this.clear.dataset.sure === undefined) {
-        this.clear.dataset.sure = "";
-        this.clear.textContent = "Clear all of it?";
-        announce("Press again to clear the whole history");
-        return;
-      }
-      this.notSure();
-      host.clearHistory();
-      announce("History cleared");
-    });
-    this.clear.addEventListener("blur", () => this.notSure());
+    this.clear.addEventListener("click", () => notify("History cleared.", host.clearHistory()));
     byId("reset").addEventListener("click", () => {
-      this.change({ ...DEFAULTS, keepHistory: this.settings.keepHistory });
+      const was = this.settings;
+      this.change({ ...DEFAULTS, keepHistory: was.keepHistory });
       this.fill();
-      announce("Search and identification are back to how they started");
+      notify("Defaults restored.", () => {
+        this.change({ ...was, keepHistory: this.settings.keepHistory });
+        this.fill();
+      });
     });
 
     byId("add-words").addEventListener("click", () => {
-      if (this.add(wordsOf(this.words.value), null, "Type at least one word first.")) this.words.value = "";
+      if (this.add(wordsOf(this.words.value), null, "Enter at least one word first.")) this.words.value = "";
     });
     wireFileInput(byId("words-zone"), byId<HTMLInputElement>("words-file"), byId("open-words"), async (file) => {
       const read = await readTextFile(file, MAX_LIST_CHARS);
@@ -99,14 +93,9 @@ export class SettingsView {
     saveSettings(this.settings);
   }
 
-  private notSure(): void {
-    delete this.clear.dataset.sure;
-    this.clear.textContent = "Clear history";
-  }
-
   private showRarity(): void {
     const r = this.settings.minRarity;
-    byId("rarity-value").textContent = r === 0 ? "Show everything" : `Below ${r.toFixed(1)}`;
+    byId("rarity-value").textContent = r === 0 ? "Off" : `Below ${r.toFixed(1)}`;
   }
 
   /** Only a crib Ciphey can read is saved, so a search never fails because of it. */
@@ -124,28 +113,17 @@ export class SettingsView {
     const { tags, unknown } = parseTags(this.ignore.value, this.host.identifier.tags);
     this.change({ ignore: tags });
     const names = unknown.join(", ");
-    setError(this.ignore, this.ignoreError, unknown.length ? `pyWhat has no ${unknown.length === 1 ? "tag" : "tags"} called ${names}.` : null);
+    setError(this.ignore, this.ignoreError, unknown.length ? `There is no ${unknown.length === 1 ? "tag" : "tags"} called ${names}.` : null);
   }
 
   private drawThemes(): void {
     const chosen = chosenTheme();
     byId("themes").replaceChildren(
-      ...[{ id: null, name: "Match device" }, ...THEMES].map((t) =>
-        h(
-          "button",
-          {
-            type: "button",
-            class: "theme",
-            "aria-pressed": String(t.id === chosen),
-            onclick: (e) => {
-              setTheme(t.id);
-              for (const b of byId("themes").children) b.setAttribute("aria-pressed", String(b === e.currentTarget));
-            },
-          },
-          h("span", { class: "theme__sample", "data-theme": t.id ?? systemTheme(), "aria-hidden": "true" }, h("span"), h("span"), h("span")),
-          t.name,
-        ),
-      ),
+      ...[{ id: null, name: "Match Device" }, ...THEMES].map((t) => {
+        const radio = h("input", { type: "radio", name: "theme", value: t.id ?? "", checked: t.id === chosen });
+        radio.addEventListener("change", () => setTheme(t.id));
+        return h("label", { class: "theme" }, radio, h("span", { class: "theme__sample", "data-theme": t.id ?? systemTheme(), "aria-hidden": "true" }, h("span"), h("span"), h("span")), t.name);
+      }),
     );
   }
 
@@ -180,7 +158,7 @@ export class SettingsView {
   private drawLists(): void {
     byId("lists").replaceChildren(
       ...this.lists.map((list, i) => {
-        const on = h("input", { type: "checkbox", id: `list-${i}`, checked: list.on });
+        const on = h("input", { type: "checkbox", role: "switch", class: "switch", id: `list-${i}`, checked: list.on });
         on.addEventListener("change", () => {
           list.on = on.checked;
           saveLists(this.lists);
@@ -188,19 +166,23 @@ export class SettingsView {
         return h(
           "div",
           { class: "lists__row" },
-          h("label", { for: `list-${i}` }, on, h("span", {}, h("strong", {}, list.name), " ", h("span", { class: "muted" }, plural(list.words.length, "word")))),
+          h("label", { for: `list-${i}` }, on, h("span", {}, list.name, " ", h("span", { class: "muted" }, `(${plural(list.words.length, "word")})`))),
           h(
             "button",
             {
               type: "button",
-              class: "button button--small",
+              class: "icon-button",
               "aria-label": `Remove ${list.name}`,
+              "data-tip": "Remove",
+              "data-tip-at": "left",
               onclick: () => {
-                this.setLists(this.lists.filter((l) => l !== list));
+                const was = this.lists;
+                if (!this.setLists(this.lists.filter((l) => l !== list))) return;
                 this.words.focus();
+                notify(`${list.name} removed.`, () => this.setLists(was));
               },
             },
-            "Remove",
+            icon("x", "danger"),
           ),
         );
       }),

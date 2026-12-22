@@ -14,6 +14,7 @@ use crate::decoders::atbash_decoder::AtbashDecoder;
 use crate::decoders::backslash_escape_decoder::BackslashEscapeDecoder;
 use crate::decoders::baconian_decoder::BaconianDecoder;
 use crate::decoders::base100_decoder::Base100Decoder;
+use crate::decoders::base2048_decoder::Base2048Decoder;
 use crate::decoders::base32_decoder::Base32Decoder;
 use crate::decoders::base32_variants_decoder::Base32VariantsDecoder;
 use crate::decoders::base36_decoder::Base36Decoder;
@@ -36,6 +37,7 @@ use crate::decoders::big_integer_decoder::BigIntegerDecoder;
 use crate::decoders::binary_decoder::BinaryDecoder;
 use crate::decoders::bitwise_rotate_decoder::BitwiseRotateDecoder;
 use crate::decoders::braille_decoder::BrailleDecoder;
+use crate::decoders::brainfuck_dialects_decoder::BrainfuckDialectsDecoder;
 use crate::decoders::brainfuck_interpreter::BrainfuckInterpreter;
 use crate::decoders::bzip2_decoder::Bzip2Decoder;
 use crate::decoders::caesar_decoder::CaesarDecoder;
@@ -232,6 +234,17 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "hello world");
     /// ```
     base100: Base100Decoder, aliases ["emoji"], key None;
+
+    /// Decodes Base2048, which writes 11 bits as one Unicode character. The key says whose
+    /// characters it uses: `qntm` (the original, npm) or `rust-base2048` (also PyPI).
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::base2048("ڵϠɲණæஊಢࢷ");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "hello world");
+    /// assert_eq!(plaintext.key.as_deref(), Some("qntm"));
+    /// ```
+    base2048: Base2048Decoder, aliases [], key None;
 
     /// Decodes Base32.
     ///
@@ -468,6 +481,19 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "Hello, World!");
     /// ```
     brainfuck: BrainfuckInterpreter, aliases ["bf"], key None;
+
+    /// Runs a program in Alphuck, Pikalang, ReverseFuck, Blub!, Binaryfuck or Spoon, which
+    /// are Brainfuck with other symbols, and returns what it prints. The key is the dialect.
+    /// Programs that run too long are stopped.
+    ///
+    /// ```
+    /// // `++++++++[>+++++++++++++<-]>.+.` in Alphuck
+    /// let decoded = ciphey::decoders::brainfuck_dialects("eeeeeeeepaeeeeeeeeeeeeecisajej");
+    /// assert_eq!(decoded.candidates[0].text, "hi");
+    /// assert_eq!(decoded.candidates[0].key.as_deref(), Some("Alphuck"));
+    /// ```
+    brainfuck_dialects: BrainfuckDialectsDecoder,
+        aliases ["alphuck", "pikalang", "reversefuck", "blub", "binaryfuck", "spoon"], key None;
 
     /// Decompresses bzip2 written as Base64 (`QlpoOTFBWSZTW…`), as hex (`425a68…`) or as
     /// raw bytes, including files with several streams.
