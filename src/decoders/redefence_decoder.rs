@@ -34,7 +34,7 @@
 use super::crack_results::CrackResult;
 use super::interface::{check_string_success, Crack, Decoder};
 use super::route_transposition_decoder::{
-    check_letters, drops_whitespace, fits_english_letters, word_coverage, MIN_COVERAGE,
+    check_letters, drops_whitespace, fits_english_letters, word_coverage,
 };
 use crate::checkers::CheckerTypes;
 use crate::storage::ngrams::{quadgram_score, quadgram_score_and_letters, BIGRAMS};
@@ -68,6 +68,14 @@ const ENGLISH_FITNESS: f64 = -4.8;
 
 /// The checker isn't asked about readings whose quadgrams score below this.
 const MIN_FITNESS: f64 = -5.5;
+
+/// A reading without spaces needs its fitness plus this times the share of it that
+/// dictionary words cover...
+const WORD_WEIGHT: f64 = 6.0;
+
+/// ...to be at least this. So words have to cover 70% of a reading with the fitness of
+/// average English, -4, and 88% of one with -5.1.
+const MIN_WORD_FITNESS: f64 = 0.2;
 
 /// How much better (in summed log10 quadgram probability) a reading with another offset has
 /// to be than one with offset 0. With the offset off by one, a key can give the plaintext
@@ -142,10 +150,7 @@ impl Crack for Decoder<RedefenceDecoder> {
                 debug!("Redefence leaves {key} to the rail fence decoder");
                 return results;
             }
-            // Without spaces the checker accepts the best readings of half of all jumbled
-            // English, so dictionary words have to cover most of those
-            if !check_string_success(&plaintext, text)
-                || (!spaced && word_coverage(&plaintext) < MIN_COVERAGE)
+            if !check_string_success(&plaintext, text) || !(spaced || is_made_of_words(&plaintext))
             {
                 continue;
             }
@@ -308,6 +313,15 @@ fn best_readings(chars: &[char]) -> Vec<(Key, String)> {
         }
     }
     readings
+}
+
+/// Whether a reading without spaces is made of English words. The checker alone accepts the
+/// best readings of about half of all columnar transpositions of 30 to 70 letters, since
+/// there are so many keys to choose from. On sentences from books this keeps 95% or more of the
+/// plaintexts, and under 1% of those.
+fn is_made_of_words(plaintext: &str) -> bool {
+    quadgram_score(plaintext)
+        .is_some_and(|fitness| fitness + WORD_WEIGHT * word_coverage(plaintext) >= MIN_WORD_FITNESS)
 }
 
 /// The [`SHORTLIST`] keys whose plaintexts have the most English letter pairs, in no

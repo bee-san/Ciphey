@@ -98,7 +98,7 @@ const MAX_CHECKED: usize = 3;
 /// dictionary words can cover this share of its letters: High accepts most strings of
 /// English letters. Correct readings of English paragraphs cover at least 0.92, wrong
 /// readings that score well 0.6 to 0.88.
-pub(super) const MIN_COVERAGE: f64 = 0.9;
+const MIN_COVERAGE: f64 = 0.9;
 
 /// The word coverage of a reading looks at this many letters at most.
 const COVERAGE_LETTERS: usize = 1_000;
