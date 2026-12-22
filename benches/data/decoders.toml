@@ -343,6 +343,22 @@ success = true
 input = "hEgqMZjTNpU3JjwFSJqc6oHDRqmsMNTepeiGcoNS84sksWgs8XTDMLRcsGBTK1gW7g88vJbM8w6xzCSHXSYJhJycitUYk2pdrkVvekKfmQAvqAq43mnZR3zeWRJ2geVC3HW57QyzPwmJW8dr6H3pRVGse2G7v2FFhcqkGQxqw8cHnGfFgTSXUd3RnZt36Sm3ED92ExMhVqdjKQcDyNR4uVvPBzLAa66s3D9FwmkXZDhAXMNZy4XPZiM4tVhV9KwDiZqbg1CvhnWSL7wJC9Nczy3RYEQu1VXyM7bWZFacH9Ei31AbUVFDCFVB69D8j8DCrck9kELpJ3mnXdN5yaGBngGpPtBfQpR1w4jz8imSeykN12hWnyWiBwmJCtNhBUQdsWmicPZkqkowdXTjRcgfPfn4rRubVPxweg8x9FWBjBwxaSjfpoSruD5TvNcxh2RBoTwLaRXWWb2PrbAiWhH63XvoAr9KEU2s8wG1DDEptQTMsLZb6UYtqpDn7jBzVQghc1WUuy2z2oW4upAy87R3xxg9tGa7bNn5rSJdKzcscigQnCpEYbvSy8PYEA9ZLjEiD88u3fLAJocAVHtu2i9NmGAv2bi9j5Dzw7zWaeKVrmVtzD36UkjTFoup7FvWUNidL1L3QLAtFY4V5hUwffHpAxjDrT6dpUmZXspt8Bjb4ouLx9ecu54JKXhGc4WtttgfBgwrakAAAwK1JwdZanSCZwDjX7LrLHMN7a4L1QpkR5U7WmDmbV6r3btTv8V643XHAgwzTzyRXuQhXqymDzu"
 expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
 
+# Base62 inputs come from encodebytes in the pybase62 1.0.0 package on PyPI. The long one
+# uses its inverted alphabet, the second one the decoder tries.
+[[case]]
+decoder = "Base62"
+size = "medium"
+success = true
+input = "AaNrMAR14lFVVRnjHtwIgM9TZ8bEtfMonsyqJOdJ17sgkT6yhMKlh52xIzR7zeSwj7AfevJJXHZtBbNOBX0VnphckQtt2GKRC2CGGFmYSsXZFJyrm"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+decoder = "Base62"
+size = "long"
+success = true
+input = "bamkV6ehqyIhd4GIhUcHqQyl9A4K7YbnIM9FfYlHrmGYG0nEHqC3CVaR6N0nKwWJ69oWk7NkFRXzLCWAwLe7T6RdbOChdwQdvfE3uNY3VggZkJsDDDlRtQUDacgjPvVRMW9fCOMM7tUuMhfH94xF9nuUlrZ5hFjzfEjlcQOKPfJFiDMeNeHeyyFJTRS0AYLZRTY0YZE2UCt7o9fBgjX8gDD443PrtXTPNagDnaSNkg11RekjGhFUkaZMi3f9WYuH1rXWUmciAEfbyj3pD862dDifQHOZbD3pKvW1iSqcMGEo5ubmM7KFuTRg43Qi7Ec08iMDCFYrIdnqMkKfSsUTA7r2qK8Mt3rcqpmjfYfDY1dYqqnJ6aUFjZMNrTGWXblNppFGJh1B67jiIRL191dBgI8eQxxEN9kXhb19f5ZJhNkXxF316PYHw0Yv1cs26mMt45lM5bhooqWR2v3AFNNXkSvKztDhn0ocQG1OYmyrdXGoA3Td5TCbzMZyur8vbXkSV2bXaxDBlhA6iJkgxLS6nh60iQF3eyzAsGxlCjWTSuGvb2IvUBBlJ1aUv6IhPxHhK7iirhiw4Bu2tAqDGd0sLs7tBdV6376VIBhUOOfEQSZwvlgcyrJty86slJjV2EFNzgl6XFQDKk5wvwI0PbbYLjx0oO1IbQZO6N5SaxnAYA69nwjR2z12Kq8C73m8eOqWy19UNvERnQJEQFMLZyOGgPBmHViPQKxr0TRyyCt5qd1PAN9ZMijl1GCHEJsQqYR55lX766"
+expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
+
 [[case]]
 decoder = "Base64"
 size = "medium"
