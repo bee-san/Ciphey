@@ -24,13 +24,13 @@ describe("nameHash", () => {
     expect(names("$2b$12$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW")).toEqual(["bcrypt"]);
     expect(names("*2470C0C06DEE42FD1618BB99005ADCA2EC9D1E19")).toEqual(["MySQL 4.1 or later"]);
   });
-  it("doesn't take encoded text, mixed case or padding for a hash", () => {
+  it("doesn’t take encoded text, mixed case or padding for a hash", () => {
     expect(names(Buffer.from("sixteen letters!").toString("hex"))).toEqual([]);
     expect(names("5f4DCC3b5aa765d61d8327deb882cf99")).toEqual([]);
     expect(names("0".repeat(32))).toEqual([]);
     expect(names("hello")).toEqual([]);
   });
-  it("lists hashcat's modes", () => {
+  it("lists hashcat’s modes", () => {
     expect(hashList(nameHash("5f4dcc3b5aa765d61d8327deb882cf99").slice(0, 2))).toBe("MD5 (hashcat 0), NTLM (hashcat 1000)");
   });
 });
@@ -48,7 +48,7 @@ describe("identity", () => {
     expect(identifyByFormat(key, [match("Auth0 OAuth Client Secret", key, 0.8)])).toBeNull();
     expect(identifyByFormat(`x ${key}`, [match("Amazon Web Services Access Key", key, 1)])).toBeNull();
   });
-  it("lists what's inside a text once, without vague formats and parts of others", () => {
+  it("lists what’s inside a text once, without vague formats and parts of others", () => {
     const text = "mail sam@example.com and 10.0.0.7";
     const found = insideMatches(text, [
       match("Email Address", "sam@example.com", 0.5),
@@ -63,7 +63,7 @@ describe("identity", () => {
     expect(explain("TryHackMe Flag Format")).toMatch(/hacking competition/);
     expect(explain("Something else", "About it")).toBe("About it");
     expect(acceptedAs({ checker: "english", checkerName: "English Checker", description: "Words" })).toBe("English words");
-    expect(acceptedAs({ checker: "regex", checkerName: "Regex Checker", description: "Regex matched: x" })).toBe("matches your crib");
+    expect(acceptedAs({ checker: "regex", checkerName: "Regex Checker", description: "Regex matched: x" })).toBe("matches the required text");
     expect(acceptedAs({ checker: "lemmeknow", checkerName: "LemmeKnow Checker", description: "Email Address" })).toBe("Email Address");
     expect(acceptedAs({ checker: null, checkerName: "Shiny Checker", description: null })).toBe("Shiny");
   });
@@ -82,7 +82,7 @@ describe("how a step was decoded", () => {
     expect(pairs("caesar", "uryyb", "hello").slice(0, 2)).toEqual([{ from: "u", to: "h" }, { from: "r", to: "e" }]);
     expect(pairs("URL", "a%20b%C3%A9", "a bé")).toEqual([{ from: "%20", to: "space" }, { from: "%C3%A9", to: "é" }]);
   });
-  it("shows none when they don't line up", () => {
+  it("shows none when they don’t line up", () => {
     expect(pairs("Base64", Buffer.from("héllo wörld").toString("base64"), "héllo wörld")).toEqual([]);
     expect(pairs("URL", "%FF", "?")).toEqual([]);
     expect(pairs("Vigenere", "abc", "xyz")).toEqual([]);
@@ -105,7 +105,7 @@ function searched(): { session: Session; tree: Tree } {
 }
 
 describe("Session", () => {
-  it("puts a search's texts and its plaintext in one tree", () => {
+  it("puts a search’s texts and its plaintext in one tree", () => {
     const { session, tree } = searched();
     const answer = answerOf(session);
     expect(answer?.text).toBe("input");
@@ -159,7 +159,7 @@ describe("history", () => {
     expect(kept.nodes.at(-1)?.text).toHaveLength(160);
     expect(session.nodes).toHaveLength(503);
   });
-  it("ignores what isn't a session", () => {
+  it("ignores what isn’t a session", () => {
     expect(parseHistory("x")).toEqual([]);
     expect(parseHistory([null, 3, { id: "a" }, { id: "a", at: "now", input: "x", nodes: [] }])).toEqual([]);
     const [s] = parseHistory([{ id: "a", at: 1, input: "x", ending: "odd", answers: [9, 1], identity: { label: 1 }, nodes: [{ id: 2, parent: 2, decoder: "a", text: "", length: 0 }, { id: 1, parent: 0, decoder: "a", text: "t", length: 1 }] }]);
@@ -226,7 +226,7 @@ describe("settings", () => {
     expect(activeWords(both)).toEqual(["a", "b", "y"]);
     expect(activeWords(both.map((l) => ({ ...l, on: l.typed })))).toEqual(["a", "b"]);
   });
-  it("spells tags as pyWhat does, and says which it doesn't have", () => {
+  it("spells tags as pyWhat does, and says which it doesn’t have", () => {
     expect(parseTags("url, credit card,, Nope", ["URL", "Credit Card"])).toEqual({ tags: ["URL", "Credit Card"], unknown: ["Nope"] });
     expect(parseTags("anything", [])).toEqual({ tags: ["anything"], unknown: [] });
   });

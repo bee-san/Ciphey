@@ -18,18 +18,27 @@ a wallet), which sends that match to the site it names.
 
 ## The home page
 
-A text goes through three things at once:
+A text is identified first, and decoded only if nobody knows what it is:
 
-- **The page's own table** (`src/lib/hashes.ts`, `src/lib/identity.ts`) knows hashes by their
-  length, alphabet and prefix, and JSON Web Tokens by their header. It answers at once. The
-  hash formats and hashcat modes are written from
-  [hashcat's list](https://hashcat.net/wiki/doku.php?id=example_hashes): it does what
-  Name That Hash does, but has none of its code or data, which is GPL-3.0 (this site is MIT).
-- **pyWhat** names formats. A match of the whole text with a rarity of 0.9 or more settles
-  what the text is and stops the search, unless a crib is set: an AWS access key is an AWS
-  access key, even if some decoder can turn it into letters that look like words. Below that,
-  formats are loose enough to match ordinary Base64, so they're only listed as possibilities.
-- **Ciphey** searches. Its plaintext is the answer otherwise.
+1. **The page's own table** (`src/lib/hashes.ts`, `src/lib/identity.ts`) knows hashes by their
+   length, alphabet and prefix, and JSON Web Tokens by their header. It answers at once. The
+   hash formats and hashcat modes are written from
+   [hashcat's list](https://hashcat.net/wiki/doku.php?id=example_hashes): it does what
+   Name That Hash does, but has none of its code or data, which is GPL-3.0 (this site is MIT).
+2. **pyWhat** names formats. A match of the whole text with a rarity of 0.9 or more settles
+   what the text is, and Ciphey is never asked: an AWS access key is an AWS access key, even
+   if some decoder can turn it into letters that look like words. (With a required text set
+   in Settings, the reader is after something else, so the search runs anyway.) Below that,
+   formats are loose enough to match ordinary Base64, so they're only listed as possibilities.
+3. **Ciphey** searches what pyWhat didn't know. Its plaintext is the answer.
+
+An example runs as soon as it's pressed.
+
+On the page it's all one tool, Ciphey. The parts it's made of are named only in the credits,
+the footer and on the Identify page, never in a result. What comes back is always worded the
+same way, by what was done: "Identified: Email Address", "Decoded: English words". Each thing
+done is a box under Steps. Another engine, such as a translator, would add its own verb
+("Translated: French") and its own boxes, and nothing else would change.
 
 The result is a tree of boxes: the way to the plaintext in one straight row, the other texts
 Ciphey tried around it. Selecting a box opens a panel with the text before and after, how the
@@ -40,6 +49,33 @@ list of those.
 
 Settings has the themes (the command line's Capptucin, Darcula and Girly Pop as well as light
 and dark), word lists, the search's options, and what pyWhat should leave out.
+
+## Design
+
+The pages follow the [KDE Human Interface Guidelines](https://develop.kde.org/hig/), so they
+look and read like one application rather than a web page of its own invention:
+
+- **Looks.** Breeze Light and Breeze Dark colours (moved only as far as contrast needs),
+  Kirigami's units (spacing of 4, 6 and 8 px, an 18 px grid, 5 px corners, 36 px controls and
+  44 px on touch screens), flat surfaces with one-pixel frames, one highlight colour, and
+  one-pixel line icons on a 16-unit grid. Headings are larger, not bold.
+- **Layout.** History in a sidebar at the left, the content in the middle, and the panel of
+  the selected box at the right; on a narrow window the sidebar becomes a toolbar. Settings
+  is a form with each label in front of its control.
+- **Controls.** Every text button has an icon and no two visible ones share one; a button
+  with only an icon has a tooltip on hover and on keyboard focus. Switches are for settings
+  that apply at once, radio buttons for up to three choices. A button says what a press
+  does (Show Path Only, then Show All Texts) instead of looking pressed. The pointing hand is
+  for links only.
+- **Words.** Title case on buttons and headings, sentence case and a colon on the labels in
+  front of controls, an ellipsis on a button that asks for more before it acts (Share…,
+  Open File…), typographic apostrophes, whole words for units, and no “you”.
+- **Undo instead of asking.** Removing a history entry, a branch or a word list, clearing the
+  history and restoring the defaults happen at once, and a notification at the bottom offers
+  Undo for ten seconds (also Ctrl+Z). The share dialog stays: it warns of something that
+  can't be undone.
+- **Progress.** A bar while searching, since the time limit is known; a spinner only while
+  Ciphey downloads.
 
 ## Working on it
 
@@ -207,21 +243,26 @@ The target is WCAG 2.2 AA.
   `aria-describedby` and `aria-invalid`. Results, errors and status changes are announced
   through a polite live region; the Identify panel is `aria-busy` while a newer text is on
   its way.
-- Keyboard: a skip link, a visible focus ring on everything (2 or 3 px), Ctrl+Enter (⌘+Enter) to identify, and Escape to stop a search or close the
-  panel. The tree is one Tab stop: arrow keys move between its boxes, and closing the panel
+- Keyboard: a skip link, a visible focus ring on everything (2 px), Ctrl+Enter (⌘+Enter) to identify, and Escape to stop a search or close the
+  panel, and Ctrl+Z (⌘+Z) to undo a removal. The tree is one Tab stop: arrow keys move between its boxes, and closing the panel
   puts focus back on the box. The share dialog is a native `<dialog>`.
 - Colour: the tokens are in `src/styles/base.css`. Text is at least 4.5:1 on every surface
-  it's used on, and borders and focus rings at least 3:1, in every theme:
+  it's used on, and the frames of controls and focus rings at least 3:1, in every theme.
+  Colour is never the only sign: a plaintext has a tick, what removes something a red ×:
 
   | Pair | Light | Dark | Capptucin | Darcula | Girly Pop |
   | --- | ---: | ---: | ---: | ---: | ---: |
-  | text on page, panel, field | 15.6, 16.8, 14.8 | 13.0, 14.3, 11.9 | 10.8, 9.9, 8.2 | 14.8, 13.3, 11.0 | 13.0, 14.3, 11.9 |
-  | muted text on page, panel, field | 6.2, 6.7, 5.8 | 7.1, 7.8, 6.5 | 7.8, 7.1, 5.9 | 8.0, 7.2, 6.0 | 7.1, 7.8, 6.5 |
-  | links on page, panel | 6.1, 6.6 | 9.2, 10.1 | 12.2, 11.1 | 11.4, 10.2 | 9.2, 10.1 |
-  | text on highlights (lowest of six) | 12.0 | 6.9 | 5.8 | 8.0 | 6.9 |
-  | text on the yellow and green boxes | 12.4, 6.5 | 12.4, 10.6 | 10.2, 9.1 | 12.7, 10.3 | 12.4, 10.6 |
-  | field borders on panel | 3.4 | 4.6 | 4.8 | 4.7 | 4.6 |
-  | focus ring on page, panel, field | 5.9, 6.3, 5.6 | 7.7, 8.4, 7.0 | 10.8, 9.9, 8.2 | 11.4, 10.2, 8.5 | 7.7, 8.4, 7.0 |
+  | text on window, view, button | 13.3, 15.2, 14.8 | 15.3, 17.6, 13.6 | 10.8, 9.9, 7.5 | 14.8, 13.3, 11.0 | 15.3, 17.6, 13.6 |
+  | muted text on window, view, button | 5.2, 6.0, 5.8 | 7.8, 9.0, 6.9 | 7.8, 7.1, 5.4 | 8.0, 7.2, 6.0 | 7.8, 9.0, 6.9 |
+  | links on window, view | 4.7, 5.4 | 5.1, 5.9 | 12.2, 11.1 | 11.4, 10.2 | 5.1, 5.9 |
+  | text on highlights (lowest of six) | 10.8 | 8.4 | 5.8 | 8.0 | 8.4 |
+  | text on a selected item, the plaintext | 11.4, 12.6 | 8.8, 13.6 | 6.5, 7.3 | 8.8, 10.2 | 8.8, 13.6 |
+  | muted text on a hovered item, the plaintext | 5.0, 5.0 | 5.7, 6.9 | 5.0, 5.3 | 4.8, 5.5 | 5.7, 6.9 |
+  | red and green text and icons on view | 5.8 | 7.0 | 5.9 | 7.0 | 7.0 |
+  | green text on view, the plaintext | 5.5, 4.5 | 6.3, 4.8 | 9.1, 6.8 | 10.3, 7.9 | 6.3, 4.8 |
+  | control frames on window, view | 3.0, 3.4 | 3.4, 3.9 | 5.2, 4.8 | 5.2, 4.7 | 3.4, 3.9 |
+  | highlight frames on window, view, button | 3.0, 3.4, 3.3 | 6.3, 7.2, 5.6 | 11.1, 10.2, 7.7 | 14.1, 12.7, 10.5 | 6.3, 7.2, 5.6 |
+  | focus ring on window, view, button | 3.5, 4.0, 3.9 | 6.3, 7.2, 5.6 | 10.8, 9.9, 7.5 | 11.4, 10.2, 8.5 | 6.3, 7.2, 5.6 |
 
 - `prefers-reduced-motion` turns animation off, and the layout works from 320 px wide.
 - The end-to-end test runs axe-core with the WCAG 2.0 to 2.2 A and AA rules and the best
@@ -237,7 +278,7 @@ The target is WCAG 2.2 AA.
 - every example on the home page is identified or decoded as `src/decode/examples.ts` says,
   and the path shows each layer in one row;
 - a selected box explains its step, can be decoded by hand and searched from, and its branch
-  can be removed; zoom, Fit, Path only and the arrow keys work;
+  can be removed; zoom, Fit, Show Path Only and the arrow keys work;
 - the history survives a reload, can be searched, opened, removed and turned off, and a long
   text it kept in part is whole again when opened; word lists, themes and settings are kept,
   and a crib that isn't a valid regex is explained and not used;
