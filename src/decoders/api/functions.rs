@@ -29,6 +29,7 @@ use crate::decoders::base65536_decoder::Base65536Decoder;
 use crate::decoders::base85_decoder::Base85Decoder;
 use crate::decoders::base91_decoder::Base91Decoder;
 use crate::decoders::base92_decoder::Base92Decoder;
+use crate::decoders::base_n_decoder::BaseNDecoder;
 use crate::decoders::baudot_decoder::BaudotDecoder;
 use crate::decoders::beaufort_decoder::BeaufortDecoder;
 use crate::decoders::big_integer_decoder::BigIntegerDecoder;
@@ -366,6 +367,19 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "hello world");
     /// ```
     base92: Base92Decoder, aliases [], key None;
+
+    /// Decodes character codes written in base 3 (ternary) or another base from 4 to 36,
+    /// trying each one that fits. The key names the base. Bases 2, 8, 10 and 16 are
+    /// [`binary`](fn@binary), [`octal`](fn@octal), [`decimal`](fn@decimal) and
+    /// [`hexadecimal`](fn@hexadecimal).
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::base_n("404 401 413 413 421 112 434 421 424 413 400");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "hello world");
+    /// assert_eq!(plaintext.key.as_deref(), Some("base 5"));
+    /// ```
+    base_n: BaseNDecoder, aliases ["base_n_charcode", "ternary"], key None;
 
     /// Decodes Baudot code (ITA2 and the US teletypewriter variant), five bits per
     /// character with letter and figure shifts. The key says how it read the bits.

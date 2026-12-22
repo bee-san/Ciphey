@@ -89,6 +89,14 @@ input = "77 101 101 116 32 109 101 32 97 116 32 116 104 101 32 111 108 100 32 10
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# Base 3, decoders.toml's medium input
+kind = "single"
+name = "base_n"
+layers = ["Base-N character codes"]
+input = "2212 10202 10202 11022 1012 11001 10202 1012 10121 11022 1012 11022 10212 10202 1012 11010 11000 10201 1012 11000 10220 10211 10212 11022 10212 11010 11100 11021 10202 1012 10121 10210 11022 10202 11020 1012 11001 10220 10201 11002 10220 10211 10212 11022 1012 10121 11002 10201 1012 10122 11020 10220 11002 10211 1012 11022 10212 10202 1012 11001 10121 11011 1122 1012 11022 10212 10202 1012 10222 10202 11111 1012 10121 11002 10201 1012 10121 1012 11022 11010 11020 10200 10212 1201"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 # DTMF frequency pairs, low-high, for the keys 18005551234, which LemmeKnow identifies
 # as a phone number. There is no multi case: DTMF can't write letters, and chains that can
 # (DTMF of Decimal) are over 20 times longer than the plaintext, which the search rejects.

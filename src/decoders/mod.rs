@@ -157,6 +157,8 @@ pub mod base85_decoder;
 pub mod base91_decoder;
 /// The base92_decoder module decodes Base92 (thenoviceoof)
 pub mod base92_decoder;
+/// The base_n_decoder module decodes character codes in base 3 and other uncommon bases
+pub mod base_n_decoder;
 /// The cisco_type7_decoder module decodes Cisco IOS type 7 passwords
 pub mod cisco_type7_decoder;
 /// The citrix_ctx1_decoder module decodes citrix ctx1
@@ -314,6 +316,7 @@ use base65536_decoder::Base65536Decoder;
 use base85_decoder::Base85Decoder;
 use base91_decoder::Base91Decoder;
 use base92_decoder::Base92Decoder;
+use base_n_decoder::BaseNDecoder;
 use braille_decoder::BrailleDecoder;
 use caesar_decoder::CaesarDecoder;
 use cisco_type7_decoder::CiscoType7Decoder;
@@ -446,6 +449,8 @@ pub enum DecoderType {
     Base91Decoder(base91_decoder::Base91Decoder),
     /// base92 decoder
     Base92Decoder(base92_decoder::Base92Decoder),
+    /// base-N character codes decoder
+    BaseNDecoder(base_n_decoder::BaseNDecoder),
     /// Cisco type 7 password decoder
     CiscoType7Decoder(cisco_type7_decoder::CiscoType7Decoder),
     /// citrix ctx1 decoder
@@ -644,6 +649,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "Base65536",
             DecoderBox::new(Decoder::<Base65536Decoder>::new()),
+        ),
+        (
+            "Base-N character codes",
+            DecoderBox::new(Decoder::<BaseNDecoder>::new()),
         ),
         (
             "Cisco Type 7",
