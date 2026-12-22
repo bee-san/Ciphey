@@ -423,6 +423,14 @@ fn binary_decodes() {
 }
 
 #[test]
+fn bitwise_rotate_cracks() {
+    let decoded = bitwise_rotate("979a939390df88908d939b");
+    assert_plaintext(&decoded, "hello world");
+    assert_eq!(plaintext_key(&decoded), "NOT");
+    assert_eq!(decoder_info("ror").unwrap().name, "Bitwise rotate / NOT");
+}
+
+#[test]
 fn braille_decodes() {
     assert_plaintext(&braille("⠓⠑⠇⠇⠕⠀⠺⠕⠗⠇⠙"), "hello world");
 }

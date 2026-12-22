@@ -107,6 +107,8 @@ pub mod beaufort_decoder;
 pub mod big_integer_decoder;
 /// The binary_decoder module decodes binary
 pub mod binary_decoder;
+/// The bitwise_rotate_decoder module cracks bytes with rotated, inverted or reversed bits
+pub mod bitwise_rotate_decoder;
 /// The bzip2_decoder module decompresses bzip2 given as Base64, hex or raw bytes
 pub mod bzip2_decoder;
 /// The decimal_decoder module decodes decimal character codes
@@ -298,6 +300,7 @@ use baudot_decoder::BaudotDecoder;
 use beaufort_decoder::BeaufortDecoder;
 use big_integer_decoder::BigIntegerDecoder;
 use binary_decoder::BinaryDecoder;
+use bitwise_rotate_decoder::BitwiseRotateDecoder;
 use bzip2_decoder::Bzip2Decoder;
 use decimal_decoder::DecimalDecoder;
 use dna_codon_decoder::DnaCodonDecoder;
@@ -418,6 +421,8 @@ pub enum DecoderType {
     BigIntegerDecoder(big_integer_decoder::BigIntegerDecoder),
     /// binary decoder
     BinaryDecoder(binary_decoder::BinaryDecoder),
+    /// Bitwise rotate / NOT cracker
+    BitwiseRotateDecoder(bitwise_rotate_decoder::BitwiseRotateDecoder),
     /// decimal decoder
     DecimalDecoder(decimal_decoder::DecimalDecoder),
     /// DNA codon decoder
@@ -605,6 +610,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<XorRepeatingKeyDecoder>::new()),
         ),
         ("Binary", DecoderBox::new(Decoder::<BinaryDecoder>::new())),
+        (
+            "Bitwise rotate / NOT",
+            DecoderBox::new(Decoder::<BitwiseRotateDecoder>::new()),
+        ),
         ("Decimal", DecoderBox::new(Decoder::<DecimalDecoder>::new())),
         ("DTMF", DecoderBox::new(Decoder::<DtmfDecoder>::new())),
         (

@@ -342,7 +342,7 @@ impl Histogram {
 }
 
 /// Whether `text` has no control characters other than tab, CR and LF.
-fn is_printable(text: &str) -> bool {
+pub(super) fn is_printable(text: &str) -> bool {
     !text
         .chars()
         .any(|c| c.is_control() && !matches!(c, '\t' | '\n' | '\r'))
@@ -360,7 +360,7 @@ fn numeric_text(bytes: &[u8]) -> bool {
 }
 
 /// Whether `bytes` is UTF-8 without control characters other than tab, CR and LF.
-fn is_printable_utf8(bytes: &[u8]) -> bool {
+pub(super) fn is_printable_utf8(bytes: &[u8]) -> bool {
     std::str::from_utf8(bytes).is_ok_and(is_printable)
 }
 
@@ -368,7 +368,7 @@ fn is_printable_utf8(bytes: &[u8]) -> bool {
 /// earlier decoder turned into characters. Views under [`MIN_BYTES`] bytes are dropped.
 ///
 /// Hex digits are Base64 characters too, so text that is hex is never read as Base64.
-fn byte_views(text: &str) -> Vec<Vec<u8>> {
+pub(super) fn byte_views(text: &str) -> Vec<Vec<u8>> {
     let mut views = Vec::new();
     match hex_view(text) {
         Some(bytes) => views.push(bytes),
