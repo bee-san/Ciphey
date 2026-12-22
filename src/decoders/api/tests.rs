@@ -766,6 +766,18 @@ fn manchester_decodes() {
 }
 
 #[test]
+fn microsoft_script_decodes() {
+    assert_plaintext(
+        &microsoft_script("#@~^FAAAAA==\\ko$K6,Jt\x7FV^GPSW.V9JEAcAAA==^#~@"),
+        "MsgBox \"hello world\"",
+    );
+    assert_eq!(
+        decoder_info("vbe").unwrap().name,
+        "Microsoft Script Encoder"
+    );
+}
+
+#[test]
 fn mime_encoded_word_decodes() {
     assert_first(
         &mime_encoded_word("=?utf-8?b?Q2Fmw6kgb2zDqSDigJMgcsOpc3Vtw6k=?="),
