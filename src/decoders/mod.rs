@@ -121,6 +121,8 @@ pub mod dna_codon_decoder;
 pub mod dna_nucleotide_decoder;
 /// The dtmf_decoder module decodes DTMF (touch-tone) frequency pairs
 pub mod dtmf_decoder;
+/// The ebcdic_decoder module decodes EBCDIC, the character encoding of IBM mainframes
+pub mod ebcdic_decoder;
 /// The hexadecimal_decoder module decodes hexadecimal
 pub mod hexadecimal_decoder;
 /// The hexdump_decoder module decodes the output of xxd, hexdump and od
@@ -196,10 +198,14 @@ pub mod jwt_decoder;
 pub mod keyboard_shift_decoder;
 /// The leetspeak_decoder module decodes leetspeak (1337)
 pub mod leetspeak_decoder;
+/// The malbolge_decoder module runs Malbolge programs
+pub mod malbolge_decoder;
 /// The manchester_decoder module decodes Manchester code
 pub mod manchester_decoder;
 /// The mime_encoded_word_decoder module decodes MIME encoded-words (RFC 2047)
 pub mod mime_encoded_word_decoder;
+/// The modhex_decoder module decodes Modhex, the hexadecimal that YubiKeys type
+pub mod modhex_decoder;
 /// The multi_tap_decoder module decodes Multi-tap phone keypad text like `44 33 555`
 pub mod multi_tap_decoder;
 /// The punycode_decoder module decodes Punycode and IDNA `xn--` labels
@@ -244,6 +250,8 @@ pub mod nato_phonetic_decoder;
 
 /// For the caesar cipher decoder
 pub mod caesar_decoder;
+/// The trithemius_decoder module cracks the Trithemius cipher (progressive Caesar)
+pub mod trithemius_decoder;
 
 /// For the railfence cipher decoder
 pub mod railfence_decoder;
@@ -347,6 +355,7 @@ use decimal_decoder::DecimalDecoder;
 use dna_codon_decoder::DnaCodonDecoder;
 use dna_nucleotide_decoder::DnaNucleotideDecoder;
 use dtmf_decoder::DtmfDecoder;
+use ebcdic_decoder::EbcdicDecoder;
 use hexadecimal_decoder::HexadecimalDecoder;
 use hexdump_decoder::HexdumpDecoder;
 use html_entity_decoder::HtmlEntityDecoder;
@@ -380,8 +389,10 @@ use jwt_decoder::JwtDecoder;
 use keyboard_layout_decoder::KeyboardLayoutDecoder;
 use keyboard_shift_decoder::KeyboardShiftDecoder;
 use leetspeak_decoder::LeetspeakDecoder;
+use malbolge_decoder::MalbolgeDecoder;
 use manchester_decoder::ManchesterDecoder;
 use mime_encoded_word_decoder::MimeEncodedWordDecoder;
+use modhex_decoder::ModhexDecoder;
 use monoalphabetic_substitution_decoder::MonoalphabeticSubstitutionDecoder;
 use morbit_decoder::MorbitDecoder;
 use morse_code::MorseCodeDecoder;
@@ -409,6 +420,7 @@ use standard_galactic_alphabet_decoder::StandardGalacticAlphabetDecoder;
 use substitution_generic_decoder::SubstitutionGenericDecoder;
 use t9_decoder::T9Decoder;
 use tap_code_decoder::TapCodeDecoder;
+use trithemius_decoder::TrithemiusDecoder;
 use unicode_escape_decoder::UnicodeEscapeDecoder;
 use unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
 use url_decoder::URLDecoder;
@@ -486,6 +498,8 @@ pub enum DecoderType {
     DnaNucleotideDecoder(dna_nucleotide_decoder::DnaNucleotideDecoder),
     /// DTMF decoder
     DtmfDecoder(dtmf_decoder::DtmfDecoder),
+    /// EBCDIC decoder
+    EbcdicDecoder(ebcdic_decoder::EbcdicDecoder),
     /// hexadecimal decoder
     HexadecimalDecoder(hexadecimal_decoder::HexadecimalDecoder),
     /// hexdump decoder
@@ -542,6 +556,8 @@ pub enum DecoderType {
     LeetspeakDecoder(leetspeak_decoder::LeetspeakDecoder),
     /// Manchester code decoder
     ManchesterDecoder(manchester_decoder::ManchesterDecoder),
+    /// Modhex decoder
+    ModhexDecoder(modhex_decoder::ModhexDecoder),
     /// gzip decoder
     GzipDecoder(gzip_decoder::GzipDecoder),
     /// bzip2 decoder
@@ -586,6 +602,8 @@ pub enum DecoderType {
     NatoPhoneticDecoder(nato_phonetic_decoder::NatoPhoneticDecoder),
     /// caesar decoder
     CaesarDecoder(caesar_decoder::CaesarDecoder),
+    /// Trithemius (progressive Caesar) cracker
+    TrithemiusDecoder(trithemius_decoder::TrithemiusDecoder),
     /// railfence decoder
     RailfenceDecoder(railfence_decoder::RailfenceDecoder),
     /// Redefence (keyed rail fence) cracker
@@ -624,6 +642,8 @@ pub enum DecoderType {
     OokDecoder(ook_decoder::OokDecoder),
     /// Whitespace interpreter
     WhitespaceDecoder(whitespace_decoder::WhitespaceDecoder),
+    /// Malbolge interpreter
+    MalbolgeDecoder(malbolge_decoder::MalbolgeDecoder),
     /// JJEncode decoder
     JJEncodeDecoder(jjencode_decoder::JJEncodeDecoder),
     /// JSFuck decoder
@@ -705,6 +725,7 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         ),
         ("Decimal", DecoderBox::new(Decoder::<DecimalDecoder>::new())),
         ("DTMF", DecoderBox::new(Decoder::<DtmfDecoder>::new())),
+        ("EBCDIC", DecoderBox::new(Decoder::<EbcdicDecoder>::new())),
         (
             "Big integer to bytes",
             DecoderBox::new(Decoder::<BigIntegerDecoder>::new()),
@@ -796,6 +817,7 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             "Manchester code",
             DecoderBox::new(Decoder::<ManchesterDecoder>::new()),
         ),
+        ("Modhex", DecoderBox::new(Decoder::<ModhexDecoder>::new())),
         ("Gzip", DecoderBox::new(Decoder::<GzipDecoder>::new())),
         ("Bzip2", DecoderBox::new(Decoder::<Bzip2Decoder>::new())),
         ("XZ", DecoderBox::new(Decoder::<XzDecoder>::new())),
@@ -874,6 +896,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<PlayfairDecoder>::new()),
         ),
         ("caesar", DecoderBox::new(Decoder::<CaesarDecoder>::new())),
+        (
+            "Trithemius",
+            DecoderBox::new(Decoder::<TrithemiusDecoder>::new()),
+        ),
         ("Affine", DecoderBox::new(Decoder::<AffineDecoder>::new())),
         ("Hill", DecoderBox::new(Decoder::<HillDecoder>::new())),
         (
@@ -936,6 +962,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "AAEncode",
             DecoderBox::new(Decoder::<AAEncodeDecoder>::new()),
+        ),
+        (
+            "Malbolge",
+            DecoderBox::new(Decoder::<MalbolgeDecoder>::new()),
         ),
         (
             "JJEncode",

@@ -626,6 +626,14 @@ fn dtmf_decodes() {
 }
 
 #[test]
+fn ebcdic_decodes() {
+    let decoded = ebcdic("888593939640a6969993844f");
+    assert_plaintext(&decoded, "hello world!");
+    assert_eq!(plaintext_key(&decoded), "cp500");
+    assert_eq!(decoder_info("cp037").unwrap().name, "EBCDIC");
+}
+
+#[test]
 fn gzip_decompresses() {
     assert_plaintext(
         &gzip("1f8b08000000000002ff0bc94855484ecc4e55c82c564854c8c94cd551482a2d5128c900f2535293f35332f3d2417245a98939004bd5f6822c000000"),
@@ -715,6 +723,18 @@ fn leetspeak_decodes() {
 }
 
 #[test]
+fn malbolge_runs() {
+    // Prints `42` in the original interpreter
+    assert_first(
+        &malbolge(
+            r#"bCBA@?>=<;:9876543210/.-,+*)('&%$#"!~}|{zyxwvutsrqponmlkjihgfedcba`_^]\[ZYXWVUTSRQPONMLKJIHGFEDCBA@?!=65:98765432+0/(L,%$H5"#,
+        ),
+        "42",
+    );
+    assert!(malbolge("hello world").is_empty());
+}
+
+#[test]
 fn manchester_decodes() {
     let decoded = manchester("01101001100101010110100101100110011010011010010101101001101001010110100110101010010110010101010101101010011010100110100110101010011010100101100101101001101001010110100101100101");
     assert_plaintext(&decoded, "hello world");
@@ -736,6 +756,15 @@ fn mime_encoded_word_decodes() {
         &mime_encoded_word("=?ISO-8859-1?Q?Gr=FC=DFe_aus_K=F6ln?="),
         "Grüße aus Köln",
     );
+}
+
+#[test]
+fn modhex_decodes() {
+    assert_plaintext(
+        &modhex("hhhrhbhiinikecighdebhneeikgvhtechfhjeeijit"),
+        "flag{y0ub1k3y_m0dh3x}",
+    );
+    assert_eq!(decoder_info("yubikey").unwrap().name, "Modhex");
 }
 
 #[test]
@@ -1036,6 +1065,18 @@ fn tap_code_decodes() {
         "HELLO",
     );
     assert_eq!(decoder_info("knock code").unwrap().name, "Tap Code");
+}
+
+#[test]
+fn trithemius_cracks() {
+    // Start 3, step 2
+    let decoded = trithemius("KJSUZ JDIEY");
+    assert_plaintext(&decoded, "HELLO WORLD");
+    assert_eq!(plaintext_key(&decoded), "start=3, step=+2");
+    let info = decoder_info("progressive caesar").unwrap();
+    assert_eq!(info.name, "Trithemius");
+    // ROT13 is a Caesar cipher
+    assert!(trithemius("Uryyb jbeyq").is_empty());
 }
 
 #[test]
