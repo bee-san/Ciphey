@@ -463,8 +463,8 @@ fn caesar_cracks() {
 
 #[test]
 fn chuck_norris_decodes() {
-    let hi = "0 0 00 00 0 0 00 000 0 00 00 0 0 0 00 00 0 0 00 0 0 0 00 0000 0 0";
-    assert_plaintext(&chuck_norris(hi), "Hi!");
+    let encoded = "0 00 00 0 0 0 00 000 0 00 00 00 0 0 00 0 0 000 00 0 0 00 00 00 0 00 00 0 0 00 00 00 0 00 00 0 0 0000 00 0 0 0 00 00000 0 000 00 0 0 00000 00 0 0 0000000 00 00 0 0 00 0 0 00 00 0 0 00 00 00 0 00 00 00 0 0 00 00";
+    assert_plaintext(&chuck_norris(encoded), "hello world");
     assert_first(&chuck_norris("0 0 00 0000 0 00"), "C");
     assert_eq!(decoder_info("unary").unwrap().name, "Chuck Norris unary");
 }

@@ -21,11 +21,11 @@
 //! let checker = CheckerTypes::CheckAthena(Checker::<Athena>::new());
 //!
 //! let result = decoder.crack(
-//!     "0 0 00 00 0 0 00 000 0 00 00 0 0 0 00 00 0 0 00 0 0 0 00 0000 0 0",
+//!     "0 00 00 0 0 0 00 000 0 00 00 00 0 0 00 0 0 000 00 0 0 00 00 00 0 00 00 0 0 00 00 00 0 00 00 0 0 0000 00 0 0 0 00 00000 0 000 00 0 0 00000 00 0 0 0000000 00 00 0 0 00 0 0 00 00 0 0 00 00 00 0 00 00 00 0 0 00 00",
 //!     &checker,
 //! );
 //! assert!(result.success);
-//! assert_eq!(result.unencrypted_text.unwrap()[0], "Hi!");
+//! assert_eq!(result.unencrypted_text.unwrap()[0], "hello world");
 //! ```
 
 use crate::checkers::CheckerTypes;
@@ -48,7 +48,9 @@ impl Crack for Decoder<ChuckNorrisDecoder> {
             name: "Chuck Norris unary",
             description: "Chuck Norris unary, from a CodinGame puzzle, writes the 7-bit ASCII bits of a text with only zeros and spaces. Each run of equal bits is 0 (ones) or 00 (zeros), a space, and as many zeros as the run is long.",
             link: "https://www.dcode.fr/chuck-norris-code",
-            tags: vec!["chuck_norris", "unary", "binary", "decoder"],
+            // `program` lets the search accept an answer under 5% of its input's length: a
+            // character takes 18 to 28 zeros and spaces here
+            tags: vec!["chuck_norris", "unary", "binary", "decoder", "program"],
             popularity: 0.3,
             phantom: std::marker::PhantomData,
         }
@@ -174,16 +176,22 @@ mod tests {
 
     #[test]
     fn decodes_the_issue_example() {
-        let result = run(ISSUE_EXAMPLE);
-        assert_eq!(result.unencrypted_text.unwrap(), ["Hi!"]);
+        // Athena doesn't accept a single word this short, so these are only candidates
+        assert_eq!(run(ISSUE_EXAMPLE).unencrypted_text.unwrap(), ["Hi!"]);
+        assert_eq!(run("0 0 00 0000 0 00").unencrypted_text.unwrap(), ["C"]);
+    }
+
+    #[test]
+    fn athena_accepts_decoded_text() {
+        let result = run(&encode("hello world"));
+        assert_eq!(result.unencrypted_text.unwrap(), ["hello world"]);
         assert!(result.success);
     }
 
     #[test]
-    fn decodes_the_codingame_examples() {
-        // One or two letters are too short for Athena to accept
-        assert_eq!(run("0 0 00 0000 0 00").unencrypted_text.unwrap(), ["C"]);
-        // The last run of the first C and the first run of the second are one run
+    fn runs_go_on_into_the_next_character() {
+        // CodinGame's second example: the 11 at the end of one C and the 1 that starts the
+        // next are one run
         let result = run("0 0 00 0000 0 000 00 0000 0 00");
         assert_eq!(result.unencrypted_text.unwrap(), ["CC"]);
     }

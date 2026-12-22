@@ -469,9 +469,9 @@ decoder_functions! {
     ///
     /// ```
     /// let decoded = ciphey::decoders::chuck_norris(
-    ///     "0 0 00 00 0 0 00 000 0 00 00 0 0 0 00 00 0 0 00 0 0 0 00 0000 0 0",
+    ///     "0 00 00 0 0 0 00 000 0 00 00 00 0 0 00 0 0 000 00 0 0 00 00 00 0 00 00 0 0 00 00 00 0 00 00 0 0 0000 00 0 0 0 00 00000 0 000 00 0 0 00000 00 0 0 0000000 00 00 0 0 00 0 0 00 00 0 0 00 00 00 0 00 00 00 0 0 00 00",
     /// );
-    /// assert_eq!(decoded.plaintext().unwrap().text, "Hi!");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
     /// ```
     chuck_norris: ChuckNorrisDecoder, aliases ["unary"], key None;
 
