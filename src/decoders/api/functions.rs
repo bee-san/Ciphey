@@ -115,6 +115,7 @@ use crate::decoders::yunying_decoder::YunyingDecoder;
 use crate::decoders::z85_decoder::Z85Decoder;
 use crate::decoders::zero_width_decoder::ZeroWidthDecoder;
 use crate::decoders::zlib_decoder::ZlibDecoder;
+use crate::decoders::zstandard_decoder::ZstandardDecoder;
 
 /// Defines `pub fn <function>(text: &str) -> Decoded` for each decoder, which decodes or
 /// cracks `text` with it, and [`ENTRIES`], the table of all of them.
@@ -1416,4 +1417,15 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "The quick brown fox jumps over the lazy dog");
     /// ```
     zlib: ZlibDecoder, aliases [], key None;
+
+    /// Decompresses Zstandard (`zstd`, RFC 8878) written as Base64 (`KLUv/…`), as hex
+    /// (`28b52ffd…`) or as raw bytes, including data with several frames.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::zstandard(
+    ///     "KLUv/SArWQEAVGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZw==",
+    /// );
+    /// assert_eq!(decoded.plaintext().unwrap().text, "The quick brown fox jumps over the lazy dog");
+    /// ```
+    zstandard: ZstandardDecoder, aliases ["zstd"], key None;
 }

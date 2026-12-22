@@ -273,7 +273,7 @@ fn looks_like_base64(text: &str) -> bool {
 /// Hex of at least [`MIN_HEX_DIGITS`] digits, an even number of them. Whitespace, `:` and
 /// `,` between them and `0x` / `\x` prefixes are skipped. Nothing is allocated unless
 /// every character fits.
-fn hex_view(text: &str) -> Option<Vec<u8>> {
+pub(super) fn hex_view(text: &str) -> Option<Vec<u8>> {
     let count = hex_digits(text).try_fold(0, |count: usize, digit| digit.map(|_| count + 1))?;
     if count < MIN_HEX_DIGITS || count % 2 != 0 {
         return None;
@@ -313,7 +313,7 @@ fn looks_binary(text: &str) -> bool {
 }
 
 /// One byte per character, if every character is at most U+00FF (Latin-1).
-fn latin1_bytes(text: &str) -> Option<Vec<u8>> {
+pub(super) fn latin1_bytes(text: &str) -> Option<Vec<u8>> {
     text.chars().map(|c| u8::try_from(c).ok()).collect()
 }
 
