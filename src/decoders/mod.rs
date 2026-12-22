@@ -246,6 +246,8 @@ pub mod nato_phonetic_decoder;
 
 /// For the caesar cipher decoder
 pub mod caesar_decoder;
+/// The trithemius_decoder module cracks the Trithemius cipher (progressive Caesar)
+pub mod trithemius_decoder;
 
 /// For the railfence cipher decoder
 pub mod railfence_decoder;
@@ -409,6 +411,7 @@ use standard_galactic_alphabet_decoder::StandardGalacticAlphabetDecoder;
 use substitution_generic_decoder::SubstitutionGenericDecoder;
 use t9_decoder::T9Decoder;
 use tap_code_decoder::TapCodeDecoder;
+use trithemius_decoder::TrithemiusDecoder;
 use unicode_escape_decoder::UnicodeEscapeDecoder;
 use unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
 use url_decoder::URLDecoder;
@@ -588,6 +591,8 @@ pub enum DecoderType {
     NatoPhoneticDecoder(nato_phonetic_decoder::NatoPhoneticDecoder),
     /// caesar decoder
     CaesarDecoder(caesar_decoder::CaesarDecoder),
+    /// Trithemius (progressive Caesar) cracker
+    TrithemiusDecoder(trithemius_decoder::TrithemiusDecoder),
     /// railfence decoder
     RailfenceDecoder(railfence_decoder::RailfenceDecoder),
     /// Redefence (keyed rail fence) cracker
@@ -875,6 +880,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<PlayfairDecoder>::new()),
         ),
         ("caesar", DecoderBox::new(Decoder::<CaesarDecoder>::new())),
+        (
+            "Trithemius",
+            DecoderBox::new(Decoder::<TrithemiusDecoder>::new()),
+        ),
         ("Affine", DecoderBox::new(Decoder::<AffineDecoder>::new())),
         ("Hill", DecoderBox::new(Decoder::<HillDecoder>::new())),
         (

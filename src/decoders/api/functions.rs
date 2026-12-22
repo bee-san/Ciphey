@@ -93,6 +93,7 @@ use crate::decoders::standard_galactic_alphabet_decoder::StandardGalacticAlphabe
 use crate::decoders::substitution_generic_decoder::SubstitutionGenericDecoder;
 use crate::decoders::t9_decoder::T9Decoder;
 use crate::decoders::tap_code_decoder::TapCodeDecoder;
+use crate::decoders::trithemius_decoder::TrithemiusDecoder;
 use crate::decoders::unicode_escape_decoder::UnicodeEscapeDecoder;
 use crate::decoders::unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
 use crate::decoders::url_decoder::URLDecoder;
@@ -1139,6 +1140,18 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "HELLO WORLD");
     /// ```
     tap_code: TapCodeDecoder, aliases ["knock_code", "knock"], key None;
+
+    /// Cracks the Trithemius cipher, or progressive Caesar, which shifts every letter by one
+    /// more than the letter before it. Ciphey tries every start and step, and counts either
+    /// the letters only or every character.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::trithemius("HFNOS BUYTM");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "HELLO WORLD");
+    /// assert_eq!(plaintext.key.as_deref(), Some("start=0, step=+1"));
+    /// ```
+    trithemius: TrithemiusDecoder, aliases ["progressive_caesar"], key None;
 
     /// Decodes Unicode escapes: `\u00e9`, `\u{1F600}`, `%u00E9`, `U+00E9` and similar.
     ///

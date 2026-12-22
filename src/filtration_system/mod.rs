@@ -96,6 +96,7 @@ use crate::decoders::standard_galactic_alphabet_decoder::StandardGalacticAlphabe
 use crate::decoders::substitution_generic_decoder::SubstitutionGenericDecoder;
 use crate::decoders::t9_decoder::T9Decoder;
 use crate::decoders::tap_code_decoder::TapCodeDecoder;
+use crate::decoders::trithemius_decoder::TrithemiusDecoder;
 use crate::decoders::unicode_escape_decoder::UnicodeEscapeDecoder;
 use crate::decoders::unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
 use crate::decoders::url_decoder::URLDecoder;
@@ -324,6 +325,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let route_transposition = Decoder::<RouteTranspositionDecoder>::new();
     let redefence = Decoder::<RedefenceDecoder>::new();
     let playfair = Decoder::<PlayfairDecoder>::new();
+    let trithemius = Decoder::<TrithemiusDecoder>::new();
     let vigenere_autokey = Decoder::<VigenereAutokeyDecoder>::new();
     let beaufort = Decoder::<BeaufortDecoder>::new();
     let rot18 = Decoder::<Rot18Decoder>::new();
@@ -481,6 +483,10 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // class and cost when both are found in the same step, and the first in this
             // list is reported.
             Box::new(playfair),
+            // Before the Vigenere family, which also reads a long Trithemius ciphertext (the key
+            // is `ABC...XYZ`): when two decoders find the same plaintext in the same step, the
+            // search reports the one listed first.
+            Box::new(trithemius),
             // Before Vigenere: on unspaced text both can return an English hit from the
             // same step, which ties on checker class and cost and keeps this order, and
             // Vigenere keys can turn an autokey ciphertext into text the English checker

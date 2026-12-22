@@ -415,6 +415,14 @@ input = "Zrrg zr ng gur byq yvtugubhfr nsgre zvqavtug naq oevat gur znc, gur xrl
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# The n-th letter shifted by n
+kind = "single"
+name = "trithemius"
+layers = ["Trithemius"]
+input = "Mfgw qj ga bqo zxq zxwylaipob yetft pmitpoqd lzq pgyey mbz ixn, shf mhc ftk i cycou."
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 # ROT18: ROT13 on the letters and ROT5 on the digits, so 1230 and 404 are 6785 and 959
 kind = "single"
 name = "rot18"
@@ -744,6 +752,14 @@ kind = "multi"
 name = "rot13_base64"
 layers = ["caesar", "Base64"]
 input = "WnJyZyB6ciBuZyBndXIgYnlxIHl2dHVndWJoZnIgbnNncmUgenZxYXZ0dWcgbmFxIG9ldmF0IGd1ciB6bmMsIGd1ciB4cmwgbmFxIG4gZ2JlcHUu"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# base64.b64encode of search/single/trithemius
+kind = "multi"
+name = "trithemius_base64"
+layers = ["Trithemius", "Base64"]
+input = "TWZndyBxaiBnYSBicW8genhxIHp4d3lsYWlwb2IgeWV0ZnQgcG1pdHBvcWQgbHpxIHBneWV5IG1ieiBpeG4sIHNoZiBtaGMgZnRrIGkgY3ljb3Uu"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
