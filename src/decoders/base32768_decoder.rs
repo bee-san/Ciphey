@@ -92,20 +92,23 @@ impl Crack for Decoder<Base32768Decoder> {
         trace!("Trying Base32768 with text {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
 
-        match decode_base32768(text.trim()).map(as_plaintext) {
+        let Some(bytes) = decode_base32768(text.trim()) else {
+            debug!("Failed to decode Base32768: the text isn't Base32768");
+            return results;
+        };
+        results.unencrypted_text = match as_plaintext(bytes) {
             // No `check_string_success`: the output has at least 4 bytes, and always fewer
             // than `text`
-            Some(Ok(decoded_text)) => {
+            Ok(decoded_text) => {
                 results.update_checker(&checker.check(&decoded_text));
-                results.unencrypted_text = Some(vec![decoded_text]);
+                Some(vec![decoded_text])
             }
             // One character per byte, which Zlib, Gzip, Bzip2 and XZ read as raw bytes
-            Some(Err(binary)) if is_compressed(&binary) && binary.len() <= MAX_CANDIDATE => {
-                results.unencrypted_text = Some(vec![latin1_to_string(&binary)]);
+            Err(binary) if is_compressed(&binary) && binary.len() <= MAX_CANDIDATE => {
+                Some(vec![latin1_to_string(&binary)])
             }
-            Some(Err(_)) => debug!("Failed to decode Base32768: the output is binary"),
-            None => debug!("Failed to decode Base32768: the text isn't Base32768"),
-        }
+            Err(_) => None,
+        };
         results
     }
 
