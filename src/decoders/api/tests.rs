@@ -156,6 +156,7 @@ fn crackers_with_keys_take_keys() {
             "affine",
             "beaufort",
             "caesar",
+            "four_square",
             "hill",
             "monoalphabetic_substitution",
             "playfair",
@@ -631,6 +632,14 @@ fn ebcdic_decodes() {
     assert_plaintext(&decoded, "hello world!");
     assert_eq!(plaintext_key(&decoded), "cp500");
     assert_eq!(decoder_info("cp037").unwrap().name, "EBCDIC");
+}
+
+#[test]
+fn four_square_cracks() {
+    let decoded = four_square("FYGMKYHOBXMFKKKIMD");
+    assert_plaintext(&decoded, "HELPMEOBIWANKENOBI");
+    assert_eq!(plaintext_key(&decoded), "EXAMPLE KEYWORD");
+    assert!(four_square("hello world").is_empty());
 }
 
 #[test]
@@ -1591,6 +1600,41 @@ fn playfair_decrypts_with_a_key() {
     for key in ["", "  ", "key1", "café"] {
         assert!(
             key_error("playfair", "BMODZB", key).contains("keyword"),
+            "{key:?}"
+        );
+    }
+}
+
+#[test]
+fn four_square_decrypts_with_a_key() {
+    // Wikipedia's example: J is a letter of the squares, so Q is the missing one
+    let squares = "EXAMPLBCDFGHIJKNORSTUVWYZ KEYWORDABCFGHIJLMNPSTUVXZ";
+    for key in [
+        "example keyword",
+        "EXAMPLE, KEYWORD",
+        "Example/Keyword",
+        squares,
+    ] {
+        let decoded = with_key("four-square", "FY GM KY HO BX MF KK KI MD", key);
+        assert_first(&decoded, "HELPMEOBIWANKENOBI");
+    }
+    // Practical Cryptography's example, whose squares have no J
+    let decoded = four_square_with_key(
+        "tiybfhtizbsy",
+        "zgptfoihmuwdrcnykeqaxvsbl",
+        "mfnbdcrhsaxyogvituewlqzkp",
+    )
+    .unwrap();
+    assert_eq!(decoded.candidates.len(), 1);
+    assert_first(&decoded, "ATTACKATDAWN");
+    // An odd number of letters, or both J and Q, isn't four-square ciphertext
+    for text in ["FYG", "FYGMJQ"] {
+        let decoded = four_square_with_key(text, "example", "keyword").unwrap();
+        assert!(decoded.is_empty(), "{text:?}");
+    }
+    for key in ["", "EXAMPLE", "one two three", "key1 key2", "café keyword"] {
+        assert!(
+            key_error("four_square", "FYGM", key).contains("keyword"),
             "{key:?}"
         );
     }

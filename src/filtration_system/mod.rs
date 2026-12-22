@@ -65,6 +65,7 @@ use crate::decoders::cisco_type7_decoder::CiscoType7Decoder;
 use crate::decoders::citrix_ctx1_decoder::CitrixCTX1Decoder;
 use crate::decoders::core_socialist_values_decoder::CoreSocialistValuesDecoder;
 use crate::decoders::crack_results::CrackResult;
+use crate::decoders::four_square_decoder::FourSquareDecoder;
 use crate::decoders::gzip_decoder::GzipDecoder;
 use crate::decoders::hill_decoder::HillDecoder;
 use crate::decoders::interface::{Crack, Decoder};
@@ -330,6 +331,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let route_transposition = Decoder::<RouteTranspositionDecoder>::new();
     let skip = Decoder::<SkipDecoder>::new();
     let redefence = Decoder::<RedefenceDecoder>::new();
+    let four_square = Decoder::<FourSquareDecoder>::new();
     let playfair = Decoder::<PlayfairDecoder>::new();
     let trithemius = Decoder::<TrithemiusDecoder>::new();
     let vigenere_autokey = Decoder::<VigenereAutokeyDecoder>::new();
@@ -476,6 +478,10 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // on ysAll work ando Jack a dull b`). Reverse only answers when the reversed
             // text is plaintext.
             Box::new(reversedecoder),
+            // Before the other classical ciphers: results found in the same step tie on checker
+            // class and cost and keep this order. Four-square only answers when a pair of
+            // keywords or squares decrypts the whole text to English quadgrams.
+            Box::new(four_square),
             // Before Vigenere: a Hill plaintext and a Vigenère false positive found in the
             // same step tie on checker class and cost, and the first in this list wins.
             // Vigenère keys turn Hill ciphertexts into English-looking junk
