@@ -391,7 +391,8 @@ impl Pairs {
         let mut came_from = Vec::with_capacity(2 * period);
         for step in 0..2 * period {
             let mut best = [(f32::NEG_INFINITY, 0u8); ALPHABETS];
-            for (shift, row) in steps[step % period].chunks_exact(ALPHABETS).enumerate() {
+            let (rows, _) = steps[step % period].as_chunks::<ALPHABETS>();
+            for (shift, row) in rows.iter().enumerate() {
                 for (best, score) in best.iter_mut().zip(row) {
                     let score = scores[shift] + score;
                     if score > best.0 {
@@ -464,7 +465,8 @@ fn pair_costs(
             }
         }
         if changes {
-            for (costs, first) in costs.chunks_exact_mut(ALPHABETS).zip(by_shift[0]) {
+            let (rows, _) = costs.as_chunks_mut::<ALPHABETS>();
+            for (costs, first) in rows.iter_mut().zip(by_shift[0]) {
                 for (cost, second) in costs.iter_mut().zip(by_shift[1]) {
                     *cost += u32::from(QUADGRAM_TABLE[fixed + first + second]);
                 }
