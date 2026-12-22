@@ -32,7 +32,7 @@
 cargo install ciphey
 ```
 
-Prebuilt binaries for Linux (x86_64), macOS (Intel and Apple silicon) and Windows (x86_64) are on the [releases page](https://github.com/bee-san/Ciphey/releases/latest), each with a `.sha256` checksum.
+Prebuilt binaries for Linux (x86_64), macOS (Intel and Apple silicon) and Windows (x86_64 and ARM64/aarch64) are on the [releases page](https://github.com/bee-san/Ciphey/releases/latest), each with a `.sha256` checksum.
 
 To build from source, you need a Rust toolchain:
 
@@ -107,12 +107,12 @@ Ciphey doesn't need to be told what it's looking at. It searches chains of decod
 
 There is also a timer: if Ciphey hasn't found anything after 5 seconds, it stops and says so (`-c` changes the limit).
 
-It knows 24 decoders and crackers:
+It knows 25 decoders and crackers:
 
 | Kind | Decoders |
 | --- | --- |
 | Base encodings | Base64 (standard and URL-safe), Base32, Base58 (Bitcoin, Flickr, Monero, Ripple), Base91, Base65536, Z85 |
-| Other encodings | Hexadecimal, binary, URL (percent-encoding), Morse code, Braille, A1Z26, Citrix CTX1 |
+| Other encodings | Hexadecimal, binary, URL (percent-encoding), Morse code, Braille, A1Z26, Citrix CTX1, Cisco IOS type 7 |
 | Ciphers | Caesar (including ROT13), ROT47, Atbash, Vigenère (it works out the key itself), rail fence, reversed text |
 | Hashes | MD5, SHA-1, SHA-224, SHA-256, SHA-384 and SHA-512, cracked with a wordlist (`--wordlist`) |
 | Oddities | Brainfuck (it runs the program), Morse or binary written with other symbols |

@@ -48,6 +48,12 @@ jobs:
             artifact_name: ciphey.exe
             asset_name: ciphey-windows-x86_64.zip
             archive: zip
+          # Windows on Arm, built natively
+          - os: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            artifact_name: ciphey.exe
+            asset_name: ciphey-windows-aarch64.zip
+            archive: zip
 
     steps:
       - name: Checkout release tag
@@ -85,7 +91,21 @@ jobs:
           "$hash  $asset" | Set-Content -NoNewline -Encoding ascii "$asset.sha256"
 
       - name: Install cosign
+        if: matrix.os != 'windows-11-arm'
         uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+
+      # cosign-installer and cosign have no Windows ARM64 build, so use the x64 one, which
+      # runs under emulation (the version cosign-installer v4.1.3 installs, and its SHA-256)
+      - name: Install cosign (Windows ARM64)
+        if: matrix.os == 'windows-11-arm'
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.cosign"
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 5 -o "$HOME/.cosign/cosign.exe" \
+            https://github.com/sigstore/cosign/releases/download/v3.1.4/cosign-windows-amd64.exe
+          echo "cbe953787074611f1334cbf37dc1cf953995bb8c45398eb4fc7bb781d29c1f2a  $HOME/.cosign/cosign.exe" | sha256sum -c -
+          cygpath -w "$HOME/.cosign" >> "$GITHUB_PATH"
+          "$HOME/.cosign/cosign.exe" version
 
       # Keyless signature bound to this workflow's identity. Verify with:
       #   cosign verify-blob --bundle <asset>.sigstore.json \

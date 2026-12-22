@@ -5,8 +5,9 @@ version = "0.12.1"
 edition = "2021"
 description = "Automated decoding tool, Ciphey but in Rust"
 license = "MIT"
-# The end-to-end benchmark (its scripts, corpus and baseline) is for this repository, not the crate
-exclude = ["benches/e2e/", "benches/data/e2e/", "fuzz/"]
+# Not in the crate: the end-to-end benchmark (its scripts, corpus and baseline) and the fuzz
+# targets are for this repository, and so is the website (web/, https://bee-san.github.io/Ciphey/)
+exclude = ["benches/e2e/", "benches/data/e2e/", "fuzz/", "/web/"]
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -38,7 +39,9 @@ mcp = ["dep:memory-stats", "dep:rmcp", "dep:tokio"]
 [dependencies]
 chrono = "0.4.45"
 termcolor = "1.4"
-gibberish-or-not = "5.0.7"
+# Is a text natural language? One feature per language pack: Ciphey compiles in the ones
+# measured in docs/plaintext-detection.md ("Languages"); 6.0 ships English only
+gibberish-or-not = { version = "6", default-features = false, features = ["en"] }
 lazy-regex = "3.6.0"
 lazy_static = "1.4.0"
 lemmeknow = "0.8.0"
@@ -75,11 +78,11 @@ data-encoding = "2.11.0"
 encoding_rs = "0.8.35"
 html-escape = "0.3.0"
 flate2 = "1.1.10"
-# Only idna::punycode is used. 1.0.3 is the version gibberish-or-not already pulls in.
+# Only idna::punycode is used
 idna = "1.0.3"
 # XZ and .lzma decompression, pure Rust. Only the decoders: no encoder, no lzip, and no
 # `optimization` (it turns on unsafe architecture-specific code paths).
-lzma-rust2 = { version = "0.21.0", default-features = false, features = ["std", "xz"] }
+lzma-rust2 = { version = "0.25.0", default-features = false, features = ["std", "xz"] }
 # Pure-Rust hash implementations (RustCrypto) for the wordlist hash cracker. no_std-capable
 # so they build on WebAssembly too; only the one-shot digest is used, no C toolchain.
 md-5 = "0.10.6"
@@ -98,11 +101,9 @@ clap = {version = "4.6.1", features = ["derive"]}
 crossbeam = "0.8"
 dirs = "7.0.0"
 env_logger = "0.11.10"
-half = "=2.3.1"  # Required for candle-core compatibility
 memmap2 = "0.9.10"
-rand = "0.8"  # Required for candle-core compatibility
 rayon = "1.12.0"
-rusqlite = { version = "0.37", features = ["bundled"] }
+rusqlite = { version = "0.41", features = ["bundled"] }
 text_io = "0.1.13"
 # v4 for the IDs of cache and human-rejection rows
 uuid = { version = "1.23.3", features = ["v4"] }
@@ -114,7 +115,7 @@ winapi-util = "0.1.9"
 # Dev dependencies
 [dev-dependencies]
 # The XZ decoder's tests build their own .xz and .lzma files (bombs, size limits)
-lzma-rust2 = { version = "0.21.0", default-features = false, features = ["std", "xz", "encoder"] }
+lzma-rust2 = { version = "0.25.0", default-features = false, features = ["std", "xz", "encoder"] }
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 criterion = "0.8.2"
@@ -130,6 +131,14 @@ lto = "fat"
 panic = "abort"
 strip = "symbols"
 codegen-units = 1
+
+# The WebAssembly module of the browser API (wasm/, docs/wasm.md): release, optimised for
+# size, since the module is downloaded. Not stripped: wasm-bindgen and wasm-opt read the
+# module's `target_features` section, and wasm/build.sh strips the rest with wasm-opt.
+[profile.wasm]
+inherits = "release"
+opt-level = "z"
+strip = "none"
 
 # The profile that 'cargo dist' will build with
 [profile.dist]
@@ -167,6 +176,10 @@ harness = false
 name = "plaintext"
 harness = false
 
+[workspace]
+# The browser API: JavaScript bindings for WebAssembly (docs/wasm.md)
+members = ["wasm"]
+
 # Config for 'cargo dist'
 [workspace.metadata.dist]
 # The preferred cargo-dist version to use in CI (Cargo.toml SemVer syntax)
@@ -176,4 +189,4 @@ ci = ["github"]
 # The installers to generate for each app
 installers = []
 # Target platforms to build apps for (Rust target-triple syntax)
-targets = ["x86_64-unknown-linux-gnu", "x86_64-apple-darwin", "x86_64-pc-windows-msvc", "aarch64-apple-darwin"]
+targets = ["x86_64-unknown-linux-gnu", "x86_64-apple-darwin", "x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc", "aarch64-apple-darwin"]
