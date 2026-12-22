@@ -232,6 +232,17 @@ decoder_functions! {
     /// ```
     base100: Base100Decoder, aliases ["emoji"], key None;
 
+    /// Decodes Base2048, which writes 11 bits as one Unicode character. The key says whose
+    /// characters it uses: `qntm` (the original, npm) or `rust-base2048` (also PyPI).
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::base2048("ڵϠɲණæஊಢࢷ");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "hello world");
+    /// assert_eq!(plaintext.key.as_deref(), Some("qntm"));
+    /// ```
+    base2048: Base2048Decoder, aliases [], key None;
+
     /// Decodes Base32.
     ///
     /// ```
@@ -335,17 +346,6 @@ decoder_functions! {
     /// assert_eq!(plaintext.key.as_deref(), Some("itoa64 / crypt(3)"));
     /// ```
     base64_alt: Base64AltDecoder, aliases [], key None;
-
-    /// Decodes Base2048, which writes 11 bits as one Unicode character. The key says whose
-    /// characters it uses: `qntm` (the original, npm) or `rust-base2048` (also PyPI).
-    ///
-    /// ```
-    /// let decoded = ciphey::decoders::base2048("ڵϠɲණæஊಢࢷ");
-    /// let plaintext = decoded.plaintext().unwrap();
-    /// assert_eq!(plaintext.text, "hello world");
-    /// assert_eq!(plaintext.key.as_deref(), Some("qntm"));
-    /// ```
-    base2048: Base2048Decoder, aliases [], key None;
 
     /// Decodes Base65536, which writes two bytes as one Unicode character.
     ///

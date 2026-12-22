@@ -265,6 +265,16 @@ fn base100_decodes() {
 }
 
 #[test]
+fn base2048_decodes() {
+    let decoded = base2048("ڵϠɲණæஊಢࢷ");
+    assert_plaintext(&decoded, "hello world");
+    assert_eq!(plaintext_key(&decoded), "qntm");
+    let decoded = base2048("ӜțƘ໐û౩ൻট");
+    assert_plaintext(&decoded, "hello world");
+    assert_eq!(plaintext_key(&decoded), "rust-base2048");
+}
+
+#[test]
 fn base32_decodes() {
     assert_plaintext(
         &base32("KRUGKIDROVUWG2ZAMJZG653OEBTG66BANJ2W24DTEBXXMZLSEB2GQZJANRQXU6JAMRXWO==="),
@@ -338,16 +348,6 @@ fn base64_alt_decodes() {
     let decoded = base64_alt("J4VZ653pOKBf647mPrRi64NjS0/eRKpkQm/jRaJm65FcNG/gMLdt64FjNk==");
     assert_plaintext(&decoded, "The quick brown fox jumps over the lazy dog");
     assert_eq!(plaintext_key(&decoded), "itoa64 / crypt(3)");
-}
-
-#[test]
-fn base2048_decodes() {
-    let decoded = base2048("ڵϠɲණæஊಢࢷ");
-    assert_plaintext(&decoded, "hello world");
-    assert_eq!(plaintext_key(&decoded), "qntm");
-    let decoded = base2048("ӜțƘ໐û౩ൻট");
-    assert_plaintext(&decoded, "hello world");
-    assert_eq!(plaintext_key(&decoded), "rust-base2048");
 }
 
 #[test]
