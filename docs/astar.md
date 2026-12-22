@@ -130,7 +130,7 @@ Base64, Hexadecimal, Binary, rot13, rot47 → 1.0
 Base32, Vigenere → 0.8
 Base58 → 0.7
 Base85, SimpleSubstitution → 0.5
-Base91 → 0.3
+Base91, Cisco type 7 → 0.3
 Citrix CTX1 → 0.1
 Unknown decoders → 0.5
 ```
