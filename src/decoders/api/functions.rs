@@ -63,11 +63,13 @@ use crate::decoders::html_entity_decoder::HtmlEntityDecoder;
 use crate::decoders::jjencode_decoder::JJEncodeDecoder;
 use crate::decoders::jsfuck_decoder::JsFuckDecoder;
 use crate::decoders::jwt_decoder::JwtDecoder;
+use crate::decoders::kenny_code_decoder::KennyCodeDecoder;
 use crate::decoders::keyboard_layout_decoder::KeyboardLayoutDecoder;
 use crate::decoders::keyboard_shift_decoder::KeyboardShiftDecoder;
 use crate::decoders::leetspeak_decoder::LeetspeakDecoder;
 use crate::decoders::malbolge_decoder::MalbolgeDecoder;
 use crate::decoders::manchester_decoder::ManchesterDecoder;
+use crate::decoders::microsoft_script_decoder::MicrosoftScriptDecoder;
 use crate::decoders::mime_encoded_word_decoder::MimeEncodedWordDecoder;
 use crate::decoders::modhex_decoder::ModhexDecoder;
 use crate::decoders::monoalphabetic_substitution_decoder::MonoalphabeticSubstitutionDecoder;
@@ -93,6 +95,7 @@ use crate::decoders::rot47_decoder::ROT47Decoder;
 use crate::decoders::rot8000_decoder::ROT8000Decoder;
 use crate::decoders::route_transposition_decoder::RouteTranspositionDecoder;
 use crate::decoders::runic_decoder::RunicDecoder;
+use crate::decoders::skip_decoder::SkipDecoder;
 use crate::decoders::standard_galactic_alphabet_decoder::StandardGalacticAlphabetDecoder;
 use crate::decoders::substitution_generic_decoder::SubstitutionGenericDecoder;
 use crate::decoders::t9_decoder::T9Decoder;
@@ -786,6 +789,15 @@ decoder_functions! {
     /// ```
     jwt: JwtDecoder, aliases ["json_web_token"], key None;
 
+    /// Decodes Kenny code (KennySpeak), which writes each letter as three of the sounds `m`,
+    /// `p` and `f` that South Park's Kenny makes.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::kenny_code("Mfpmpppmfpmfppf");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "Hello");
+    /// ```
+    kenny_code: KennyCodeDecoder, aliases ["kenny", "kennyspeak", "southpark"], key None;
+
     /// Decodes text typed on one keyboard layout and read as another: QWERTY, Dvorak,
     /// Colemak and AZERTY, each way, and the keyboard cipher that writes the alphabet in
     /// QWERTY key order (A is Q, B is W, ...). The key names the layouts, as
@@ -851,6 +863,16 @@ decoder_functions! {
     /// assert_eq!(plaintext.key.as_deref(), Some("IEEE 802.3, 8-bit"));
     /// ```
     manchester: ManchesterDecoder, aliases ["phase_encoding"], key None;
+
+    /// Decodes Microsoft Script Encoder (`screnc.exe`), which hides JScript and VBScript in
+    /// `.jse` and `.vbe` files and in web pages. Each block from `#@~^` to `^#~@` is replaced
+    /// by its script, and other text stays.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::microsoft_script("#@~^FQAAAA==C^+.D`rt+^VK~hKDsNr#IRAcAAA==^#~@");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "alert(\"hello world\");");
+    /// ```
+    microsoft_script: MicrosoftScriptDecoder, aliases ["screnc", "jse", "vbe"], key None;
 
     /// Decodes MIME encoded-words (RFC 2047), the `=?charset?B?...?=` and
     /// `=?charset?Q?...?=` of email headers.
@@ -1154,6 +1176,18 @@ decoder_functions! {
     /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
     /// ```
     runic: RunicDecoder, aliases ["futhark", "elder_futhark", "runes"], key None;
+
+    /// Cracks the skip cipher (jump cipher, decimation), which reads every n-th letter of
+    /// the text, going round until all of them are read. Ciphey tries every skip, ranks the
+    /// readings by English letter statistics and checks the best few.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::skip("HLODLWLEOR");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "HELLOWORLD");
+    /// assert_eq!(plaintext.key.as_deref(), Some("skip=3, start=0"));
+    /// ```
+    skip: SkipDecoder, aliases ["skip_cipher", "jump_cipher", "decimation"], key None;
 
     /// Decodes the Standard Galactic Alphabet (Commander Keen, Minecraft's enchanting
     /// table) written with look-alike Unicode symbols, as LingoJam's translator and

@@ -72,11 +72,13 @@ use crate::decoders::interface::{Crack, Decoder};
 use crate::decoders::jjencode_decoder::JJEncodeDecoder;
 use crate::decoders::jsfuck_decoder::JsFuckDecoder;
 use crate::decoders::jwt_decoder::JwtDecoder;
+use crate::decoders::kenny_code_decoder::KennyCodeDecoder;
 use crate::decoders::keyboard_layout_decoder::KeyboardLayoutDecoder;
 use crate::decoders::keyboard_shift_decoder::KeyboardShiftDecoder;
 use crate::decoders::leetspeak_decoder::LeetspeakDecoder;
 use crate::decoders::malbolge_decoder::MalbolgeDecoder;
 use crate::decoders::manchester_decoder::ManchesterDecoder;
+use crate::decoders::microsoft_script_decoder::MicrosoftScriptDecoder;
 use crate::decoders::mime_encoded_word_decoder::MimeEncodedWordDecoder;
 use crate::decoders::modhex_decoder::ModhexDecoder;
 use crate::decoders::monoalphabetic_substitution_decoder::MonoalphabeticSubstitutionDecoder;
@@ -96,6 +98,7 @@ use crate::decoders::rot47_decoder::ROT47Decoder;
 use crate::decoders::rot8000_decoder::ROT8000Decoder;
 use crate::decoders::route_transposition_decoder::RouteTranspositionDecoder;
 use crate::decoders::runic_decoder::RunicDecoder;
+use crate::decoders::skip_decoder::SkipDecoder;
 use crate::decoders::standard_galactic_alphabet_decoder::StandardGalacticAlphabetDecoder;
 use crate::decoders::substitution_generic_decoder::SubstitutionGenericDecoder;
 use crate::decoders::t9_decoder::T9Decoder;
@@ -329,6 +332,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let jsfuck = Decoder::<JsFuckDecoder>::new();
     let hill = Decoder::<HillDecoder>::new();
     let route_transposition = Decoder::<RouteTranspositionDecoder>::new();
+    let skip = Decoder::<SkipDecoder>::new();
     let redefence = Decoder::<RedefenceDecoder>::new();
     let four_square = Decoder::<FourSquareDecoder>::new();
     let playfair = Decoder::<PlayfairDecoder>::new();
@@ -415,6 +419,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let standard_galactic_alphabet = Decoder::<StandardGalacticAlphabetDecoder>::new();
     let runic = Decoder::<RunicDecoder>::new();
     let periodic_table = Decoder::<PeriodicTableDecoder>::new();
+    let kenny_code = Decoder::<KennyCodeDecoder>::new();
     let substitution_generic = Decoder::<SubstitutionGenericDecoder>::new();
     let zlib = Decoder::<ZlibDecoder>::new();
     let raw_deflate = Decoder::<RawDeflateDecoder>::new();
@@ -428,6 +433,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let whitespace = Decoder::<WhitespaceDecoder>::new();
     let aaencode = Decoder::<AAEncodeDecoder>::new();
     let jjencode = Decoder::<JJEncodeDecoder>::new();
+    let microsoft_script = Decoder::<MicrosoftScriptDecoder>::new();
     let malbolge = Decoder::<MalbolgeDecoder>::new();
     let bitwise_rotate = Decoder::<BitwiseRotateDecoder>::new();
     let xor_single_byte = Decoder::<XorSingleByteDecoder>::new();
@@ -452,6 +458,8 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // JKR ...`). The search ranks the codon plaintext first anyway, since it passes
             // the strict English check and the junk doesn't; this order only settles a tie.
             Box::new(dna_codon),
+            // Before Vigenere for the same reason: its input is all letters too
+            Box::new(kenny_code),
             // Before Vigenere: results found in the same step tie on checker class and
             // cost and keep this order, and Vigenere keys can turn the letters of leet
             // text into something the English checker accepts. Leetspeak only answers when
@@ -495,6 +503,10 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // into English-looking junk that the English checker accepts. Route
             // Transposition only shows the checker readings that score as English.
             Box::new(route_transposition),
+            // Before Vigenere for the same reason, and before Redefence, which has far more keys
+            // and so more often a wrong one that reads as English. After Route Transposition:
+            // with some lengths a skip of N is the same as N columns.
+            Box::new(skip),
             // Before Vigenere for the same reason. It leaves ordinary rail fences to railfence.
             Box::new(redefence),
             // Before Vigenere, which turns Playfair ciphertext into English-looking junk
@@ -673,6 +685,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             Box::new(brainfuck_dialects),
             Box::new(aaencode),
             Box::new(jjencode),
+            Box::new(microsoft_script),
             Box::new(malbolge),
             Box::new(zlib),
             Box::new(raw_deflate),

@@ -704,6 +704,16 @@ fn jwt_decodes() {
 }
 
 #[test]
+fn kenny_code_decodes() {
+    assert_plaintext(
+        &kenny_code("Fmpmfpmppffm pmpmffpmfpmfmppmpm Pmpmppppppppffm!"),
+        "They killed Kenny!",
+    );
+    assert!(kenny_code("They killed Kenny!").is_empty());
+    assert_eq!(decoder_info("kennyspeak").unwrap().name, "Kenny code");
+}
+
+#[test]
 fn keyboard_layout_decodes() {
     let decoded = keyboard_layout("itssg vgksr");
     assert_plaintext(&decoded, "hello world");
@@ -752,6 +762,18 @@ fn manchester_decodes() {
     assert_eq!(
         decoder_info("phase_encoding").unwrap().name,
         "Manchester code"
+    );
+}
+
+#[test]
+fn microsoft_script_decodes() {
+    assert_plaintext(
+        &microsoft_script("#@~^FAAAAA==\\ko$K6,Jt\x7FV^GPSW.V9JEAcAAA==^#~@"),
+        "MsgBox \"hello world\"",
+    );
+    assert_eq!(
+        decoder_info("vbe").unwrap().name,
+        "Microsoft Script Encoder"
     );
 }
 
@@ -1005,6 +1027,21 @@ fn runic_decodes() {
     let decoded = decode_with("futhark", "ᚲᚨᛏ", &DecodeOptions::default()).unwrap();
     assert_eq!(decoded.candidates[0].text, "cat");
     assert!(runic("hello world").is_empty());
+}
+
+#[test]
+fn skip_cracks() {
+    let lighthouse =
+        "Meet me at the old lighthouse after midnight and bring the map, the key and a torch.";
+    // Every 11th character, starting at the 31st
+    let decoded = skip(
+        "agn dehtrah tmlsdba htifhgt eeh nekoedenrpa. gtt hat omd er   ii,nMthe te  oui mycal",
+    );
+    assert_plaintext(&decoded, lighthouse);
+    assert_eq!(plaintext_key(&decoded), "skip=11, start=30");
+    assert_eq!(decoder_info("jump cipher").unwrap().name, "Skip");
+    // Already English
+    assert!(skip(lighthouse).is_empty());
 }
 
 #[test]

@@ -204,6 +204,8 @@ pub mod leetspeak_decoder;
 pub mod malbolge_decoder;
 /// The manchester_decoder module decodes Manchester code
 pub mod manchester_decoder;
+/// The microsoft_script_decoder module decodes Microsoft Script Encoder (`.jse` and `.vbe` files)
+pub mod microsoft_script_decoder;
 /// The mime_encoded_word_decoder module decodes MIME encoded-words (RFC 2047)
 pub mod mime_encoded_word_decoder;
 /// The modhex_decoder module decodes Modhex, the hexadecimal that YubiKeys type
@@ -270,6 +272,8 @@ pub mod rot47_decoder;
 pub mod rot8000_decoder;
 /// The route_transposition_decoder module cracks the scytale, the Caesar box and route ciphers
 pub mod route_transposition_decoder;
+/// The skip_decoder module cracks the skip cipher (decimation)
+pub mod skip_decoder;
 
 /// For the z85 cipher decoder
 pub mod z85_decoder;
@@ -286,6 +290,9 @@ pub mod runic_decoder;
 
 /// The periodic_table_decoder module decodes words spelled with atomic numbers
 pub mod periodic_table_decoder;
+
+/// The kenny_code_decoder module decodes the mumbling of South Park's Kenny
+pub mod kenny_code_decoder;
 
 /// The substitution_generic_decoder module handles generic substitution ciphers
 pub mod substitution_generic_decoder;
@@ -394,11 +401,13 @@ use hill_decoder::HillDecoder;
 use jjencode_decoder::JJEncodeDecoder;
 use jsfuck_decoder::JsFuckDecoder;
 use jwt_decoder::JwtDecoder;
+use kenny_code_decoder::KennyCodeDecoder;
 use keyboard_layout_decoder::KeyboardLayoutDecoder;
 use keyboard_shift_decoder::KeyboardShiftDecoder;
 use leetspeak_decoder::LeetspeakDecoder;
 use malbolge_decoder::MalbolgeDecoder;
 use manchester_decoder::ManchesterDecoder;
+use microsoft_script_decoder::MicrosoftScriptDecoder;
 use mime_encoded_word_decoder::MimeEncodedWordDecoder;
 use modhex_decoder::ModhexDecoder;
 use monoalphabetic_substitution_decoder::MonoalphabeticSubstitutionDecoder;
@@ -424,6 +433,7 @@ use rot47_decoder::ROT47Decoder;
 use rot8000_decoder::ROT8000Decoder;
 use route_transposition_decoder::RouteTranspositionDecoder;
 use runic_decoder::RunicDecoder;
+use skip_decoder::SkipDecoder;
 use standard_galactic_alphabet_decoder::StandardGalacticAlphabetDecoder;
 use substitution_generic_decoder::SubstitutionGenericDecoder;
 use t9_decoder::T9Decoder;
@@ -632,6 +642,8 @@ pub enum DecoderType {
     Rot8000Decoder(rot8000_decoder::ROT8000Decoder),
     /// route transposition cracker
     RouteTranspositionDecoder(route_transposition_decoder::RouteTranspositionDecoder),
+    /// skip cipher (decimation) cracker
+    SkipDecoder(skip_decoder::SkipDecoder),
     /// ASCII shift cracker
     AsciiShiftDecoder(ascii_shift_decoder::AsciiShiftDecoder),
     /// z85 decoder
@@ -648,6 +660,8 @@ pub enum DecoderType {
     RunicDecoder(runic_decoder::RunicDecoder),
     /// periodic table (atomic numbers) decoder
     PeriodicTableDecoder(periodic_table_decoder::PeriodicTableDecoder),
+    /// Kenny code (South Park) decoder
+    KennyCodeDecoder(kenny_code_decoder::KennyCodeDecoder),
     /// substitution decoder
     SubstitutionGenericDecoder(substitution_generic_decoder::SubstitutionGenericDecoder),
     /// brainfuck interpreter
@@ -662,6 +676,8 @@ pub enum DecoderType {
     MalbolgeDecoder(malbolge_decoder::MalbolgeDecoder),
     /// JJEncode decoder
     JJEncodeDecoder(jjencode_decoder::JJEncodeDecoder),
+    /// Microsoft Script Encoder decoder
+    MicrosoftScriptDecoder(microsoft_script_decoder::MicrosoftScriptDecoder),
     /// JSFuck decoder
     JsFuckDecoder(jsfuck_decoder::JsFuckDecoder),
     /// vigenere decoder
@@ -945,6 +961,7 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             "Route Transposition",
             DecoderBox::new(Decoder::<RouteTranspositionDecoder>::new()),
         ),
+        ("Skip", DecoderBox::new(Decoder::<SkipDecoder>::new())),
         (
             "ASCII shift",
             DecoderBox::new(Decoder::<AsciiShiftDecoder>::new()),
@@ -969,6 +986,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "Periodic table",
             DecoderBox::new(Decoder::<PeriodicTableDecoder>::new()),
+        ),
+        (
+            "Kenny code",
+            DecoderBox::new(Decoder::<KennyCodeDecoder>::new()),
         ),
         (
             "simplesubstitution",
@@ -998,6 +1019,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "JJEncode",
             DecoderBox::new(Decoder::<JJEncodeDecoder>::new()),
+        ),
+        (
+            "Microsoft Script Encoder",
+            DecoderBox::new(Decoder::<MicrosoftScriptDecoder>::new()),
         ),
         ("JSFuck", DecoderBox::new(Decoder::<JsFuckDecoder>::new())),
         ("Zlib", DecoderBox::new(Decoder::<ZlibDecoder>::new())),
