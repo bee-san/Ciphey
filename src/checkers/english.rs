@@ -1244,10 +1244,11 @@ mod tests {
 
     #[test]
     fn an_xxencoded_file_is_not_english() {
-        // The example on Wikipedia, `http://www.wikipedia.org` and a line break
-        let file = "begin 644 wikipedia-url.txt\nOO5FoQ1cj9rRrRmtrOKhdQ4JYOK2iPr7b1Ec+\n+\nend\n";
+        // `Sphinx of black quartz, judge my vow.` to decode
+        let file = "begin 644 message.txt\n\
+                    ZIr-cOKts64xa647gMKBf653pML7oSWkUObJYNqIUPLYURaxr9U++\n+\nend\n";
         assert!(!english(file, Sensitivity::High));
-        // Not a file without the mode: the same words around a password
+        // Without the mode it isn't a file, but a secret between words
         assert!(english(&file.replace(" 644 ", " "), Sensitivity::Low));
     }
 

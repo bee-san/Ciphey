@@ -337,10 +337,9 @@ mod tests {
             // One character too few and too many
             "9O4JgP4wURqxmP4E",
             "9O4JgP4wURqxmP4E++",
-            // The right number of characters for another length
-            "8O4JgP4wURqxmP4E+",
-            "6O4JgP4wURqxmP4E+",
-            "AO4JgP4wURqxmP4E+",
+            // 16 characters are 10 to 12 bytes, not 9 or 13
+            "7O4JgP4wURqxmP4E+",
+            "BO4JgP4wURqxmP4E+",
             // Without the length
             "O4JgP4wURqxmP4E+",
             // The second line is cut off
