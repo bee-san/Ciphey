@@ -41,7 +41,7 @@ const MODERN_SHORT_WORDS: [&str; 10] = [
 ];
 
 /// `english_bigrams.txt` as log10 probabilities, indexed `[first][second]`.
-static BIGRAMS: Lazy<[[f64; 26]; 26]> = Lazy::new(|| {
+pub(crate) static BIGRAMS: Lazy<[[f64; 26]; 26]> = Lazy::new(|| {
     let mut counts = [[0.0f64; 26]; 26];
     let mut total = 0.0;
     for line in include_str!("english_bigrams.txt").lines() {

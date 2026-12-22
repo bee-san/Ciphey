@@ -237,6 +237,8 @@ pub mod caesar_decoder;
 
 /// For the railfence cipher decoder
 pub mod railfence_decoder;
+/// The redefence_decoder module cracks Redefence, the rail fence with a key
+pub mod redefence_decoder;
 /// For the ROT5 / ROT18 decoder (digits rotated by 5, letters by a Caesar shift)
 pub mod rot18_decoder;
 /// For the rot47 decoder
@@ -373,6 +375,7 @@ use punycode_decoder::PunycodeDecoder;
 use quoted_printable_decoder::QuotedPrintableDecoder;
 use railfence_decoder::RailfenceDecoder;
 use raw_deflate_decoder::RawDeflateDecoder;
+use redefence_decoder::RedefenceDecoder;
 use reverse_decoder::ReverseDecoder;
 use rot18_decoder::Rot18Decoder;
 use rot47_decoder::ROT47Decoder;
@@ -552,6 +555,8 @@ pub enum DecoderType {
     CaesarDecoder(caesar_decoder::CaesarDecoder),
     /// railfence decoder
     RailfenceDecoder(railfence_decoder::RailfenceDecoder),
+    /// Redefence (keyed rail fence) cracker
+    RedefenceDecoder(redefence_decoder::RedefenceDecoder),
     /// ROT5 / ROT18 decoder
     Rot18Decoder(rot18_decoder::Rot18Decoder),
     /// rot47 decoder
@@ -826,6 +831,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "railfence",
             DecoderBox::new(Decoder::<RailfenceDecoder>::new()),
+        ),
+        (
+            "Redefence",
+            DecoderBox::new(Decoder::<RedefenceDecoder>::new()),
         ),
         ("rot18", DecoderBox::new(Decoder::<Rot18Decoder>::new())),
         ("rot47", DecoderBox::new(Decoder::<ROT47Decoder>::new())),
