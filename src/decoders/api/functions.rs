@@ -53,6 +53,7 @@ use crate::decoders::decimal_decoder::DecimalDecoder;
 use crate::decoders::dna_codon_decoder::DnaCodonDecoder;
 use crate::decoders::dna_nucleotide_decoder::DnaNucleotideDecoder;
 use crate::decoders::dtmf_decoder::DtmfDecoder;
+use crate::decoders::ebcdic_decoder::EbcdicDecoder;
 use crate::decoders::gzip_decoder::GzipDecoder;
 use crate::decoders::hexadecimal_decoder::HexadecimalDecoder;
 use crate::decoders::hexdump_decoder::HexdumpDecoder;
@@ -64,6 +65,7 @@ use crate::decoders::jwt_decoder::JwtDecoder;
 use crate::decoders::keyboard_layout_decoder::KeyboardLayoutDecoder;
 use crate::decoders::keyboard_shift_decoder::KeyboardShiftDecoder;
 use crate::decoders::leetspeak_decoder::LeetspeakDecoder;
+use crate::decoders::malbolge_decoder::MalbolgeDecoder;
 use crate::decoders::manchester_decoder::ManchesterDecoder;
 use crate::decoders::mime_encoded_word_decoder::MimeEncodedWordDecoder;
 use crate::decoders::monoalphabetic_substitution_decoder::MonoalphabeticSubstitutionDecoder;
@@ -92,6 +94,7 @@ use crate::decoders::standard_galactic_alphabet_decoder::StandardGalacticAlphabe
 use crate::decoders::substitution_generic_decoder::SubstitutionGenericDecoder;
 use crate::decoders::t9_decoder::T9Decoder;
 use crate::decoders::tap_code_decoder::TapCodeDecoder;
+use crate::decoders::trithemius_decoder::TrithemiusDecoder;
 use crate::decoders::unicode_escape_decoder::UnicodeEscapeDecoder;
 use crate::decoders::unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
 use crate::decoders::upside_down_text_decoder::UpsideDownTextDecoder;
@@ -654,6 +657,16 @@ decoder_functions! {
     /// ```
     dtmf: DtmfDecoder, aliases ["touch_tone"], key None;
 
+    /// Decodes EBCDIC, the character encoding of IBM mainframes, given as hex, as Base64 or
+    /// with one character per byte. The key is the code page: `cp037`, `cp1047` or `cp500`.
+    /// Text that is the same in all of them has the key `cp037`.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::ebcdic("888593939640a6969993845a");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world!");
+    /// ```
+    ebcdic: EbcdicDecoder, aliases ["cp037", "cp1047", "cp500"], key None;
+
     /// Decompresses gzip written as Base64 or hex. The key is the file name stored in the
     /// archive, if it has one.
     ///
@@ -791,6 +804,20 @@ decoder_functions! {
     /// assert_eq!(decoded.plaintext().unwrap().text, "leet speak is elite");
     /// ```
     leetspeak: LeetspeakDecoder, aliases ["leet", "1337"], key None;
+
+    /// Runs a program in Malbolge, the language made to be as hard to program in as possible,
+    /// and returns what it prints. Programs that read input or run too long are stopped.
+    ///
+    /// ```
+    /// // From https://en.wikipedia.org/wiki/Malbolge
+    /// let program = concat!(
+    ///     r#"(=<`#9]~6ZY327Uv4-QsqpMn&+Ij"'E%e{Ab~w=_:]Kw"#,
+    ///     r#"%o44Uqp0/Q?xNvL:`H%c#DD2^WV>gY;dts76qKJImZkj"#,
+    /// );
+    /// let decoded = ciphey::decoders::malbolge(program);
+    /// assert_eq!(decoded.plaintext().unwrap().text, "Hello, world.");
+    /// ```
+    malbolge: MalbolgeDecoder, aliases [], key None;
 
     /// Decodes Manchester code (phase encoding), which writes each bit as `01` or `10`, in
     /// the IEEE 802.3 or the G. E. Thomas convention. The key names the convention and the
@@ -1129,6 +1156,18 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "HELLO WORLD");
     /// ```
     tap_code: TapCodeDecoder, aliases ["knock_code", "knock"], key None;
+
+    /// Cracks the Trithemius cipher, or progressive Caesar, which shifts every letter by one
+    /// more than the letter before it. Ciphey tries every start and step, and counts either
+    /// the letters only or every character.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::trithemius("HFNOS BUYTM");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "HELLO WORLD");
+    /// assert_eq!(plaintext.key.as_deref(), Some("start=0, step=+1"));
+    /// ```
+    trithemius: TrithemiusDecoder, aliases ["progressive_caesar"], key None;
 
     /// Decodes Unicode escapes: `\u00e9`, `\u{1F600}`, `%u00E9`, `U+00E9` and similar.
     ///

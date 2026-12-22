@@ -370,6 +370,14 @@ input = "+AE0AZQBlAHQAIABtAGUAIABhAHQAIAB0AGgAZQAgAG8AbABkACAAbABpAGcAaAB0AGgAbw
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# decoders.toml's medium input
+kind = "single"
+name = "ebcdic"
+layers = ["EBCDIC", "Hexadecimal"]
+input = "d48585a34094854081a340a38885409693844093898788a38896a4a285408186a385994094898495898788a34081958440829989958740a38885409481976b40a38885409285a840819584408140a3969983884b"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 kind = "single"
 name = "mime_encoded_word"
 layers = ["MIME Encoded-Word"]
@@ -412,6 +420,14 @@ kind = "single"
 name = "rot13"
 layers = ["caesar"]
 input = "Zrrg zr ng gur byq yvtugubhfr nsgre zvqavtug naq oevat gur znc, gur xrl naq n gbepu."
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# The n-th letter shifted by n
+kind = "single"
+name = "trithemius"
+layers = ["Trithemius"]
+input = "Mfgw qj ga bqo zxq zxwylaipob yetft pmitpoqd lzq pgyey mbz ixn, shf mhc ftk i cycou."
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
@@ -607,6 +623,14 @@ input = '$=~[];$={___:++$,$$$$:(![]+"")[$],__$:++$,$_$_:(![]+"")[$],_$_:++$,$_$$
 expected = "hello world"
 
 [[case]]
+# The program on https://en.wikipedia.org/wiki/Malbolge
+kind = "single"
+name = "malbolge"
+layers = ["Malbolge"]
+input = "(=<`#9]~6ZY327Uv4-QsqpMn&+Ij\"'E%e{Ab~w=_:]Kw%o44Uqp0/Q?xNvL:`H%c#DD2^WV>gY;dts76qKJImZkj"
+expected = "Hello, world."
+
+[[case]]
 # npm jsfuck@0.4.0 (4,103 characters)
 kind = "single"
 name = "jsfuck"
@@ -744,6 +768,14 @@ kind = "multi"
 name = "rot13_base64"
 layers = ["caesar", "Base64"]
 input = "WnJyZyB6ciBuZyBndXIgYnlxIHl2dHVndWJoZnIgbnNncmUgenZxYXZ0dWcgbmFxIG9ldmF0IGd1ciB6bmMsIGd1ciB4cmwgbmFxIG4gZ2JlcHUu"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# base64.b64encode of search/single/trithemius
+kind = "multi"
+name = "trithemius_base64"
+layers = ["Trithemius", "Base64"]
+input = "TWZndyBxaiBnYSBicW8genhxIHp4d3lsYWlwb2IgeWV0ZnQgcG1pdHBvcWQgbHpxIHBneWV5IG1ieiBpeG4sIHNoZiBtaGMgZnRrIGkgY3ljb3Uu"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
@@ -1004,6 +1036,14 @@ input = "K0FFMEFaUUJsQUhRQUlBQnRBR1VBSUFCaEFIUUFJQUIwQUdnQVpRQWdBRzhBYkFCa0FDQUF
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# Base64 of search/single/ebcdic
+kind = "multi"
+name = "ebcdic_base64"
+layers = ["EBCDIC", "Hexadecimal", "Base64"]
+input = "ZDQ4NTg1YTM0MDk0ODU0MDgxYTM0MGEzODg4NTQwOTY5Mzg0NDA5Mzg5ODc4OGEzODg5NmE0YTI4NTQwODE4NmEzODU5OTQwOTQ4OTg0OTU4OTg3ODhhMzQwODE5NTg0NDA4Mjk5ODk5NTg3NDBhMzg4ODU0MDk0ODE5NzZiNDBhMzg4ODU0MDkyODVhODQwODE5NTg0NDA4MTQwYTM5Njk5ODM4ODRi"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 # Base64 of =?utf-8?Q?The_quick_brown_fox_jumps_over_the_lazy_dog?=
 kind = "multi"
 name = "mime_encoded_word_base64"
@@ -1180,6 +1220,14 @@ kind = "multi"
 name = "jjencode_base64"
 layers = ["JJEncode", "Base64"]
 input = "JD1+W107JD17X19fOisrJCwkJCQkOighW10rIiIpWyRdLF9fJDorKyQsJF8kXzooIVtdKyIiKVskXSxfJF86KyskLCRfJCQ6KHt9KyIiKVskXSwkJF8kOigkWyRdKyIiKVskXSxfJCQ6KyskLCQkJF86KCEiIisiIilbJF0sJF9fOisrJCwkXyQ6KyskLCQkX186KHt9KyIiKVskXSwkJF86KyskLCQkJDorKyQsJF9fXzorKyQsJF9fJDorKyR9OyQuJF89KCQuJF89JCsiIilbJC4kXyRdKygkLl8kPSQuJF9bJC5fXyRdKSsoJC4kJD0oJC4kKyIiKVskLl9fJF0pKygoISQpKyIiKVskLl8kJF0rKCQuX189JC4kX1skLiQkX10pKygkLiQ9KCEiIisiIilbJC5fXyRdKSsoJC5fPSghIiIrIiIpWyQuXyRfXSkrJC4kX1skLiRfJF0rJC5fXyskLl8kKyQuJDskLiQkPSQuJCsoISIiKyIiKVskLl8kJF0rJC5fXyskLl8rJC4kKyQuJCQ7JC4kPSgkLl9fXylbJC4kX11bJC4kX107JC4kKCQuJCgkLiQkKyJcIiIrIlxcIiskLl9fJCskLiRfJCskLl9fXyskLiQkJF8rKCFbXSsiIilbJC5fJF9dKyghW10rIiIpWyQuXyRfXSskLl8kKyJcXCIrJC4kX18rJC5fX18rIlxcIiskLl9fJCskLiQkXyskLiQkJCskLl8kKyJcXCIrJC5fXyQrJC4kJF8rJC5fJF8rKCFbXSsiIilbJC5fJF9dKyQuJCRfJCsiXCIiKSgpKSgpOw=="
+expected = "hello world"
+
+[[case]]
+# Base64 of a 222-character program that jumps to address 99, like the ones in decoders.toml
+kind = "multi"
+name = "malbolge_base64"
+layers = ["Malbolge", "Base64"]
+input = "YkNCQUA/Pj08Ozo5ODc2NTQzMjEwLy4tLCsqKSgnJiUkIyIhfn18e3p5eHd2dXRzcnFwb25tbGtqaWhnZmVkY2JhYF9eXVxbWllYV1ZVVFNSUVBPTk1MS0pJSEdGRURDQkFAPyE9PDs6M1c3NnY0LVExMCkoJywlSUgoIX5EJCMiIX59fHt6eXh3dnV0c3JxcG9ubWxOamliZ2ZfZGNcYWBfWHxcW1pZWFdWVVRNUlFKT05NTEVpSUgqRkU+Qzw7Oj8+N1s7OjkyNzY1LlJzMTAvKEwsKyopIiF+fUMw"
 expected = "hello world"
 
 [[case]]
