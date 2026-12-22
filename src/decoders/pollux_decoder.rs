@@ -404,7 +404,7 @@ fn split_into_letters(digits: &[u8], separators: u16) -> Option<Vec<Group>> {
 /// The Morse character of every sequence of 1 to [`MAX_SYMBOLS`] dots and dashes, or 0 if
 /// there is none. Indexed by `(1 << length) | dashes`, where bit `i` of `dashes` (from the
 /// first symbol, the most significant) is 1 for a dash.
-static MORSE: Lazy<[u8; 2 << MAX_SYMBOLS]> = Lazy::new(|| {
+pub(super) static MORSE: Lazy<[u8; 2 << MAX_SYMBOLS]> = Lazy::new(|| {
     let mut table = [0; 2 << MAX_SYMBOLS];
     for length in 1..=MAX_SYMBOLS {
         for dashes in 0..1usize << length {
