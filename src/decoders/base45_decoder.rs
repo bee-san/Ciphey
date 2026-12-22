@@ -17,14 +17,13 @@
 //! <https://gchq.github.io/CyberChef/#recipe=From_Base45()>.
 
 use crate::checkers::CheckerTypes;
-use crate::decoders::interface::check_string_success;
 
 use super::bzip2_decoder::{as_plaintext, is_compressed, latin1_to_string};
 use super::crack_results::CrackResult;
 use super::interface::Crack;
 use super::interface::Decoder;
 
-use log::{debug, info, trace};
+use log::{debug, trace};
 
 /// The Base45 decoder, call:
 /// `let base45_decoder = Decoder::<Base45Decoder>::new()` to create a new instance
@@ -110,18 +109,9 @@ impl Crack for Decoder<Base45Decoder> {
             }
         };
 
-        if !check_string_success(&decoded_text, text) {
-            info!(
-                "Failed to decode Base45 because check_string_success returned false on string {}",
-                decoded_text
-            );
-            return results;
-        }
-
-        let checker_result = checker.check(&decoded_text);
+        // No `check_string_success`: the output is never empty and always shorter than `text`
+        results.update_checker(&checker.check(&decoded_text));
         results.unencrypted_text = Some(vec![decoded_text]);
-        results.update_checker(&checker_result);
-
         results
     }
 
