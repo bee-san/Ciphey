@@ -111,9 +111,9 @@ impl Crack for Decoder<XxencodeDecoder> {
     }
 }
 
-/// Whether `text` is a whole xxencoded file, with its `begin` line. The English checker asks:
-/// it skips the data like a password in a sentence, and `begin`, the file's name and `end` are
-/// words.
+/// Whether `text` is an xxencoded file, with its `begin` line. The search then only runs this
+/// decoder. The English checker asks too: it skips the data like a password in a sentence, and
+/// what is left (`begin`, the file's name and `end`) are words.
 pub(crate) fn is_xxencoded_file(text: &str) -> bool {
     text.trim_start().starts_with("begin ") && decode_xxencode(text).is_some()
 }
