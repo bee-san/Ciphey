@@ -342,7 +342,7 @@ mod tests {
         let inflated = Decoder::<ZlibDecoder>::new().crack(stream, &athena());
         assert_eq!(inflated.unencrypted_text.unwrap()[0], FOX);
 
-        let mut stream = vec![0; MAX_CANDIDATE + 1];
+        let mut stream: Vec<u8> = (0..=u8::MAX).cycle().take(MAX_CANDIDATE + 1).collect();
         stream[..2].copy_from_slice(b"\x78\x9C");
         assert_rejected(&encode(&stream, ['A', 'C', 'G', 'T']));
         stream.pop();
