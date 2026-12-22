@@ -139,6 +139,8 @@ pub mod base58_ripple_decoder;
 
 /// The base58_flickr decoder module decodes base58 flickr
 pub mod base58_flickr_decoder;
+/// The base62_decoder module decodes Base62 (bytes as one big-endian radix-62 integer)
+pub mod base62_decoder;
 
 /// The base100_decoder module decodes Base100 (emoji)
 pub mod base100_decoder;
@@ -287,6 +289,7 @@ use base58_bitcoin_decoder::Base58BitcoinDecoder;
 use base58_flickr_decoder::Base58FlickrDecoder;
 use base58_monero_decoder::Base58MoneroDecoder;
 use base58_ripple_decoder::Base58RippleDecoder;
+use base62_decoder::Base62Decoder;
 use baudot_decoder::BaudotDecoder;
 use beaufort_decoder::BeaufortDecoder;
 use big_integer_decoder::BigIntegerDecoder;
@@ -427,6 +430,8 @@ pub enum DecoderType {
     Base58RippleDecoder(base58_ripple_decoder::Base58RippleDecoder),
     /// base58 flickr decoder
     Base58FlickrDecoder(base58_flickr_decoder::Base58FlickrDecoder),
+    /// base62 decoder
+    Base62Decoder(base62_decoder::Base62Decoder),
     /// base64 decoder
     Base64Decoder(base64_decoder::Base64Decoder),
     /// base64 decoder for non-standard alphabets
@@ -626,6 +631,7 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             "Base58 Flickr",
             DecoderBox::new(Decoder::<Base58FlickrDecoder>::new()),
         ),
+        ("Base62", DecoderBox::new(Decoder::<Base62Decoder>::new())),
         ("Base64", DecoderBox::new(Decoder::<Base64Decoder>::new())),
         (
             "Base64 Alt",

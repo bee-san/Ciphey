@@ -313,6 +313,17 @@ fn base58_ripple_decodes() {
 }
 
 #[test]
+fn base62_decodes() {
+    let decoded = base62("AAwf93rvy4aWQVw");
+    assert_plaintext(&decoded, "hello world");
+    assert_eq!(plaintext_key(&decoded), "0-9A-Za-z");
+    let decoded = base62("aaWF93RVY4AwqvW");
+    assert_plaintext(&decoded, "hello world");
+    assert_eq!(plaintext_key(&decoded), "0-9a-zA-Z");
+    assert_eq!(decoder_info("b62").unwrap().name, "Base62");
+}
+
+#[test]
 fn base64_decodes() {
     assert_plaintext(&base64("aGVsbG8gd29ybGQ="), "hello world");
     // URL-safe Base64
