@@ -203,7 +203,8 @@ impl Variant {
 /// Whether `c` can be in a text: no control character other than tab and line breaks, and
 /// not for private use, which a tenth of all code units are.
 fn is_text(c: char) -> bool {
-    matches!(c, '\t' | '\n' | '\r') || !c.is_control() && !matches!(c, '\u{E000}'..='\u{F8FF}')
+    let is_private_use = matches!(c, '\u{E000}'..='\u{F8FF}' | '\u{F0000}'..);
+    matches!(c, '\t' | '\n' | '\r') || !c.is_control() && !is_private_use
 }
 
 #[cfg(test)]
@@ -388,8 +389,15 @@ mod tests {
 
     #[test]
     fn rejects_control_and_private_use_characters() {
-        // U+0000, U+0007, `£` and U+0000, U+E000, and U+E34D
-        for text in ["+AAA-", "+AAc-", "+AKMAAA-", "+4AA-", "+400 points"] {
+        // U+0000, U+0007, `£` and U+0000, U+E000, U+E34D and U+10B600
+        for text in [
+            "+AAA-",
+            "+AAc-",
+            "+AKMAAA-",
+            "+4AA-",
+            "+400 points",
+            "+2+3eAA-",
+        ] {
             assert_rejected(text);
         }
         assert_decodes("+AAk-x+AA0ACg-", "\tx\r\n");
