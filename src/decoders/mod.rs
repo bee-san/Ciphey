@@ -107,6 +107,8 @@ pub mod beaufort_decoder;
 pub mod big_integer_decoder;
 /// The binary_decoder module decodes binary
 pub mod binary_decoder;
+/// The bubble_babble_decoder module decodes Bubble Babble (`ssh-keygen -B` fingerprints)
+pub mod bubble_babble_decoder;
 /// The bzip2_decoder module decompresses bzip2 given as Base64, hex or raw bytes
 pub mod bzip2_decoder;
 /// The decimal_decoder module decodes decimal character codes
@@ -204,6 +206,9 @@ pub mod url_decoder;
 pub mod utf16_decoder;
 /// The uuencode_decoder module decodes Uuencode (Unix-to-Unix encoding)
 pub mod uuencode_decoder;
+/// The whitespace_decoder module runs programs in Whitespace, made of spaces, tabs and line feeds
+pub mod whitespace_decoder;
+
 /// The xz_decoder module decompresses XZ and legacy LZMA (`.lzma`) files
 pub mod xz_decoder;
 
@@ -244,6 +249,9 @@ pub mod braille_decoder;
 /// The standard_galactic_alphabet_decoder module decodes the Standard Galactic Alphabet
 /// (Minecraft's enchanting table)
 pub mod standard_galactic_alphabet_decoder;
+
+/// The runic_decoder module decodes text written in runes (Elder Futhark)
+pub mod runic_decoder;
 
 /// The substitution_generic_decoder module handles generic substitution ciphers
 pub mod substitution_generic_decoder;
@@ -308,6 +316,7 @@ use baudot_decoder::BaudotDecoder;
 use beaufort_decoder::BeaufortDecoder;
 use big_integer_decoder::BigIntegerDecoder;
 use binary_decoder::BinaryDecoder;
+use bubble_babble_decoder::BubbleBabbleDecoder;
 use bzip2_decoder::Bzip2Decoder;
 use decimal_decoder::DecimalDecoder;
 use dna_codon_decoder::DnaCodonDecoder;
@@ -362,6 +371,7 @@ use reverse_decoder::ReverseDecoder;
 use rot18_decoder::Rot18Decoder;
 use rot47_decoder::ROT47Decoder;
 use route_transposition_decoder::RouteTranspositionDecoder;
+use runic_decoder::RunicDecoder;
 use standard_galactic_alphabet_decoder::StandardGalacticAlphabetDecoder;
 use substitution_generic_decoder::SubstitutionGenericDecoder;
 use t9_decoder::T9Decoder;
@@ -373,6 +383,7 @@ use utf16_decoder::Utf16Decoder;
 use uuencode_decoder::UuencodeDecoder;
 use vigenere_autokey_decoder::VigenereAutokeyDecoder;
 use vigenere_decoder::VigenereDecoder;
+use whitespace_decoder::WhitespaceDecoder;
 use xor_repeating_key_decoder::XorRepeatingKeyDecoder;
 use xor_single_byte_decoder::XorSingleByteDecoder;
 use xz_decoder::XzDecoder;
@@ -511,6 +522,8 @@ pub enum DecoderType {
     MimeEncodedWordDecoder(mime_encoded_word_decoder::MimeEncodedWordDecoder),
     /// UTF-16 decoder
     Utf16Decoder(utf16_decoder::Utf16Decoder),
+    /// Bubble Babble decoder
+    BubbleBabbleDecoder(bubble_babble_decoder::BubbleBabbleDecoder),
     /// yEnc decoder
     YencDecoder(yenc_decoder::YencDecoder),
     /// uuencode decoder
@@ -547,6 +560,8 @@ pub enum DecoderType {
     StandardGalacticAlphabetDecoder(
         standard_galactic_alphabet_decoder::StandardGalacticAlphabetDecoder,
     ),
+    /// runic (Elder Futhark) decoder
+    RunicDecoder(runic_decoder::RunicDecoder),
     /// substitution decoder
     SubstitutionGenericDecoder(substitution_generic_decoder::SubstitutionGenericDecoder),
     /// brainfuck interpreter
@@ -555,6 +570,8 @@ pub enum DecoderType {
     BrainfuckDialectsDecoder(brainfuck_dialects_decoder::BrainfuckDialectsDecoder),
     /// Ook! interpreter
     OokDecoder(ook_decoder::OokDecoder),
+    /// Whitespace interpreter
+    WhitespaceDecoder(whitespace_decoder::WhitespaceDecoder),
     /// JSFuck decoder
     JsFuckDecoder(jsfuck_decoder::JsFuckDecoder),
     /// vigenere decoder
@@ -745,6 +762,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         ),
         ("Base36", DecoderBox::new(Decoder::<Base36Decoder>::new())),
         ("Base45", DecoderBox::new(Decoder::<Base45Decoder>::new())),
+        (
+            "Bubble Babble",
+            DecoderBox::new(Decoder::<BubbleBabbleDecoder>::new()),
+        ),
         ("yEnc", DecoderBox::new(Decoder::<YencDecoder>::new())),
         (
             "Uuencode",
@@ -814,6 +835,7 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             "Standard Galactic Alphabet",
             DecoderBox::new(Decoder::<StandardGalacticAlphabetDecoder>::new()),
         ),
+        ("Runic", DecoderBox::new(Decoder::<RunicDecoder>::new())),
         (
             "simplesubstitution",
             DecoderBox::new(Decoder::<SubstitutionGenericDecoder>::new()),
@@ -827,6 +849,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<BrainfuckDialectsDecoder>::new()),
         ),
         ("Ook!", DecoderBox::new(Decoder::<OokDecoder>::new())),
+        (
+            "Whitespace",
+            DecoderBox::new(Decoder::<WhitespaceDecoder>::new()),
+        ),
         (
             "AAEncode",
             DecoderBox::new(Decoder::<AAEncodeDecoder>::new()),

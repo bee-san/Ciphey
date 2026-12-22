@@ -132,6 +132,8 @@ describe("the home page’s words", () => {
   });
   it("checks the input and the options", () => {
     expect(checkInput("   ").ok).toBe(false);
+    expect(checkInput(" \n\t\n").ok).toBe(false);
+    expect(checkInput("   \t\t \t   \n\t\n     \t\t \t  \t\n\t\n  \n\n\n").ok).toBe(true); // Whitespace, prints "hi"
     expect(checkInput("abc").ok).toBe(true);
     expect(checkInput("a".repeat(65_537)).ok).toBe(false);
     expect(checkInput("🙂".repeat(65_536)).ok).toBe(true); // counted in characters, not UTF-16 units

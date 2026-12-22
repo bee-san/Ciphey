@@ -741,6 +741,31 @@ await check("settings: a common list is one click, and shows it’s added until 
   }
 });
 
+await check("settings: the common lists stay under the pointer while the lists above them grow", async () => {
+  const github = Object.fromEntries(COMMON_LISTS.map((l) => [l.file.url, { body: "123456\nadmin\n" }]));
+  const moved = [];
+  // With the saved lists in view, and scrolled past them (where the browser may hold the page itself)
+  for (const above of [300, 5]) {
+    const page = await open("", { github, height: 700 });
+    try {
+      await engineReady(page);
+      await page.click("#open-settings");
+      await page.$eval("#common-lists", (el, y) => window.scrollBy(0, el.getBoundingClientRect().top - y), above);
+      const top = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(document.getElementById("common-lists").getBoundingClientRect().top)))));
+      for (let i = 0; i < 3; i++) {
+        const before = await top();
+        await page.$eval(`#common-lists .lists__row:nth-child(${i + 1}) button`, (el) => el.click());
+        await page.waitForFunction((n) => document.querySelectorAll("#lists .lists__row").length === n, {}, i + 1);
+        moved.push(Math.round((await top()) - before));
+      }
+    } finally {
+      await page.closeAll();
+    }
+  }
+  assert(moved.every((d) => Math.abs(d) <= 1), `moved by ${moved.join(", ")} px`);
+  return `${moved.length} lists added`;
+});
+
 await check("settings: an import that can’t work says why, and a list too big offers the part that fits", async () => {
   const at = (name) => `${RAW_GITHUB}/o/r/main/${name}`;
   const line = (i) => String(i).padStart(9, "w");

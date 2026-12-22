@@ -39,7 +39,8 @@ export function inputLimit(budget: number): number {
 export type InputCheck = { ok: true } | { ok: false; message: string };
 
 export function checkInput(text: string, max = MAX_INPUT_CHARS): InputCheck {
-  if (text.trim() === "") return { ok: false, message: "Paste some text or open a file first." };
+  // Programs in Whitespace are made of spaces, tabs and line breaks. This is how they print.
+  if (text.trim() === "" && !text.includes("\t\n ")) return { ok: false, message: "Paste some text or open a file first." };
   const n = Array.from(text).length;
   if (n > max) {
     const where =
