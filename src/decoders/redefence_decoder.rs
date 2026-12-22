@@ -92,12 +92,12 @@ const OFFSET_ZERO_BONUS: f64 = 4.0;
 const ROTATED_PENALTY: f64 = 10.0;
 
 /// Stands for every character that isn't an ASCII letter in [`PAIRS`].
-const NOT_A_LETTER: usize = 26;
+pub(super) const NOT_A_LETTER: usize = 26;
 
 /// log10 probability of every pair of characters, with the letters as 0 to 25 and
 /// everything else as [`NOT_A_LETTER`]. A word starts or ends with a given letter about once
 /// in 400 pairs, and two characters that aren't letters are rare.
-static PAIRS: Lazy<[[f32; 27]; 27]> = Lazy::new(|| {
+pub(super) static PAIRS: Lazy<[[f32; 27]; 27]> = Lazy::new(|| {
     let mut pairs = [[-2.6; 27]; 27];
     for (row, letters) in pairs.iter_mut().zip(BIGRAMS.iter()) {
         for (pair, &score) in row.iter_mut().zip(letters) {
@@ -199,7 +199,7 @@ impl Crack for Decoder<RedefenceDecoder> {
 ///
 /// Spaces are part of the ciphertext, unless they only split it into groups of the same
 /// length.
-fn ciphertext(text: &str) -> Option<Vec<char>> {
+pub(super) fn ciphertext(text: &str) -> Option<Vec<char>> {
     let text = text.trim_end_matches(['\r', '\n']);
     let counts = check_letters(text).ok()?;
     if !fits_english_letters(&counts) || quadgram_score(text)? >= ENGLISH_FITNESS {
@@ -323,7 +323,7 @@ fn best_readings(chars: &[char]) -> Vec<(Key, String)> {
 /// choose from that the checker alone accepts a reading of about half of all columnar
 /// transpositions of 30 to 70 letters. With this it accepts one of about 1 in 250 jumbled
 /// sentences, and still 94% or more of the plaintexts.
-fn is_made_of_words(plaintext: &str) -> bool {
+pub(super) fn is_made_of_words(plaintext: &str) -> bool {
     quadgram_score(plaintext)
         .is_some_and(|fitness| fitness + WORD_WEIGHT * word_coverage(plaintext) >= MIN_WORD_FITNESS)
 }

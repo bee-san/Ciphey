@@ -98,6 +98,7 @@ use crate::decoders::rot47_decoder::ROT47Decoder;
 use crate::decoders::rot8000_decoder::ROT8000Decoder;
 use crate::decoders::route_transposition_decoder::RouteTranspositionDecoder;
 use crate::decoders::runic_decoder::RunicDecoder;
+use crate::decoders::skip_decoder::SkipDecoder;
 use crate::decoders::standard_galactic_alphabet_decoder::StandardGalacticAlphabetDecoder;
 use crate::decoders::substitution_generic_decoder::SubstitutionGenericDecoder;
 use crate::decoders::t9_decoder::T9Decoder;
@@ -330,6 +331,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let jsfuck = Decoder::<JsFuckDecoder>::new();
     let hill = Decoder::<HillDecoder>::new();
     let route_transposition = Decoder::<RouteTranspositionDecoder>::new();
+    let skip = Decoder::<SkipDecoder>::new();
     let redefence = Decoder::<RedefenceDecoder>::new();
     let four_square = Decoder::<FourSquareDecoder>::new();
     let playfair = Decoder::<PlayfairDecoder>::new();
@@ -499,6 +501,10 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // into English-looking junk that the English checker accepts. Route
             // Transposition only shows the checker readings that score as English.
             Box::new(route_transposition),
+            // Before Vigenere for the same reason, and before Redefence, which has far more keys
+            // and so more often a wrong one that reads as English. After Route Transposition:
+            // with some lengths a skip of N is the same as N columns.
+            Box::new(skip),
             // Before Vigenere for the same reason. It leaves ordinary rail fences to railfence.
             Box::new(redefence),
             // Before Vigenere, which turns Playfair ciphertext into English-looking junk

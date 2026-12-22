@@ -558,6 +558,14 @@ input = "M  ge hbh y eaoh mtret tetltai i haot dhfdanmenr t otnnga dcmhlueid pk 
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# Every 11th character, spaces included
+kind = "single"
+name = "skip"
+layers = ["Skip"]
+input = "Mthe te  oui mycalagn dehtrah tmlsdba htifhgt eeh nekoedenrpa. gtt hat omd er   ii,n"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 kind = "single"
 name = "vigenere"
 layers = ["Vigenere"]
@@ -868,6 +876,14 @@ kind = "multi"
 name = "route_transposition_base64"
 layers = ["Route Transposition", "Base64"]
 input = "TSAgZ2UgaGJoIHkgZWFvaCBtdHJldCB0ZXRsdGFpIGkgaGFvdCBkaGZkYW5tZW5yIHQgb3RubmdhIGRjbWhsdWVpZCBwayBoZWVpc3JnIHQsZWEu"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# base64.b64encode of search/single/skip
+kind = "multi"
+name = "skip_base64"
+layers = ["Skip", "Base64"]
+input = "TXRoZSB0ZSAgb3VpIG15Y2FsYWduIGRlaHRyYWggdG1sc2RiYSBodGlmaGd0IGVlaCBuZWtvZWRlbnJwYS4gZ3R0IGhhdCBvbWQgZXIgICBpaSxu"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]

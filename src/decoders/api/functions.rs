@@ -95,6 +95,7 @@ use crate::decoders::rot47_decoder::ROT47Decoder;
 use crate::decoders::rot8000_decoder::ROT8000Decoder;
 use crate::decoders::route_transposition_decoder::RouteTranspositionDecoder;
 use crate::decoders::runic_decoder::RunicDecoder;
+use crate::decoders::skip_decoder::SkipDecoder;
 use crate::decoders::standard_galactic_alphabet_decoder::StandardGalacticAlphabetDecoder;
 use crate::decoders::substitution_generic_decoder::SubstitutionGenericDecoder;
 use crate::decoders::t9_decoder::T9Decoder;
@@ -1174,6 +1175,18 @@ decoder_functions! {
     /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
     /// ```
     runic: RunicDecoder, aliases ["futhark", "elder_futhark", "runes"], key None;
+
+    /// Cracks the skip cipher (jump cipher, decimation), which reads every n-th letter of
+    /// the text, going round until all of them are read. Ciphey tries every skip, ranks the
+    /// readings by English letter statistics and checks the best few.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::skip("HLODLWLEOR");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "HELLOWORLD");
+    /// assert_eq!(plaintext.key.as_deref(), Some("skip=3, start=0"));
+    /// ```
+    skip: SkipDecoder, aliases ["skip_cipher", "jump_cipher", "decimation"], key None;
 
     /// Decodes the Standard Galactic Alphabet (Commander Keen, Minecraft's enchanting
     /// table) written with look-alike Unicode symbols, as LingoJam's translator and
