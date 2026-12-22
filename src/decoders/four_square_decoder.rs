@@ -112,12 +112,13 @@ const KEYWORD_SEARCH_LETTERS: usize = 100;
 /// Wikipedia's example, `HELPMEOBIWANKENOBI` (-5.4). English is around -4.1.
 const TEXTBOOK_FITNESS: f64 = -5.5;
 
-/// Fitness a pair of the [`COMMON_KEYWORDS`] needs. 99% of English texts of 24 letters score
-/// higher, and the best decryption of 99% of random ones scores below -5.2.
+/// Fitness a pair of the [`COMMON_KEYWORDS`] needs on a text shorter than
+/// [`DICTIONARY_MIN_LETTERS`]. 99% of English texts of 24 letters score higher, and the best
+/// decryption of 99% of random ones scores below -5.2.
 const COMMON_FITNESS: f64 = -4.9;
 
-/// Fitness a pair from the dictionary needs. The best decryption of 40 random letters scores
-/// about -6.
+/// Fitness any two keywords need on longer texts. The best decryption of 40 random letters
+/// scores about -6.
 const DICTIONARY_FITNESS: f64 = -4.8;
 
 /// Fitness at which the annealing has found the squares. It ends at -4.0 to -4.4 when it
@@ -466,7 +467,12 @@ fn solve_with_keywords(pairs: &[[u8; 2]], options: &[Missing]) -> Option<Solutio
             Some(Solution::of_keywords(pairs, missing, found))
         });
     }
-    let common = best(COMMON_FITNESS, &|missing| {
+    let min_fitness = if letters < DICTIONARY_MIN_LETTERS {
+        COMMON_FITNESS
+    } else {
+        DICTIONARY_FITNESS
+    };
+    let common = best(min_fitness, &|missing| {
         let keys = Key::list(common_keywords(), missing);
         let found = best_keywords(pairs, &[0, middle(pairs)], missing, &keys, &keys)?;
         Some(Solution::of_keywords(pairs, missing, found))
