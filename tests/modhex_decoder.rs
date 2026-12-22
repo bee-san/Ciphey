@@ -81,6 +81,17 @@ fn modhex_twice_is_cracked() {
 }
 
 #[test]
+#[serial]
+fn reversed_modhex_is_cracked() {
+    // On text that is almost certainly Modhex, the search only tries Modhex and Reverse
+    assert_cracked(
+        "fh rh di vh ii cd vh rh rh gh jh",
+        "hello world",
+        &["Reverse", "Modhex"],
+    );
+}
+
+#[test]
 fn only_its_own_benchmark_inputs_are_decoded() {
     let fixtures: toml::Table =
         toml::from_str(include_str!("../benches/data/decoders.toml")).unwrap();

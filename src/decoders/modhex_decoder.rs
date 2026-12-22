@@ -27,6 +27,14 @@ use log::{debug, trace};
 /// The letters in the order of the hex digits they stand for
 const ALPHABET: [u8; 16] = *b"cbdefghijklnrtuv";
 
+/// How many letters [`is_modhex`] needs. About 1 in 3,000 Caesar shifts of 20 letters of
+/// English has only letters from [`ALPHABET`], and none of 15,000 shifts of 24 letters did.
+const SURE_LETTERS: usize = 20;
+
+/// How many different letters [`is_modhex`] needs. Binary and Morse code can be written with
+/// two to four letters of [`ALPHABET`], such as `l` and `r` for left and right.
+const SURE_DIFFERENT_LETTERS: u32 = 5;
+
 /// The Modhex decoder, call:
 /// `let modhex_decoder = Decoder::<ModhexDecoder>::new()` to create a new instance
 /// And then call:
@@ -98,20 +106,34 @@ impl Crack for Decoder<ModhexDecoder> {
     }
 }
 
-/// The bytes in `text`. `None` if it has a character that isn't a Modhex letter or a
-/// separator, no letters, or an odd number of them.
+/// Whether `text` is almost certainly Modhex: at least [`SURE_LETTERS`] letters and
+/// [`SURE_DIFFERENT_LETTERS`] different ones. The search then doesn't try any ciphers on it.
+pub(crate) fn is_modhex(text: &str) -> bool {
+    let Some(digits) = digits(text) else {
+        return false;
+    };
+    let different = digits.iter().fold(0_u16, |seen, digit| seen | 1 << digit);
+    digits.len() >= SURE_LETTERS && different.count_ones() >= SURE_DIFFERENT_LETTERS
+}
+
+/// The bytes in `text`, or `None` if it isn't Modhex
+fn decode_modhex(text: &str) -> Option<Vec<u8>> {
+    let digits = digits(text)?;
+    let (pairs, _) = digits.as_chunks::<2>();
+    Some(pairs.iter().map(|[high, low]| high << 4 | low).collect())
+}
+
+/// The hex digits in `text`, which are whole bytes. `None` if it has a character that isn't a
+/// Modhex letter or a separator, no letters, or an odd number of them.
 ///
 /// Other text usually stops at one of its first characters, before anything is allocated.
-fn decode_modhex(text: &str) -> Option<Vec<u8>> {
+fn digits(text: &str) -> Option<Vec<u8>> {
     let letters = || text.bytes().filter(|&byte| !is_separator(byte));
     if !letters().all(|letter| digit(letter).is_some()) {
         return None;
     }
     let digits: Vec<u8> = letters().filter_map(digit).collect();
-    let (pairs, []) = digits.as_chunks::<2>() else {
-        return None;
-    };
-    (!pairs.is_empty()).then(|| pairs.iter().map(|[high, low]| high << 4 | low).collect())
+    (!digits.is_empty() && digits.len().is_multiple_of(2)).then_some(digits)
 }
 
 /// Whether `byte` can be between the letters: whitespace, a separator of CyberChef's To
@@ -130,7 +152,7 @@ fn digit(letter: u8) -> Option<u8> {
 
 #[cfg(test)]
 mod tests {
-    use super::{decode_modhex, ModhexDecoder, ALPHABET};
+    use super::{decode_modhex, is_modhex, ModhexDecoder, ALPHABET};
     use crate::{
         checkers::{
             athena::Athena,
@@ -294,6 +316,29 @@ mod tests {
         // Words with only these letters decode, but not to anything the checker accepts
         for text in ["frightened", "indeed", "eleven", "Children in the kitchen"] {
             assert!(!crack(text).success, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn long_modhex_is_certain() {
+        for text in [
+            "hj hg hr hr hv dc ii hv id hr hf",
+            "CCCCGJRGIECHDRNIEUHLFBTIVDEFIUDJDFCKJFDHUFED",
+        ] {
+            assert!(is_modhex(text), "{text:?}");
+        }
+        for text in [
+            "",
+            // `test`, which is too short
+            "ifhgieif",
+            // An odd number of letters
+            "hjhghrhrhvdciihvidhrh",
+            // The bits of `Hey` as left and right, and directions
+            "lrllrllllrrllrlrlrrrrllr",
+            "udlrudlrudlrudlrudlrudlr",
+            "Meet me at the old lighthouse",
+        ] {
+            assert!(!is_modhex(text), "{text:?}");
         }
     }
 
