@@ -766,6 +766,18 @@ fn manchester_decodes() {
 }
 
 #[test]
+fn microsoft_script_decodes() {
+    assert_plaintext(
+        &microsoft_script("#@~^FAAAAA==\\ko$K6,Jt\x7FV^GPSW.V9JEAcAAA==^#~@"),
+        "MsgBox \"hello world\"",
+    );
+    assert_eq!(
+        decoder_info("vbe").unwrap().name,
+        "Microsoft Script Encoder"
+    );
+}
+
+#[test]
 fn mime_encoded_word_decodes() {
     assert_first(
         &mime_encoded_word("=?utf-8?b?Q2Fmw6kgb2zDqSDigJMgcsOpc3Vtw6k=?="),
@@ -1015,6 +1027,21 @@ fn runic_decodes() {
     let decoded = decode_with("futhark", "ᚲᚨᛏ", &DecodeOptions::default()).unwrap();
     assert_eq!(decoded.candidates[0].text, "cat");
     assert!(runic("hello world").is_empty());
+}
+
+#[test]
+fn skip_cracks() {
+    let lighthouse =
+        "Meet me at the old lighthouse after midnight and bring the map, the key and a torch.";
+    // Every 11th character, starting at the 31st
+    let decoded = skip(
+        "agn dehtrah tmlsdba htifhgt eeh nekoedenrpa. gtt hat omd er   ii,nMthe te  oui mycal",
+    );
+    assert_plaintext(&decoded, lighthouse);
+    assert_eq!(plaintext_key(&decoded), "skip=11, start=30");
+    assert_eq!(decoder_info("jump cipher").unwrap().name, "Skip");
+    // Already English
+    assert!(skip(lighthouse).is_empty());
 }
 
 #[test]
