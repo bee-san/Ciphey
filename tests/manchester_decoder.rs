@@ -96,12 +96,16 @@ fn it_is_cracked_twice() {
 }
 
 #[test]
-fn only_its_own_benchmark_inputs_give_candidates() {
+fn only_its_own_benchmark_inputs_are_decoded() {
     let fixtures = include_str!("../benches/data/decoders.toml");
     let fixtures: toml::Table = fixtures.parse().unwrap();
     for case in fixtures["case"].as_array().unwrap() {
         let decoded = manchester(case["input"].as_str().unwrap());
-        let is_own = case["decoder"].as_str() == Some("Manchester code");
-        assert_eq!(!decoded.is_empty(), is_own, "{case}");
+        if case["decoder"].as_str() == Some("Manchester code") {
+            let plaintext = &decoded.plaintext().unwrap().text;
+            assert_eq!(plaintext, case["expected"].as_str().unwrap());
+        } else {
+            assert!(decoded.is_empty(), "{case}");
+        }
     }
 }
