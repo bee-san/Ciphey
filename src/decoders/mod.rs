@@ -93,6 +93,8 @@ pub mod base32_decoder;
 pub mod base32_variants_decoder;
 /// The base36_decoder module decodes Base36 (bytes as one big-endian radix-36 integer)
 pub mod base36_decoder;
+/// The base45_decoder module decodes Base45 (RFC 9285)
+pub mod base45_decoder;
 /// The base58_bitcoin_decoder module decodes base58 bitcoin
 pub mod base58_bitcoin_decoder;
 /// The base58_monero_decoder module decodes base58 monero
@@ -280,6 +282,7 @@ use baconian_decoder::BaconianDecoder;
 use base32_decoder::Base32Decoder;
 use base32_variants_decoder::Base32VariantsDecoder;
 use base36_decoder::Base36Decoder;
+use base45_decoder::Base45Decoder;
 use base58_bitcoin_decoder::Base58BitcoinDecoder;
 use base58_flickr_decoder::Base58FlickrDecoder;
 use base58_monero_decoder::Base58MoneroDecoder;
@@ -396,6 +399,8 @@ pub enum DecoderType {
     Base32VariantsDecoder(base32_variants_decoder::Base32VariantsDecoder),
     /// base36 decoder
     Base36Decoder(base36_decoder::Base36Decoder),
+    /// base45 decoder
+    Base45Decoder(base45_decoder::Base45Decoder),
     /// base58 bitcoin decoder
     Base58BitcoinDecoder(base58_bitcoin_decoder::Base58BitcoinDecoder),
     /// base58 monero decoder
@@ -686,6 +691,7 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<Base32VariantsDecoder>::new()),
         ),
         ("Base36", DecoderBox::new(Decoder::<Base36Decoder>::new())),
+        ("Base45", DecoderBox::new(Decoder::<Base45Decoder>::new())),
         (
             "Uuencode",
             DecoderBox::new(Decoder::<UuencodeDecoder>::new()),
