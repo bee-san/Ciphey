@@ -236,7 +236,7 @@ fn best_start(reading: &[char]) -> usize {
 }
 
 /// Whether a rail fence turns `chars` into better English than `reading`. A short rail fence
-/// can have a skip reading that passes for English (`IASKYOUWONTON` for `IASKYOUNOTNOW`), and
+/// can have a skip reading that passes for English (`TOMTHISMEN` for `THISMOMENT`), and
 /// rail fences are far more common.
 fn is_rail_fence(chars: &[char], reading: &str) -> bool {
     let ciphertext: String = chars.iter().collect();
@@ -345,11 +345,11 @@ mod tests {
 
     #[test]
     fn leaves_rail_fences_to_the_rail_fence_decoder() {
-        // IASKYOUNOTNOW on 7 rails
-        let chars: Vec<char> = "IWAOSNKTYOONU".chars().collect();
-        assert_eq!(best_readings(&chars)[0].1, "IASKYOUWONTON");
-        assert!(is_rail_fence(&chars, "IASKYOUWONTON"));
-        assert!(crack("IWAOSNKTYOONU").unencrypted_text.is_none());
+        // THISMOMENT on 4 rails
+        let chars: Vec<char> = "TMHOEIMNST".chars().collect();
+        assert_eq!(best_readings(&chars)[0].1, "TOMTHISMEN");
+        assert!(is_rail_fence(&chars, "TOMTHISMEN"));
+        assert!(crack("TMHOEIMNST").unencrypted_text.is_none());
     }
 
     #[test]
