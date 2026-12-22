@@ -455,6 +455,14 @@ input = "M ahlihetmi  nhatkaaretm tteodlgtos fe ingtadbigtemp h e n  oc.ee   hua
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# A rail fence on 4 rails, read in the order 3-1-4-2
+kind = "single"
+name = "redefence"
+layers = ["Redefence"]
+input = "e a  lihuetrdi nrnh ,tkydarhMeh hamh  aeatttogsenaie e cem tedlto f igtdbgtmph  n o."
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 # The scytale: written in rows of 7 characters, spaces included, and read off by columns
 kind = "single"
 name = "route_transposition"
@@ -710,6 +718,14 @@ kind = "multi"
 name = "keyboard_layout_base64"
 layers = ["Keyboard layout", "Base64"]
 input = "TS4ueSBtLiBheSB5ZC4gcm5lIG5jaWR5ZHJnby4gYXV5LnAgbWNlYmNpZHkgYWJlIHhwY2JpIHlkLiBtYWx3IHlkLiB0LmYgYWJlIGEgeXJwamR2"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# base64.b64encode of search/single/redefence
+kind = "multi"
+name = "redefence_base64"
+layers = ["Redefence", "Base64"]
+input = "ZSBhICBsaWh1ZXRyZGkgbnJuaCAsdGt5ZGFyaE1laCBoYW1oICBhZWF0dHRvZ3NlbmFpZSBlIGNlbSB0ZWRsdG8gZiBpZ3RkYmd0bXBoICBuIG8u"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
