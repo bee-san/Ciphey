@@ -143,8 +143,8 @@ const DIALECTS: [Dialect; 6] = [
 /// takes more.
 const MIN_INSTRUCTIONS: usize = 8;
 
-/// A program that runs longer than this is stopped. `Hello World!` takes about 1,000
-/// instructions. The limit is a tenth of the Brainfuck decoder's, because binary data can be
+/// A program that runs longer than this is stopped. `Hello World!` takes under
+/// 1,000 instructions. The limit is a tenth of the Brainfuck decoder's, because binary data can be
 /// a Spoon or Binaryfuck program by chance, and one that never stops would hold up the search.
 const INSTRUCTION_LIMIT: usize = 100_000;
 
