@@ -125,6 +125,8 @@ pub mod hexadecimal_decoder;
 pub mod hexdump_decoder;
 /// The html_entity_decoder module decodes HTML entities
 pub mod html_entity_decoder;
+/// The jjencode_decoder module decodes JJEncode, JavaScript written with only symbols
+pub mod jjencode_decoder;
 /// The jsfuck_decoder module evaluates JSFuck, JavaScript written with only `[]()!+`
 pub mod jsfuck_decoder;
 /// The keyboard_layout_decoder module decodes text typed on one keyboard layout and read as another
@@ -367,6 +369,7 @@ use citrix_ctx1_decoder::CitrixCTX1Decoder;
 use core_socialist_values_decoder::CoreSocialistValuesDecoder;
 use gzip_decoder::GzipDecoder;
 use hill_decoder::HillDecoder;
+use jjencode_decoder::JJEncodeDecoder;
 use jsfuck_decoder::JsFuckDecoder;
 use jwt_decoder::JwtDecoder;
 use keyboard_layout_decoder::KeyboardLayoutDecoder;
@@ -613,6 +616,8 @@ pub enum DecoderType {
     OokDecoder(ook_decoder::OokDecoder),
     /// Whitespace interpreter
     WhitespaceDecoder(whitespace_decoder::WhitespaceDecoder),
+    /// JJEncode decoder
+    JJEncodeDecoder(jjencode_decoder::JJEncodeDecoder),
     /// JSFuck decoder
     JsFuckDecoder(jsfuck_decoder::JsFuckDecoder),
     /// vigenere decoder
@@ -917,6 +922,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "AAEncode",
             DecoderBox::new(Decoder::<AAEncodeDecoder>::new()),
+        ),
+        (
+            "JJEncode",
+            DecoderBox::new(Decoder::<JJEncodeDecoder>::new()),
         ),
         ("JSFuck", DecoderBox::new(Decoder::<JsFuckDecoder>::new())),
         ("Zlib", DecoderBox::new(Decoder::<ZlibDecoder>::new())),
