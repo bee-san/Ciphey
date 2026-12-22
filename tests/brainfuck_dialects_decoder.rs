@@ -56,11 +56,10 @@ fn spoon_is_cracked() {
 
 #[test]
 #[serial]
-fn pikalang_benchmark_case_is_cracked() {
-    // enc.pikalang.1 in benches/data/e2e/corpus-v1.tsv
+fn pikalang_is_cracked() {
     assert_cracked(
-        "pipi pi pi pi pi pi pi pi pi pi pi pika pichu pi pi pi pi pi pi pi pi pi pi pipi ka chu pichu pikachu pi pi pi pi pi pi pi pi pi pi pi pikachu ka ka ka ka ka ka ka ka pikachu",
-        "dog",
+        "pipi pichu pi pi pi pi pi pi pi pi pika pipi pi pi pi pi pi pi pi pi pi pi pi pi pi pichu ka chu pipi pikachu ka ka ka pikachu pi pi pi pi pi pi pi pikachu pikachu pi pi pi pikachu pika ka chu pichu pi pi pi pi pika pipi pi pi pi pi pi pi pi pi pichu ka chu pipi pikachu pika ka chu pichu pi pi pi pi pi pi pi pi pi pi pika pipi pi pi pi pi pi pi pi pi pi pi pi pi pichu ka chu pipi ka pikachu ka ka ka ka ka ka ka ka pikachu pi pi pi pikachu ka ka ka ka ka ka pikachu ka ka ka ka ka ka ka ka pikachu",
+        "hello world",
         &[DIALECTS],
     );
 }
