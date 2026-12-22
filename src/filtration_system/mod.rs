@@ -79,6 +79,7 @@ use crate::decoders::manchester_decoder::ManchesterDecoder;
 use crate::decoders::mime_encoded_word_decoder::MimeEncodedWordDecoder;
 use crate::decoders::modhex_decoder::ModhexDecoder;
 use crate::decoders::monoalphabetic_substitution_decoder::MonoalphabeticSubstitutionDecoder;
+use crate::decoders::morbit_decoder::MorbitDecoder;
 use crate::decoders::morse_code::MorseCodeDecoder;
 use crate::decoders::multi_tap_decoder::MultiTapDecoder;
 use crate::decoders::nato_phonetic_decoder::NatoPhoneticDecoder;
@@ -396,6 +397,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let baudot = Decoder::<BaudotDecoder>::new();
     let polybius = Decoder::<PolybiusDecoder>::new();
     let pollux = Decoder::<PolluxDecoder>::new();
+    let morbit = Decoder::<MorbitDecoder>::new();
     let caesardecoder = Decoder::<CaesarDecoder>::new();
     let affine = Decoder::<AffineDecoder>::new();
     let railfencedecoder = Decoder::<RailfenceDecoder>::new();
@@ -617,8 +619,10 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // Before rot47, which shifts digits to other digits that LemmeKnow can take for
             // a number it knows, and so can win a tie in the same search step
             Box::new(polybius),
-            // Before rot47 for the same reason: Pollux ciphertexts are digit strings too
+            // Before rot47 for the same reason: Pollux and Morbit ciphertexts are digit
+            // strings too
             Box::new(pollux),
+            Box::new(morbit),
             Box::new(caesardecoder),
             Box::new(affine),
             Box::new(railfencedecoder),
