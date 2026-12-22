@@ -1192,6 +1192,22 @@ success = true
 input = "=?utf-8?q?Ciphey_is_an_automated_decoding_tool=2E_You_give_it_encrypted_or_e?=\n =?utf-8?q?ncoded_text_and_it_tries_to_work_out_what_was_done_to_it=2C_witho?=\n =?utf-8?q?ut_you_having_to_know_the_key_or_even_the_cipher=2E_It_searches_t?=\n =?utf-8?q?hrough_many_possible_decodings=2C_checks_each_candidate_to_see_wh?=\n =?utf-8?q?ether_it_looks_like_English_or_matches_a_known_pattern_such_as_an?=\n =?utf-8?q?_email_address=2C_and_stops_when_it_finds_something_that_reads_li?=\n =?utf-8?q?ke_plaintext=2E_Most_of_the_time_this_takes_less_than_a_second=2C?=\n =?utf-8?q?_which_makes_it_handy_for_capture_the_flag_challenges=2C_puzzle_h?=\n =?utf-8?q?unts_and_for_anyone_who_stumbles_across_a_strange_string_in_a_log?=\n =?utf-8?q?_file=2E?="
 expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
 
+# Python's hex encoding with the digits replaced by letters. medium has no separators, and long
+# has the spaces that CyberChef's To Modhex writes.
+[[case]]
+decoder = "Modhex"
+size = "medium"
+success = true
+input = "fthghgifdchthgdchbifdcifhjhgdchvhrhfdchrhkhihjifhjhvigiehgdchbhhifhgiddchthkhfhuhkhihjifdchbhuhfdchdidhkhuhidcifhjhgdchthbicdrdcifhjhgdchnhgikdchbhuhfdchbdcifhvidhehjdu"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+decoder = "Modhex"
+size = "long"
+success = true
+input = "fe hk ic hj hg ik dc hk ie dc hb hu dc hb ig if hv ht hb if hg hf dc hf hg he hv hf hk hu hi dc if hv hv hr du dc gk hv ig dc hi hk ih hg dc hk if dc hg hu he id ik ic if hg hf dc hv id dc hg hu he hv hf hg hf dc if hg ij if dc hb hu hf dc hk if dc if id hk hg ie dc if hv dc ii hv id hn dc hv ig if dc ii hj hb if dc ii hb ie dc hf hv hu hg dc if hv dc hk if dr dc ii hk if hj hv ig if dc ik hv ig dc hj hb ih hk hu hi dc if hv dc hn hu hv ii dc if hj hg dc hn hg ik dc hv id dc hg ih hg hu dc if hj hg dc he hk ic hj hg id du dc fk if dc ie hg hb id he hj hg ie dc if hj id hv ig hi hj dc ht hb hu ik dc ic hv ie ie hk hd hr hg dc hf hg he hv hf hk hu hi ie dr dc he hj hg he hn ie dc hg hb he hj dc he hb hu hf hk hf hb if hg dc if hv dc ie hg hg dc ii hj hg if hj hg id dc hk if dc hr hv hv hn ie dc hr hk hn hg dc fg hu hi hr hk ie hj dc hv id dc ht hb if he hj hg ie dc hb dc hn hu hv ii hu dc ic hb if if hg id hu dc ie ig he hj dc hb ie dc hb hu dc hg ht hb hk hr dc hb hf hf id hg ie ie dr dc hb hu hf dc ie if hv ic ie dc ii hj hg hu dc hk if dc hh hk hu hf ie dc ie hv ht hg if hj hk hu hi dc if hj hb if dc id hg hb hf ie dc hr hk hn hg dc ic hr hb hk hu if hg ij if du dc ft hv ie if dc hv hh dc if hj hg dc if hk ht hg dc if hj hk ie dc if hb hn hg ie dc hr hg ie ie dc if hj hb hu dc hb dc ie hg he hv hu hf dr dc ii hj hk he hj dc ht hb hn hg ie dc hk if dc hj hb hu hf ik dc hh hv id dc he hb ic if ig id hg dc if hj hg dc hh hr hb hi dc he hj hb hr hr hg hu hi hg ie dr dc ic ig il il hr hg dc hj ig hu if ie dc hb hu hf dc hh hv id dc hb hu ik hv hu hg dc ii hj hv dc ie if ig ht hd hr hg ie dc hb he id hv ie ie dc hb dc ie if id hb hu hi hg dc ie if id hk hu hi dc hk hu dc hb dc hr hv hi dc hh hk hr hg du"
+expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
+
 [[case]]
 decoder = "Octal"
 size = "medium"

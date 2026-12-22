@@ -759,6 +759,15 @@ fn mime_encoded_word_decodes() {
 }
 
 #[test]
+fn modhex_decodes() {
+    assert_plaintext(
+        &modhex("hhhrhbhiinikecighdebhneeikgvhtechfhjeeijit"),
+        "flag{y0ub1k3y_m0dh3x}",
+    );
+    assert_eq!(decoder_info("yubikey").unwrap().name, "Modhex");
+}
+
+#[test]
 fn monoalphabetic_substitution_cracks() {
     // Not the text of the doc test: the cracker remembers the letter patterns it has seen
     let decoded = monoalphabetic_substitution(
