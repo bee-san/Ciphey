@@ -17,22 +17,24 @@ const PAGES: ReadonlyArray<{ id: PageId; path: string; label: string }> = [
 /**
  * GitHub Pages can't send headers, so the policy is a <meta> tag (which can't set
  * frame-ancestors or report-uri). Scripts, styles, workers and fetches are same-origin only,
- * nothing is inline, and there's no connect-src beyond 'self': the page has nowhere to send
- * what you type. WebAssembly runs in the workers, which the page's policy doesn't cover;
- * their code is ours and only fetches its own .wasm file.
+ * and nothing is inline. The one exception is the home page's connect-src: its settings import
+ * word lists from GitHub, whose raw files all come from one host. WebAssembly runs in the
+ * workers, which the page's policy doesn't cover; their code is ours and only fetches its own
+ * .wasm file.
  */
-export const CSP = [
-  "default-src 'none'",
-  "script-src 'self'",
-  "style-src 'self'",
-  "img-src 'self'",
-  "font-src 'self'",
-  "connect-src 'self'",
-  "worker-src 'self'",
-  "manifest-src 'self'",
-  "base-uri 'none'",
-  "form-action 'none'",
-].join("; ");
+export const csp = (page: PageId): string =>
+  [
+    "default-src 'none'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "img-src 'self'",
+    "font-src 'self'",
+    `connect-src 'self'${page === "decode" ? " https://raw.githubusercontent.com" : ""}`,
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    "base-uri 'none'",
+    "form-action 'none'",
+  ].join("; ");
 
 interface Versions {
   ciphey: string;
@@ -127,7 +129,7 @@ export function shell(options: { versionsFile: string; commit?: string }): Plugi
         .replace("<!--shell:footer-->", footer(versions, options.commit))
         .replace("<!--shell:home-footer-->", homeFooter(base, versions, options.commit));
       // Vite's dev server injects inline scripts, which the policy (rightly) forbids
-      if (build) out = out.replace("<!--shell:csp-->", `<meta http-equiv="Content-Security-Policy" content="${CSP}">`);
+      if (build) out = out.replace("<!--shell:csp-->", `<meta http-equiv="Content-Security-Policy" content="${csp(page)}">`);
       else out = out.replace("<!--shell:csp-->", "");
       return out;
     },
