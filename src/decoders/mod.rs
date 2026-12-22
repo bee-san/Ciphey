@@ -196,6 +196,8 @@ pub mod leetspeak_decoder;
 pub mod manchester_decoder;
 /// The mime_encoded_word_decoder module decodes MIME encoded-words (RFC 2047)
 pub mod mime_encoded_word_decoder;
+/// The modhex_decoder module decodes Modhex, the hexadecimal that YubiKeys type
+pub mod modhex_decoder;
 /// The multi_tap_decoder module decodes Multi-tap phone keypad text like `44 33 555`
 pub mod multi_tap_decoder;
 /// The punycode_decoder module decodes Punycode and IDNA `xn--` labels
@@ -374,6 +376,7 @@ use keyboard_shift_decoder::KeyboardShiftDecoder;
 use leetspeak_decoder::LeetspeakDecoder;
 use manchester_decoder::ManchesterDecoder;
 use mime_encoded_word_decoder::MimeEncodedWordDecoder;
+use modhex_decoder::ModhexDecoder;
 use monoalphabetic_substitution_decoder::MonoalphabeticSubstitutionDecoder;
 use morse_code::MorseCodeDecoder;
 use multi_tap_decoder::MultiTapDecoder;
@@ -531,6 +534,8 @@ pub enum DecoderType {
     LeetspeakDecoder(leetspeak_decoder::LeetspeakDecoder),
     /// Manchester code decoder
     ManchesterDecoder(manchester_decoder::ManchesterDecoder),
+    /// Modhex decoder
+    ModhexDecoder(modhex_decoder::ModhexDecoder),
     /// gzip decoder
     GzipDecoder(gzip_decoder::GzipDecoder),
     /// bzip2 decoder
@@ -777,6 +782,7 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             "Manchester code",
             DecoderBox::new(Decoder::<ManchesterDecoder>::new()),
         ),
+        ("Modhex", DecoderBox::new(Decoder::<ModhexDecoder>::new())),
         ("Gzip", DecoderBox::new(Decoder::<GzipDecoder>::new())),
         ("Bzip2", DecoderBox::new(Decoder::<Bzip2Decoder>::new())),
         ("XZ", DecoderBox::new(Decoder::<XzDecoder>::new())),
