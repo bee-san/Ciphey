@@ -43,7 +43,7 @@ use super::interface::Decoder;
 use log::{debug, trace};
 
 /// What a block starts with
-const START: &str = "#@~^";
+pub(crate) const START: &str = "#@~^";
 
 /// What a block ends with, and the end of the checksum before it. On its own, `^#~@` can also be
 /// a part of an encoded script.

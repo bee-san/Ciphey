@@ -28,6 +28,17 @@ fn scripts_are_cracked() {
 
 #[test]
 #[serial]
+fn a_script_in_a_web_page_is_cracked() {
+    // The code checker must not take the page for plaintext before it is decoded
+    assert_cracked(
+        "<script language=\"JScript.Encode\">#@~^FQAAAA==C^+.D`rt+^VK~hKDsNr#IRAcAAA==^#~@</script>",
+        "<script language=\"JScript.Encode\">alert(\"hello world\");</script>",
+        &[NAME],
+    );
+}
+
+#[test]
+#[serial]
 fn a_script_inside_base64_is_cracked() {
     assert_cracked(
         "I0B+XkhnQUFBQT09CVVtLmJ3RFIyMXRLfkpfK3NWS1BBR01WTnJAI0AmTUFrQUFBPT1eI35A",
