@@ -1739,6 +1739,21 @@ success = true
 input = "/Td6WFoAAATm1rRGAgAhARYAAAB0L+Wj4AI/AYpdACGaSgaaBPSSrwUlfTYMMlqj8gadtZMHjDuea5rwCXA8FZMzy0ZJMWtngQHOjXO9SnZaqSQnzYGbzEp+yy4lj9JYHpX9t1oEtMarr5xwLXLeyRuMULN4Bw3ril86XUD5ISXiZvXKkR6W8ZLyG6wjNHT9F8H+h2UopsD2PMePhxMG9yoYugvfZwoVqhlalxWiQnWUbu1xI8BsOxqRJBt5zi1Ty8+i3tZV8BNskhKspC/ynR29uak/Hyf7BfMDHLh52DISAz8eDDWSwwwsr5ae/qq/LmJdHS3iDTWbkg8s79uFwZ9UI7sJ8/ROjvS0PMBWvGt1FQCE33Rwgr1yHtynESZKwbUBfQVe8Q3Tj175JNNMyC19ZKE1q3sKhcaWA2SaMevC/xrNHSWCXt5/s+CX/RK7ltGy/QEtsuCL5nPh+UHgzYXi8on3tsiGmHglpZ96LYENBowmiI+1EmrAm27bvaZOVq5tZxS7Bc6pK2QUgcRuvN2TOuSrAs4qigJIU2ix9/Q2GrUfc3FrwAgAAAA52yQQDP76KQABpgPABAAAJBr0OrHEZ/sCAAAAAARZWg=="
 expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
 
+# Zstandard: zstd 1.5.7, level 19. The Zstandard decoder reads the Base64 itself.
+[[case]]
+decoder = "Zstandard"
+size = "medium"
+success = true
+input = "KLUv/SBULQIAUkQOErDrOJTpulqQrGVLX0fpKKMTAWGJY/2MikBLdRa78bLyvYdXYXWnbfL6INvew+klsev2O6/qrSoCAwQCPgcLsaeg"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+decoder = "Zstandard"
+size = "long"
+success = true
+input = "KLUv/WBAAeUKADbdRxmQN22NjS1RtEgzuGRbIlJnUDU6HxI3di4HPwBBAD4AxZ5zfUxkNcZrifEuaWQl41zrb633jNC8iK/RUa40+irNOnjv+Yc7vGTBAJW5PvBQniOjryW5ixnNem6elAsEBwp85JQVyVTe83raJ8a/rqFDaMfp2K3IeTou9Mpwqqm4QUucjiVXWuvTWXb1DgxYB39ojvhpzSQiPljykk3aYxxXm1H1ynrE1npp/eTWSK8mwQA8UwqyL6+ltE9SrQjP8J5RlVwtVL8QMquz5EazmtNZ1Li+a4rR1hKvdNJTAYCrM3ykshnvB9patVk11zHrlSFZVp2J8TEbNIRmXVySrxKJRXGhP/BKWTo+TBlfyyp2vNJwg9CS9xKnc4lxgTBPFigQHOQoPhBYeYsBxQE4vlQ9zNlxwceNxzIoePJicwB0bwUhGQqoloRf8KeE1WIwkN2Hm2GQ0GE6KA=="
+expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
+
 [[case]]
 # Primer KEY. The autokey vectors were checked against pycipher 0.5.2's Autokey, on the
 # letters (it drops everything else).

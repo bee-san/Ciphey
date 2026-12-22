@@ -599,6 +599,14 @@ input = "w\u008F\u008F\u009EJ\u0097\u008FJ\u008B\u009EJ\u009E\u0092\u008FJ\u0099
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# Base64 of zstd level 19. Zstandard reads the Base64 itself, so it is one step.
+kind = "single"
+name = "zstandard"
+layers = ["Zstandard", "Base64"]
+input = "KLUv/SBULQIAUkQOErDrOJTpulqQrGVLX0fpKKMTAWGJY/2MikBLdRa78bLyvYdXYXWnbfL6INvew+klsev2O6/qrSoCAwQCPgcLsaeg"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 # Base64 of Python's lzma.compress(text). XZ reads the Base64 itself, so it is one step.
 kind = "single"
 name = "xz"
@@ -1105,6 +1113,15 @@ kind = "multi"
 name = "yenc_hex"
 layers = ["yEnc", "Hexadecimal"]
 input = "778f8f9e4a978f4a8b9e4a9e928f4a99968e4a969391929e92999f9d8f4a8b909e8f9c4a97938e989391929e4a8b988e4a8c9c9398914a9e928f4a978b9a564a9e928f4a958fa34a8b988e4a8b4a9e999c8d9258"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# Base64 of the hex of search/single/zstandard. Zstandard reads the hex itself, so the
+# search path is Base64 -> Zstandard.
+kind = "multi"
+name = "zstandard_hex_base64"
+layers = ["Zstandard", "Hexadecimal", "Base64"]
+input = "MjhiNTJmZmQyMDU0MmQwMjAwNTI0NDBlMTJiMGViMzg5NGU5YmE1YTkwYWM2NTRiNWY0N2U5MjhhMzEzMDE2MTg5NjNmZDhjOGE0MDRiNzUxNmJiZjFiMmYyYmQ4NzU3NjE3NWE3NmRmMmZhMjBkYmRlYzNlOTI1YjFlYmY2M2JhZmVhYWQyYTAyMDMwNDAyM2UwNzBiYjFhN2Ew"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
