@@ -28,6 +28,7 @@ use crate::decoders::base62_decoder::Base62Decoder;
 use crate::decoders::base64_alt_decoder::Base64AltDecoder;
 use crate::decoders::base64_decoder::Base64Decoder;
 use crate::decoders::base65536_decoder::Base65536Decoder;
+use crate::decoders::base69_decoder::Base69Decoder;
 use crate::decoders::base85_decoder::Base85Decoder;
 use crate::decoders::base91_decoder::Base91Decoder;
 use crate::decoders::base92_decoder::Base92Decoder;
@@ -372,6 +373,14 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "Sphinx of black quartz, judge my vow.");
     /// ```
     base65536: Base65536Decoder, aliases [], key None;
+
+    /// Decodes Base69, which writes 7 bytes as 16 characters.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::base69("0AZAtABBeB8A-AyB3AXBIBBBgAAAAA3=");
+    /// assert_eq!(decoded.candidates[0].text, "hello world");
+    /// ```
+    base69: Base69Decoder, aliases [], key None;
 
     /// Decodes Base85 with the RFC 1924 alphabet. Adobe's is [`ascii85`](fn@ascii85) and
     /// ZeroMQ's [`z85`](fn@z85).
