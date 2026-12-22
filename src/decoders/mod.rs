@@ -200,10 +200,14 @@ pub mod jwt_decoder;
 pub mod keyboard_shift_decoder;
 /// The leetspeak_decoder module decodes leetspeak (1337)
 pub mod leetspeak_decoder;
+/// The malbolge_decoder module runs Malbolge programs
+pub mod malbolge_decoder;
 /// The manchester_decoder module decodes Manchester code
 pub mod manchester_decoder;
 /// The mime_encoded_word_decoder module decodes MIME encoded-words (RFC 2047)
 pub mod mime_encoded_word_decoder;
+/// The modhex_decoder module decodes Modhex, the hexadecimal that YubiKeys type
+pub mod modhex_decoder;
 /// The multi_tap_decoder module decodes Multi-tap phone keypad text like `44 33 555`
 pub mod multi_tap_decoder;
 /// The punycode_decoder module decodes Punycode and IDNA `xn--` labels
@@ -322,6 +326,8 @@ pub mod yenc_decoder;
 /// The yunying_decoder module decodes the 01248 (Yunying) cipher, letters as sums of 1, 2, 4 and 8
 pub mod yunying_decoder;
 
+/// The morbit_decoder module cracks the Morbit cipher (pairs of Morse symbols as digits)
+pub mod morbit_decoder;
 /// The null_cipher_decoder module finds messages hidden in null ciphers such as acrostics
 pub mod null_cipher_decoder;
 /// The pollux_decoder module cracks the Pollux cipher (Morse encoded with digits)
@@ -386,9 +392,12 @@ use jwt_decoder::JwtDecoder;
 use keyboard_layout_decoder::KeyboardLayoutDecoder;
 use keyboard_shift_decoder::KeyboardShiftDecoder;
 use leetspeak_decoder::LeetspeakDecoder;
+use malbolge_decoder::MalbolgeDecoder;
 use manchester_decoder::ManchesterDecoder;
 use mime_encoded_word_decoder::MimeEncodedWordDecoder;
+use modhex_decoder::ModhexDecoder;
 use monoalphabetic_substitution_decoder::MonoalphabeticSubstitutionDecoder;
+use morbit_decoder::MorbitDecoder;
 use morse_code::MorseCodeDecoder;
 use multi_tap_decoder::MultiTapDecoder;
 use nato_phonetic_decoder::NatoPhoneticDecoder;
@@ -550,6 +559,8 @@ pub enum DecoderType {
     LeetspeakDecoder(leetspeak_decoder::LeetspeakDecoder),
     /// Manchester code decoder
     ManchesterDecoder(manchester_decoder::ManchesterDecoder),
+    /// Modhex decoder
+    ModhexDecoder(modhex_decoder::ModhexDecoder),
     /// gzip decoder
     GzipDecoder(gzip_decoder::GzipDecoder),
     /// bzip2 decoder
@@ -636,6 +647,8 @@ pub enum DecoderType {
     OokDecoder(ook_decoder::OokDecoder),
     /// Whitespace interpreter
     WhitespaceDecoder(whitespace_decoder::WhitespaceDecoder),
+    /// Malbolge interpreter
+    MalbolgeDecoder(malbolge_decoder::MalbolgeDecoder),
     /// JJEncode decoder
     JJEncodeDecoder(jjencode_decoder::JJEncodeDecoder),
     /// JSFuck decoder
@@ -662,6 +675,8 @@ pub enum DecoderType {
     NullCipherDecoder(null_cipher_decoder::NullCipherDecoder),
     /// Pollux (Morse with digits) decoder
     PolluxDecoder(pollux_decoder::PolluxDecoder),
+    /// Morbit (pairs of Morse symbols as digits) decoder
+    MorbitDecoder(morbit_decoder::MorbitDecoder),
 }
 
 /// Wrapper struct to hold Decoders for DECODER_MAP
@@ -807,6 +822,7 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             "Manchester code",
             DecoderBox::new(Decoder::<ManchesterDecoder>::new()),
         ),
+        ("Modhex", DecoderBox::new(Decoder::<ModhexDecoder>::new())),
         ("Gzip", DecoderBox::new(Decoder::<GzipDecoder>::new())),
         ("Bzip2", DecoderBox::new(Decoder::<Bzip2Decoder>::new())),
         ("XZ", DecoderBox::new(Decoder::<XzDecoder>::new())),
@@ -957,6 +973,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<AAEncodeDecoder>::new()),
         ),
         (
+            "Malbolge",
+            DecoderBox::new(Decoder::<MalbolgeDecoder>::new()),
+        ),
+        (
             "JJEncode",
             DecoderBox::new(Decoder::<JJEncodeDecoder>::new()),
         ),
@@ -988,5 +1008,6 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<NullCipherDecoder>::new()),
         ),
         ("Pollux", DecoderBox::new(Decoder::<PolluxDecoder>::new())),
+        ("Morbit", DecoderBox::new(Decoder::<MorbitDecoder>::new())),
     ])
 });

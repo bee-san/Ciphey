@@ -75,9 +75,12 @@ use crate::decoders::jwt_decoder::JwtDecoder;
 use crate::decoders::keyboard_layout_decoder::KeyboardLayoutDecoder;
 use crate::decoders::keyboard_shift_decoder::KeyboardShiftDecoder;
 use crate::decoders::leetspeak_decoder::LeetspeakDecoder;
+use crate::decoders::malbolge_decoder::MalbolgeDecoder;
 use crate::decoders::manchester_decoder::ManchesterDecoder;
 use crate::decoders::mime_encoded_word_decoder::MimeEncodedWordDecoder;
+use crate::decoders::modhex_decoder::ModhexDecoder;
 use crate::decoders::monoalphabetic_substitution_decoder::MonoalphabeticSubstitutionDecoder;
+use crate::decoders::morbit_decoder::MorbitDecoder;
 use crate::decoders::morse_code::MorseCodeDecoder;
 use crate::decoders::multi_tap_decoder::MultiTapDecoder;
 use crate::decoders::nato_phonetic_decoder::NatoPhoneticDecoder;
@@ -334,6 +337,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let vigenere = Decoder::<VigenereDecoder>::new();
     let xor_repeating_key = Decoder::<XorRepeatingKeyDecoder>::new();
     let manchester = Decoder::<ManchesterDecoder>::new();
+    let modhex = Decoder::<ModhexDecoder>::new();
     let binary = Decoder::<BinaryDecoder>::new();
     let decimal = Decoder::<DecimalDecoder>::new();
     let base_n = Decoder::<BaseNDecoder>::new();
@@ -393,6 +397,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let baudot = Decoder::<BaudotDecoder>::new();
     let polybius = Decoder::<PolybiusDecoder>::new();
     let pollux = Decoder::<PolluxDecoder>::new();
+    let morbit = Decoder::<MorbitDecoder>::new();
     let caesardecoder = Decoder::<CaesarDecoder>::new();
     let affine = Decoder::<AffineDecoder>::new();
     let railfencedecoder = Decoder::<RailfenceDecoder>::new();
@@ -419,6 +424,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let whitespace = Decoder::<WhitespaceDecoder>::new();
     let aaencode = Decoder::<AAEncodeDecoder>::new();
     let jjencode = Decoder::<JJEncodeDecoder>::new();
+    let malbolge = Decoder::<MalbolgeDecoder>::new();
     let bitwise_rotate = Decoder::<BitwiseRotateDecoder>::new();
     let xor_single_byte = Decoder::<XorSingleByteDecoder>::new();
     let monoalphabetic_substitution = Decoder::<MonoalphabeticSubstitutionDecoder>::new();
@@ -458,6 +464,10 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // step, the search reports the one listed first. Its first check rejects text
             // that isn't JSFuck at the first byte, so running early costs nothing.
             Box::new(jsfuck),
+            // Before the key-searching ciphers for the same reason: Modhex is only letters, which
+            // they can turn into English-looking junk. Most other text is rejected at one of its
+            // first characters.
+            Box::new(modhex),
             // Before the key-searching ciphers: when two decoders find plaintext in the same
             // step, the search reports the one listed first, and reversed text is also one
             // of Route Transposition's readings, which reads part of it backwards (`ekam yalp
@@ -612,8 +622,10 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // Before rot47, which shifts digits to other digits that LemmeKnow can take for
             // a number it knows, and so can win a tie in the same search step
             Box::new(polybius),
-            // Before rot47 for the same reason: Pollux ciphertexts are digit strings too
+            // Before rot47 for the same reason: Pollux and Morbit ciphertexts are digit
+            // strings too
             Box::new(pollux),
+            Box::new(morbit),
             Box::new(caesardecoder),
             Box::new(affine),
             Box::new(railfencedecoder),
@@ -656,6 +668,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             Box::new(brainfuck_dialects),
             Box::new(aaencode),
             Box::new(jjencode),
+            Box::new(malbolge),
             Box::new(zlib),
             Box::new(raw_deflate),
             Box::new(xz),

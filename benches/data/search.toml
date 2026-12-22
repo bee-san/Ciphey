@@ -379,6 +379,14 @@ expected = "Meet me at the old lighthouse after midnight and bring the map, the 
 [[case]]
 # decoders.toml's medium input
 kind = "single"
+name = "modhex"
+layers = ["Modhex"]
+input = "fthghgifdchthgdchbifdcifhjhgdchvhrhfdchrhkhihjifhjhvigiehgdchbhhifhgiddchthkhfhuhkhihjifdchbhuhfdchdidhkhuhidcifhjhgdchthbicdrdcifhjhgdchnhgikdchbhuhfdchbdcifhvidhehjdu"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# decoders.toml's medium input
+kind = "single"
 name = "chuck_norris"
 layers = ["Chuck Norris unary"]
 input = "0 0 00 00 0 00 00 0 0 000 00 00 0 0 00 0 0 000 00 00 0 0 00 0 0 0000 00 0 0 0 00 000 0 0 00 00000 0 00 00 0 0 00 00 0 0 000 00 00 0 0 00 0 0 0 00 0 0 0 00 00000 0 00 00 0000 0 0000 00 0 0 0 00 000 0 0 00 00000 0 000 00 0 0 0 00 00 0 00 00 0 0 0 00 000 0 00 00 00 0 0 00 0 0 0 00 0 0 0 00 00000 0 00 00 0 0 000000 00 0 0 00 00 00 0 00 00 00 0 0 00 000 0 0 00 00000 0 00 00 0 0 00 00 00 0 00 00 0 0 0 00 00 0 000 00 00 0 00000 00 0 0 0 00 000 0 000 00 0 0 0 00 00 0 00 00 0 0 0 00 000 0 00 00 0 0 0000000 00 0 0 0 00 0 0 0000 00 00 0 0000 00 00 0 0 00 0 0 0 00 0 0 0 00 00000 0 00 00 0000 0 000 00 00 0 00 00 0 0 000 00 0 0 0 00 00 0 00 00 00 0 0 00 0 0 0000 00 00 0 0 00 00 0 0 00 00000 0 00 00 0 0 00 00 0 0 000 00 0 0 0 00 00 0 000 00 00 0 0 00 00 0 00 00 0 0 000 00 0 0 00 00 0 0 0 00 00 0 000 00 00 0 00000 00 0 0 0 00 000 0 000 00 0 0 0 00 000 0 0 00 00000 0 00 00 0000 0 000 00 0 0 000 00 0 0 00 00 00 0 0 00 000 0 0 00 00000 0 00 00 000 0 0 00 0 0 000 00 00 0 0 00 0 0 00 00 0 0 0 00 00 0 000 00 0 0 000 00 0 0 00 00 00 0 000 00 0 0 0 00 00000 0 000 00 0 0 0 00 00 0 00 00 0 0 0 00 000 0 00 00 00 0 0 00 0 0 0 00 0 0 0 00 00000 0 00 00 0 0 00 00 0 0 000 00 0000 0 0000 00 00000 0 0 00 0 0 00 00 000 0 0 00 00000 0 000 00 0 0 0 00 00 0 00 00 0 0 0 00 000 0 00 00 00 0 0 00 0 0 0 00 0 0 0 00 00000 0 00 00 0 0 0 00 0 0 0000 00 00 0 0 00 0 0 00000 00 00 0 0 00 0 0 0 00 00000 0 00 00 0000 0 000 00 0 0 000 00 0 0 00 00 00 0 0 00 000 0 0 00 00000 0 00 00 0000 0 0 00 0 0 0 00 00000 0 000 00 0 0 0 00 00 0 00 00 0 0 0000000 00 00 0 0 00 0 0 00 00 000 0 0000 00 0 0 0 00 0000 0 0 00 0 0 000 00 0"
@@ -490,6 +498,14 @@ kind = "single"
 name = "pollux"
 layers = ["Pollux"]
 input = "253164980325679018326950471437698250184732146975140713824671479501471382564789147013642971540837612490583716247951047382164714950378621954703814761249710543827695014713469820753182469507147316984207351826945087321469750386258912405781347146"
+expected = "MEET ME AT THE OLD LIGHTHOUSE AFTER MIDNIGHT AND BRING THE MAP THE KEY AND A TORCH"
+
+[[case]]
+# Morbit, the key of the keyword WISECRACK
+kind = "single"
+name = "morbit"
+layers = ["Morbit"]
+input = "211362165367991627593965918289931982797988179431146218484182899365384839858938283198837512831988351357174396567275844198"
 expected = "MEET ME AT THE OLD LIGHTHOUSE AFTER MIDNIGHT AND BRING THE MAP THE KEY AND A TORCH"
 
 [[case]]
@@ -629,6 +645,14 @@ name = "jjencode"
 layers = ["JJEncode"]
 input = '$=~[];$={___:++$,$$$$:(![]+"")[$],__$:++$,$_$_:(![]+"")[$],_$_:++$,$_$$:({}+"")[$],$$_$:($[$]+"")[$],_$$:++$,$$$_:(!""+"")[$],$__:++$,$_$:++$,$$__:({}+"")[$],$$_:++$,$$$:++$,$___:++$,$__$:++$};$.$_=($.$_=$+"")[$.$_$]+($._$=$.$_[$.__$])+($.$$=($.$+"")[$.__$])+((!$)+"")[$._$$]+($.__=$.$_[$.$$_])+($.$=(!""+"")[$.__$])+($._=(!""+"")[$._$_])+$.$_[$.$_$]+$.__+$._$+$.$;$.$$=$.$+(!""+"")[$._$$]+$.__+$._+$.$+$.$$;$.$=($.___)[$.$_][$.$_];$.$($.$($.$$+"\""+"\\"+$.__$+$.$_$+$.___+$.$$$_+(![]+"")[$._$_]+(![]+"")[$._$_]+$._$+"\\"+$.$__+$.___+"\\"+$.__$+$.$$_+$.$$$+$._$+"\\"+$.__$+$.$$_+$._$_+(![]+"")[$._$_]+$.$$_$+"\"")())();'
 expected = "hello world"
+
+[[case]]
+# The program on https://en.wikipedia.org/wiki/Malbolge
+kind = "single"
+name = "malbolge"
+layers = ["Malbolge"]
+input = "(=<`#9]~6ZY327Uv4-QsqpMn&+Ij\"'E%e{Ab~w=_:]Kw%o44Uqp0/Q?xNvL:`H%c#DD2^WV>gY;dts76qKJImZkj"
+expected = "Hello, world."
 
 [[case]]
 # npm jsfuck@0.4.0 (4,103 characters)
@@ -1044,6 +1068,14 @@ input = "PT91dGYtOD9RP1RoZV9xdWlja19icm93bl9mb3hfanVtcHNfb3Zlcl90aGVfbGF6eV9kb2c
 expected = "The quick brown fox jumps over the lazy dog"
 
 [[case]]
+# Base64 of search/single/modhex
+kind = "multi"
+name = "modhex_base64"
+layers = ["Modhex", "Base64"]
+input = "ZnRoZ2hnaWZkY2h0aGdkY2hiaWZkY2lmaGpoZ2RjaHZocmhmZGNocmhraGloamlmaGpodmlnaWVoZ2RjaGJoaGlmaGdpZGRjaHRoa2hmaHVoa2hpaGppZmRjaGJodWhmZGNoZGlkaGtodWhpZGNpZmhqaGdkY2h0aGJpY2RyZGNpZmhqaGdkY2huaGdpa2RjaGJodWhmZGNoYmRjaWZodmlkaGVoamR1"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 kind = "multi"
 name = "rot13_zlib"
 layers = ["caesar", "Zlib"]
@@ -1212,6 +1244,14 @@ kind = "multi"
 name = "jjencode_base64"
 layers = ["JJEncode", "Base64"]
 input = "JD1+W107JD17X19fOisrJCwkJCQkOighW10rIiIpWyRdLF9fJDorKyQsJF8kXzooIVtdKyIiKVskXSxfJF86KyskLCRfJCQ6KHt9KyIiKVskXSwkJF8kOigkWyRdKyIiKVskXSxfJCQ6KyskLCQkJF86KCEiIisiIilbJF0sJF9fOisrJCwkXyQ6KyskLCQkX186KHt9KyIiKVskXSwkJF86KyskLCQkJDorKyQsJF9fXzorKyQsJF9fJDorKyR9OyQuJF89KCQuJF89JCsiIilbJC4kXyRdKygkLl8kPSQuJF9bJC5fXyRdKSsoJC4kJD0oJC4kKyIiKVskLl9fJF0pKygoISQpKyIiKVskLl8kJF0rKCQuX189JC4kX1skLiQkX10pKygkLiQ9KCEiIisiIilbJC5fXyRdKSsoJC5fPSghIiIrIiIpWyQuXyRfXSkrJC4kX1skLiRfJF0rJC5fXyskLl8kKyQuJDskLiQkPSQuJCsoISIiKyIiKVskLl8kJF0rJC5fXyskLl8rJC4kKyQuJCQ7JC4kPSgkLl9fXylbJC4kX11bJC4kX107JC4kKCQuJCgkLiQkKyJcIiIrIlxcIiskLl9fJCskLiRfJCskLl9fXyskLiQkJF8rKCFbXSsiIilbJC5fJF9dKyghW10rIiIpWyQuXyRfXSskLl8kKyJcXCIrJC4kX18rJC5fX18rIlxcIiskLl9fJCskLiQkXyskLiQkJCskLl8kKyJcXCIrJC5fXyQrJC4kJF8rJC5fJF8rKCFbXSsiIilbJC5fJF9dKyQuJCRfJCsiXCIiKSgpKSgpOw=="
+expected = "hello world"
+
+[[case]]
+# Base64 of a 222-character program that jumps to address 99, like the ones in decoders.toml
+kind = "multi"
+name = "malbolge_base64"
+layers = ["Malbolge", "Base64"]
+input = "YkNCQUA/Pj08Ozo5ODc2NTQzMjEwLy4tLCsqKSgnJiUkIyIhfn18e3p5eHd2dXRzcnFwb25tbGtqaWhnZmVkY2JhYF9eXVxbWllYV1ZVVFNSUVBPTk1MS0pJSEdGRURDQkFAPyE9PDs6M1c3NnY0LVExMCkoJywlSUgoIX5EJCMiIX59fHt6eXh3dnV0c3JxcG9ubWxOamliZ2ZfZGNcYWBfWHxcW1pZWFdWVVRNUlFKT05NTEVpSUgqRkU+Qzw7Oj8+N1s7OjkyNzY1LlJzMTAvKEwsKyopIiF+fUMw"
 expected = "hello world"
 
 [[case]]

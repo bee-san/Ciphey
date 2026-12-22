@@ -740,6 +740,18 @@ fn leetspeak_decodes() {
 }
 
 #[test]
+fn malbolge_runs() {
+    // Prints `42` in the original interpreter
+    assert_first(
+        &malbolge(
+            r#"bCBA@?>=<;:9876543210/.-,+*)('&%$#"!~}|{zyxwvutsrqponmlkjihgfedcba`_^]\[ZYXWVUTSRQPONMLKJIHGFEDCBA@?!=65:98765432+0/(L,%$H5"#,
+        ),
+        "42",
+    );
+    assert!(malbolge("hello world").is_empty());
+}
+
+#[test]
 fn manchester_decodes() {
     let decoded = manchester("01101001100101010110100101100110011010011010010101101001101001010110100110101010010110010101010101101010011010100110100110101010011010100101100101101001101001010110100101100101");
     assert_plaintext(&decoded, "hello world");
@@ -764,6 +776,15 @@ fn mime_encoded_word_decodes() {
 }
 
 #[test]
+fn modhex_decodes() {
+    assert_plaintext(
+        &modhex("hhhrhbhiinikecighdebhneeikgvhtechfhjeeijit"),
+        "flag{y0ub1k3y_m0dh3x}",
+    );
+    assert_eq!(decoder_info("yubikey").unwrap().name, "Modhex");
+}
+
+#[test]
 fn monoalphabetic_substitution_cracks() {
     // Not the text of the doc test: the cracker remembers the letter patterns it has seen
     let decoded = monoalphabetic_substitution(
@@ -778,6 +799,18 @@ fn monoalphabetic_substitution_cracks() {
          them.",
     );
     assert_eq!(plaintext_key(&decoded), "ZEBRASCDF?HIJKL??OPQTUV?X?");
+}
+
+#[test]
+fn morbit_cracks() {
+    // The ACA's example, with the keyword WISECRACK
+    let decoded = morbit("27435 88151 28274 65679 378");
+    assert_plaintext(&decoded, "ONCE UPON A TIME");
+    assert_eq!(
+        decoded.plaintext().unwrap().key.as_deref(),
+        Some("..=9 .-=5 .x=8 -.=4 --=2 -x=7 x.=1 x-=3 xx=6")
+    );
+    assert!(morbit("hello world").is_empty());
 }
 
 #[test]
