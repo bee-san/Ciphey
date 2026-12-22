@@ -81,12 +81,12 @@ impl Crack for Decoder<Bech32Decoder> {
         trace!("Trying Bech32 with text {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
 
-        if let Some(decoded_text) = decode_bech32(text.trim()) {
-            results.update_checker(&checker.check(&decoded_text));
-            results.unencrypted_text = Some(vec![decoded_text]);
-        } else {
-            debug!("Failed to decode Bech32: not Bech32, or it holds no bytes");
+        let decoded = decode_bech32(text.trim());
+        match &decoded {
+            Some(decoded_text) => results.update_checker(&checker.check(decoded_text)),
+            None => debug!("Failed to decode Bech32: not Bech32, or it holds no bytes"),
         }
+        results.unencrypted_text = decoded.map(|decoded_text| vec![decoded_text]);
         results
     }
 
