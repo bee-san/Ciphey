@@ -3,13 +3,18 @@
 //!
 //! Text is read in one of two ways:
 //! * Atomic numbers become element symbols. Each number is 1 to 118, and they are separated by
-//!   whitespace, `,`, `;`, `:`, `-` or `/`. A number followed by an apostrophe is a symbol
-//!   written backwards, dCode's way to spell more words: `37'` is `BR`. The letters come out in
-//!   upper case. A separator wider than the ones around it is a space: the second one in
-//!   `9-92 14-8-7`, the `/` in `9 92 / 14 8 7`, or a line break.
+//!   whitespace, `,`, `;` or `-`. A number followed by an apostrophe is a symbol written
+//!   backwards, dCode's way to spell more words: `35'` is `RB`. The letters come out in upper
+//!   case. A separator wider than the others is a space between words: the space in
+//!   `53-16 49`, the `/` in `53 16 / 49`, or a line break.
 //! * Element symbols become atomic numbers, when all of those are printable ASCII codes (32 to
 //!   118): `TaPoGeHoAt` is `73 84 32 67 85`, which Decimal reads as `IT CU`. CTFs hide character
 //!   codes this way.
+//!
+//! Numbers up to 26 are also A1Z26, and numbers that are all printable ASCII codes are also
+//! Decimal. Such a list is only decoded if it spells known words, as `14 3 6 8 7` does
+//! (`SILICON`): the symbols of any other text in those encodings look enough like English to be
+//! taken for the answer now and then.
 //!
 //! References: [dCode's periodic table cipher](https://www.dcode.fr/atomic-number-substitution)
 //! and the [periodic table on Wikipedia](https://en.wikipedia.org/wiki/Periodic_table).
@@ -32,11 +37,13 @@
 //! ```
 
 use crate::checkers::CheckerTypes;
+use crate::storage::ngrams::is_short_word;
 
 use super::crack_results::CrackResult;
 use super::interface::Crack;
 use super::interface::Decoder;
 
+use gibberish_or_not::is_word;
 use log::{debug, trace};
 
 /// The element symbols by atomic number, from hydrogen (1) to oganesson (118)
@@ -79,11 +86,12 @@ impl Crack for Decoder<PeriodicTableDecoder> {
         trace!("Trying Periodic table with text {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
 
-        if let Some(decoded_text) = numbers_to_symbols(text).or_else(|| symbols_to_numbers(text)) {
-            results.update_checker(&checker.check(&decoded_text));
-            results.unencrypted_text = Some(vec![decoded_text]);
-        } else {
-            debug!("Failed to decode Periodic table: not atomic numbers or element symbols");
+        match numbers_to_symbols(text).or_else(|| symbols_to_numbers(text)) {
+            Some(decoded_text) => {
+                results.update_checker(&checker.check(&decoded_text));
+                results.unencrypted_text = Some(vec![decoded_text]);
+            }
+            None => debug!("Failed to decode Periodic table: no atomic numbers or symbols"),
         }
         results
     }
@@ -110,9 +118,10 @@ impl Crack for Decoder<PeriodicTableDecoder> {
     }
 }
 
-/// Whether `byte` can stand between two numbers or symbols
+/// Whether `byte` can stand between two numbers or symbols. `:` can't, so that times aren't
+/// read.
 fn is_separator(byte: u8) -> bool {
-    byte.is_ascii_whitespace() || matches!(byte, b',' | b';' | b':' | b'-' | b'/')
+    byte.is_ascii_whitespace() || matches!(byte, b',' | b';' | b'-' | b'/')
 }
 
 /// Spells the elements in a list of at least two atomic numbers, in upper case. Returns `None`
@@ -128,46 +137,61 @@ fn numbers_to_symbols(text: &str) -> Option<String> {
     // Numbers and separators in turn
     let runs = || text.chunk_by(|&a, &b| is_separator(a) == is_separator(b));
     let narrowest = runs().skip(1).step_by(2).map(width).min()?;
+    if narrowest == SLASH {
+        return None;
+    }
     let mut decoded = String::with_capacity(text.len());
+    let (mut is_a1z26, mut is_decimal) = (true, true);
     for (i, run) in runs().enumerate() {
         if i % 2 == 0 {
-            push_symbol(&mut decoded, run)?;
+            let digits = run.strip_suffix(b"'").unwrap_or(run);
+            let number = atomic_number(digits)?;
+            is_a1z26 &= number <= 26;
+            is_decimal &= matches!(number, 9 | 10 | 13 | FIRST_PRINTABLE..);
+            let letters = SYMBOLS[number - 1].chars().map(|c| c.to_ascii_uppercase());
+            if digits.len() < run.len() {
+                decoded.extend(letters.rev());
+            } else {
+                decoded.extend(letters);
+            }
         } else if width(run) > narrowest {
             decoded.push(' ');
         }
     }
-    Some(decoded)
+    (!(is_a1z26 || is_decimal) || decoded.split(' ').all(is_known_word)).then_some(decoded)
 }
+
+/// The [`width`] of a separator with a `/`. It only stands between words, so `8/7/58` is a date.
+const SLASH: u8 = 3;
 
 /// How far apart a separator puts two numbers. Commas and hyphens join the numbers of a word
 /// even with a space after them.
 fn width(separator: &[u8]) -> u8 {
     match separator {
-        _ if separator.contains(&b'/') => 3,
+        _ if separator.contains(&b'/') => SLASH,
         _ if !separator.iter().all(u8::is_ascii_whitespace) => 0,
         [_] if separator != b"\n" => 1,
         _ => 2,
     }
 }
 
-/// Appends the symbol of the element with this atomic number, or returns `None` if there isn't
-/// one. An apostrophe after the number turns the symbol around.
-fn push_symbol(decoded: &mut String, number: &[u8]) -> Option<()> {
-    let digits = number.strip_suffix(b"'").unwrap_or(number);
+/// Parses the atomic number of an element, 1 to 118
+fn atomic_number(digits: &[u8]) -> Option<usize> {
     if digits.len() > 3 || !digits.iter().all(u8::is_ascii_digit) {
         return None;
     }
-    let number_of_protons = digits
+    let number = digits
         .iter()
         .fold(0, |value, digit| value * 10 + usize::from(digit - b'0'));
-    let symbol = SYMBOLS.get(number_of_protons.checked_sub(1)?)?;
-    let letters = symbol.chars().map(|c| c.to_ascii_uppercase());
-    if digits.len() < number.len() {
-        decoded.extend(letters.rev());
-    } else {
-        decoded.extend(letters);
+    (1..=SYMBOLS.len()).contains(&number).then_some(number)
+}
+
+/// Whether `word`, in upper case, is in a word list
+fn is_known_word(word: &str) -> bool {
+    match word.len() {
+        0..=3 => is_short_word(&word.to_ascii_lowercase()),
+        _ => is_word(word),
     }
-    Some(())
 }
 
 /// Writes at least three element symbols as their atomic numbers, separated by spaces. Returns
@@ -246,9 +270,20 @@ mod tests {
     }
 
     #[test]
-    fn decodes_numbers_that_a1z26_reads_too() {
+    fn numbers_that_a1z26_or_decimal_reads_have_to_spell_words() {
         // NCFHG in A1Z26
         assert_decodes("14 3 6 8 7", "SILICON");
+        assert_decodes("20-7-13 17-8-6-19-16", "CANAL CLOCKS");
+        // #5I1 in Decimal
+        assert_decodes("35 53 73 49", "BRITAIN");
+        for text in [
+            // hello, HELLO WORLD and Tap Code
+            "8 5 12 12 15",
+            "72 69 76 76 79 32 87 79 82 76 68",
+            "2 3 1 5 3 1 3 1 3 4",
+        ] {
+            assert_eq!(run(text).unencrypted_text, None, "{text:?}");
+        }
     }
 
     #[test]
@@ -269,8 +304,7 @@ mod tests {
             "32-28-92-16",
             "32, 28, 92, 16",
             "32, 28,92,16",
-            "32:28;92,16",
-            "32/28/92/16",
+            "32;28;92;16",
             "32\n28\n92\n16\n",
             "32\t28\t92\t16",
             "  32  28  92  16  ",
@@ -324,6 +358,9 @@ mod tests {
             // One number
             "32",
             "- 32 -",
+            // A date and a time
+            "8/7/58",
+            "20:7:22",
             // There are no elements 0 and 119
             "32 28 92 0",
             "32 28 92 119",
