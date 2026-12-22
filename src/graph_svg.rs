@@ -862,13 +862,14 @@ fn sans_width(c: char) -> f32 {
 }
 
 /// How many columns of a terminal `c` takes: none for a mark on the character before it, two
-/// for Chinese, Japanese, Korean and emoji.
+/// for Chinese, Japanese, Korean and emoji. The replacement character `\u{fffd}`, common in
+/// what isn't text, counts as wide too: few monospaced fonts have it.
 fn columns(c: char) -> f32 {
     match u32::from(c) {
         0x0300..=0x036F | 0x200B..=0x200D | 0x20D0..=0x20FF | 0x2060 => 0.0,
         0xFE00..=0xFE0F | 0xFEFF | 0xE0000..=0xE01EF => 0.0,
         0x1100..=0x115F | 0x2E80..=0xA4CF | 0xAC00..=0xD7A3 | 0xF900..=0xFAFF => 2.0,
-        0xFE30..=0xFE4F | 0xFF00..=0xFF60 | 0xFFE0..=0xFFE6 => 2.0,
+        0xFE30..=0xFE4F | 0xFF00..=0xFF60 | 0xFFE0..=0xFFE6 | 0xFFFD => 2.0,
         0x2600..=0x27BF | 0x1F000..=0x1FAFF | 0x20000..=0x3FFFD => 2.0,
         _ => 1.0,
     }
