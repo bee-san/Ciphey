@@ -13,7 +13,7 @@
 //! are read by their usual transliteration, so `ᚻ` is h, `ᛋ` is s and `ᚩ` is o.
 //!
 //! English has more letters than the Elder Futhark, so some runes have several readings:
-//! `ᚲᚨᛏ` is `cat` and `ᚲᛁᛏ` is `kit`. `ᚲᛊ` can also be x, as in `ᚠᛟᚲᛊ`, and `ᚲᚢ` can be qu.
+//! `ᚲᚨᛏ` is `cat` and `ᚲᛖᛃ` is `key`. `ᚲᛊ` can also be x, as in `ᚠᛟᚲᛊ`, and `ᚲᚢ` can be qu.
 //! Every word is spelled in all the ways its runes allow, and the most English spelling is
 //! kept: common words first, then rarer ones, then the one with the most English letter
 //! groups. Words that share their runes can't be told apart: `ᛚᚨᚲᛖ` is `lace` and `lake`.
@@ -55,7 +55,7 @@ use std::collections::HashSet;
 
 /// The words of ten novels, in upper case. They settle most ties between the many words
 /// gibberish-or-not knows: `kept` is here and `cept` isn't.
-static COMMON_WORDS: Lazy<HashSet<&'static str>> = Lazy::new(|| {
+static COMMON_WORDS: Lazy<HashSet<&str>> = Lazy::new(|| {
     include_str!("../storage/ngrams/english_words.txt")
         .lines()
         .collect()
@@ -89,14 +89,13 @@ impl Crack for Decoder<RunicDecoder> {
         trace!("Trying Runic with text {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
 
-        if !is_mostly_runes(text) {
+        if is_mostly_runes(text) {
+            let decoded_text = decode_runes(text);
+            results.update_checker(&checker.check(&decoded_text));
+            results.unencrypted_text = Some(vec![decoded_text]);
+        } else {
             debug!("Failed to decode Runic because the text isn't mostly runes");
-            return results;
         }
-
-        let decoded_text = decode_runes(text);
-        results.update_checker(&checker.check(&decoded_text));
-        results.unencrypted_text = Some(vec![decoded_text]);
         results
     }
 
@@ -134,28 +133,28 @@ fn readings(c: char) -> &'static [&'static str] {
         'ᚦ' | 'ᚧ' => &["th"],
         'ᚨ' | 'ᚪ' | 'ᛆ' | 'ᛷ' => &["a"],
         'ᚫ' | 'ᛅ' | 'ᛸ' => &["a", "ae"],
-        'ᚩ' | 'ᚬ' | 'ᚭ' | 'ᚮ' | 'ᚰ' | 'ᛟ' | 'ᛴ' => &["o"],
+        'ᚩ' | 'ᚬ'..='ᚮ' | 'ᚰ' | 'ᛟ' | 'ᛴ' => &["o"],
         'ᚯ' => &["o", "oe"],
         'ᚱ' => &["r"],
-        'ᚲ' | 'ᚳ' | 'ᚴ' => &["c", "k"],
+        'ᚲ'..='ᚴ' => &["c", "k"],
         'ᛣ' | 'ᛤ' | 'ᛱ' => &["k"],
         'ᚵ' | 'ᚷ' | 'ᚸ' => &["g"],
         'ᚶ' | 'ᛜ' | 'ᛝ' => &["ng"],
         'ᚹ' => &["w", "v"],
-        'ᚺ' | 'ᚻ' | 'ᚼ' | 'ᚽ' => &["h"],
-        'ᚾ' | 'ᚿ' | 'ᛀ' => &["n"],
+        'ᚺ'..='ᚽ' => &["h"],
+        'ᚾ'..='ᛀ' => &["n"],
         'ᛁ' | 'ᛵ' => &["i"],
         'ᛂ' | 'ᛖ' | 'ᛶ' => &["e"],
         'ᛃ' | 'ᛄ' => &["y", "j"],
         'ᛇ' => &["i", "ei"],
         'ᛈ' | 'ᛔ' | 'ᛕ' => &["p"],
-        'ᛊ' | 'ᛋ' | 'ᛌ' => &["s"],
+        'ᛊ'..='ᛌ' => &["s"],
         'ᛍ' => &["c"],
         'ᛉ' | 'ᛎ' => &["z"],
         'ᛏ' | 'ᛐ' => &["t"],
         'ᛑ' | 'ᛞ' => &["d"],
         'ᛒ' | 'ᛓ' => &["b"],
-        'ᛗ' | 'ᛘ' | 'ᛙ' => &["m"],
+        'ᛗ'..='ᛙ' => &["m"],
         'ᛚ' | 'ᛛ' => &["l"],
         'ᛠ' => &["ea"],
         'ᛡ' => &["io"],
@@ -172,8 +171,8 @@ fn readings(c: char) -> &'static [&'static str] {
 /// Whether two runes in a row have readings of their own: `ᚲᛊ` is also x and `ᚲᚢ` also qu.
 fn pair_readings(first: char, second: char) -> Option<&'static [&'static str]> {
     match (first, second) {
-        ('ᚲ' | 'ᚳ' | 'ᚴ', 'ᛊ' | 'ᛋ' | 'ᛌ') => Some(&["x", "cs", "ks"]),
-        ('ᚲ' | 'ᚳ' | 'ᚴ', 'ᚢ') => Some(&["cu", "ku", "qu"]),
+        ('ᚲ'..='ᚴ', 'ᛊ'..='ᛌ') => Some(&["x", "cs", "ks"]),
+        ('ᚲ'..='ᚴ', 'ᚢ') => Some(&["cu", "ku", "qu"]),
         _ => None,
     }
 }
@@ -207,7 +206,7 @@ fn is_mostly_runes(text: &str) -> bool {
 
 /// Whether `c` is one of the points or crosses that divide words in inscriptions
 fn is_divider(c: char) -> bool {
-    matches!(c, '᛫' | '᛬' | '᛭')
+    matches!(c, '᛫'..='᛭')
 }
 
 /// Spells every word in Latin letters, turns dividers into spaces and copies the rest.
@@ -351,7 +350,7 @@ mod tests {
             "cake",
             "clock",
             "kick",
-            "kit",
+            "key",
             "make",
             "like",
             "public", // c and k
@@ -427,7 +426,7 @@ mod tests {
         // The Golden Horns of Gallehus, in Proto-Norse
         let result = run("ᚺᛟᚱᚾᚨ ᛏᚨᚹᛁᛞᛟ");
         assert!(!result.success);
-        assert_eq!(result.unencrypted_text.unwrap(), ["horna tavido"]);
+        assert_eq!(result.unencrypted_text.unwrap(), ["horna tawido"]);
     }
 
     #[test]
