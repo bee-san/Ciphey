@@ -82,14 +82,14 @@ flate2 = "1.1.10"
 idna = "1.0.3"
 # XZ and .lzma decompression, pure Rust. Only the decoders: no encoder, no lzip, and no
 # `optimization` (it turns on unsafe architecture-specific code paths).
-lzma-rust2 = { version = "0.25.0", default-features = false, features = ["std", "xz"] }
+lzma-rust2 = { version = "0.26.1", default-features = false, features = ["std", "xz"] }
 # Pure-Rust hash implementations (RustCrypto) for the wordlist hash cracker. no_std-capable
 # so they build on WebAssembly too; only the one-shot digest is used, no C toolchain.
 md-5 = "0.10.6"
-# Which hash types a text can be. Pure Rust, and it has a WebAssembly build of its own
-name-that-hash = { version = "2.0.0", default-features = false }
 sha1 = "0.10.6"
 sha2 = "0.10.9"
+# Which hash types a text can be. Pure Rust, and it has a WebAssembly build of its own.
+name-that-hash = { version = "2.0.0", default-features = false }
 urlencoding = "2.1.3"
 z85 = "3.0.7"
 brainfuck-exe = { version = "0.2.4", default-features = false }
@@ -117,7 +117,7 @@ winapi-util = "0.1.9"
 # Dev dependencies
 [dev-dependencies]
 # The XZ decoder's tests build their own .xz and .lzma files (bombs, size limits)
-lzma-rust2 = { version = "0.25.0", default-features = false, features = ["std", "xz", "encoder"] }
+lzma-rust2 = { version = "0.26.1", default-features = false, features = ["std", "xz", "encoder"] }
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 criterion = "0.8.2"
