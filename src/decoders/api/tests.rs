@@ -287,6 +287,12 @@ fn base36_decodes() {
 }
 
 #[test]
+fn base45_decodes() {
+    assert_plaintext(&base45("+8D VD82EK4F.KEA2"), "hello world");
+    assert_eq!(decoder_info("rfc9285").unwrap().name, "Base45");
+}
+
+#[test]
 fn base58_bitcoin_decodes() {
     assert_plaintext(&base58_bitcoin("StV1DL6CwTryKyV"), "hello world");
 }

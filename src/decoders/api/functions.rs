@@ -17,6 +17,7 @@ use crate::decoders::base100_decoder::Base100Decoder;
 use crate::decoders::base32_decoder::Base32Decoder;
 use crate::decoders::base32_variants_decoder::Base32VariantsDecoder;
 use crate::decoders::base36_decoder::Base36Decoder;
+use crate::decoders::base45_decoder::Base45Decoder;
 use crate::decoders::base58_bitcoin_decoder::Base58BitcoinDecoder;
 use crate::decoders::base58_flickr_decoder::Base58FlickrDecoder;
 use crate::decoders::base58_monero_decoder::Base58MoneroDecoder;
@@ -257,6 +258,15 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "hello world");
     /// ```
     base36: Base36Decoder, aliases [], key None;
+
+    /// Decodes Base45 (RFC 9285), the encoding of binary data in QR codes. An `HC1:` prefix
+    /// (EU Digital COVID Certificates) is skipped.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::base45("+8D VD82EK4F.KEA2");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    /// ```
+    base45: Base45Decoder, aliases ["rfc9285"], key None;
 
     /// Decodes Base58 with the Bitcoin alphabet, the usual one.
     ///
