@@ -35,6 +35,7 @@ use crate::decoders::base92_decoder::Base92Decoder;
 use crate::decoders::base_n_decoder::BaseNDecoder;
 use crate::decoders::baudot_decoder::BaudotDecoder;
 use crate::decoders::beaufort_decoder::BeaufortDecoder;
+use crate::decoders::bech32_decoder::Bech32Decoder;
 use crate::decoders::big_integer_decoder::BigIntegerDecoder;
 use crate::decoders::binary_decoder::BinaryDecoder;
 use crate::decoders::bitwise_rotate_decoder::BitwiseRotateDecoder;
@@ -453,6 +454,19 @@ decoder_functions! {
     /// assert_eq!(plaintext.key.as_deref(), Some("LEMON"));
     /// ```
     beaufort: BeaufortDecoder, aliases [], key Some(keys::BEAUFORT);
+
+    /// Decodes Bech32 and Bech32m, such as Bitcoin's SegWit addresses (`bc1…`) and Nostr's
+    /// keys (`npub1…`). The checksum has to be right. Output that isn't text is hex; for a
+    /// SegWit address it is the witness program, without the version.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::bech32("ciphey1dpjkcmr0ypmk7unvvs4w4jxq");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    ///
+    /// let decoded = ciphey::decoders::bech32("bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4");
+    /// assert_eq!(decoded.candidates[0].text, "751e76e8199196d454941c45d1b3a323f1433bd6");
+    /// ```
+    bech32: Bech32Decoder, aliases ["bech32m"], key None;
 
     /// Decodes a big integer: the bytes of the text read as one big-endian number and
     /// written in decimal, as PyCryptodome's `long_to_bytes` decodes it. An optional

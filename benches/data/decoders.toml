@@ -493,6 +493,21 @@ success = true
 input = "9c23Zme>$>s{*UIfD:_Deca/:eiH*n10I1S\\d:Td:yqC&'!|I3[aYIdn>om1$p1;D{=og03n95qDQq1;Dzv2VX'c:ewd$p&$E5&[l?6M/UjAiC[N-Gv^ivTcy{t_,O9VJo'8Q&Tc:yp\\;B[N-F2Ba(6}W3lJpoZZLbvvOW3.F(p\\iC[N-FHYehTd:kj-+J1F-FvjOUdn@T8n+20HDz23Zmd)rMU^$pXUD:<rZmd9$TlKXl^5FZ&lQ$7=$LqDp^<FH,[aU3aNyXm/X+Wx-EHAVWbu3Wj=A88qDy2+U5a^*2j-,7LTJV^cO^bC@alHBS#0Jo&hedbu3Wo8Ay0H:Gk'aLd=OdqDQqG\\JwHAV_Tc(@nTXldv-G&;lj3o/_8mpo+W-E2>OScD$6owAiD,D8SHisd>3p8iB5-YJXSug/TdK_j@Qq<X-Ek/d968$RqCAH[GG(k&O]4B*28mWw%vJN&h\\9ak$Lo6AiJ^Ea'+cs/Yywt_+k37Jx&JO]4RnC8n+2<W-GS<_%d9$DjAp\\#;Fc2*OSTd5+hwp6-f-GvB\\5b?$FgPoIWlG)PIZkcH;18jXlT}Dy23ljd->otr*t#-H,1jOTbC*!o7B56lJOPIg0eS\\\\j-+2^<JyE2Q$3Y$8qDQq&$LbvZV66}QK8mpg^;DYSLjv3-5EqDp\\#(-GHriqcHKY8mpgUkHms3\\;'b(@o9oW#-G(SKP"
 expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
 
+# Bech32 inputs come from bech32_encode in the bech32 1.2.0 package on PyPI
+[[case]]
+decoder = "Bech32"
+size = "medium"
+success = true
+input = "ciphey1f4jk2apqd4jjqct5yp6xsefqdakxggrvd9nksargda6hxefqv9n8getjypkkjerwd9nksapqv9hxggrzwf5kueeqw35x2grdv9czcgr5dpjjq6m90ysxzmnyypsjqar0wf3ksts4gcsfl"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+decoder = "Bech32"
+size = "long"
+success = true
+input = "ciphey1gd5hq6r90ysxjueqv9hzqct4w3hk6ct5v4jzqer9vdhkg6twvus8gmm0dshzqkt0w5sxw6tkv5sxjapqv4hxxunewp6x2epqdaezqetwvdhkgetyyp6x27r5ypskuepqd96zqarjd9jhxgr5dus8wmmjdvsx7at5ypmksct5ypmkzueqv3hkuefqw3hjq6t59ss8w6t5dphh2apq09hh2grgv9mxjmn8yp6x7grtdehhwgr5dpjjq6m90ysx7u3qv4mx2m3qw35x2grrd9cxsetj9csyjapqwdjkzunrdpjhxgr5dpex7at8dqsx6ctw0ys8qmmnwd5kymr9ypjx2cm0v35kuemn9ssxx6r9vd4hxgr9v93ksgrrv9hxg6tyv96x2gr5dus8xet9ypmkset5dpjhygrfwssxcmm0ddejqmrfddjjq3twvakxjumgyphhygrdv96xx6r9wvsxzgrtdehhwm3qwpshgar9wfhzqum4vd5zqctnypskugr9d4skjmpqv9jxgun9wdejcgrpdejzqum5dac8xgrhdpjkugrfwssxv6twv3ejqum0d4jhg6rfdenjqargv96zqun9v9j8xgrvd94k2grsd3skjmn5v4u8gt3qf4hhxapqdanzqargv5s8g6tdv5s8g6rfwvs8gcttv4ejqmr9wdejqargv9hzqcfqwdjkxmmwvskzqamgd93ksgrdv94k2ueqd96zq6rpdej8jgrxdaezqcmpwp682un9yp6xsefqvekxzeeqvd5xzmrvv4hxwetn9ss8qat60fkx2grgw4h8gueqv9hxggrxdaezqctw09hkuefqwa5x7grnw36k6cnvv4ejqctrwfhhxueqvys8xarjv9hxwefqwd68y6twvusxjm3qvysxcmm8ypnxjmr99cww0zhz"
+expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
+
 # Big integer inputs are Python's int.from_bytes(text.encode(), "big") in decimal
 # (PyCryptodome's bytes_to_long), which long_to_bytes decodes back.
 [[case]]

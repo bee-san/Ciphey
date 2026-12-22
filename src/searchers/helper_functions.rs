@@ -87,6 +87,7 @@ pub fn is_common_sequence(prev_decoder: &str, current_cipher: &str) -> bool {
         "Base85",
         "Base91",
         "Base92",
+        "Bech32",
         "Base2048",
         "Base32768",
         "Base65536",

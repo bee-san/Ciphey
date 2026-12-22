@@ -206,6 +206,14 @@ input = "=5^dl?57>ogS$p[GEU&taJ'bhnke,79eK=H4OSb$:es:+Z<HHn1kZu'b*&iH*]UkHms3ld3
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# bech32_encode from the bech32 1.2.0 package on PyPI
+kind = "single"
+name = "bech32"
+layers = ["Bech32"]
+input = "ciphey1f4jk2apqd4jjqct5yp6xsefqdakxggrvd9nksargda6hxefqv9n8getjypkkjerwd9nksapqv9hxggrzwf5kueeqw35x2grdv9czcgr5dpjjq6m90ysxzmnyypsjqar0wf3ksts4gcsfl"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 kind = "single"
 name = "base100"
 layers = ["Base100"]
@@ -1089,6 +1097,14 @@ kind = "multi"
 name = "base92_base64"
 layers = ["Base92", "Base64"]
 input = "PTVeZGw/NTc+b2dTJHBbR0VVJnRhSidiaG5rZSw3OWVLPUg0T1NiJDplczorWjxISG4xa1p1J2IqJmlIKl1Va0htczNsZDNqJEZnUiVzIztGY1thXyVlPiQucFwkcCUxSnh2a1NsKio="
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# Base64 of search/single/bech32
+kind = "multi"
+name = "bech32_base64"
+layers = ["Bech32", "Base64"]
+input = "Y2lwaGV5MWY0amsyYXBxZDRqanFjdDV5cDZ4c2VmcWRha3hnZ3J2ZDlua3NhcmdkYTZoeGVmcXY5bjhnZXRqeXBra2plcndkOW5rc2FwcXY5aHhnZ3J6d2Y1a3VlZXF3MzV4MmdyZHY5Y3pjZ3I1ZHBqanE2bTkweXN4em1ueXlwc2pxYXIwd2Yza3N0czRnY3NmbA=="
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
