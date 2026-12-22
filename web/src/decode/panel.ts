@@ -9,7 +9,7 @@ import { decoderName } from "../lib/names";
 import type { DecodeOptions, DecoderInfo, Decoding } from "../lib/protocol";
 import type { SessionNode, Tree } from "../lib/session";
 import type { Settings } from "../lib/settings";
-import { h, icon, printable } from "../shell/dom";
+import { button, h, icon, printable } from "../shell/dom";
 import type { Bench, Identifier } from "./engines";
 
 export interface PanelHost {
@@ -74,9 +74,9 @@ export class Panel {
     const formats = h("dd", {}, "…");
     const hash = h("dd", {}, "…");
     const decodeAs = h("div", { class: "ways" });
-    const find = h("input", { type: "search", id: "find-decoder", placeholder: "Find a decoder", autocomplete: "off" });
+    const find = h("input", { type: "search", id: "find-decoder", placeholder: "Search decoders…", autocomplete: "off" });
     this.note = h("p", { class: "muted", role: "status", hidden: true });
-    this.runButton = h("button", { type: "button", class: "button button--primary", onclick: () => this.host.run(node) }, "Run Ciphey from here");
+    this.runButton = button("Continue From Here", "run", { class: "button button--primary", onclick: () => this.host.run(node) });
     this.sync();
 
     this.el.replaceChildren(
@@ -87,18 +87,18 @@ export class Panel {
           "div",
           { class: "inspector__head" },
           h("h2", { id: "panel-title" }, node.key ? `${name}, key ${preview(node.key, 60)}` : name),
-          h("button", { type: "button", class: "icon-button", "aria-label": "Close", onclick: () => this.host.close() }, icon("x")),
+          h("button", { type: "button", class: "icon-button", "aria-label": "Close", "data-tip": "Close", "data-tip-at": "left", "aria-keyshortcuts": "Escape", onclick: () => this.host.close() }, icon("x")),
         ),
         h("p", { class: "muted" }, this.where(tree, node)),
       ),
-      parent ? h("div", {}, h("h3", {}, `Before, ${plural(parent.length, "character")}`), before) : "",
-      h("div", {}, h("h3", {}, `${parent ? "After, " : ""}${plural(node.length, "character")}`), after),
+      parent ? h("div", {}, h("h3", {}, `Before (${plural(parent.length, "character")})`), before) : "",
+      h("div", {}, h("h3", {}, parent ? `After (${plural(node.length, "character")})` : `Text (${plural(node.length, "character")})`), after),
       parent ? how : "",
-      h("dl", { class: "facts" }, h("dt", {}, "pyWhat"), formats, h("dt", {}, "Hash"), hash),
+      h("dl", { class: "facts" }, h("dt", {}, "Format:"), formats, h("dt", {}, "Hash:"), hash),
       this.runButton,
       this.note,
-      h("div", { class: "field" }, h("label", { for: "find-decoder" }, "Or decode it as"), find, decodeAs),
-      node.byHand ? h("button", { type: "button", class: "button button--danger", onclick: () => this.host.remove(node) }, "Remove this branch") : "",
+      h("div", { class: "field" }, h("label", { for: "find-decoder" }, "Decode as:"), find, decodeAs),
+      node.byHand ? button("Remove Branch", "x", { onclick: () => this.host.remove(node) }, "danger") : "",
     );
     this.el.hidden = false;
     if (parent) this.explain(how, node, parent.text, node.text);
@@ -107,7 +107,7 @@ export class Panel {
     if (turn !== this.shown) return;
     if (whole === null) {
       after.textContent = `${node.text}…`;
-      after.after(h("p", { class: "muted" }, "Only the start of this text was kept, so it can't be decoded further."));
+      after.after(h("p", { class: "muted" }, "Only the start of this text was kept, so it can’t be decoded further."));
       this.runButton.disabled = true;
       this.runButton = null;
       formats.textContent = hash.textContent = "Unknown";
@@ -131,10 +131,10 @@ export class Panel {
   private where(tree: Tree, node: SessionNode): string {
     if (node.parent === null) {
       const what = node.plain ?? tree.session.identity?.label;
-      return `${tree.session.file ? `From ${tree.session.file}` : "The text you pasted"}${what ? `. Identified: ${what}` : ""}`;
+      return `${tree.session.file ? `From ${tree.session.file}` : "The original text"}${what ? `. Identified: ${what}` : ""}`;
     }
     const step = tree.pathTo(node.id).length - 1;
-    return `Step ${step}${node.byHand ? ", added by you" : ""}${node.plain ? `. Accepted as plaintext: ${node.plain}` : ""}`;
+    return `Step ${step}${node.byHand ? ", added by hand" : ""}${node.plain ? `. Decoded: ${node.plain}` : ""}`;
   }
 
   /** The rule, the first pieces matched up, and where to read more. */
@@ -146,7 +146,7 @@ export class Panel {
     const how = rule(decoder, node.key) ?? info?.description;
     el.hidden = !how && !matched.length && !link;
     el.replaceChildren(
-      h("h3", {}, "How it was decoded"),
+      h("h3", {}, "How It Was Decoded"),
       how ? h("p", {}, how) : "",
       matched.length
         ? h("div", { class: "pairs" }, ...matched.map((p) => h("div", {}, h("span", {}, p.from), h("span", { class: "muted", "aria-label": "becomes" }, "→"), h("span", {}, p.to))))
@@ -168,7 +168,7 @@ export class Panel {
     };
     find.addEventListener("input", filter);
     if (!decoders.length) {
-      rest.textContent = "Ciphey is still loading.";
+      rest.textContent = "The decoders are still loading.";
       return;
     }
     this.host.bench.tryAll(text, decoders, this.host.options(), (decoder, made, last) => {
@@ -184,7 +184,7 @@ export class Panel {
       if (last) {
         rest.replaceWith(
           cannot.length
-            ? h("details", { class: "muted ways__rest" }, h("summary", {}, `${plural(cannot.length, "decoder")} can't read this text`), h("p", {}, cannot.join(", ")))
+            ? h("details", { class: "muted ways__rest" }, h("summary", {}, `${plural(cannot.length, "decoder")} can’t read this text`), h("p", {}, cannot.join(", ")))
             : "",
         );
       }
@@ -197,7 +197,7 @@ export class Panel {
       h(
         "button",
         { type: "button", class: "way", onclick: () => this.host.decodeAs(node, decoder, m) },
-        h("span", { class: "way__name" }, title, m.checker ? h("span", { class: "badge badge--success" }, "Plaintext") : null),
+        h("span", { class: "way__name" }, title, m.checker ? h("span", { class: "badge badge--success" }, "✓ Answer") : null),
         h("span", { class: "way__text" }, printable(preview(m.text, 80))),
       );
     const label = (m: Decoding) => (m.key ? `key ${preview(m.key, 30)}` : "");

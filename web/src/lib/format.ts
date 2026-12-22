@@ -15,9 +15,9 @@ export function plural(n: number, one: string, many = `${one}s`): string {
 /** `85 ms` under a second, then `1.2 s` (`12 s` from ten seconds on). */
 export function duration(ms: number): string {
   if (!Number.isFinite(ms) || ms < 0) return "–";
-  if (ms < 1000) return `${Math.round(ms)} ms`;
+  if (ms < 1000) return `${Math.round(ms)} milliseconds`;
   const s = ms / 1000;
-  return s < 10 ? `${s.toFixed(1)} s` : `${Math.round(s)} s`;
+  return `${s < 10 ? s.toFixed(1) : Math.round(s)} seconds`;
 }
 
 /** `950 B`, `12 KB`, `2.1 MB` (powers of 1000, like the PR's measurements). */
