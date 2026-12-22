@@ -876,6 +876,14 @@ fn route_transposition_cracks() {
 }
 
 #[test]
+fn runic_decodes() {
+    assert_plaintext(&runic("ᚺᛖᛚᛚᛟ ᚹᛟᚱᛚᛞ"), "hello world");
+    let decoded = decode_with("futhark", "ᚲᚨᛏ", &DecodeOptions::default()).unwrap();
+    assert_eq!(decoded.candidates[0].text, "cat");
+    assert!(runic("hello world").is_empty());
+}
+
+#[test]
 fn standard_galactic_alphabet_decodes() {
     assert_plaintext(&standard_galactic_alphabet("⍑ᒷꖎꖎ𝙹 ∴𝙹∷ꖎ↸"), "hello world");
     let decoded = decode_with(

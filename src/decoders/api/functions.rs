@@ -78,6 +78,7 @@ use crate::decoders::reverse_decoder::ReverseDecoder;
 use crate::decoders::rot18_decoder::Rot18Decoder;
 use crate::decoders::rot47_decoder::ROT47Decoder;
 use crate::decoders::route_transposition_decoder::RouteTranspositionDecoder;
+use crate::decoders::runic_decoder::RunicDecoder;
 use crate::decoders::standard_galactic_alphabet_decoder::StandardGalacticAlphabetDecoder;
 use crate::decoders::substitution_generic_decoder::SubstitutionGenericDecoder;
 use crate::decoders::t9_decoder::T9Decoder;
@@ -951,6 +952,16 @@ decoder_functions! {
     /// ```
     route_transposition: RouteTranspositionDecoder,
         aliases ["scytale", "caesar_box", "route_cipher"], key None;
+
+    /// Decodes text written in runes: the Elder Futhark, and the other letters of the
+    /// Unicode Runic block. A rune with several readings, such as `ᚲ` for c and k, gets the
+    /// one that makes an English word.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::runic("ᚺᛖᛚᛚᛟ ᚹᛟᚱᛚᛞ");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    /// ```
+    runic: RunicDecoder, aliases ["futhark", "elder_futhark", "runes"], key None;
 
     /// Decodes the Standard Galactic Alphabet (Commander Keen, Minecraft's enchanting
     /// table) written with look-alike Unicode symbols, as LingoJam's translator and
