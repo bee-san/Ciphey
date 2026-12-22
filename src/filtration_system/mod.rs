@@ -45,6 +45,7 @@ use crate::decoders::aaencode_decoder::AAEncodeDecoder;
 use crate::decoders::affine_decoder::AffineDecoder;
 use crate::decoders::base100_decoder::Base100Decoder;
 use crate::decoders::base2048_decoder::Base2048Decoder;
+use crate::decoders::base32768_decoder::Base32768Decoder;
 use crate::decoders::base64_alt_decoder::Base64AltDecoder;
 use crate::decoders::base64_decoder::Base64Decoder;
 use crate::decoders::base65536_decoder::Base65536Decoder;
@@ -78,6 +79,7 @@ use crate::decoders::punycode_decoder::PunycodeDecoder;
 use crate::decoders::quoted_printable_decoder::QuotedPrintableDecoder;
 use crate::decoders::railfence_decoder::RailfenceDecoder;
 use crate::decoders::raw_deflate_decoder::RawDeflateDecoder;
+use crate::decoders::redefence_decoder::RedefenceDecoder;
 use crate::decoders::reverse_decoder::ReverseDecoder;
 use crate::decoders::rot18_decoder::Rot18Decoder;
 use crate::decoders::rot47_decoder::ROT47Decoder;
@@ -313,6 +315,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let jsfuck = Decoder::<JsFuckDecoder>::new();
     let hill = Decoder::<HillDecoder>::new();
     let route_transposition = Decoder::<RouteTranspositionDecoder>::new();
+    let redefence = Decoder::<RedefenceDecoder>::new();
     let playfair = Decoder::<PlayfairDecoder>::new();
     let vigenere_autokey = Decoder::<VigenereAutokeyDecoder>::new();
     let beaufort = Decoder::<BeaufortDecoder>::new();
@@ -346,6 +349,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let base92 = Decoder::<Base92Decoder>::new();
     let core_socialist_values = Decoder::<CoreSocialistValuesDecoder>::new();
     let base2048 = Decoder::<Base2048Decoder>::new();
+    let base32768 = Decoder::<Base32768Decoder>::new();
     let base65536 = Decoder::<Base65536Decoder>::new();
     let base100 = Decoder::<Base100Decoder>::new();
     let citrix_ctx1 = Decoder::<CitrixCTX1Decoder>::new();
@@ -453,6 +457,8 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // into English-looking junk that the English checker accepts. Route
             // Transposition only shows the checker readings that score as English.
             Box::new(route_transposition),
+            // Before Vigenere for the same reason. It leaves ordinary rail fences to railfence.
+            Box::new(redefence),
             // Before Vigenere, which turns Playfair ciphertext into English-looking junk
             // (`ALEETHLVMZRFEARETHNNGUINHE` for the Wikipedia example) that the English
             // checker accepts. An unspaced Playfair plaintext and the junk tie on checker
@@ -501,6 +507,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // character as its low byte and so turns most of ROT8000 back into ASCII too
             Box::new(rot8000),
             Box::new(base2048),
+            Box::new(base32768),
             Box::new(base65536),
             // Before rot47, which reads each emoji as its low byte and so turns Base100 of
             // printable ASCII back into the ASCII with a shift of 9

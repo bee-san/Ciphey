@@ -15,6 +15,7 @@ use crate::decoders::backslash_escape_decoder::BackslashEscapeDecoder;
 use crate::decoders::baconian_decoder::BaconianDecoder;
 use crate::decoders::base100_decoder::Base100Decoder;
 use crate::decoders::base2048_decoder::Base2048Decoder;
+use crate::decoders::base32768_decoder::Base32768Decoder;
 use crate::decoders::base32_decoder::Base32Decoder;
 use crate::decoders::base32_variants_decoder::Base32VariantsDecoder;
 use crate::decoders::base36_decoder::Base36Decoder;
@@ -75,6 +76,7 @@ use crate::decoders::punycode_decoder::PunycodeDecoder;
 use crate::decoders::quoted_printable_decoder::QuotedPrintableDecoder;
 use crate::decoders::railfence_decoder::RailfenceDecoder;
 use crate::decoders::raw_deflate_decoder::RawDeflateDecoder;
+use crate::decoders::redefence_decoder::RedefenceDecoder;
 use crate::decoders::reverse_decoder::ReverseDecoder;
 use crate::decoders::rot18_decoder::Rot18Decoder;
 use crate::decoders::rot47_decoder::ROT47Decoder;
@@ -259,6 +261,14 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "hello world");
     /// ```
     base32: Base32Decoder, aliases ["b32"], key None;
+
+    /// Decodes Base32768, which writes 15 bits as one Unicode character.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::base32768("媒腻㐤┖ꈳ埳");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    /// ```
+    base32768: Base32768Decoder, aliases [], key None;
 
     /// Decodes Base32 written with base32hex, Crockford's or the z-base-32 alphabet, trying
     /// each one. The key names the alphabet. Standard Base32 is [`base32`](fn@base32).
@@ -923,6 +933,19 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "The quick brown fox jumps over the lazy dog");
     /// ```
     raw_deflate: RawDeflateDecoder, aliases ["raw_inflate", "deflate"], key None;
+
+    /// Cracks Redefence, the rail fence cipher whose rails are read off in the order a key
+    /// gives. Ciphey tries every order and offset for 3 to 7 rails, ranks them by English
+    /// letter statistics and checks the best few. Ordinary rail fences give no candidates:
+    /// [`railfence`] cracks those.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::redefence("AIVDENWECRLTEERDSOEEFEAOC");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "WEAREDISCOVEREDFLEEATONCE");
+    /// assert_eq!(plaintext.key.as_deref(), Some("rails=3, order=3-1-2, offset=0"));
+    /// ```
+    redefence: RedefenceDecoder, aliases ["keyed_railfence"], key None;
 
     /// Reverses the text.
     ///
