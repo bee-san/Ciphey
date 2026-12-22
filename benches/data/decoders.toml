@@ -695,6 +695,22 @@ success = true
 input = "Pvcurl vf na nhgbzngrq qrpbqvat gbby. Lbh tvir vg rapelcgrq be rapbqrq grkg naq vg gevrf gb jbex bhg jung jnf qbar gb vg, jvgubhg lbh univat gb xabj gur xrl be rira gur pvcure. Vg frnepurf guebhtu znal cbffvoyr qrpbqvatf, purpxf rnpu pnaqvqngr gb frr jurgure vg ybbxf yvxr Ratyvfu be zngpurf n xabja cnggrea fhpu nf na rznvy nqqerff, naq fgbcf jura vg svaqf fbzrguvat gung ernqf yvxr cynvagrkg. Zbfg bs gur gvzr guvf gnxrf yrff guna n frpbaq, juvpu znxrf vg unaql sbe pncgher gur synt punyyratrf, chmmyr uhagf naq sbe nalbar jub fghzoyrf npebff n fgenatr fgevat va n ybt svyr."
 expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
 
+# Porta: pycipher 0.5.2 Porta('LEMON') for medium and Porta('FORTIFICATION') for long, with the
+# case, spaces and punctuation put back.
+[[case]]
+decoder = "Porta"
+size = "medium"
+success = true
+input = "Rtxm sw pa mnw mrx rnvnmnjfmy txexk snshpzze tgw tcogz bwx ttk, eny qwj tgw s eikvz."
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+decoder = "Porta"
+size = "long"
+success = true
+input = "Rphqvj ze ne raamtvkvs uspfuphv mgfp. Jkg trey oe yfyajlfrz kk xlwgzvs cskk rgw xm liztb fb akkq mal aypc inj uhht mg rc, hzfufdm fma pwexju gf ogih mpn oth ae neyh eoz yzayse. Rc lxpkxqvd cvefdnn oufc lmbevxpy wtwgzzlxe, pqvwqd yvyy rrmqruuat mg jvt fvrkyyl xm tfkzb zvtv Yhvsqjy ma nnktoxd u sekhj bnkcyll lmyy pb oa nquon uyzatbe, neu lamik aytj wg ozgwd lgvveywap cote kzwud pwxn lstxglnge. Qafk kz awy lrqt cvvj cuqtl tnbd cvne r lxrhfz, fwzqu vrrxd pl qrluk sfa wtammiv eys surn vwutuvlxsf, gdfgny pljeb oaz whl pgdfjt fvb jcasqszj rraafj r lacufpv dcdvex ph p sgp wxps."
+expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
+
 # Trithemius: the n-th letter shifted by n (medium, start 0 and step 1), and every character
 # counted, spaces too, with start 3 and step 2 (long). Made with Python.
 [[case]]
