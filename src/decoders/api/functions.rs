@@ -88,6 +88,7 @@ use crate::decoders::vigenere_decoder::VigenereDecoder;
 use crate::decoders::xor_repeating_key_decoder::XorRepeatingKeyDecoder;
 use crate::decoders::xor_single_byte_decoder::XorSingleByteDecoder;
 use crate::decoders::xz_decoder::XzDecoder;
+use crate::decoders::yenc_decoder::YencDecoder;
 use crate::decoders::yunying_decoder::YunyingDecoder;
 use crate::decoders::z85_decoder::Z85Decoder;
 use crate::decoders::zero_width_decoder::ZeroWidthDecoder;
@@ -1077,6 +1078,20 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "The quick brown fox jumps over the lazy dog");
     /// ```
     xz: XzDecoder, aliases ["lzma"], key None;
+
+    /// Decodes yEnc, the 8-bit encoding of binary files on Usenet: messages with their
+    /// `=ybegin` and `=yend` lines, the Base64 of one, or only the encoded lines. The
+    /// characters U+0000 to U+00FF stand for the encoded bytes.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::yenc(
+    ///     "=ybegin line=128 size=11 name=hello.txt\r\n\
+    ///      \u{92}\u{8F}\u{96}\u{96}\u{99}J\u{A1}\u{99}\u{9C}\u{96}\u{8E}\r\n\
+    ///      =yend size=11 crc32=0d4a1185\r\n",
+    /// );
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    /// ```
+    yenc: YencDecoder, aliases ["yencode"], key None;
 
     /// Decodes the 01248 (Yunying, 云影) cipher: each letter is digits 1, 2, 4 and 8 that add
     /// up to its place in the alphabet, and `0` separates the letters. The output is
