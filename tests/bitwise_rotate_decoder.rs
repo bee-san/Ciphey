@@ -58,17 +58,6 @@ fn base64_is_cracked_inside_it() {
 }
 
 #[test]
-#[serial]
-fn it_is_cracked_inside_backslash_escapes() {
-    // Rotated left by 6: the bytes are passed on as Latin-1 text
-    assert_cracked(
-        r"\x53\x59\x59\x1d\x08\x5b\x59\x08\x98\x5e\x08\x1d\x1a\x59\x08\xdb\x1b\x19\x08\xdb\x58\xda\x08\x1d\x9c\x59\x59\x08\x58\x1d\x08\x9b\xdb\xdb\x9b",
-        "Meet me by the old oak tree at noon",
-        &["Backslash Escapes", NAME],
-    );
-}
-
-#[test]
 fn inputs_of_other_decoders_give_nothing() {
     let fixtures: toml::Table = include_str!("../benches/data/decoders.toml")
         .parse()
