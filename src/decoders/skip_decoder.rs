@@ -30,6 +30,7 @@ use super::crack_results::CrackResult;
 use super::interface::{check_string_success, Crack, Decoder};
 use super::railfence_decoder::railfence_decoder;
 use super::redefence_decoder::{ciphertext, is_made_of_words, NOT_A_LETTER, PAIRS};
+use crate::checkers::checker_result::CheckResult;
 use crate::checkers::lemmeknow_checker::is_marked_ctf_flag;
 use crate::checkers::CheckerTypes;
 use crate::storage::ngrams::quadgram_score;
@@ -83,21 +84,8 @@ impl Crack for Decoder<SkipDecoder> {
     fn crack(&self, text: &str, checker: &CheckerTypes) -> CrackResult {
         trace!("Trying the skip cipher with text {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
-        let Some(chars) = ciphertext(text) else {
-            return results;
-        };
-        let checker = checker.with_sensitivity(Sensitivity::Low);
-        let accepted = best_readings(&chars)
-            .into_iter()
-            .filter(|(_, reading)| check_string_success(reading, text))
-            .filter(|(_, reading)| is_marked_ctf_flag(reading) || is_made_of_words(reading))
-            .map(|(key, reading)| (key, checker.check(&reading), reading))
-            .find(|(_, check, _)| check.is_identified);
-        if let Some((key, check, plaintext)) = accepted {
-            if is_rail_fence(&chars, &plaintext) {
-                debug!("Skip leaves {text:?} to the rail fence decoder");
-                return results;
-            }
+        let solved = ciphertext(text).and_then(|chars| solve(&chars, text, checker));
+        if let Some((key, check, plaintext)) = solved {
             debug!("Skip cipher with {key}: {plaintext}");
             results.update_checker(&check);
             results.unencrypted_text = Some(vec![plaintext]);
@@ -142,6 +130,19 @@ impl fmt::Display for Key {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "skip={}, start={}", self.skip, self.start)
     }
+}
+
+/// The first of the [`best_readings`] of `chars` that the checker accepts, with its key and
+/// what the checker said. `text` is the ciphertext as it was given.
+fn solve(chars: &[char], text: &str, checker: &CheckerTypes) -> Option<(Key, CheckResult, String)> {
+    let checker = checker.with_sensitivity(Sensitivity::Low);
+    best_readings(chars)
+        .into_iter()
+        .filter(|(_, reading)| check_string_success(reading, text))
+        .filter(|(_, reading)| is_marked_ctf_flag(reading) || is_made_of_words(reading))
+        .map(|(key, reading)| (key, checker.check(&reading), reading))
+        .find(|(_, check, _)| check.is_identified)
+        .filter(|(_, _, reading)| !is_rail_fence(chars, reading))
 }
 
 /// The [`MAX_CHECKED`] plaintexts of `chars` that read most like English, best first, with
