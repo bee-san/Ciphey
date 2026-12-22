@@ -70,6 +70,7 @@ use crate::decoders::nato_phonetic_decoder::NatoPhoneticDecoder;
 use crate::decoders::null_cipher_decoder::NullCipherDecoder;
 use crate::decoders::octal_decoder::OctalDecoder;
 use crate::decoders::ook_decoder::OokDecoder;
+use crate::decoders::periodic_table_decoder::PeriodicTableDecoder;
 use crate::decoders::playfair_decoder::PlayfairDecoder;
 use crate::decoders::pollux_decoder::PolluxDecoder;
 use crate::decoders::polybius_decoder::PolybiusDecoder;
@@ -855,6 +856,16 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "hi");
     /// ```
     ook: OokDecoder, aliases ["short_ook"], key None;
+
+    /// Decodes atomic numbers to the element symbols that spell the text, in upper case.
+    /// Element symbols that stand for ASCII codes come back as those numbers, which
+    /// [`decimal`] reads.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::periodic_table("32 28 92 16");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "GENIUS");
+    /// ```
+    periodic_table: PeriodicTableDecoder, aliases ["atomic_numbers", "elements"], key None;
 
     /// Cracks the Playfair cipher, which encrypts pairs of letters with a 5×5 key square.
     /// It needs at least 200 letters, and the search for the square can take a second or
