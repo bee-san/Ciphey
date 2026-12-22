@@ -206,6 +206,8 @@ pub mod unicode_fancy_text_decoder;
 pub mod url_decoder;
 /// The utf16_decoder module decodes UTF-16 (LE/BE) text
 pub mod utf16_decoder;
+/// The utf7_decoder module decodes UTF-7 and IMAP's variant of it
+pub mod utf7_decoder;
 /// The uuencode_decoder module decodes Uuencode (Unix-to-Unix encoding)
 pub mod uuencode_decoder;
 /// The whitespace_decoder module runs programs in Whitespace, made of spaces, tabs and line feeds
@@ -383,6 +385,7 @@ use unicode_escape_decoder::UnicodeEscapeDecoder;
 use unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
 use url_decoder::URLDecoder;
 use utf16_decoder::Utf16Decoder;
+use utf7_decoder::Utf7Decoder;
 use uuencode_decoder::UuencodeDecoder;
 use vigenere_autokey_decoder::VigenereAutokeyDecoder;
 use vigenere_decoder::VigenereDecoder;
@@ -527,6 +530,8 @@ pub enum DecoderType {
     MimeEncodedWordDecoder(mime_encoded_word_decoder::MimeEncodedWordDecoder),
     /// UTF-16 decoder
     Utf16Decoder(utf16_decoder::Utf16Decoder),
+    /// UTF-7 decoder
+    Utf7Decoder(utf7_decoder::Utf7Decoder),
     /// Bubble Babble decoder
     BubbleBabbleDecoder(bubble_babble_decoder::BubbleBabbleDecoder),
     /// yEnc decoder
@@ -764,6 +769,7 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<MimeEncodedWordDecoder>::new()),
         ),
         ("UTF-16", DecoderBox::new(Decoder::<Utf16Decoder>::new())),
+        ("UTF-7", DecoderBox::new(Decoder::<Utf7Decoder>::new())),
         ("Base32", DecoderBox::new(Decoder::<Base32Decoder>::new())),
         (
             "Base32 Variants",
