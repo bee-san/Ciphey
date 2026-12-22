@@ -1,11 +1,12 @@
 # The Ciphey website
 
 The site at <https://bee-san.github.io/Ciphey/>: Ciphey, pyWhat and gibberish-or-not in the
-browser. It has three pages, one per tool:
+browser. The home page tells you what a text is and decodes it if it's encoded; the other two
+pages go deeper into one tool each:
 
 | Page | Path | Runs |
 | --- | --- | --- |
-| Decode | `/Ciphey/` | Ciphey's search, through its browser API (`wasm/`, [docs/wasm.md](../docs/wasm.md)) |
+| Home | `/Ciphey/` | Ciphey's search, through its browser API (`wasm/`, [docs/wasm.md](../docs/wasm.md)), and pyWhat |
 | Identify | `/Ciphey/identify/` | [pyWhat](https://github.com/bee-san/pyWhat)'s `wasm` feature |
 | Is it language? | `/Ciphey/language/` | [gibberish-or-not](https://github.com/bee-san/gibberish-or-not)'s `wasm` feature |
 
@@ -14,6 +15,31 @@ to any other site: fonts are the system's, icons are inline SVG, and the pages' 
 Security Policy only allows the site's own files. The one way out is a link you open: some
 of pyWhat's formats come with a lookup link (Shodan for an IP address, a block explorer for
 a wallet), which sends that match to the site it names.
+
+## The home page
+
+A text goes through three things at once:
+
+- **The page's own table** (`src/lib/hashes.ts`, `src/lib/identity.ts`) knows hashes by their
+  length, alphabet and prefix, and JSON Web Tokens by their header. It answers at once. The
+  hash formats and hashcat modes are written from
+  [hashcat's list](https://hashcat.net/wiki/doku.php?id=example_hashes): it does what
+  Name That Hash does, but has none of its code or data, which is GPL-3.0 (this site is MIT).
+- **pyWhat** names formats. A match of the whole text with a rarity of 0.9 or more settles
+  what the text is and stops the search, unless a crib is set: an AWS access key is an AWS
+  access key, even if some decoder can turn it into letters that look like words. Below that,
+  formats are loose enough to match ordinary Base64, so they're only listed as possibilities.
+- **Ciphey** searches. Its plaintext is the answer otherwise.
+
+The result is a tree of boxes: the way to the plaintext in one straight row, the other texts
+Ciphey tried around it. Selecting a box opens a panel with the text before and after, how the
+decoder works (`src/lib/how.ts`), and what to do next: run Ciphey from that text, or choose a
+decoder, each shown with what it makes of the text. `src/lib/session.ts` keeps one tree per
+text checked, which searches and hand-made steps both add to; the sidebar's history is the
+list of those.
+
+Settings has the themes (the command line's Capptucin, Darcula and Girly Pop as well as light
+and dark), word lists, the search's options, and what pyWhat should leave out.
 
 ## Working on it
 
@@ -57,26 +83,27 @@ npm run preview        # serves dist/ as GitHub Pages does, at http://127.0.0.1:
 index.html, identify/index.html, language/index.html   the pages; the header and footer come
                                                         from scripts/shell.ts at build time
 src/decode/, src/identify/, src/language/               each page's code (main.ts)
-src/workers/*.worker.ts                                  one Web Worker per page: loads its
+src/workers/*.worker.ts                                  one Web Worker per tool: loads its
                                                         WebAssembly module and does the work
 src/lib/                                                 logic without the DOM (unit-tested)
 src/shell/                                               what every page shares: theme, DOM
                                                         helpers, the worker client
-src/styles/                                              one stylesheet; tokens in base.css
+src/styles/                                              the pages' stylesheet and the home
+                                                        page's (app.css); tokens in base.css
 engine/                                                  the Rust crates for pyWhat's and
                                                         gibberish-or-not's modules
 scripts/build-wasm.sh                                    builds the three modules
 tests/unit/, tests/e2e/                                  the tests
 ```
 
-- **The stack** is vanilla TypeScript and Vite, with no framework. Each page is a form, a
-  result area and a worker, and the most involved part, the live search tree, draws hundreds
-  of nodes a second, which is simplest as direct DOM updates batched per frame. A framework
+- **The stack** is vanilla TypeScript and Vite, with no framework. The most
+  involved part, the live search tree, redraws many times a second, which is simplest as
+  direct DOM updates batched per frame. A framework
   would add a dependency to keep up to date and kilobytes to load for little gain. Vite builds
   the three pages, bundles each worker with its module, and fingerprints every file.
-- **Workers.** Every WebAssembly call runs in a worker, so the page never freezes. Decode
-  runs Ciphey's `Search` a step (40 ms) at a time and posts the tree's new nodes after each,
-  and the page draws them once per frame. Cancel tells the worker to stop between two steps;
+- **Workers.** Every WebAssembly call runs in a worker, so the page never freezes. The home
+  page runs Ciphey's `Search` a step (40 ms) at a time and posts the tree's new nodes after each,
+  and the page draws them once per frame. Stop tells the worker to stop between two steps;
   if a step doesn't end within 300 ms (a slow decoder on a big input), the page terminates
   the worker and starts a new one, which also takes any search that was waiting behind the
   stuck step. A search with no plaintext keeps queueing texts to try, about 1 KB each for a
@@ -85,12 +112,15 @@ tests/unit/, tests/e2e/                                  the tests
   in `src/decode/words.ts`: a quarter of the device's memory where the browser says, between
   512 MiB and 2 GiB; else 2 GiB on desktops and 512 MiB on phones and tablets, iPads
   included), and the worker stops the search when the next step could take the module past
-  it (it tracks the largest step so far), and says why. On a budget of 1 GiB or less, Decode
+  it (it tracks the largest step so far), and says why. On a budget of 1 GiB or less, the page
   takes up to 16,000 characters, since one step on a 65,536-character input can add 0.5 to
-  0.8 GiB. The page replaces the worker after any search, cancelled or not, that left it
+  0.8 GiB. The page replaces the worker after any search, stopped or not, that left it
   holding more than 512 MiB, since WebAssembly memory is never given back. An abort is
   reported as running out of memory, unless Ciphey's panic hook wrote "panicked" to the
-  console first, which makes it a bug. Identify and Is it language? run as you type: one
+  console first, which makes it a bug. A second Ciphey worker, started the first time a box
+  is selected, runs single decoders for the panel (`Bench` in `src/decode/engines.ts`), so
+  the previews never wait for a search and a slow decoder can be dropped with its worker. It
+  also makes a text again when the page only has its first 160 characters. Identify and Is it language? run as you type: one
   request is with the worker at a time, and only the newest text waits behind it
   (`LatestRequest` in `src/shell/engine.ts`); a text that crashes their module isn't sent
   again until it changes. pyWhat's output repeats each format's whole entry for every match
@@ -98,11 +128,12 @@ tests/unit/, tests/e2e/                                  the tests
   pieces of about 10,000 characters (`src/lib/pieces.ts`: cut at line ends, else at spaces
   or punctuation, never inside a PEM or PGP block), and stops at 5,000 matches; it takes up
   to 100,000 characters.
-- **One module per tool**, loaded only by its page's worker. Measured with `wasm-opt -Oz`:
+- **One module per tool.** The home page loads Ciphey's right away and pyWhat's with the
+  first text; the others load their own. Measured with `wasm-opt -Oz`:
 
   | Module | Raw | gzip -9 |
   | --- | ---: | ---: |
-  | Decode (Ciphey) | 4,474,125 B | 2,301,519 B |
+  | Home (Ciphey) | 4,481,496 B | 2,297,507 B |
   | Identify (pyWhat) | 1,529,257 B | 525,903 B |
   | Is it language? (gibberish-or-not) | 1,255,545 B | 1,029,302 B |
 
@@ -114,9 +145,10 @@ tests/unit/, tests/e2e/                                  the tests
   for the biggest one. Separate modules cost a visitor who opens all three pages about
   0.5 MB more in total.
 - **The search tree.** Ciphey reports the nodes it *expands* (runs every decoder on), each
-  with its parent, so the tree is always connected. The page draws the first 300 and every
-  node on the way to a plaintext, folds a parent's outputs from one decoder (Caesar's 25
-  shifts) into a group once there are three, and counts what it leaves out.
+  with its parent, so the tree is always connected. The page draws the first 60 (more
+  when asked) and every node on the way to a plaintext, folds a parent's outputs from one decoder (Caesar's 25
+  shifts) into a group once there are three, and counts what it leaves out. `src/lib/layout.ts`
+  places the boxes, and is tested without a DOM.
 - **Highlights.** pyWhat returns each match's text but not where it is, so the page finds it
   again (`src/lib/spans.ts`). Its n-th match of a text gets the text's n-th occurrence, and
   a match pyWhat found after dropping control characters (as its Python version does) is
@@ -124,9 +156,11 @@ tests/unit/, tests/e2e/                                  the tests
   like it.
 - **Share links** keep the input in the URL's fragment (`#input=...`), which browsers don't
   send to the server. The page only makes one when asked, shows a warning about secrets
-  first, and removes the fragment from the address bar as soon as the input changes.
+  first, and removes the fragment from the address bar as soon as
+  another text is shown. A link's options are used for its text only: they don't become
+  settings.
   Identify reads `identify/#text=...` links the same way (it makes none itself). Moving text
-  between the tools (Identify the plaintext, Decode it with Ciphey) goes through
+  between the tools (See every match, decode it with Ciphey) goes through
   `sessionStorage`, never the URL.
 
 ## Security and privacy
@@ -143,12 +177,16 @@ tests/unit/, tests/e2e/                                  the tests
   HTML. pyWhat's descriptions are Rich markup (`[link=...]`), parsed in `src/lib/markup.ts`,
   where only `http(s)` links become links. The links in pyWhat's results open in a new tab
   with `rel="noopener noreferrer"`, and every page sets `referrer: no-referrer`.
-- The only storage is `localStorage["ciphey-theme"]` (the theme button's choice) and the
-  hand-off between tools in `sessionStorage`.
+- What the site stores, all of it in this browser: in `localStorage`, `ciphey-theme`,
+  `ciphey-settings`, `ciphey-word-lists` and `ciphey-history`; in `sessionStorage`, the
+  hand-off between tools. The history holds the texts checked, their plaintexts and the start
+  of the other texts tried, for the newest 100 texts or 2 million characters. Each can be
+  removed on its own, Settings clears them all, and "Keep a history in this browser" turns it
+  off. Whatever is read back is checked field by field (`parseHistory`, `parseSettings`).
 - Identify's lookup links say which site they open and that the match goes there, and
   formats tagged as credentials, tokens or keys get none.
 - The site shares its origin, `https://bee-san.github.io`, with bee-san's other Pages sites:
-  they can read this site's storage (the theme, a hand-off not yet picked up). A meta policy
+  they can read this site's storage, the history included. A meta policy
   can't set `frame-ancestors` and Pages sends no framing headers, so any site can frame these
   pages; there's no account or action to take over. A custom domain would give the site an
   origin of its own.
@@ -169,43 +207,48 @@ The target is WCAG 2.2 AA.
   `aria-describedby` and `aria-invalid`. Results, errors and status changes are announced
   through a polite live region; the Identify panel is `aria-busy` while a newer text is on
   its way.
-- Keyboard: a skip link, a visible focus ring on everything (3 px, 5.6:1 or more against
-  every surface), Ctrl+Enter (⌘+Enter) to decode and Escape to cancel. Focus stays on the
-  Decode button through a search, and the share dialog is a native `<dialog>`.
+- Keyboard: a skip link, a visible focus ring on everything (2 or 3 px), Ctrl+Enter (⌘+Enter) to identify, and Escape to stop a search or close the
+  panel. The tree is one Tab stop: arrow keys move between its boxes, and closing the panel
+  puts focus back on the box. The share dialog is a native `<dialog>`.
 - Colour: the tokens are in `src/styles/base.css`. Text is at least 4.5:1 on every surface
-  it's used on, and borders and focus rings at least 3:1, in both themes:
+  it's used on, and borders and focus rings at least 3:1, in every theme:
 
-  | Pair | Light | Dark |
-  | --- | ---: | ---: |
-  | text on page, panel, field | 15.6, 16.9, 14.8 | 15.5, 14.2, 15.9 |
-  | muted text on page, panel, field | 6.2, 6.7, 5.9 | 7.9, 7.2, 8.1 |
-  | links on page, panel | 6.2, 6.7 | 10.5, 9.7 |
-  | text on highlights (lowest of six) | 12.0 | 7.1 |
-  | field borders on panel | 3.5 | 3.5 |
-  | focus ring on page, panel, field | 5.9, 6.4, 5.6 | 9.0, 8.3, 9.3 |
+  | Pair | Light | Dark | Capptucin | Darcula | Girly Pop |
+  | --- | ---: | ---: | ---: | ---: | ---: |
+  | text on page, panel, field | 15.6, 16.8, 14.8 | 13.0, 14.3, 11.9 | 10.8, 9.9, 8.2 | 14.8, 13.3, 11.0 | 13.0, 14.3, 11.9 |
+  | muted text on page, panel, field | 6.2, 6.7, 5.8 | 7.1, 7.8, 6.5 | 7.8, 7.1, 5.9 | 8.0, 7.2, 6.0 | 7.1, 7.8, 6.5 |
+  | links on page, panel | 6.1, 6.6 | 9.2, 10.1 | 12.2, 11.1 | 11.4, 10.2 | 9.2, 10.1 |
+  | text on highlights (lowest of six) | 12.0 | 6.9 | 5.8 | 8.0 | 6.9 |
+  | text on the yellow and green boxes | 12.4, 6.5 | 12.4, 10.6 | 10.2, 9.1 | 12.7, 10.3 | 12.4, 10.6 |
+  | field borders on panel | 3.4 | 4.6 | 4.8 | 4.7 | 4.6 |
+  | focus ring on page, panel, field | 5.9, 6.3, 5.6 | 7.7, 8.4, 7.0 | 10.8, 9.9, 8.2 | 11.4, 10.2, 8.5 | 7.7, 8.4, 7.0 |
 
 - `prefers-reduced-motion` turns animation off, and the layout works from 320 px wide.
 - The end-to-end test runs axe-core with the WCAG 2.0 to 2.2 A and AA rules and the best
-  practices, on every page and state it reaches (empty, searching, results, nothing found,
-  the share dialog, the filters), in both themes, at 1280 and 390 px wide, and fails on any
-  violation. It also tabs through the Decode page and checks each stop has a visible focus.
+  practices, on every page and state it reaches (first visit, searching, results with the
+  panel open, nothing found, settings, the share dialog, the filters), in light and dark, at 1280 and 390 px wide, and fails on any
+  violation; the other three themes get the home page's main states. It also tabs through the pages and checks each stop has a visible focus.
 
 ## The end-to-end test
 
 `tests/e2e/e2e.mjs` serves `dist/` the way GitHub Pages does (or tests a live copy with
 `--url https://bee-san.github.io/Ciphey/`) and checks that:
 
-- every Decode example decodes to its plaintext, and the path shows each layer
-  (`src/decode/examples.ts`; an example that needs a decoder Ciphey doesn't have yet, such as
-  #1029's hash cracker, is hidden);
+- every example on the home page is identified or decoded as `src/decode/examples.ts` says,
+  and the path shows each layer in one row;
+- a selected box explains its step, can be decoded by hand and searched from, and its branch
+  can be removed; zoom, Fit, Path only and the arrow keys work;
+- the history survives a reload, can be searched, opened, removed and turned off, and a long
+  text it kept in part is whole again when opened; word lists, themes and settings are kept,
+  and a crib that isn't a valid regex is explained and not used;
 - the memory budget: a search on a small device stops on memory, keeps what it found and gets
   a fresh worker; a phone without `deviceMemory` gets the small budget; and when the browser
   refuses memory below the budget (V8's `--wasm-max-mem-pages`), the page says Ciphey ran out
   of memory, not that the crib or Ciphey is wrong;
 - the tree grows while a search runs, a search without a plaintext ends with advice,
-  Escape cancels, a crib that isn't a valid regex is reported at the crib, Ctrl+Enter
-  decodes, a share link opens and runs its search, a text file opens and a binary one is
-  refused, input that is already plaintext says so, and Find every plaintext lists several;
+  Escape stops it, Ctrl+Enter identifies, a share link opens and runs its search, a text file
+  opens and a binary one is refused, text that is already plaintext says so, and Find every
+  plaintext lists several;
 - Identify finds and highlights an email address, an IP address, a CTF flag, a Bitcoin
   wallet and a URL; a busy format gets one card whose chips say where they link, and
   credentials get no links; 96,000 dense characters stop at 5,000 matches and say so; the
