@@ -159,6 +159,8 @@ pub mod base64_alt_decoder;
 pub mod base64_decoder;
 /// The base65536 module decodes base65536
 pub mod base65536_decoder;
+/// The base69_decoder module decodes Base69 (7 bytes as 16 characters)
+pub mod base69_decoder;
 /// The base85_decoder module decodes Base85 with the RFC 1924 alphabet
 pub mod base85_decoder;
 /// The base91_decoder module decodes base91
@@ -344,6 +346,7 @@ use base100_decoder::Base100Decoder;
 use base64_alt_decoder::Base64AltDecoder;
 use base64_decoder::Base64Decoder;
 use base65536_decoder::Base65536Decoder;
+use base69_decoder::Base69Decoder;
 use base85_decoder::Base85Decoder;
 use base91_decoder::Base91Decoder;
 use base92_decoder::Base92Decoder;
@@ -476,6 +479,8 @@ pub enum DecoderType {
     Base58FlickrDecoder(base58_flickr_decoder::Base58FlickrDecoder),
     /// base62 decoder
     Base62Decoder(base62_decoder::Base62Decoder),
+    /// base69 decoder
+    Base69Decoder(base69_decoder::Base69Decoder),
     /// base64 decoder
     Base64Decoder(base64_decoder::Base64Decoder),
     /// base64 decoder for non-standard alphabets
@@ -704,6 +709,7 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<Base58FlickrDecoder>::new()),
         ),
         ("Base62", DecoderBox::new(Decoder::<Base62Decoder>::new())),
+        ("Base69", DecoderBox::new(Decoder::<Base69Decoder>::new())),
         ("Base64", DecoderBox::new(Decoder::<Base64Decoder>::new())),
         (
             "Base64 Alt",
