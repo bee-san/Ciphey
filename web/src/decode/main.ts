@@ -330,6 +330,9 @@ function headline(s: Shown): Headline {
   return { title, text: tree.session.input, about: "", good: false };
 }
 
+/** The text whose result is on the page. */
+let drawn: Shown | null = null;
+
 function drawResult(): void {
   if (!shown) return;
   const s = shown;
@@ -371,7 +374,15 @@ function drawResult(): void {
   // Not when the answer already says what all of the text is
   const answer = answerOf(session);
   if (session.inside.length && !session.identity && (!answer || (answer.parent === null && answer.plain === "English words"))) blocks.push(insideList(session));
-  answerBox.replaceChildren(...blocks);
+  // A block that says the same stays as it is: a press on its buttons, and the focus, aren't
+  // lost when pyWhat's answer or a search's update redraws the result
+  const old = drawn === s ? [...answerBox.children] : [];
+  drawn = s;
+  // (moving an element takes its focus away, so the ones that stay aren't touched)
+  let kept = 0;
+  while (kept < blocks.length && old[kept]?.isEqualNode(blocks[kept] as HTMLElement)) kept++;
+  for (const block of old.slice(kept)) block.remove();
+  answerBox.append(...blocks.slice(kept));
   progressBox.hidden = !searching;
   graph.refresh();
   panel.sync();
