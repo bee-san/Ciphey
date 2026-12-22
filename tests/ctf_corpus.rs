@@ -60,7 +60,6 @@ const KEYBOARD_LAYOUT: &str = "needs keyboard layout swap, Dvorak to QWERTY (#97
 const SHIFTED_DIGITS: &str = "needs !@#$%^&*() read as the digits under them";
 const NATO: &str = "needs NATO phonetic alphabet (#964)";
 const LEET: &str = "needs leetspeak (#969)";
-const MALBOLGE: &str = "needs Malbolge (#990)";
 const OOK: &str = "needs Ook! (#984)";
 const AUTOKEY: &str = "needs Vigenère Autokey (#1003)";
 const HILL: &str = "needs Hill, key given in the challenge (#1011)";
@@ -184,7 +183,6 @@ const KNOWN_FAILURES: &[(&str, &str)] = &[
     ("ctflearn-symbolic-decimals", SHIFTED_DIGITS),
     ("tfcctf-2023-mayday", NATO),
     ("thm-c4ptur3-th3-fl4g-leet", LEET),
-    ("breakin-ctf-2016-eighth-circles-of-hell", MALBOLGE),
     ("pragyan-ctf-2016-k", OOK),
     ("utctf-2025-autokey-cipher", AUTOKEY),
     ("jerseyctf-2023-jack-and-jill", HILL),
