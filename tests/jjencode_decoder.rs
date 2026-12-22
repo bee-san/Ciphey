@@ -1,8 +1,7 @@
 //! End-to-end tests for the JJEncode decoder (<https://github.com/bee-san/Ciphey/issues/989>):
 //! the whole search, as the CLI runs it, has to find the source of a JJEncode program.
 //!
-//! The programs are in `tests/test_fixtures/jjencode.toml`. The example in the issue decodes to
-//! `console.log("hi")`, which Athena doesn't take for plaintext, so it only has a unit test.
+//! The programs are in `tests/test_fixtures/jjencode.toml`.
 
 mod common;
 
@@ -26,6 +25,8 @@ fn jjencode_is_cracked() {
     // The answer is under 5% of the 1,227 characters with the longest variable name. The search
     // keeps it because JJEncode is tagged `program`.
     for (source, count) in [
+        // The example in the issue
+        ("console.log(\"hi\")", 1),
         ("hello world", 4),
         ("flag{jj_3nc0de}", 1),
         ("console.log(\"hello world\")", 1),

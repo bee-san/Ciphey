@@ -363,14 +363,11 @@ mod tests {
 
     #[test]
     fn issue_example_decodes() {
-        // https://github.com/bee-san/Ciphey/issues/989, made by npm jencrypt 1.0.0. Athena
-        // doesn't take this source for plaintext.
+        // https://github.com/bee-san/Ciphey/issues/989, made by npm jencrypt 1.0.0
         let program = r#"_=~[];_={___:++_,$$$$:(![]+"")[_],__$:++_,$_$_:(![]+"")[_],_$_:++_,$_$$:({}+"")[_],$$_$:(_[_]+"")[_],_$$:++_,$$$_:(!""+"")[_],$__:++_,$_$:++_,$$__:({}+"")[_],$$_:++_,$$$:++_,$___:++_,$__$:++_};_.$_=(_.$_=_+"")[_.$_$]+(_._$=_.$_[_.__$])+(_.$$=(_.$+"")[_.__$])+((!_)+"")[_._$$]+(_.__=_.$_[_.$$_])+(_.$=(!""+"")[_.__$])+(_._=(!""+"")[_._$_])+_.$_[_.$_$]+_.__+_._$+_.$;_.$$=_.$+(!""+"")[_._$$]+_.__+_._+_.$+_.$$;_.$=(_.___)[_.$_][_.$_];_.$(_.$(_.$$+"\""+_.$$__+_._$+"\\"+_.__$+_.$_$+_.$$_+"\\"+_.__$+_.$$_+_._$$+_._$+(![]+"")[_._$_]+_.$$$_+"."+(![]+"")[_._$_]+_._$+"\\"+_.__$+_.$__+_.$$$+"(\\\"\\"+_.__$+_.$_$+_.___+"\\"+_.__$+_.$_$+_.__$+"\\\")"+"\"")())();"#;
         let result = crack(program);
-        assert_eq!(
-            result.unencrypted_text,
-            Some(vec![r#"console.log("hi")"#.to_string()])
-        );
+        assert!(result.success);
+        assert_eq!(result.unencrypted_text.unwrap(), [r#"console.log("hi")"#]);
     }
 
     #[test]
@@ -392,14 +389,17 @@ mod tests {
     fn plaintext_is_identified() {
         let mut identified = 0;
         for v in vectors() {
-            if v.source.contains("hello world") || v.source.starts_with("flag{") {
+            if ["hello world", "flag{", "console"]
+                .iter()
+                .any(|text| v.source.contains(text))
+            {
                 let result = crack(&v.code);
                 assert!(result.success, "{:?}", v.source);
                 assert_eq!(result.unencrypted_text, Some(vec![v.source]));
                 identified += 1;
             }
         }
-        assert_eq!(identified, 6);
+        assert_eq!(identified, 7);
     }
 
     #[test]
