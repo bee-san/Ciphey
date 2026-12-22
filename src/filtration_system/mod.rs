@@ -20,6 +20,7 @@ use crate::decoders::baudot_decoder::BaudotDecoder;
 use crate::decoders::beaufort_decoder::BeaufortDecoder;
 use crate::decoders::big_integer_decoder::BigIntegerDecoder;
 use crate::decoders::binary_decoder::BinaryDecoder;
+use crate::decoders::bitwise_rotate_decoder::BitwiseRotateDecoder;
 use crate::decoders::bubble_babble_decoder::BubbleBabbleDecoder;
 use crate::decoders::bzip2_decoder::Bzip2Decoder;
 use crate::decoders::decimal_decoder::DecimalDecoder;
@@ -394,6 +395,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let brainfuck_dialects = Decoder::<BrainfuckDialectsDecoder>::new();
     let whitespace = Decoder::<WhitespaceDecoder>::new();
     let aaencode = Decoder::<AAEncodeDecoder>::new();
+    let bitwise_rotate = Decoder::<BitwiseRotateDecoder>::new();
     let xor_single_byte = Decoder::<XorSingleByteDecoder>::new();
     let monoalphabetic_substitution = Decoder::<MonoalphabeticSubstitutionDecoder>::new();
     let keyboard_layout = Decoder::<KeyboardLayoutDecoder>::new();
@@ -545,6 +547,9 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // railfence turns T9's `43556 96753` into `4936575563 `, which LemmeKnow takes
             // for a phone number.
             Box::new(t9),
+            // Before Single-byte XOR, whose key 0xff is NOT: both find it in the same step, and
+            // the first in this list is reported.
+            Box::new(bitwise_rotate),
             // Before the classical ciphers: when several decoders find plaintext in one
             // search batch, the first in this list wins a tie, and rot47 turns Base64
             // into strings LemmeKnow takes for URLs.
