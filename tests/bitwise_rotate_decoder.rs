@@ -58,6 +58,22 @@ fn base64_is_cracked_inside_it() {
 }
 
 #[test]
+#[serial]
+fn it_is_cracked_inside_a_hexdump() {
+    // As xxd prints it. The bytes are passed on as Latin-1 text.
+    let dump = concat!(
+        "00000000: 6a2b 2ba3 016b 2b01 13cb 01a3 432b 017b  j++..k+.....C+.{\n",
+        "00000010: 6323 017b 0b5b 01a3 932b 2b01 0ba3 0173  c#.{.[...++....s\n",
+        "00000020: 7b7b 73                                  {{s\n",
+    );
+    assert_cracked(
+        dump,
+        "Meet me by the old oak tree at noon",
+        &["Hexdump", NAME],
+    );
+}
+
+#[test]
 fn inputs_of_other_decoders_give_nothing() {
     let fixtures: toml::Table = include_str!("../benches/data/decoders.toml")
         .parse()
