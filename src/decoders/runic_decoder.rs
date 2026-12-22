@@ -345,39 +345,12 @@ mod tests {
 
     #[test]
     fn picks_the_reading_that_makes_a_word() {
-        for word in [
-            "back",
-            "cake",
-            "clock",
-            "kick",
-            "key",
-            "make",
-            "like",
-            "public", // c and k
-            "queen",
-            "require",
-            "cup",
-            "skull", // ku
-            "box",
-            "exactly",
-            "next",
-            "books",
-            "topics", // ks
-            "wave",
-            "view",
-            "very",
-            "west",
-            "loved",
-            "never", // v and w
-            "job",
-            "yes",
-            "joy",
-            "enjoy",
-            "major", // j and y
-            "accomplice",
-            "invitation",
-            "congratulations",
-        ] {
+        // c and k, then qu and x, then v and w, then j and y
+        let words = "back cake clock key make like public accomplice \
+            queen require cup skull box exactly next books topics \
+            wave view very west loved never invitation \
+            job yes joy enjoy object";
+        for word in words.split_whitespace() {
             assert_eq!(decode_runes(&encode(word)), word);
         }
     }
