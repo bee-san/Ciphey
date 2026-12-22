@@ -421,6 +421,13 @@ fn beaufort_cracks() {
 }
 
 #[test]
+fn bech32_decodes() {
+    // The same text in Bech32m
+    assert_plaintext(&bech32("ciphey1dpjkcmr0ypmk7unvvsqj97rz"), "hello world");
+    assert_eq!(decoder_info("bech32m").unwrap().name, "Bech32");
+}
+
+#[test]
 fn big_integer_decodes() {
     assert_plaintext(
         &big_integer(
@@ -499,6 +506,14 @@ fn bzip2_decompresses() {
     .unwrap();
     assert_plaintext(&decoded, "The quick brown fox jumps over the lazy dog");
     assert!(bzip2("hello").is_empty());
+}
+
+#[test]
+fn jjencode_decodes() {
+    // jjencode("$", "a"), the shortest program
+    let program = r#"$=~[];$={___:++$,$$$$:(![]+"")[$],__$:++$,$_$_:(![]+"")[$],_$_:++$,$_$$:({}+"")[$],$$_$:($[$]+"")[$],_$$:++$,$$$_:(!""+"")[$],$__:++$,$_$:++$,$$__:({}+"")[$],$$_:++$,$$$:++$,$___:++$,$__$:++$};$.$_=($.$_=$+"")[$.$_$]+($._$=$.$_[$.__$])+($.$$=($.$+"")[$.__$])+((!$)+"")[$._$$]+($.__=$.$_[$.$$_])+($.$=(!""+"")[$.__$])+($._=(!""+"")[$._$_])+$.$_[$.$_$]+$.__+$._$+$.$;$.$$=$.$+(!""+"")[$._$$]+$.__+$._+$.$+$.$$;$.$=($.___)[$.$_][$.$_];$.$($.$($.$$+"\""+$.$_$_+"\"")())();"#;
+    assert_first(&jjencode(program), "a");
+    assert_eq!(decoder_info("jjdecode").unwrap().name, "JJEncode");
 }
 
 #[test]
@@ -583,6 +598,20 @@ fn dna_codon_decodes() {
 }
 
 #[test]
+fn dna_nucleotide_decodes() {
+    // bases = "TGCA"
+    let decoded = dna_nucleotide("GCTGGAGTGAGTGCTGGCTAGCCATCTTGCTGGAGTTCTTGCGTGCTGGAGAGCAC");
+    assert_plaintext(&decoded, "attack at dawn");
+    assert_eq!(plaintext_key(&decoded), "A=11 C=10 G=01 T=00");
+    // The issue's example isn't identified, but the usual assignment comes first, and every
+    // reading has its key
+    let decoded = dna_nucleotide("CGGACGGC");
+    assert_first(&decoded, "hi");
+    let key = decoded.candidates[0].key.as_deref();
+    assert_eq!(key, Some("A=00 C=01 G=10 T=11"));
+}
+
+#[test]
 fn dtmf_decodes() {
     // LemmeKnow takes the keys for a phone number
     assert_plaintext(
@@ -594,6 +623,14 @@ fn dtmf_decodes() {
         &dtmf("1633-941/1633-852/1336-941/1633-941/1477-697"),
         "DC0D3",
     );
+}
+
+#[test]
+fn ebcdic_decodes() {
+    let decoded = ebcdic("888593939640a6969993844f");
+    assert_plaintext(&decoded, "hello world!");
+    assert_eq!(plaintext_key(&decoded), "cp500");
+    assert_eq!(decoder_info("cp037").unwrap().name, "EBCDIC");
 }
 
 #[test]

@@ -228,7 +228,7 @@ fn output_of(stream: &[u8], text: &str, checker: &CheckerTypes) -> Option<Output
 
 /// Base64, standard or URL-safe, with or without padding and line breaks, decoded with
 /// the Base64 decoder's engines. Nothing is allocated unless [`looks_like_base64`].
-fn base64_view(text: &str) -> Option<Vec<u8>> {
+pub(super) fn base64_view(text: &str) -> Option<Vec<u8>> {
     if !looks_like_base64(text) {
         return None;
     }
@@ -284,7 +284,7 @@ fn hex_view(text: &str) -> Option<Vec<u8>> {
 
 /// The values of the hex digits in `text`, skipping whitespace, `:`, `,` and `0x` / `\x`
 /// prefixes. The first character that is none of those ends it, with a `None`.
-fn hex_digits(text: &str) -> impl Iterator<Item = Option<u8>> + '_ {
+pub(super) fn hex_digits(text: &str) -> impl Iterator<Item = Option<u8>> + '_ {
     let mut rest = text.as_bytes();
     std::iter::from_fn(move || loop {
         let (&first, tail) = rest.split_first()?;
