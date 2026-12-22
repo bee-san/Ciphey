@@ -220,7 +220,9 @@ fn symbols_to_numbers(text: &str) -> Option<String> {
         decoded.push_str(&(FIRST_PRINTABLE + index).to_string());
         symbols += 1;
     }
-    (symbols >= MIN_SYMBOLS).then_some(decoded)
+    // I, U, W and Y are 5, `\\`, J and an apostrophe, which spell nothing by themselves
+    let has_long_symbol = text.bytes().any(|byte| byte.is_ascii_lowercase());
+    (symbols >= MIN_SYMBOLS && has_long_symbol).then_some(decoded)
 }
 
 #[cfg(test)]
@@ -377,6 +379,7 @@ mod tests {
             "TaPo",
             "CONFUSION",
             "TaPoGeH",
+            "UUUU",
             "TAPOGE",
             "tapoge",
             "Ta Po ge",
