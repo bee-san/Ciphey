@@ -597,6 +597,14 @@ input = "aceeeeeeeepaeeeeeeeeeeeeecisajiiijeeeeeeejjeeejpisceeeepaeeeeeeeecisajp
 expected = "hello world"
 
 [[case]]
+# A Whitespace program (https://esolangs.org/wiki/Whitespace) that prints `hello world`
+kind = "single"
+name = "whitespace"
+layers = ["Whitespace"]
+input = "   \t\t \t   \n\t\n     \t\t  \t \t\n\t\n     \t\t \t\t  \n\t\n     \t\t \t\t  \n\t\n     \t\t \t\t\t\t\n\t\n     \t     \n\t\n     \t\t\t \t\t\t\n\t\n     \t\t \t\t\t\t\n\t\n     \t\t\t  \t \n\t\n     \t\t \t\t  \n\t\n     \t\t  \t  \n\t\n  \n\n\n"
+expected = "hello world"
+
+[[case]]
 kind = "multi"
 name = "base64_x3"
 layers = ["Base64", "Base64", "Base64"]
