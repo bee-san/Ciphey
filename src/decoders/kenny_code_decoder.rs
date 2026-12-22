@@ -102,22 +102,25 @@ impl Crack for Decoder<KennyCodeDecoder> {
     }
 }
 
-/// The text that `text` is Kenny code for, or `None` if it isn't Kenny code: it has an ASCII
-/// letter other than m, p and f, or a word that isn't a whole number of letters.
-fn decode_kenny(text: &str) -> Option<String> {
-    let text = text.trim();
-
-    // Almost every text a search tries has another letter near its start and stops here,
-    // before anything is allocated
-    let mut sounds = 0;
-    for byte in text.bytes() {
+/// Whether `text` has at least two letters of Kenny code and no others: its only ASCII letters
+/// are m, p and f, in groups of three. Almost every text a search tries has another letter near
+/// its start and stops there.
+pub(super) fn is_kenny_code(text: &[u8]) -> bool {
+    let mut sounds: usize = 0;
+    for &byte in text {
         if sound(byte).is_some() {
             sounds += 1;
-        } else if byte.is_ascii_alphabetic() {
-            return None;
+        } else if byte.is_ascii_alphabetic() || !sounds.is_multiple_of(3) {
+            return false;
         }
     }
-    if sounds < MIN_SOUNDS {
+    sounds >= MIN_SOUNDS && sounds.is_multiple_of(3)
+}
+
+/// The text that `text` is Kenny code for, or `None` if it isn't [Kenny code](is_kenny_code)
+fn decode_kenny(text: &str) -> Option<String> {
+    let text = text.trim();
+    if !is_kenny_code(text.as_bytes()) {
         return None;
     }
 
@@ -127,12 +130,6 @@ fn decode_kenny(text: &str) -> Option<String> {
             .chunk_by(|&a, &b| sound(a).is_some() == sound(b).is_some())
     };
     let is_word = |run: &&[u8]| sound(run[0]).is_some();
-    if !runs()
-        .filter(is_word)
-        .all(|word| word.len().is_multiple_of(3))
-    {
-        return None;
-    }
     // When all letters are apart, the shortest gap is the one between the letters of a word
     let letter_gap = if runs().filter(is_word).all(|word| word.len() == 3) {
         runs()
