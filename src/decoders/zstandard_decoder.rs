@@ -93,26 +93,30 @@ impl Crack for Decoder<ZstandardDecoder> {
         trace!("Trying Zstandard with text {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
 
-        results.unencrypted_text = match zstandard_bytes(text)
+        let Some(output) = zstandard_bytes(text)
             .and_then(|compressed| decompress(&compressed))
-            .map(as_plaintext)
-        {
-            Some(Ok(decompressed)) if !decompressed.is_empty() => {
-                let checker_result = checker.check(&decompressed);
-                results.update_checker(&checker_result);
-                (checker_result.is_identified || decompressed.len() <= MAX_CANDIDATE)
-                    .then(|| vec![decompressed])
+            .filter(|output| !output.is_empty())
+        else {
+            debug!("Failed to decode Zstandard: no complete frame with content");
+            return results;
+        };
+        let is_short = output.len() <= MAX_CANDIDATE;
+        let decompressed = match as_plaintext(output) {
+            Ok(plaintext) => {
+                results.update_checker(&checker.check(&plaintext));
+                plaintext
             }
             // One character per byte, which this decoder, Zlib, Gzip, Bzip2 and XZ read as raw
             // bytes
-            Some(Err(binary)) if is_compressed(&binary) && binary.len() <= MAX_CANDIDATE => {
-                Some(vec![latin1_to_string(&binary)])
-            }
-            _ => {
-                debug!("Failed to decode Zstandard: not Zstandard, or the output isn't text");
-                None
+            Err(binary) if is_compressed(&binary) => latin1_to_string(&binary),
+            Err(_) => {
+                debug!("Failed to decode Zstandard: the output is binary");
+                return results;
             }
         };
+        if results.success || is_short {
+            results.unencrypted_text = Some(vec![decompressed]);
+        }
         results
     }
 
