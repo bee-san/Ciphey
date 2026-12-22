@@ -159,6 +159,8 @@ pub mod base91_decoder;
 pub mod base92_decoder;
 /// The base_n_decoder module decodes character codes in base 3 and other uncommon bases
 pub mod base_n_decoder;
+/// The chuck_norris_decoder module decodes Chuck Norris unary
+pub mod chuck_norris_decoder;
 /// The cisco_type7_decoder module decodes Cisco IOS type 7 passwords
 pub mod cisco_type7_decoder;
 /// The citrix_ctx1_decoder module decodes citrix ctx1
@@ -322,6 +324,7 @@ use base92_decoder::Base92Decoder;
 use base_n_decoder::BaseNDecoder;
 use braille_decoder::BrailleDecoder;
 use caesar_decoder::CaesarDecoder;
+use chuck_norris_decoder::ChuckNorrisDecoder;
 use cisco_type7_decoder::CiscoType7Decoder;
 use citrix_ctx1_decoder::CitrixCTX1Decoder;
 use core_socialist_values_decoder::CoreSocialistValuesDecoder;
@@ -455,6 +458,8 @@ pub enum DecoderType {
     Base92Decoder(base92_decoder::Base92Decoder),
     /// base-N character codes decoder
     BaseNDecoder(base_n_decoder::BaseNDecoder),
+    /// Chuck Norris unary decoder
+    ChuckNorrisDecoder(chuck_norris_decoder::ChuckNorrisDecoder),
     /// Cisco type 7 password decoder
     CiscoType7Decoder(cisco_type7_decoder::CiscoType7Decoder),
     /// citrix ctx1 decoder
@@ -659,6 +664,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "Base-N character codes",
             DecoderBox::new(Decoder::<BaseNDecoder>::new()),
+        ),
+        (
+            "Chuck Norris unary",
+            DecoderBox::new(Decoder::<ChuckNorrisDecoder>::new()),
         ),
         (
             "Cisco Type 7",

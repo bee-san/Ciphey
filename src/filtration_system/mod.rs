@@ -51,6 +51,7 @@ use crate::decoders::base92_decoder::Base92Decoder;
 use crate::decoders::base_n_decoder::BaseNDecoder;
 use crate::decoders::braille_decoder::BrailleDecoder;
 use crate::decoders::caesar_decoder::CaesarDecoder;
+use crate::decoders::chuck_norris_decoder::ChuckNorrisDecoder;
 use crate::decoders::cisco_type7_decoder::CiscoType7Decoder;
 use crate::decoders::citrix_ctx1_decoder::CitrixCTX1Decoder;
 use crate::decoders::core_socialist_values_decoder::CoreSocialistValuesDecoder;
@@ -313,6 +314,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let binary = Decoder::<BinaryDecoder>::new();
     let decimal = Decoder::<DecimalDecoder>::new();
     let base_n = Decoder::<BaseNDecoder>::new();
+    let chuck_norris = Decoder::<ChuckNorrisDecoder>::new();
     let multi_tap = Decoder::<MultiTapDecoder>::new();
     let big_integer = Decoder::<BigIntegerDecoder>::new();
     let dtmf = Decoder::<DtmfDecoder>::new();
@@ -506,6 +508,8 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // After the decoders for binary, hexadecimal, octal and decimal codes, which know
             // their base, and before rot47, for the same reason as Decimal
             Box::new(base_n),
+            // Before rot47 too, which turns the zeros into underscores
+            Box::new(chuck_norris),
             // Before rot47 for the same reason: rot47 turns `222-666-3-33` (CODE) into
             // `555099906066`, which LemmeKnow takes for a phone number.
             Box::new(multi_tap),
