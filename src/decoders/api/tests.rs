@@ -806,6 +806,16 @@ fn raw_deflate_inflates() {
 }
 
 #[test]
+fn redefence_cracks() {
+    // The example of the American Cryptogram Association
+    let decoded = redefence("IIWRI LCPEC LFDHV AEIR");
+    assert_plaintext(&decoded, "CIVILWARFIELDCIPHER");
+    assert_eq!(plaintext_key(&decoded), "rails=3, order=2-1-3, offset=0");
+    // A rail fence without a key
+    assert!(redefence("WECRLTEERDSOEEFEAOCAIVDEN").is_empty());
+}
+
+#[test]
 fn reverse_decodes() {
     assert_plaintext(&reverse("sdrawkcab si siht"), "this is backwards");
 }

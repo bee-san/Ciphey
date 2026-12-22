@@ -238,7 +238,7 @@ enum Outcome<T> {
 
 /// Why [`crack_text`] failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Reason {
+pub(super) enum Reason {
     /// More than [`MAX_CHARS`] characters.
     TooLong,
     /// Fewer than [`MIN_LETTERS`] ASCII letters.
@@ -338,7 +338,7 @@ fn crack_text<T>(
 /// least 80% of the characters that aren't whitespace. Hexadecimal (11% letters), binary,
 /// Morse code and the benchmark's gibberish (63%) fail; Base64 (86 to 88%) passes and is
 /// left to [`fits_english_letters`]. Returns how often each letter occurs.
-fn check_letters(text: &str) -> Result<[usize; 26], Reason> {
+pub(super) fn check_letters(text: &str) -> Result<[usize; 26], Reason> {
     // A character takes at most four bytes
     if text.len() > 4 * MAX_CHARS {
         return Err(Reason::TooLong);
@@ -372,7 +372,7 @@ fn check_letters(text: &str) -> Result<[usize; 26], Reason> {
 /// their mean log10 English frequency is at most [`LETTER_FIT_SPREAD`] / √letters below
 /// [`ENGLISH_LETTER_FIT`]. A transposition doesn't change the letters, so this rejects
 /// the Base64, Caesar and Vigenère texts a search mostly sees without making a reading.
-fn fits_english_letters(counts: &[usize; 26]) -> bool {
+pub(super) fn fits_english_letters(counts: &[usize; 26]) -> bool {
     let letters: usize = counts.iter().sum();
     if letters == 0 {
         return false;
@@ -489,7 +489,7 @@ impl Ciphertext {
 /// letters in three or more groups that are all the same length apart from a shorter
 /// last one, as ciphertexts are often written (`SXAAU YPOCR DVHFK TGOIB`). Otherwise the
 /// whitespace was transposed with the rest of the text, as a rail fence transposes it.
-fn drops_whitespace(text: &str) -> bool {
+pub(super) fn drops_whitespace(text: &str) -> bool {
     let groups: Vec<&str> = text.split_whitespace().collect();
     let Some((last, rest)) = groups.split_last() else {
         return true;
