@@ -52,6 +52,7 @@ use crate::decoders::core_socialist_values_decoder::CoreSocialistValuesDecoder;
 use crate::decoders::decimal_decoder::DecimalDecoder;
 use crate::decoders::dna_codon_decoder::DnaCodonDecoder;
 use crate::decoders::dtmf_decoder::DtmfDecoder;
+use crate::decoders::ebcdic_decoder::EbcdicDecoder;
 use crate::decoders::gzip_decoder::GzipDecoder;
 use crate::decoders::hexadecimal_decoder::HexadecimalDecoder;
 use crate::decoders::hexdump_decoder::HexdumpDecoder;
@@ -639,6 +640,16 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "8675309");
     /// ```
     dtmf: DtmfDecoder, aliases ["touch_tone"], key None;
+
+    /// Decodes EBCDIC, the character encoding of IBM mainframes, given as hex, as Base64 or
+    /// with one character per byte. The key is the code page: `cp037`, `cp1047` or `cp500`.
+    /// Text that is the same in all of them has the key `cp037`.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::ebcdic("888593939640a6969993845a");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world!");
+    /// ```
+    ebcdic: EbcdicDecoder, aliases ["cp037", "cp1047", "cp500"], key None;
 
     /// Decompresses gzip written as Base64 or hex. The key is the file name stored in the
     /// archive, if it has one.
