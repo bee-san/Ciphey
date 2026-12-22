@@ -350,6 +350,17 @@ fn base92_decodes() {
 }
 
 #[test]
+fn base_n_decodes() {
+    let decoded = base_n("10212 10202 11000 11000 11010 1012 11102 11010 11020 11000 10201");
+    assert_plaintext(&decoded, "hello world");
+    assert_eq!(plaintext_key(&decoded), "base 3");
+    assert_eq!(
+        decoder_info("ternary").unwrap().name,
+        "Base-N character codes"
+    );
+}
+
+#[test]
 fn baudot_decodes() {
     let decoded = baudot("10100 00001 10010 10010 11000 00100 10011 11000 01010 10010 01001");
     assert_plaintext(&decoded, "HELLO WORLD");
