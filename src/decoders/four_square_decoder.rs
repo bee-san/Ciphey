@@ -94,6 +94,15 @@ const COMMON_KEYWORDS: &str = "\
 /// ten keys of 40-letter texts and almost all from 60 letters on, in about 15 ms.
 const RANKED_KEYWORDS: usize = 1_000;
 
+/// The fewest letters for a second look at the dictionary. The first drops a pair of keywords
+/// if the first ten letters of its plaintext are unlikely, as in `CIPHEYISAN`, so this one
+/// starts in the middle.
+const SECOND_LOOK_MIN_LETTERS: usize = 80;
+
+/// How many keywords for each square the second look pairs. At its lengths the right ones
+/// are among them for 24 in 25 texts, and it takes about 1 ms.
+const SECOND_LOOK_KEYWORDS: usize = 300;
+
 /// The keyword search scores this many letters. More don't change which pair is best.
 const KEYWORD_SEARCH_LETTERS: usize = 100;
 
@@ -445,49 +454,67 @@ fn solve_with_keywords(pairs: &[[u8; 2]], options: &[Missing]) -> Option<Solutio
     if letters < COMMON_MIN_LETTERS {
         return best(TEXTBOOK_FITNESS, &|missing| {
             let keys = Key::list(TEXTBOOK_KEYWORDS.into_iter(), missing);
-            best_keywords(pairs, missing, &keys, &keys)
+            best_keywords(pairs, &[0], missing, &keys, &keys)
         });
     }
+    let middle = letters.min(KEYWORD_SEARCH_LETTERS) / 4;
     let common = best(COMMON_FITNESS, &|missing| {
         let keys = Key::list(common_keywords(), missing);
-        best_keywords(pairs, missing, &keys, &keys)
+        best_keywords(pairs, &[0, middle], missing, &keys, &keys)
     });
     if common.is_some() || letters < DICTIONARY_MIN_LETTERS {
         return common;
     }
     best(DICTIONARY_FITNESS, &|missing| {
         let [rights, lefts] = Dictionary::get(missing).rank(pairs);
-        best_keywords(pairs, missing, &rights, &lefts)
+        let found = best_keywords(pairs, &[0], missing, &rights, &lefts);
+        if letters < SECOND_LOOK_MIN_LETTERS
+            || found
+                .as_ref()
+                .is_some_and(|solution| solution.fitness >= DICTIONARY_FITNESS)
+        {
+            return found;
+        }
+        let [rights, lefts] = [&rights, &lefts].map(|keys| &keys[..SECOND_LOOK_KEYWORDS]);
+        best_keywords(pairs, &[middle], missing, rights, lefts)
     })
 }
 
 /// The decryption of `pairs` that reads most like English, of those with a top right square
-/// from `rights` and a bottom left one from `lefts`.
+/// from `rights` and a bottom left one from `lefts`. A few letters from one of `starts`, which
+/// count pairs of letters, must be likely enough for the rest to be looked at.
 fn best_keywords(
     pairs: &[[u8; 2]],
+    starts: &[usize],
     missing: Missing,
     rights: &[Key],
     lefts: &[Key],
 ) -> Option<Solution> {
-    /// The most the first 2 to 5 pairs of letters may cost. English costs about 100 for each
-    /// pair after the first, and almost all wrong keys are dropped here, after a few lookups.
+    /// The most 2 to 5 pairs of letters may cost. English costs about 100 for each pair after
+    /// the first, and almost all wrong keys are dropped here, after a few lookups.
     const MAX_COSTS: [u32; 4] = [255, 350, 480, 600];
     let plain = Plain::new(missing);
     let scored = &pairs[..pairs.len().min(KEYWORD_SEARCH_LETTERS / 2)];
     let mut letters = Vec::with_capacity(KEYWORD_SEARCH_LETTERS);
     let mut best: Option<(u32, &Key, &Key)> = None;
     for right in rights {
-        'lefts: for left in lefts {
+        for left in lefts {
             let decrypt = |pair: &[u8; 2]| plain.pair(*pair, &right.cells, &left.cells);
-            let mut previous = decrypt(&scored[0]);
-            let mut cost = 0;
-            for (pair, max_cost) in scored[1..].iter().zip(MAX_COSTS) {
-                let next = decrypt(pair);
-                cost += pairs_cost(previous, next);
-                if cost > max_cost {
-                    continue 'lefts;
-                }
-                previous = next;
+            let is_likely = |&start: &usize| {
+                let mut previous = decrypt(&scored[start]);
+                let mut cost = 0;
+                scored[start + 1..]
+                    .iter()
+                    .zip(MAX_COSTS)
+                    .all(|(pair, max_cost)| {
+                        let next = decrypt(pair);
+                        cost += pairs_cost(previous, next);
+                        previous = next;
+                        cost <= max_cost
+                    })
+            };
+            if !starts.iter().any(is_likely) {
+                continue;
             }
             letters.clear();
             letters.extend(scored.iter().flat_map(|pair| split(decrypt(pair))));
@@ -562,7 +589,7 @@ impl Dictionary {
     }
 
     /// The [`RANKED_KEYWORDS`] likeliest keywords of the top right square of `pairs`, and
-    /// those of the bottom left one, in no order.
+    /// those of the bottom left one, the likeliest first.
     fn rank(&self, pairs: &[[u8; 2]]) -> [Vec<Key>; 2] {
         std::array::from_fn(|side| {
             let likelihoods = &self.likelihoods[side];
@@ -581,6 +608,7 @@ impl Dictionary {
                 self.keys.iter().map(|key| (score(key), key)).collect();
             ranked.select_nth_unstable_by(RANKED_KEYWORDS, |a, b| b.0.total_cmp(&a.0));
             ranked.truncate(RANKED_KEYWORDS);
+            ranked.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
             ranked.into_iter().map(|(_, key)| *key).collect()
         })
     }
@@ -890,6 +918,16 @@ mod tests {
         key: "LIGHTHOUSE MIDNIGHT",
     };
 
+    /// Two words of the dictionary, and a plaintext that starts with a word the quadgrams don't
+    /// know (`long` in `benches/data/decoders.toml`).
+    const CIPHEY: Vector = Vector {
+        ciphertext: "HCKFHZDRCHONTLGOUAHACGLADLEPLLLTMREBZVERCMNQZLUAHLUOKYLAHGUAYQCHHDTRTBCSTLYIUBMRQXRYQXCNHLMYTLERYBSDMRTXMRRYYEICTLDMIXSDOFHZIRAZCMSDCGFLFYTBSRAGSOFYTQBQMRDBGOLWLMSQBAMVOAHKHDICSYFYOCUYCVDYCHHDAAUATLUYNZFYSDNSERLHMDPKFDOGICLESCIRGOSAFYPYDMIXMKHNUASIUQCCCNCHNMHEGVHAUOSQCHCRTLKSXBCMEREELYSQILHSECICSDHNUOHVPKFDOMGVDLUAYQLITQGDSDHSBLHSECTQOECSMVSQSDCHCNCGKLNXECCCGOFGTCSDCHHXEHSOOHURUOSDAFGVDORYGHCMFOUKUZVMCFSMSRCHADIRCHYLMYXBKRURIOMVPYNQKRPYTQPOICCSQRDLEBGYLHRBRLCZ",
+        plaintext: "CIPHEYISANAUTOMATEDDECODINGTOOLYOUGIVEITENCRYPTEDORENCODEDTEXTANDITTRIESTOWORKOUTWHATWASDONETOITWITHOUTYOUHAVINGTOKNOWTHEKEYOREVENTHECIPHERITSEARCHESTHROUGHMANYPOSSIBLEDECODINGSCHECKSEACHCANDIDATETOSEEWHETHERITLOOKSLIKEENGLISHORMATCHESAKNOWNPATTERNSUCHASANEMAILADDRESSANDSTOPSWHENITFINDSSOMETHINGTHATREADSLIKEPLAINTEXTMOSTOFTHETIMETHISTAKESLESSTHANASECONDWHICHMAKESITHANDYFORCAPTURETHEFLAGCHALLENGESPUZZLEHUNTSANDFORANYONEWHOSTUMBLESACROSSASTRANGESTRINGINALOGFILEX",
+        squares: ["ANCHORBDEFGIKLMPQSTUVWXYZ", "VOYAGEBCDFHIKLMNPQRSTUWXZ"],
+        missing: Missing::J,
+        key: "ANCHOR VOYAGE",
+    };
+
     /// 300 letters of Treasure Island (chapter 1), encrypted with two random squares.
     const TREASURE: Vector = Vector {
         ciphertext: "ZWXRXRWTSCKEXKOBNWITYTIIDPAHGIBISSXGXAGHTLCINENVHHPNNEHITRSCKWYNXUPNDPPAJLJZNEZTXDNEXBKENEXJCAAIAKYLBTUIJLDPYLJBPNGMMEDHAVJZFECANSDPAKDFDJNVCJECAAHCJBEZAHSBXHPOVRWIYLKJKWYOZECGALYGWOCKNSSSCAXWUTZCCGCAXWGNVVCGMCSBALXUJUYLTUHECJFVCACWPNUNAVXGDHXUYLSPHRXGPNGRCUZWDYHCMJAYNSYIZWXRXRWTSCKETLERNEZVTHHISBXG",
@@ -937,7 +975,7 @@ mod tests {
 
     #[test]
     fn vectors_match_their_squares() {
-        for vector in [ISSUE, COMMON, DICTIONARY, TREASURE] {
+        for vector in [ISSUE, COMMON, DICTIONARY, CIPHEY, TREASURE] {
             assert_eq!(encrypt(vector.plaintext, &vector), vector.ciphertext);
             let decrypted = decrypt_with_keywords(vector.ciphertext, vector.squares);
             assert_eq!(decrypted.len(), 1);
@@ -961,7 +999,7 @@ mod tests {
 
     #[test]
     fn squares_come_from_keywords() {
-        for vector in [ISSUE, COMMON, DICTIONARY] {
+        for vector in [ISSUE, COMMON, DICTIONARY, CIPHEY] {
             for (keyword, square) in vector.key.split(' ').zip(vector.squares) {
                 let cells = cells_of(keyword, vector.missing);
                 assert_eq!(square_string(&cells, vector.missing), square);
@@ -986,6 +1024,7 @@ mod tests {
     #[test]
     fn cracks_dictionary_words() {
         assert_cracked(DICTIONARY.ciphertext, &DICTIONARY);
+        assert_cracked(CIPHEY.ciphertext, &CIPHEY);
     }
 
     #[test]
