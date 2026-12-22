@@ -108,7 +108,8 @@ pub struct DecodeParams {
 impl DecodeParams {
     /// Checks the input limits and fills in defaults. An `Err` tells the caller what to fix.
     pub fn into_request(self) -> Result<CrackRequest, String> {
-        if self.text.trim().is_empty() {
+        // A program in Whitespace looks empty too, but it prints something
+        if self.text.trim().is_empty() && ciphey::decoders::whitespace(&self.text).is_empty() {
             return Err("`text` is empty: pass the encoded text to decode".to_string());
         }
         check_length("text", &self.text, MAX_INPUT_CHARS)?;
@@ -540,6 +541,9 @@ mod tests {
             let error = params(text).into_request().unwrap_err();
             assert!(error.contains("`text` is empty"), "{error}");
         }
+        // Prints `hi`
+        let program = "   \t\t \t   \n\t\n     \t\t \t  \t\n\t\n  \n\n\n";
+        assert_eq!(params(program).into_request().unwrap().text, program);
     }
 
     #[test]
