@@ -1045,6 +1045,18 @@ fn tap_code_decodes() {
 }
 
 #[test]
+fn trithemius_cracks() {
+    // Start 3, step 2
+    let decoded = trithemius("KJSUZ JDIEY");
+    assert_plaintext(&decoded, "HELLO WORLD");
+    assert_eq!(plaintext_key(&decoded), "start=3, step=+2");
+    let info = decoder_info("progressive caesar").unwrap();
+    assert_eq!(info.name, "Trithemius");
+    // ROT13 is a Caesar cipher
+    assert!(trithemius("Uryyb jbeyq").is_empty());
+}
+
+#[test]
 fn unicode_escapes_decode() {
     assert_first(
         &unicode_escapes(r"na\u00efve r\u{e9}sum\U000000E9 \U0001F600"),
