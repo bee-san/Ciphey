@@ -28,6 +28,7 @@ use crate::decoders::base62_decoder::Base62Decoder;
 use crate::decoders::base64_alt_decoder::Base64AltDecoder;
 use crate::decoders::base64_decoder::Base64Decoder;
 use crate::decoders::base65536_decoder::Base65536Decoder;
+use crate::decoders::base69_decoder::Base69Decoder;
 use crate::decoders::base85_decoder::Base85Decoder;
 use crate::decoders::base91_decoder::Base91Decoder;
 use crate::decoders::base92_decoder::Base92Decoder;
@@ -77,6 +78,7 @@ use crate::decoders::punycode_decoder::PunycodeDecoder;
 use crate::decoders::quoted_printable_decoder::QuotedPrintableDecoder;
 use crate::decoders::railfence_decoder::RailfenceDecoder;
 use crate::decoders::raw_deflate_decoder::RawDeflateDecoder;
+use crate::decoders::redefence_decoder::RedefenceDecoder;
 use crate::decoders::reverse_decoder::ReverseDecoder;
 use crate::decoders::rot18_decoder::Rot18Decoder;
 use crate::decoders::rot47_decoder::ROT47Decoder;
@@ -372,6 +374,14 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "Sphinx of black quartz, judge my vow.");
     /// ```
     base65536: Base65536Decoder, aliases [], key None;
+
+    /// Decodes Base69, which writes 7 bytes as 16 characters.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::base69("0AZAtABBeB8A-AyB3AXBIBBBgAAAAA3=");
+    /// assert_eq!(decoded.candidates[0].text, "hello world");
+    /// ```
+    base69: Base69Decoder, aliases [], key None;
 
     /// Decodes Base85 with the RFC 1924 alphabet. Adobe's is [`ascii85`](fn@ascii85) and
     /// ZeroMQ's [`z85`](fn@z85).
@@ -952,6 +962,19 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "The quick brown fox jumps over the lazy dog");
     /// ```
     raw_deflate: RawDeflateDecoder, aliases ["raw_inflate", "deflate"], key None;
+
+    /// Cracks Redefence, the rail fence cipher whose rails are read off in the order a key
+    /// gives. Ciphey tries every order and offset for 3 to 7 rails, ranks them by English
+    /// letter statistics and checks the best few. Ordinary rail fences give no candidates:
+    /// [`railfence`] cracks those.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::redefence("AIVDENWECRLTEERDSOEEFEAOC");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "WEAREDISCOVEREDFLEEATONCE");
+    /// assert_eq!(plaintext.key.as_deref(), Some("rails=3, order=3-1-2, offset=0"));
+    /// ```
+    redefence: RedefenceDecoder, aliases ["keyed_railfence"], key None;
 
     /// Reverses the text.
     ///

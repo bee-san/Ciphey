@@ -161,6 +161,8 @@ pub mod base64_alt_decoder;
 pub mod base64_decoder;
 /// The base65536 module decodes base65536
 pub mod base65536_decoder;
+/// The base69_decoder module decodes Base69 (7 bytes as 16 characters)
+pub mod base69_decoder;
 /// The base85_decoder module decodes Base85 with the RFC 1924 alphabet
 pub mod base85_decoder;
 /// The base91_decoder module decodes base91
@@ -239,6 +241,8 @@ pub mod caesar_decoder;
 
 /// For the railfence cipher decoder
 pub mod railfence_decoder;
+/// The redefence_decoder module cracks Redefence, the rail fence with a key
+pub mod redefence_decoder;
 /// For the ROT5 / ROT18 decoder (digits rotated by 5, letters by a Caesar shift)
 pub mod rot18_decoder;
 /// For the rot47 decoder
@@ -342,6 +346,7 @@ use base100_decoder::Base100Decoder;
 use base64_alt_decoder::Base64AltDecoder;
 use base64_decoder::Base64Decoder;
 use base65536_decoder::Base65536Decoder;
+use base69_decoder::Base69Decoder;
 use base85_decoder::Base85Decoder;
 use base91_decoder::Base91Decoder;
 use base92_decoder::Base92Decoder;
@@ -376,6 +381,7 @@ use punycode_decoder::PunycodeDecoder;
 use quoted_printable_decoder::QuotedPrintableDecoder;
 use railfence_decoder::RailfenceDecoder;
 use raw_deflate_decoder::RawDeflateDecoder;
+use redefence_decoder::RedefenceDecoder;
 use reverse_decoder::ReverseDecoder;
 use rot18_decoder::Rot18Decoder;
 use rot47_decoder::ROT47Decoder;
@@ -473,6 +479,8 @@ pub enum DecoderType {
     Base58FlickrDecoder(base58_flickr_decoder::Base58FlickrDecoder),
     /// base62 decoder
     Base62Decoder(base62_decoder::Base62Decoder),
+    /// base69 decoder
+    Base69Decoder(base69_decoder::Base69Decoder),
     /// base64 decoder
     Base64Decoder(base64_decoder::Base64Decoder),
     /// base64 decoder for non-standard alphabets
@@ -555,6 +563,8 @@ pub enum DecoderType {
     CaesarDecoder(caesar_decoder::CaesarDecoder),
     /// railfence decoder
     RailfenceDecoder(railfence_decoder::RailfenceDecoder),
+    /// Redefence (keyed rail fence) cracker
+    RedefenceDecoder(redefence_decoder::RedefenceDecoder),
     /// ROT5 / ROT18 decoder
     Rot18Decoder(rot18_decoder::Rot18Decoder),
     /// rot47 decoder
@@ -699,6 +709,7 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<Base58FlickrDecoder>::new()),
         ),
         ("Base62", DecoderBox::new(Decoder::<Base62Decoder>::new())),
+        ("Base69", DecoderBox::new(Decoder::<Base69Decoder>::new())),
         ("Base64", DecoderBox::new(Decoder::<Base64Decoder>::new())),
         (
             "Base64 Alt",
@@ -831,6 +842,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "railfence",
             DecoderBox::new(Decoder::<RailfenceDecoder>::new()),
+        ),
+        (
+            "Redefence",
+            DecoderBox::new(Decoder::<RedefenceDecoder>::new()),
         ),
         ("rot18", DecoderBox::new(Decoder::<Rot18Decoder>::new())),
         ("rot47", DecoderBox::new(Decoder::<ROT47Decoder>::new())),
