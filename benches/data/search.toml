@@ -471,6 +471,14 @@ input = "HYrREYAwCMVWeQN4buIQaLFwltZD/HB7lb9ckoU5YAwKhDBGK2haJWTc12f3YIdp6b8D9YL
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# encode from npm bubble_babble 0.2.0
+kind = "single"
+name = "bubble_babble"
+layers = ["Bubble Babble"]
+input = "xifek-hunal-gumik-tanod-bomal-gemol-gupak-humik-zirok-gomik-sapik-lapul-gapik-zetyl-fynid-bumak-kytek-husad-baryk-nanak-vipik-lupel-gemuk-coruk-gumak-desyk-nuryk-lamel-gypek-homik-temol-byrod-batok-manud-bopek-hovid-bimuk-vonod-bymed-batek-zesok-fupud-voxex"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 # The encoded lines (one here) without =ybegin and =yend, from npm yenc 2.0.0
 kind = "single"
 name = "yenc"
@@ -865,6 +873,14 @@ kind = "multi"
 name = "bzip2_hex_base64"
 layers = ["Bzip2", "Hexadecimal", "Base64"]
 input = "NDI1YTY4MzkzMTQxNTkyNjUzNTk2MzAxOTcyODAwMDAwOTE1ODA0MDA1MDAwMjNmZWZkZTIwMjAwMDQ4NmE5ZTUzMzQ0ZjQ4YzI2YzgxMTA2NDFhMWEwMGQyNTNkZThmYjIyMjM3MzRmYTBhZjZhNTAwYzkwNTYwZDlkMjRmYWM3YjY3YWFmODE5MDBiODU4ZDZjOWU2ODAxODFlZGU3NzI0OGY1NDg0OTY0YzE2YzRiZTJlZTQ4YTcwYTEyMGM2MDMyZTUw"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# Base64 of search/single/bubble_babble
+kind = "multi"
+name = "bubble_babble_base64"
+layers = ["Bubble Babble", "Base64"]
+input = "eGlmZWstaHVuYWwtZ3VtaWstdGFub2QtYm9tYWwtZ2Vtb2wtZ3VwYWstaHVtaWstemlyb2stZ29taWstc2FwaWstbGFwdWwtZ2FwaWstemV0eWwtZnluaWQtYnVtYWsta3l0ZWstaHVzYWQtYmFyeWstbmFuYWstdmlwaWstbHVwZWwtZ2VtdWstY29ydWstZ3VtYWstZGVzeWstbnVyeWstbGFtZWwtZ3lwZWstaG9taWstdGVtb2wtYnlyb2QtYmF0b2stbWFudWQtYm9wZWstaG92aWQtYmltdWstdm9ub2QtYnltZWQtYmF0ZWstemVzb2stZnVwdWQtdm94ZXg="
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]

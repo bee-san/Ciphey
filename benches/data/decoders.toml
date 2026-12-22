@@ -1391,6 +1391,21 @@ success = true
 input = "Nmbvrj me oa lyfczlxqr qpgarvyk fcbw. Cai ttzq wg proflaxqr bc izqboip hrix mbq tx ffvpw fc jzvw che atog hee rbyi fc ve, auhuzyf mbf lmjvyk fc xysi hup oqm bc ihsa elq qvalqf. Ve wqoenlqg gsvaits qmbl asegvmpq rrnspwarw, ovrnoe snnl ooaompogp xa grp atsgsid wg wsayf wmws Rykxwfs sd anegtsf l ozcjy tmhgpvz ghnl mg ny iyovw eprepwe, oao wfccd atsa tx rwaow eczpxtwar xtog cimrf wmws cweubgpbf. Abdx at gsi fwzp xtwf eewsf wieg gsez o fpgabq, hluqu xewsf tx toaoc rce nebhhci fvr qpmu psexzrykqg, cfdlzr syzhf lrp tbc ezmbyi ivb dxgaowie opcseg n dxdoari ehetrs wa l pau stpq."
 expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
 
+# Bubble Babble inputs come from encode in npm bubble_babble 0.2.0.
+[[case]]
+decoder = "Bubble Babble"
+size = "medium"
+success = true
+input = "xifek-hunal-gumik-tanod-bomal-gemol-gupak-humik-zirok-gomik-sapik-lapul-gapik-zetyl-fynid-bumak-kytek-husad-baryk-nanak-vipik-lupel-gemuk-coruk-gumak-desyk-nuryk-lamel-gypek-homik-temol-byrod-batok-manud-bopek-hovid-bimuk-vonod-bymed-batek-zesok-fupud-voxex"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+decoder = "Bubble Babble"
+size = "long"
+success = true
+input = "xibok-nusak-munel-nomik-nosud-bimok-vimuk-citul-gyrak-temyl-gunok-gamok-genuk-forik-gapyk-venad-butik-zorek-serod-bakyk-zutod-bonek-notyk-hemok-nytud-benok-vimyl-dovil-butuk-hynad-boril-demek-herik-farok-gonek-gemul-gunal-motod-bomik-vinad-bapol-gamal-gysuk-nanil-femil-gurud-botek-zesek-rymek-zetal-gymal-lopek-citad-butak-cused-benak-ziryk-hamyl-gyrad-bipul-gured-betik-notek-moral-hytod-bevuk-zyted-bipek-cotek-narok-lumul-geryd-bapok-voral-lamul-gypuk-homyk-rynyl-nimyk-zusad-banyl-kynak-vomil-gipok-hamuk-fapil-bopak-hasod-vymyg-nytad-besok-hemil-dimik-mynol-fimal-gopul-derol-henik-momak-temyk-vuvid-besuk-zisul-fipuk-dyruk-hemuk-ganok-furek-gypek-vinol-ferid-bumuk-monok-fepyl-famuk-himok-fupid-bimuk-curek-gupyk-gymal-ganyd-botok-zomil-fenuk-humyl-lupek-hytek-menal-dymyk-netad-byrik-zaruk-rusod-beruk-nupuk-hemyg-hyruk-larik-nysuk-mymok-zesyd-boruk-cetuk-fapok-hosud-bimod-bopak-varal-lurid-bisuk-cytyl-genul-darod-basel-hamak-mamik-cusad-bemik-vomuk-hyryk-cypyk-symek-cynik-gysuk-hisul-ferod-bumek-venid-besol-gural-bysad-batuk-monuk-vymik-netod-bynek-naruk-gisad-bosik-zorak-hytik-mepyk-vaned-bytyk-memil-gomyl-danak-cinel-fumok-sypik-rynyd-busik-simak-nuril-ginel-mytad-vimig-tarul-fated-barik-kumel-gepyk-hemel-gupok-tinud-betek-mypil-famal-gymok-ronel-fumak-synyl-fosed-bityk-mumyk-vamuk-comel-fenyk-forek-vuned-somyl-lypak-nimek-mumok-tamik-rinol-fymok-netid-bypak-caruk-givud-bonik-zisod-bimok-cusal-gutol-dened-bitok-muned-bynek-somuk-lamok-fapik-cyrek-sonok-vanak-hisod-simul-bytal-pivek-sined-bepul-haral-gasad-bymok-vanad-binik-zosid-bemok-vuvuk-ziryk-hamyl-lipuk-zumul-fatel-herok-durok-hosed-bimak-fusek-zesil-fimuk-cemol-fotal-demek-vunik-homil-fetol-dopik-vunad-bepak-vymok-cumak-syrek-lamik-kopyk-sined-vixax"
+expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
+
 # yEnc: messages from `post` of npm yencode 1.2.4. The characters are the bytes (Latin-1).
 [[case]]
 decoder = "yEnc"
