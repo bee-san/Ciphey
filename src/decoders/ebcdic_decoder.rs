@@ -224,20 +224,19 @@ fn cp037(byte: u8) -> char {
 /// The different texts that the code pages make of `bytes`, the most likely first, and the
 /// first code page that gives each of them.
 fn readings(bytes: &[u8]) -> (Vec<&'static str>, Vec<String>) {
-    let mut readings: Vec<(&str, String)> = CODE_PAGES
-        .iter()
-        .map(|&(name, changes)| {
-            let mut table = CP037.map(char::from);
-            for &(byte, c) in changes {
-                table[usize::from(byte)] = c;
-            }
-            let text = bytes.iter().map(|&byte| table[usize::from(byte)]);
-            (name, text.collect())
-        })
-        .collect();
-    // A stable sort, so cp037 comes first and equal texts stay next to each other
+    let mut readings: Vec<(&str, String)> = Vec::new();
+    for (name, changes) in CODE_PAGES {
+        let mut table = CP037.map(char::from);
+        for &(byte, c) in changes {
+            table[usize::from(byte)] = c;
+        }
+        let text = bytes.iter().map(|&byte| table[usize::from(byte)]).collect();
+        if readings.iter().all(|(_, known)| *known != text) {
+            readings.push((name, text));
+        }
+    }
+    // Stable, so cp037 stays first in a tie
     readings.sort_by_key(|(_, text)| misread_symbols(text));
-    readings.dedup_by(|(_, text), (_, previous)| text == previous);
     readings.into_iter().unzip()
 }
 
@@ -393,6 +392,14 @@ mod tests {
             "cp500",
             "flag{n0t_4SC11!}",
         );
+    }
+
+    #[test]
+    fn equal_readings_are_returned_once() {
+        // `hello` and 0xAD, which only cp1047 reads as a bracket
+        let (code_pages, texts) = readings(b"\x88\x85\x93\x93\x96\xad");
+        assert_eq!(code_pages, ["cp037", "cp1047"]);
+        assert_eq!(texts, ["helloÝ", "hello["]);
     }
 
     #[test]
