@@ -167,6 +167,14 @@ input = "ϼșѹΕฦ৩षऩԽΩϐ໔ഴŁఒȧӜଝƞဆɲ৩वඪӄৰƚช�
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# encode from npm base32768 5.0.1
+kind = "single"
+name = "base32768"
+layers = ["Base32768"]
+input = "䳲羽ᖍ粲ᒋ盡輰讀帖㽈⻍㲶樃䟽酆讀圓䍙咤⍶熃怅田骀圗㽈⬎䳖香ሑ眪䚭團⤈㓍ᴒᓛ㰤朢铄㙰湽㐮䱶柗"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 # encodebytes from the pybase62 1.0.0 package on PyPI
 kind = "single"
 name = "base62"
@@ -985,6 +993,14 @@ kind = "multi"
 name = "base2048_base64"
 layers = ["Base2048", "Base64"]
 input = "z7zImdG5zpXguKbgp6ngpLfgpKnUvc6pz5Dgu5TgtLTFgeCwksin05zgrJ3GnuGAhsmy4Kep4KS14Laq04Tgp7DGmuC4is+HyaXgqq7EtMeDxJvgqobOlce5yaXgso7gvZTUvc6pz5DgupXFuMWw4KSX4Kaj04LDmeC5luGBlcOv4LGh4KesxKHHg+CsnuC6p+C0uOCkoOC8jQ=="
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# Buffer.from(encode(plaintext)).toString('base64'), npm base32768 5.0.1
+kind = "multi"
+name = "base32768_base64"
+layers = ["Base32768", "Base64"]
+input = "5LOy57694ZaN57Ky4ZKL55uh6Lyw6K6A5biW472I4ruN47K25qiD5J+96YWG6K6A5ZyT5I2Z5ZKk4o2254aD5oCF55Sw6aqA5ZyX472I4qyO5LOW6aaZ4YiR55yq5Jqt5ZyY4qSI45ON4bSS4ZOb47Ck5pyi6ZOE45mw5rm945Cu5LG25p+X"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]

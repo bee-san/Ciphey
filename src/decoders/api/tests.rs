@@ -283,6 +283,11 @@ fn base32_decodes() {
 }
 
 #[test]
+fn base32768_decodes() {
+    assert_plaintext(&base32768("媒腻㐤┖ꈳ埳"), "hello world");
+}
+
+#[test]
 fn base32_variants_decodes() {
     let decoded =
         base32_variants("ktwgkedtqiwsg43ycj3g675qrbug66bypj4s4hdurbzzc3m1rb4go3jyptozw6jyctzsq");
