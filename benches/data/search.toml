@@ -623,6 +623,14 @@ input = "#@~^XQAAAA==\\ko$K6,JH\u007F+D~:\u007FPCY,Y4n,WV9~VbotD4GEk+,lWYn.,:rN\
 expected = "MsgBox \"Meet me at the old lighthouse after midnight and bring the map, the key and a torch.\""
 
 [[case]]
+# The program on https://en.wikipedia.org/wiki/Malbolge
+kind = "single"
+name = "malbolge"
+layers = ["Malbolge"]
+input = "(=<`#9]~6ZY327Uv4-QsqpMn&+Ij\"'E%e{Ab~w=_:]Kw%o44Uqp0/Q?xNvL:`H%c#DD2^WV>gY;dts76qKJImZkj"
+expected = "Hello, world."
+
+[[case]]
 # npm jsfuck@0.4.0 (4,103 characters)
 kind = "single"
 name = "jsfuck"
@@ -1213,6 +1221,14 @@ name = "microsoft_script_base64"
 layers = ["Microsoft Script Encoder", "Base64"]
 input = "I0B+XlhRQUFBQT09XGtvJEs2LEpIfytEfjp/UENZLFk0bixXVjl+VmJvdEQ0R0VrKyxsV1luLiw6ck4Jcm80WX5DCU5QOC5ieExQRDR/UGhtd0JQWTQrLFYrSFBDeDlQQ35EV0QxNFJyWkNBQUFBPT1eI35A"
 expected = "MsgBox \"Meet me at the old lighthouse after midnight and bring the map, the key and a torch.\""
+
+[[case]]
+# Base64 of a 222-character program that jumps to address 99, like the ones in decoders.toml
+kind = "multi"
+name = "malbolge_base64"
+layers = ["Malbolge", "Base64"]
+input = "YkNCQUA/Pj08Ozo5ODc2NTQzMjEwLy4tLCsqKSgnJiUkIyIhfn18e3p5eHd2dXRzcnFwb25tbGtqaWhnZmVkY2JhYF9eXVxbWllYV1ZVVFNSUVBPTk1MS0pJSEdGRURDQkFAPyE9PDs6M1c3NnY0LVExMCkoJywlSUgoIX5EJCMiIX59fHt6eXh3dnV0c3JxcG9ubWxOamliZ2ZfZGNcYWBfWHxcW1pZWFdWVVRNUlFKT05NTEVpSUgqRkU+Qzw7Oj8+N1s7OjkyNzY1LlJzMTAvKEwsKyopIiF+fUMw"
+expected = "hello world"
 
 [[case]]
 # GNU base64 -w0 of npm jsfuck@0.4.0's 653-character program for `a nice day`

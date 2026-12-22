@@ -198,6 +198,8 @@ pub mod jwt_decoder;
 pub mod keyboard_shift_decoder;
 /// The leetspeak_decoder module decodes leetspeak (1337)
 pub mod leetspeak_decoder;
+/// The malbolge_decoder module runs Malbolge programs
+pub mod malbolge_decoder;
 /// The manchester_decoder module decodes Manchester code
 pub mod manchester_decoder;
 /// The microsoft_script_decoder module decodes Microsoft Script Encoder (`.jse` and `.vbe` files)
@@ -385,6 +387,7 @@ use jwt_decoder::JwtDecoder;
 use keyboard_layout_decoder::KeyboardLayoutDecoder;
 use keyboard_shift_decoder::KeyboardShiftDecoder;
 use leetspeak_decoder::LeetspeakDecoder;
+use malbolge_decoder::MalbolgeDecoder;
 use manchester_decoder::ManchesterDecoder;
 use microsoft_script_decoder::MicrosoftScriptDecoder;
 use mime_encoded_word_decoder::MimeEncodedWordDecoder;
@@ -634,6 +637,8 @@ pub enum DecoderType {
     OokDecoder(ook_decoder::OokDecoder),
     /// Whitespace interpreter
     WhitespaceDecoder(whitespace_decoder::WhitespaceDecoder),
+    /// Malbolge interpreter
+    MalbolgeDecoder(malbolge_decoder::MalbolgeDecoder),
     /// JJEncode decoder
     JJEncodeDecoder(jjencode_decoder::JJEncodeDecoder),
     /// Microsoft Script Encoder decoder
@@ -951,6 +956,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "AAEncode",
             DecoderBox::new(Decoder::<AAEncodeDecoder>::new()),
+        ),
+        (
+            "Malbolge",
+            DecoderBox::new(Decoder::<MalbolgeDecoder>::new()),
         ),
         (
             "JJEncode",

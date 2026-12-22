@@ -74,6 +74,7 @@ use crate::decoders::jwt_decoder::JwtDecoder;
 use crate::decoders::keyboard_layout_decoder::KeyboardLayoutDecoder;
 use crate::decoders::keyboard_shift_decoder::KeyboardShiftDecoder;
 use crate::decoders::leetspeak_decoder::LeetspeakDecoder;
+use crate::decoders::malbolge_decoder::MalbolgeDecoder;
 use crate::decoders::manchester_decoder::ManchesterDecoder;
 use crate::decoders::microsoft_script_decoder::MicrosoftScriptDecoder;
 use crate::decoders::mime_encoded_word_decoder::MimeEncodedWordDecoder;
@@ -419,6 +420,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let aaencode = Decoder::<AAEncodeDecoder>::new();
     let jjencode = Decoder::<JJEncodeDecoder>::new();
     let microsoft_script = Decoder::<MicrosoftScriptDecoder>::new();
+    let malbolge = Decoder::<MalbolgeDecoder>::new();
     let bitwise_rotate = Decoder::<BitwiseRotateDecoder>::new();
     let xor_single_byte = Decoder::<XorSingleByteDecoder>::new();
     let monoalphabetic_substitution = Decoder::<MonoalphabeticSubstitutionDecoder>::new();
@@ -653,6 +655,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             Box::new(aaencode),
             Box::new(jjencode),
             Box::new(microsoft_script),
+            Box::new(malbolge),
             Box::new(zlib),
             Box::new(raw_deflate),
             Box::new(xz),
