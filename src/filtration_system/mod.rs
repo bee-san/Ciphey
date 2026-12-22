@@ -84,6 +84,7 @@ use crate::decoders::redefence_decoder::RedefenceDecoder;
 use crate::decoders::reverse_decoder::ReverseDecoder;
 use crate::decoders::rot18_decoder::Rot18Decoder;
 use crate::decoders::rot47_decoder::ROT47Decoder;
+use crate::decoders::rot8000_decoder::ROT8000Decoder;
 use crate::decoders::route_transposition_decoder::RouteTranspositionDecoder;
 use crate::decoders::runic_decoder::RunicDecoder;
 use crate::decoders::standard_galactic_alphabet_decoder::StandardGalacticAlphabetDecoder;
@@ -384,6 +385,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let affine = Decoder::<AffineDecoder>::new();
     let railfencedecoder = Decoder::<RailfenceDecoder>::new();
     let rot47decoder = Decoder::<ROT47Decoder>::new();
+    let rot8000 = Decoder::<ROT8000Decoder>::new();
     let ascii_shift = Decoder::<AsciiShiftDecoder>::new();
     let z85 = Decoder::<Z85Decoder>::new();
     let ascii85 = Decoder::<Ascii85Decoder>::new();
@@ -506,6 +508,9 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // decodes this encoding to junk: when two decoders find plaintext in the same
             // step, the search reports the one listed first.
             Box::new(core_socialist_values),
+            // Before Base65536 for the same reason, and before rot47, which reads each
+            // character as its low byte and so turns most of ROT8000 back into ASCII too
+            Box::new(rot8000),
             Box::new(base2048),
             Box::new(base32768),
             Box::new(base65536),
