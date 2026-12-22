@@ -51,12 +51,15 @@ use crate::decoders::citrix_ctx1_decoder::CitrixCTX1Decoder;
 use crate::decoders::core_socialist_values_decoder::CoreSocialistValuesDecoder;
 use crate::decoders::decimal_decoder::DecimalDecoder;
 use crate::decoders::dna_codon_decoder::DnaCodonDecoder;
+use crate::decoders::dna_nucleotide_decoder::DnaNucleotideDecoder;
 use crate::decoders::dtmf_decoder::DtmfDecoder;
+use crate::decoders::ebcdic_decoder::EbcdicDecoder;
 use crate::decoders::gzip_decoder::GzipDecoder;
 use crate::decoders::hexadecimal_decoder::HexadecimalDecoder;
 use crate::decoders::hexdump_decoder::HexdumpDecoder;
 use crate::decoders::hill_decoder::HillDecoder;
 use crate::decoders::html_entity_decoder::HtmlEntityDecoder;
+use crate::decoders::jjencode_decoder::JJEncodeDecoder;
 use crate::decoders::jsfuck_decoder::JsFuckDecoder;
 use crate::decoders::jwt_decoder::JwtDecoder;
 use crate::decoders::keyboard_layout_decoder::KeyboardLayoutDecoder;
@@ -91,6 +94,7 @@ use crate::decoders::standard_galactic_alphabet_decoder::StandardGalacticAlphabe
 use crate::decoders::substitution_generic_decoder::SubstitutionGenericDecoder;
 use crate::decoders::t9_decoder::T9Decoder;
 use crate::decoders::tap_code_decoder::TapCodeDecoder;
+use crate::decoders::trithemius_decoder::TrithemiusDecoder;
 use crate::decoders::unicode_escape_decoder::UnicodeEscapeDecoder;
 use crate::decoders::unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
 use crate::decoders::url_decoder::URLDecoder;
@@ -631,6 +635,17 @@ decoder_functions! {
     /// ```
     dna_codon: DnaCodonDecoder, aliases ["dna", "codon", "codons"], key None;
 
+    /// Decodes bytes written as DNA or RNA nucleotides, two bits each. Every assignment of
+    /// the bases to 00, 01, 10 and 11 is tried, and the key says which one it was.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::dna_nucleotide("CGGACGCCCGTACGTACGTTAGAACTCTCGTTCTAGCGTACGCA");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "hello world");
+    /// assert_eq!(plaintext.key.as_deref(), Some("A=00 C=01 G=10 T=11"));
+    /// ```
+    dna_nucleotide: DnaNucleotideDecoder, aliases ["nucleotide", "nucleotides"], key None;
+
     /// Decodes DTMF (touch-tone) frequency pairs, one low and one high frequency per
     /// telephone key in either order, so `852-1336` is `8`. The output is the keys 0 to 9,
     /// `*`, `#` and A to D.
@@ -640,6 +655,16 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "8675309");
     /// ```
     dtmf: DtmfDecoder, aliases ["touch_tone"], key None;
+
+    /// Decodes EBCDIC, the character encoding of IBM mainframes, given as hex, as Base64 or
+    /// with one character per byte. The key is the code page: `cp037`, `cp1047` or `cp500`.
+    /// Text that is the same in all of them has the key `cp037`.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::ebcdic("888593939640a6969993845a");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world!");
+    /// ```
+    ebcdic: EbcdicDecoder, aliases ["cp037", "cp1047", "cp500"], key None;
 
     /// Decompresses gzip written as Base64 or hex. The key is the file name stored in the
     /// archive, if it has one.
@@ -697,6 +722,26 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "<b>Tom & Jerry</b>");
     /// ```
     html_entities: HtmlEntityDecoder, aliases ["html", "html_entity"], key None;
+
+    /// Decodes JJEncode, JavaScript written with only symbols and the name of one variable,
+    /// back to its source. A program starts `$=~[];$={___:++$,`. Nothing is run.
+    ///
+    /// ```
+    /// // jjencode("$", "hello world")
+    /// let program = concat!(
+    ///     r#"$=~[];$={___:++$,$$$$:(![]+"")[$],__$:++$,$_$_:(![]+"")[$],_$_:++$,$_$$:({}+"")[$],"#,
+    ///     r#"$$_$:($[$]+"")[$],_$$:++$,$$$_:(!""+"")[$],$__:++$,$_$:++$,$$__:({}+"")[$],"#,
+    ///     r#"$$_:++$,$$$:++$,$___:++$,$__$:++$};$.$_=($.$_=$+"")[$.$_$]+($._$=$.$_[$.__$])+"#,
+    ///     r#"($.$$=($.$+"")[$.__$])+((!$)+"")[$._$$]+($.__=$.$_[$.$$_])+($.$=(!""+"")[$.__$])+"#,
+    ///     r#"($._=(!""+"")[$._$_])+$.$_[$.$_$]+$.__+$._$+$.$;$.$$=$.$+(!""+"")[$._$$]+$.__+$._+"#,
+    ///     r#"$.$+$.$$;$.$=($.___)[$.$_][$.$_];$.$($.$($.$$+"\""+"\\"+$.__$+$.$_$+$.___+$.$$$_+"#,
+    ///     r#"(![]+"")[$._$_]+(![]+"")[$._$_]+$._$+"\\"+$.$__+$.___+"\\"+$.__$+$.$$_+$.$$$+$._$+"#,
+    ///     r#""\\"+$.__$+$.$$_+$._$_+(![]+"")[$._$_]+$.$$_$+"\"")())();"#,
+    /// );
+    /// let decoded = ciphey::decoders::jjencode(program);
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    /// ```
+    jjencode: JJEncodeDecoder, aliases ["jjdecode"], key None;
 
     /// Evaluates JSFuck, JavaScript written with only `[]()!+`, with a small built-in
     /// evaluator: no JavaScript is run. A program wrapped in `Function(...)()` comes back
@@ -1108,6 +1153,18 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "HELLO WORLD");
     /// ```
     tap_code: TapCodeDecoder, aliases ["knock_code", "knock"], key None;
+
+    /// Cracks the Trithemius cipher, or progressive Caesar, which shifts every letter by one
+    /// more than the letter before it. Ciphey tries every start and step, and counts either
+    /// the letters only or every character.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::trithemius("HFNOS BUYTM");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "HELLO WORLD");
+    /// assert_eq!(plaintext.key.as_deref(), Some("start=0, step=+1"));
+    /// ```
+    trithemius: TrithemiusDecoder, aliases ["progressive_caesar"], key None;
 
     /// Decodes Unicode escapes: `\u00e9`, `\u{1F600}`, `%u00E9`, `U+00E9` and similar.
     ///

@@ -25,7 +25,9 @@ use crate::decoders::bubble_babble_decoder::BubbleBabbleDecoder;
 use crate::decoders::bzip2_decoder::Bzip2Decoder;
 use crate::decoders::decimal_decoder::DecimalDecoder;
 use crate::decoders::dna_codon_decoder::DnaCodonDecoder;
+use crate::decoders::dna_nucleotide_decoder::DnaNucleotideDecoder;
 use crate::decoders::dtmf_decoder::DtmfDecoder;
+use crate::decoders::ebcdic_decoder::EbcdicDecoder;
 use crate::decoders::hexadecimal_decoder::HexadecimalDecoder;
 use crate::decoders::hexdump_decoder::HexdumpDecoder;
 use crate::decoders::html_entity_decoder::HtmlEntityDecoder;
@@ -66,6 +68,7 @@ use crate::decoders::crack_results::CrackResult;
 use crate::decoders::gzip_decoder::GzipDecoder;
 use crate::decoders::hill_decoder::HillDecoder;
 use crate::decoders::interface::{Crack, Decoder};
+use crate::decoders::jjencode_decoder::JJEncodeDecoder;
 use crate::decoders::jsfuck_decoder::JsFuckDecoder;
 use crate::decoders::jwt_decoder::JwtDecoder;
 use crate::decoders::keyboard_layout_decoder::KeyboardLayoutDecoder;
@@ -94,6 +97,7 @@ use crate::decoders::standard_galactic_alphabet_decoder::StandardGalacticAlphabe
 use crate::decoders::substitution_generic_decoder::SubstitutionGenericDecoder;
 use crate::decoders::t9_decoder::T9Decoder;
 use crate::decoders::tap_code_decoder::TapCodeDecoder;
+use crate::decoders::trithemius_decoder::TrithemiusDecoder;
 use crate::decoders::unicode_escape_decoder::UnicodeEscapeDecoder;
 use crate::decoders::unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
 use crate::decoders::url_decoder::URLDecoder;
@@ -322,6 +326,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let route_transposition = Decoder::<RouteTranspositionDecoder>::new();
     let redefence = Decoder::<RedefenceDecoder>::new();
     let playfair = Decoder::<PlayfairDecoder>::new();
+    let trithemius = Decoder::<TrithemiusDecoder>::new();
     let vigenere_autokey = Decoder::<VigenereAutokeyDecoder>::new();
     let beaufort = Decoder::<BeaufortDecoder>::new();
     let rot18 = Decoder::<Rot18Decoder>::new();
@@ -337,6 +342,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let big_integer = Decoder::<BigIntegerDecoder>::new();
     let dtmf = Decoder::<DtmfDecoder>::new();
     let dna_codon = Decoder::<DnaCodonDecoder>::new();
+    let dna_nucleotide = Decoder::<DnaNucleotideDecoder>::new();
     let t9 = Decoder::<T9Decoder>::new();
     let cisco_type7 = Decoder::<CiscoType7Decoder>::new();
     let hexadecimal = Decoder::<HexadecimalDecoder>::new();
@@ -370,6 +376,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let mime_encoded_word = Decoder::<MimeEncodedWordDecoder>::new();
     let utf16 = Decoder::<Utf16Decoder>::new();
     let utf7 = Decoder::<Utf7Decoder>::new();
+    let ebcdic = Decoder::<EbcdicDecoder>::new();
     let base32 = Decoder::<Base32Decoder>::new();
     let base32_variants = Decoder::<Base32VariantsDecoder>::new();
     let base36 = Decoder::<Base36Decoder>::new();
@@ -411,6 +418,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let brainfuck_dialects = Decoder::<BrainfuckDialectsDecoder>::new();
     let whitespace = Decoder::<WhitespaceDecoder>::new();
     let aaencode = Decoder::<AAEncodeDecoder>::new();
+    let jjencode = Decoder::<JJEncodeDecoder>::new();
     let bitwise_rotate = Decoder::<BitwiseRotateDecoder>::new();
     let xor_single_byte = Decoder::<XorSingleByteDecoder>::new();
     let monoalphabetic_substitution = Decoder::<MonoalphabeticSubstitutionDecoder>::new();
@@ -428,6 +436,8 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // (Vigenere, Reverse, the classical ciphers, simplesubstitution): when two find
             // plaintext in the same step, the search reports the one listed first.
             Box::new(zero_width),
+            // Before DNA Codon and Vigenere, which read the same letters.
+            Box::new(dna_nucleotide),
             // Before Vigenere, which turns codon inputs into English-looking junk (`AOT HBR
             // JKR ...`). The search ranks the codon plaintext first anyway, since it passes
             // the strict English check and the junk doesn't; this order only settles a tie.
@@ -479,6 +489,10 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // class and cost when both are found in the same step, and the first in this
             // list is reported.
             Box::new(playfair),
+            // Before the Vigenere family, which also reads a long Trithemius ciphertext (the key
+            // is `ABC...XYZ`): when two decoders find the same plaintext in the same step, the
+            // search reports the one listed first.
+            Box::new(trithemius),
             // Before Vigenere: on unspaced text both can return an English hit from the
             // same step, which ties on checker class and cost and keeps this order, and
             // Vigenere keys can turn an autokey ciphertext into text the English checker
@@ -610,6 +624,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             Box::new(backslash_escape),
             Box::new(utf16),
             Box::new(utf7),
+            Box::new(ebcdic),
             // Before rot47: when two decoders find plaintext in the same step the search
             // reports the one listed first, and rot47 can shift 01248 digits into strings
             // LemmeKnow takes for Litecoin addresses (the issue example `88421…` becomes
@@ -640,6 +655,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             Box::new(brainfuck),
             Box::new(brainfuck_dialects),
             Box::new(aaencode),
+            Box::new(jjencode),
             Box::new(zlib),
             Box::new(raw_deflate),
             Box::new(xz),

@@ -509,6 +509,14 @@ fn bzip2_decompresses() {
 }
 
 #[test]
+fn jjencode_decodes() {
+    // jjencode("$", "a"), the shortest program
+    let program = r#"$=~[];$={___:++$,$$$$:(![]+"")[$],__$:++$,$_$_:(![]+"")[$],_$_:++$,$_$$:({}+"")[$],$$_$:($[$]+"")[$],_$$:++$,$$$_:(!""+"")[$],$__:++$,$_$:++$,$$__:({}+"")[$],$$_:++$,$$$:++$,$___:++$,$__$:++$};$.$_=($.$_=$+"")[$.$_$]+($._$=$.$_[$.__$])+($.$$=($.$+"")[$.__$])+((!$)+"")[$._$$]+($.__=$.$_[$.$$_])+($.$=(!""+"")[$.__$])+($._=(!""+"")[$._$_])+$.$_[$.$_$]+$.__+$._$+$.$;$.$$=$.$+(!""+"")[$._$$]+$.__+$._+$.$+$.$$;$.$=($.___)[$.$_][$.$_];$.$($.$($.$$+"\""+$.$_$_+"\"")())();"#;
+    assert_first(&jjencode(program), "a");
+    assert_eq!(decoder_info("jjdecode").unwrap().name, "JJEncode");
+}
+
+#[test]
 fn jsfuck_evaluates() {
     // "false"[0] + "undefined"[0] + "undefined"[1]
     // (https://github.com/bee-san/Ciphey/issues/987)
@@ -590,6 +598,20 @@ fn dna_codon_decodes() {
 }
 
 #[test]
+fn dna_nucleotide_decodes() {
+    // bases = "TGCA"
+    let decoded = dna_nucleotide("GCTGGAGTGAGTGCTGGCTAGCCATCTTGCTGGAGTTCTTGCGTGCTGGAGAGCAC");
+    assert_plaintext(&decoded, "attack at dawn");
+    assert_eq!(plaintext_key(&decoded), "A=11 C=10 G=01 T=00");
+    // The issue's example isn't identified, but the usual assignment comes first, and every
+    // reading has its key
+    let decoded = dna_nucleotide("CGGACGGC");
+    assert_first(&decoded, "hi");
+    let key = decoded.candidates[0].key.as_deref();
+    assert_eq!(key, Some("A=00 C=01 G=10 T=11"));
+}
+
+#[test]
 fn dtmf_decodes() {
     // LemmeKnow takes the keys for a phone number
     assert_plaintext(
@@ -601,6 +623,14 @@ fn dtmf_decodes() {
         &dtmf("1633-941/1633-852/1336-941/1633-941/1477-697"),
         "DC0D3",
     );
+}
+
+#[test]
+fn ebcdic_decodes() {
+    let decoded = ebcdic("888593939640a6969993844f");
+    assert_plaintext(&decoded, "hello world!");
+    assert_eq!(plaintext_key(&decoded), "cp500");
+    assert_eq!(decoder_info("cp037").unwrap().name, "EBCDIC");
 }
 
 #[test]
@@ -1011,6 +1041,18 @@ fn tap_code_decodes() {
         "HELLO",
     );
     assert_eq!(decoder_info("knock code").unwrap().name, "Tap Code");
+}
+
+#[test]
+fn trithemius_cracks() {
+    // Start 3, step 2
+    let decoded = trithemius("KJSUZ JDIEY");
+    assert_plaintext(&decoded, "HELLO WORLD");
+    assert_eq!(plaintext_key(&decoded), "start=3, step=+2");
+    let info = decoder_info("progressive caesar").unwrap();
+    assert_eq!(info.name, "Trithemius");
+    // ROT13 is a Caesar cipher
+    assert!(trithemius("Uryyb jbeyq").is_empty());
 }
 
 #[test]

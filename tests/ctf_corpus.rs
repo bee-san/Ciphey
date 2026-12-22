@@ -50,7 +50,6 @@ const XOR_SHORT: &str = "XOR: too little text to rank the right key first";
 const XOR_PRINTABLE: &str = "single-byte XOR isn't tried on text that is already printable";
 const FLAG_WRAPPER: &str = "only the text inside the flag braces is enciphered";
 const FLAG_BRACES: &str = "flag braces inside Morse code / A1Z26 numbers";
-const TRITHEMIUS: &str = "needs Trithemius / progressive Caesar (#995)";
 const POLYBIUS: &str = "needs Polybius square (#963)";
 const PLAYFAIR: &str = "needs Playfair (#1006)";
 const SCYTALE: &str = "needs Scytale (#997)";
@@ -65,7 +64,6 @@ const OOK: &str = "needs Ook! (#984)";
 const AUTOKEY: &str = "needs Vigenère Autokey (#1003)";
 const HILL: &str = "needs Hill, key given in the challenge (#1011)";
 const COLUMNAR: &str = "needs columnar transposition (#1014)";
-const DNA: &str = "needs DNA nucleotide 2-bit encoding (#967)";
 const LONG_TO_BYTES: &str = "needs big integer to bytes (#952)";
 const ASCII_SHIFT: &str = "needs ASCII shift (#994)";
 const HEXDUMP: &str = "needs od / hexdump parsing (#946)";
@@ -168,8 +166,6 @@ const KNOWN_FAILURES: &[(&str, &str)] = &[
     ("picoctf-2019-caesar", FLAG_WRAPPER),
     ("picoctf-2019-tapping", FLAG_BRACES),
     ("picoctf-2019-the-numbers", FLAG_BRACES),
-    ("downunderctf-2020-rot-i", TRITHEMIUS),
-    ("htb-cyber-apocalypse-2024-dynastic", TRITHEMIUS),
     ("easyctf-2015-i-love-sleeping", POLYBIUS),
     ("ctflearn-5x5-crypto", POLYBIUS),
     ("pragyan-ctf-2015-crack-this", PLAYFAIR),
@@ -190,7 +186,6 @@ const KNOWN_FAILURES: &[(&str, &str)] = &[
     ("utctf-2025-autokey-cipher", AUTOKEY),
     ("jerseyctf-2023-jack-and-jill", HILL),
     ("jerseyctf-2023-roko-cipher-in-the-console", COLUMNAR),
-    ("killerqueen-2021-deoxyencoded-nucleic-acid", DNA),
     ("thm-ctf-collection-vol1-small-bases", LONG_TO_BYTES),
     ("encryptctf-2019-julius", ASCII_SHIFT),
     ("internetwache-ctf-2016-the-hidden-message", HEXDUMP),
