@@ -39,6 +39,7 @@ use crate::decoders::binary_decoder::BinaryDecoder;
 use crate::decoders::braille_decoder::BrailleDecoder;
 use crate::decoders::brainfuck_dialects_decoder::BrainfuckDialectsDecoder;
 use crate::decoders::brainfuck_interpreter::BrainfuckInterpreter;
+use crate::decoders::bubble_babble_decoder::BubbleBabbleDecoder;
 use crate::decoders::bzip2_decoder::Bzip2Decoder;
 use crate::decoders::caesar_decoder::CaesarDecoder;
 use crate::decoders::chuck_norris_decoder::ChuckNorrisDecoder;
@@ -78,6 +79,7 @@ use crate::decoders::reverse_decoder::ReverseDecoder;
 use crate::decoders::rot18_decoder::Rot18Decoder;
 use crate::decoders::rot47_decoder::ROT47Decoder;
 use crate::decoders::route_transposition_decoder::RouteTranspositionDecoder;
+use crate::decoders::runic_decoder::RunicDecoder;
 use crate::decoders::standard_galactic_alphabet_decoder::StandardGalacticAlphabetDecoder;
 use crate::decoders::substitution_generic_decoder::SubstitutionGenericDecoder;
 use crate::decoders::t9_decoder::T9Decoder;
@@ -89,6 +91,7 @@ use crate::decoders::utf16_decoder::Utf16Decoder;
 use crate::decoders::uuencode_decoder::UuencodeDecoder;
 use crate::decoders::vigenere_autokey_decoder::VigenereAutokeyDecoder;
 use crate::decoders::vigenere_decoder::VigenereDecoder;
+use crate::decoders::whitespace_decoder::WhitespaceDecoder;
 use crate::decoders::xor_repeating_key_decoder::XorRepeatingKeyDecoder;
 use crate::decoders::xor_single_byte_decoder::XorSingleByteDecoder;
 use crate::decoders::xz_decoder::XzDecoder;
@@ -489,6 +492,15 @@ decoder_functions! {
     /// ```
     brainfuck_dialects: BrainfuckDialectsDecoder,
         aliases ["alphuck", "pikalang", "reversefuck", "blub", "binaryfuck", "spoon"], key None;
+
+    /// Decodes Bubble Babble, bytes written as words that can be pronounced, as in the SSH
+    /// key fingerprints of `ssh-keygen -B`. The checksum has to be right.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::bubble_babble("xipak-herek-serid-batak-zusuk-sunex");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    /// ```
+    bubble_babble: BubbleBabbleDecoder, aliases [], key None;
 
     /// Decompresses bzip2 written as Base64 (`QlpoOTFBWSZTW…`), as hex (`425a68…`) or as
     /// raw bytes, including files with several streams.
@@ -952,6 +964,16 @@ decoder_functions! {
     route_transposition: RouteTranspositionDecoder,
         aliases ["scytale", "caesar_box", "route_cipher"], key None;
 
+    /// Decodes text written in runes: the Elder Futhark, and the other letters of the
+    /// Unicode Runic block. A rune with several readings, such as `ᚲ` for c and k, gets the
+    /// one that makes an English word.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::runic("ᚺᛖᛚᛚᛟ ᚹᛟᚱᛚᛞ");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    /// ```
+    runic: RunicDecoder, aliases ["futhark", "elder_futhark", "runes"], key None;
+
     /// Decodes the Standard Galactic Alphabet (Commander Keen, Minecraft's enchanting
     /// table) written with look-alike Unicode symbols, as LingoJam's translator and
     /// Python Ciphey write it. Capitals, digits and punctuation are kept.
@@ -1084,6 +1106,17 @@ decoder_functions! {
     vigenere_autokey: VigenereAutokeyDecoder,
         aliases ["vigenère_autokey", "autokey", "autoclave"],
         key Some(keys::VIGENERE_AUTOKEY);
+
+    /// Runs a program in Whitespace, the language made of spaces, tabs and line feeds, and
+    /// returns what it prints. Also reads programs written with the letters `S`, `T` and `L`
+    /// (or `N`), and ones hidden at the ends of another text's lines. Programs that run too
+    /// long are stopped.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::whitespace("   \t\t \t   \n\t\n     \t\t \t  \t\n\t\n  \n\n\n");
+    /// assert_eq!(decoded.candidates[0].text, "hi");
+    /// ```
+    whitespace: WhitespaceDecoder, aliases [], key None;
 
     /// Cracks XOR with a repeating key of 2 to 40 bytes, given as hex, Base64 or raw bytes.
     /// To decrypt with a known key, use

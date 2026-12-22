@@ -463,6 +463,14 @@ fn brainfuck_dialects_run() {
 }
 
 #[test]
+fn bubble_babble_decodes() {
+    // A test vector of the draft
+    assert_plaintext(&bubble_babble("xigak-nyryk-humil-bosek-sonax"), "Pineapple");
+    assert_eq!(decoder_info("BubbleBabble").unwrap().name, "Bubble Babble");
+    assert!(bubble_babble("hello").is_empty());
+}
+
+#[test]
 fn bzip2_decompresses() {
     // Python: base64.b64encode(bz2.compress(b"flag{bzip2_block_sorting}"))
     assert_plaintext(
@@ -876,6 +884,14 @@ fn route_transposition_cracks() {
 }
 
 #[test]
+fn runic_decodes() {
+    assert_plaintext(&runic("ᚺᛖᛚᛚᛟ ᚹᛟᚱᛚᛞ"), "hello world");
+    let decoded = decode_with("futhark", "ᚲᚨᛏ", &DecodeOptions::default()).unwrap();
+    assert_eq!(decoded.candidates[0].text, "cat");
+    assert!(runic("hello world").is_empty());
+}
+
+#[test]
 fn standard_galactic_alphabet_decodes() {
     assert_plaintext(&standard_galactic_alphabet("⍑ᒷꖎꖎ𝙹 ∴𝙹∷ꖎ↸"), "hello world");
     let decoded = decode_with(
@@ -1021,6 +1037,19 @@ fn xor_repeating_key_cracks() {
         "Attack at dawn, and bring the maps of the northern pass with you.",
     );
     assert_eq!(plaintext_key(&decoded), "secret");
+}
+
+#[test]
+fn whitespace_runs() {
+    // Prints `hello world`, in the letters dCode shows
+    let program = "SSSTTSTSSSLTLSSSSSTTSSTSTLTLSSSSSTTSTTSSLTLSSSSSTTSTTSSLTLSSSSSTTSTTTTLTLSSSSSTSSSSSLTLSSSSSTTTSTTTLTLSSSSSTTSTTTTLTLSSSSSTTTSSTSLTLSSSSSTTSTTSSLTLSSSSSTTSSTSSLTLSSLLL";
+    assert_plaintext(&whitespace(program), "hello world");
+    let blanks = program
+        .replace('S', " ")
+        .replace('T', "\t")
+        .replace('L', "\n");
+    assert_plaintext(&whitespace(&blanks), "hello world");
+    assert!(whitespace("hello\n\tworld").is_empty());
 }
 
 #[test]
