@@ -80,15 +80,14 @@ impl Crack for Decoder<ROT8000Decoder> {
         trace!("Trying ROT8000 with text {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
 
-        if !is_mostly_rotated_ascii(text) {
-            debug!("Failed to decode ROT8000 because the text isn't mostly rotated ASCII");
-            return results;
+        // No `check_string_success`: if this is some text, at least one character has changed
+        let decoded_text: Option<String> =
+            is_mostly_rotated_ascii(text).then(|| text.chars().map(rotate).collect());
+        match &decoded_text {
+            Some(decoded_text) => results.update_checker(&checker.check(decoded_text)),
+            None => debug!("Failed to decode ROT8000: the text isn't mostly rotated ASCII"),
         }
-
-        // No `check_string_success`: at least one character has changed
-        let decoded_text: String = text.chars().map(rotate).collect();
-        results.update_checker(&checker.check(&decoded_text));
-        results.unencrypted_text = Some(vec![decoded_text]);
+        results.unencrypted_text = decoded_text.map(|decoded_text| vec![decoded_text]);
         results
     }
 
