@@ -4,7 +4,7 @@
 
 import type { SessionNode, Tree } from "./session";
 
-export const BOX = { width: 190, height: 66, gapX: 30, gapY: 16 } as const;
+export const BOX = { width: 198, height: 54, gapX: 36, gapY: 18 } as const;
 /** A parent's texts from one decoder (Caesar's 25 shifts) become one box from this many on. */
 export const GROUP_AT = 3;
 

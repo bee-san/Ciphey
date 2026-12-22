@@ -42,6 +42,7 @@ use crate::decoders::a1z26_decoder::A1Z26Decoder;
 use crate::decoders::aaencode_decoder::AAEncodeDecoder;
 use crate::decoders::affine_decoder::AffineDecoder;
 use crate::decoders::base100_decoder::Base100Decoder;
+use crate::decoders::base2048_decoder::Base2048Decoder;
 use crate::decoders::base64_alt_decoder::Base64AltDecoder;
 use crate::decoders::base64_decoder::Base64Decoder;
 use crate::decoders::base65536_decoder::Base65536Decoder;
@@ -98,6 +99,7 @@ use crate::decoders::z85_decoder::Z85Decoder;
 use crate::decoders::zero_width_decoder::ZeroWidthDecoder;
 use crate::decoders::zlib_decoder::ZlibDecoder;
 
+use crate::decoders::brainfuck_dialects_decoder::BrainfuckDialectsDecoder;
 use crate::decoders::brainfuck_interpreter::BrainfuckInterpreter;
 
 use crate::parallel::*;
@@ -336,6 +338,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let base91 = Decoder::<Base91Decoder>::new();
     let base92 = Decoder::<Base92Decoder>::new();
     let core_socialist_values = Decoder::<CoreSocialistValuesDecoder>::new();
+    let base2048 = Decoder::<Base2048Decoder>::new();
     let base65536 = Decoder::<Base65536Decoder>::new();
     let base100 = Decoder::<Base100Decoder>::new();
     let citrix_ctx1 = Decoder::<CitrixCTX1Decoder>::new();
@@ -381,6 +384,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let xz = Decoder::<XzDecoder>::new();
 
     let brainfuck = Decoder::<BrainfuckInterpreter>::new();
+    let brainfuck_dialects = Decoder::<BrainfuckDialectsDecoder>::new();
     let aaencode = Decoder::<AAEncodeDecoder>::new();
     let xor_single_byte = Decoder::<XorSingleByteDecoder>::new();
     let monoalphabetic_substitution = Decoder::<MonoalphabeticSubstitutionDecoder>::new();
@@ -478,6 +482,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // decodes this encoding to junk: when two decoders find plaintext in the same
             // step, the search reports the one listed first.
             Box::new(core_socialist_values),
+            Box::new(base2048),
             Box::new(base65536),
             // Before rot47, which reads each emoji as its low byte and so turns Base100 of
             // printable ASCII back into the ASCII with a shift of 9
@@ -582,6 +587,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             Box::new(gzip),
             Box::new(bzip2),
             Box::new(brainfuck),
+            Box::new(brainfuck_dialects),
             Box::new(aaencode),
             Box::new(zlib),
             Box::new(raw_deflate),

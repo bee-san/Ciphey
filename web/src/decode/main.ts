@@ -8,7 +8,7 @@ import { SENSITIVITIES } from "../lib/protocol";
 import { activeWords } from "../lib/settings";
 import { answerOf, type Ending, Graft, isWhole, newSession, type Session, type SessionNode, Tree } from "../lib/session";
 import { choiceField, decodeHash, intField, MAX_SHARE_CHARS, shareUrl } from "../lib/share";
-import { announce, byId, copyButton, copyText, h, icon, printable, readTextFile, wireFileInput } from "../shell/dom";
+import { announce, button, byId, copyButton, copyText, drawIcons, h, icon, notify, printable, readTextFile, wireFileInput } from "../shell/dom";
 import { EngineClient } from "../shell/engine";
 import { handOff, pickUp } from "../shell/handoff";
 import { Bench, cipheyWorker, Identifier } from "./engines";
@@ -25,6 +25,8 @@ const fileNote = byId("file-note");
 const answerBox = byId("answer");
 const progressBox = byId("progress");
 const progressText = byId("progress-text");
+const progressBar = byId<HTMLProgressElement>("progress-bar");
+const progressWait = byId("progress-wait");
 const shareDialog = byId<HTMLDialogElement>("share-dialog");
 const shareInput = byId<HTMLInputElement>("share-url");
 
@@ -45,8 +47,14 @@ const settingsView = new SettingsView({
   bench,
   identifier,
   clearHistory: () => {
-    past.clear();
+    const was = shown;
+    const undo = past.clear();
     shown = null;
+    return () => {
+      undo();
+      // Unless another text was checked meanwhile
+      shown ??= was;
+    };
   },
 });
 const past = new HistoryView(
@@ -78,6 +86,8 @@ interface Shown {
 type View = "new" | "result" | "settings";
 let view: View = "new";
 let shown: Shown | null = null;
+/** The text pyWhat is looking at, before Ciphey is asked. */
+let identifying: Shown | null = null;
 let selected: number | null = null;
 
 const graph = new Graph(
@@ -106,16 +116,32 @@ const panel = new Panel(panelBox, {
   run: (node) => void runFrom(node),
   decodeAs,
   remove: (node) => {
-    if (!shown) return;
-    shown.tree.remove(node.id);
+    const s = shown;
+    if (!s) return;
+    const { nodes, answers } = s.session;
+    s.tree.remove(node.id);
     select(node.parent as number);
     drawResult();
     persist();
+    notify("Branch removed.", () => {
+      s.session.nodes = nodes;
+      s.session.answers = answers;
+      s.tree = new Tree(s.session);
+      s.tree.remarkPaths();
+      persist();
+      if (shown !== s) return;
+      graph.show(s.tree);
+      drawResult();
+      if (view === "result") select(node.id);
+    });
   },
 });
 
+const TITLES: Record<View, string> = { new: document.title, result: "Result — Ciphey", settings: "Settings — Ciphey" };
+
 function show(next: View): void {
   view = next;
+  document.title = TITLES[next];
   for (const v of ["new", "result", "settings"] as const) byId(`view-${v}`).hidden = v !== next;
   byId("open-settings").toggleAttribute("aria-current", next === "settings");
   if (next !== "result") {
@@ -183,7 +209,6 @@ const FILE_NOTE = `Text files, up to ${INPUT_LIMIT.toLocaleString("en")} charact
 function inputChanged(): void {
   setError(input, inputError, null);
   fileNote.textContent = file ? `Opened ${file}` : FILE_NOTE;
-  for (const b of byId("examples").children) b.setAttribute("aria-pressed", String((b as HTMLElement).dataset.input === input.value));
 }
 input.addEventListener("input", () => {
   file = null;
@@ -217,7 +242,7 @@ byId("examples").append(
           input.value = x.input;
           file = null;
           inputChanged();
-          announce(`Filled in: ${x.label}`);
+          submit(currentOptions());
         },
       },
       h("span", { class: "example__name" }, x.label),
@@ -237,9 +262,9 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     submit(currentOptions());
   } else if (e.key === "Escape") {
-    if (search && search.shown === shown && view === "result") {
+    if (view === "result" && shown && (search?.shown === shown || identifying === shown)) {
       e.preventDefault();
-      cancel();
+      stop();
     } else if (selected !== null) closePanel();
   }
 });
@@ -262,14 +287,42 @@ function submit(options: DecodeOptions): void {
     session.ending = "identified";
     persist();
   } else {
-    start(shown, 0, text);
-    void identify(shown);
+    void identifyThenSearch(shown);
   }
   showResult();
   announce(session.ending ? headline(shown).title : "Identifying…");
 }
 
-/** What pyWhat says about the text, while Ciphey searches. */
+/**
+ * pyWhat goes first. Ciphey searches only if pyWhat doesn't know what the text is: a text
+ * with a known form isn't there to be decoded.
+ */
+async function identifyThenSearch(s: Shown): Promise<void> {
+  // A text still waiting for pyWhat is left as it is: stopped
+  if (identifying) identifying.session.ending = "stopped";
+  if (search) cancel(false);
+  identifying = s;
+  await identify(s);
+  if (identifying !== s) return;
+  identifying = null;
+  if (s.session.ending !== "identified") start(s, 0, s.session.input);
+  if (s === shown) drawResult();
+}
+
+/** Stops what the Stop button and Escape stop: pyWhat's look, or Ciphey's search. */
+function stop(): void {
+  if (identifying && identifying === shown) {
+    const s = identifying;
+    identifying = null;
+    s.session.ending = "stopped";
+    drawResult();
+    byId("result-title").focus({ preventScroll: true });
+    announce(headline(s).title);
+    persist();
+  } else cancel();
+}
+
+/** What pyWhat says about the text. */
 async function identify(s: Shown): Promise<void> {
   const { session, options } = s;
   const matches = await identifier.identify(session.input, settingsView.settings);
@@ -285,7 +338,6 @@ async function identify(s: Shown): Promise<void> {
       }
       session.answers = session.answers.filter((id) => id === 0);
       s.tree.remarkPaths();
-      if (search?.shown === s) cancel(false);
       session.ending = "identified";
       if (s === shown) announce(`${headline(s).title}. ${sure.about}`);
     } else {
@@ -320,12 +372,12 @@ function headline(s: Shown): Headline {
   if (answer) {
     const label = answer.plain ?? "";
     const own = answer.parent === null;
-    const title = !own ? `Plaintext found: ${label}` : label === "English words" ? "Nothing to decode: this is plain English" : `Identified: ${label}`;
+    const title = !own ? `Decoded: ${label}` : `Identified: ${label}`;
     return { title, text: answer.text, about: explain(label), good: true };
   }
   if (id?.kind === "hash") return { title: id.label, text: session.input, about: `${id.about} It could be ${hashList(nameHash(session.input))}.`, good: true };
   if (id) return { title: `Identified: ${id.label}`, text: session.input, about: id.about, good: true };
-  if (search?.shown === s) return { title: "", text: "", about: "", good: false };
+  if (search?.shown === s || identifying === s) return { title: "", text: "", about: "", good: false };
   const { title } = nothingFound(session.ending ?? "stopped", { timeout: s.options.timeout, crib: s.options.regex !== "", elapsedMs: s.elapsedMs });
   return { title, text: tree.session.input, about: "", good: false };
 }
@@ -338,11 +390,11 @@ function drawResult(): void {
   const s = shown;
   const { session, tree } = s;
   const head = headline(s);
-  const searching = search?.shown === s;
+  const searching = search?.shown === s || identifying === s;
   const blocks: HTMLElement[] = [];
   if (head.good) {
     const answer = answerOf(session);
-    const text = h("pre", { class: "answer__text", id: "plaintext", tabindex: 0, role: "group", "aria-label": "Answer" }, head.text);
+    const text = h("pre", { class: "answer__text", id: "plaintext", tabindex: 0, "aria-label": "Answer" }, head.text);
     const node = answer && head.text === answer.text ? answer : null;
     // A long plaintext from the history was kept in part: make the rest again
     if (node && !isWhole(node)) void whole(tree, node).then((t) => t !== null && shown === s && (text.textContent = t));
@@ -350,6 +402,7 @@ function drawResult(): void {
       h(
         "div",
         { class: "answer__card" },
+        icon("ok", "good"),
         h("div", { class: "answer__main" }, h("p", { class: "answer__title" }, head.title), text, head.about ? h("p", {}, head.about) : null),
         h("div", { class: "answer__actions" }, copyButton("Copy", () => text.textContent ?? "", { spoken: "Copied" }), shareButton(s)),
       ),
@@ -362,9 +415,9 @@ function drawResult(): void {
       h(
         "div",
         { class: "answer__none" },
-        h("p", { class: "answer__title" }, title),
-        tips.length ? h("ul", {}, ...tips.map((t) => h("li", {}, t))) : null,
-        h("div", { class: "answer__actions" }, shareButton(s), h("button", { type: "button", class: "button button--small", onclick: () => again(s) }, "Search again")),
+        icon("info"),
+        h("div", { class: "answer__main" }, h("p", { class: "answer__title" }, title), tips.length ? h("ul", {}, ...tips.map((t) => h("li", {}, t))) : null),
+        h("div", { class: "answer__actions" }, button("Search Again", "again", { onclick: () => again(s) }), shareButton(s)),
       ),
     );
   }
@@ -384,6 +437,11 @@ function drawResult(): void {
   for (const block of old.slice(kept)) block.remove();
   answerBox.append(...blocks.slice(kept));
   progressBox.hidden = !searching;
+  if (identifying === s) {
+    progressWait.hidden = false;
+    progressBar.hidden = true;
+    progressText.textContent = "Identifying…";
+  }
   graph.refresh();
   panel.sync();
 }
@@ -392,20 +450,20 @@ function again(s: Shown): void {
   s.options = currentOptions();
   start(s, 0, s.session.input);
   drawResult();
-  announce("Searching…");
+  announce("Identifying…");
 }
 
 function errorNotice(s: Shown): HTMLElement {
   const e = s.error as NonNullable<Shown["error"]>;
   if (e.kind === "crib") {
-    return h("div", { class: "notice notice--error", role: "alert" }, h("p", { class: "notice__title" }, "Ciphey can't read the crib."), h("p", {}, CRIB_INVALID));
+    return h("div", { class: "notice notice--error", role: "alert" }, h("p", { class: "notice__title" }, "Ciphey can’t read the required text."), h("p", {}, CRIB_INVALID));
   }
   return h(
     "div",
     { class: "notice notice--error", role: "alert" },
-    h("p", { class: "notice__title" }, e.load ? "Ciphey didn't load, so it couldn't search." : "Ciphey couldn't search this text."),
+    h("p", { class: "notice__title" }, e.load ? "Ciphey didn’t load, so it couldn’t search." : "Ciphey couldn’t search this text."),
     h("p", {}, e.message),
-    e.load ? h("div", {}, h("button", { type: "button", class: "button button--small", onclick: () => again(s) }, "Try again")) : null,
+    e.load ? h("div", {}, button("Try Again", "again", { onclick: () => again(s) })) : null,
   );
 }
 
@@ -416,15 +474,15 @@ function otherAnswers(session: Session): HTMLElement | null {
   return h(
     "div",
     { class: "others" },
-    h("h2", {}, `${plural(rest.length, "other text")} Ciphey accepted`),
+    h("h2", {}, "Other Answers"),
     h(
       "ul",
       {},
       ...rest.slice(0, MAX_OTHERS).map((n) =>
-        h("li", {}, h("button", { type: "button", class: "otherAnswers_item", onclick: () => select(n.id) }, h("code", {}, printable(preview(n.text, 80))), h("span", { class: "muted" }, n.plain ?? ""))),
+        h("li", {}, h("button", { type: "button", class: "others__item", onclick: () => select(n.id) }, h("code", {}, printable(preview(n.text, 80))), h("span", { class: "muted" }, n.plain ?? ""))),
       ),
     ),
-    rest.length > MAX_OTHERS ? h("p", { class: "muted" }, `And ${rest.length - MAX_OTHERS} more, marked in the decoding path.`) : null,
+    rest.length > MAX_OTHERS ? h("p", { class: "muted" }, `${rest.length - MAX_OTHERS} more are marked in the steps.`) : null,
   );
 }
 
@@ -434,13 +492,13 @@ function insideList(session: Session): HTMLElement {
   return h(
     "div",
     { class: "inside" },
-    h("h2", {}, "What pyWhat found in it"),
+    h("h2", {}, "Found in the Text"),
     h(
       "ul",
       {},
-      ...session.inside.slice(0, 6).map((m) => h("li", {}, h("strong", {}, m.name), " ", m.matched.trim() === t ? h("span", { class: "muted" }, "could be all of it") : h("code", {}, printable(preview(m.matched, 60))))),
+      ...session.inside.slice(0, 6).map((m) => h("li", {}, h("strong", {}, m.name), " ", m.matched.trim() === t ? h("span", { class: "muted" }, "could be the whole text") : h("code", {}, printable(preview(m.matched, 60))))),
     ),
-    h("a", { href: "identify/", onclick: () => handOff(session.input) }, "See every match"),
+    h("a", { href: "identify/", onclick: () => handOff(session.input) }, "See every match on the Identify page"),
   );
 }
 
@@ -492,7 +550,7 @@ function decodeAs(node: SessionNode, decoder: string, made: Decoding): void {
   }
   drawResult();
   select(child.id);
-  announce(made.checker ? `Plaintext: ${preview(made.text, 140)}` : `Added ${preview(made.text, 80)}`);
+  announce(made.checker ? `Decoded: ${preview(made.text, 140)}` : `Added ${preview(made.text, 80)}`);
   persist();
 }
 
@@ -511,7 +569,7 @@ async function runFrom(node: SessionNode): Promise<void> {
   }
   s.options = { ...s.options, wordlist: activeWords(settingsView.lists) };
   start(s, node.id, text);
-  panel.say("Searching…");
+  panel.say("Decoding…");
   drawResult();
 }
 
@@ -576,6 +634,8 @@ engine.on((event) => {
   }
 });
 engine.start();
+// pyWhat answers first, so it loads with the page too
+identifier.start();
 
 function start(s: Shown, from: number, text: string): void {
   if (search) cancel(false);
@@ -596,8 +656,16 @@ function tick(): void {
   const { timeout } = search.shown.options;
   const elapsed = performance.now() - search.started;
   // A decoder that has started finishes even if the time limit passes meanwhile
-  const clock = elapsed < timeout * 1000 ? `${duration(elapsed)} of ${timeout} s` : "time's up, finishing the last step";
-  progressText.textContent = waiting ? "Loading Ciphey, then searching…" : `Searching… ${clock}${search.expanded ? ` · ${plural(search.expanded, "text")} tried` : ""}`;
+  const late = elapsed >= timeout * 1000;
+  // The end of the wait for Ciphey isn't known; the end of the search is
+  progressWait.hidden = !waiting;
+  progressBar.hidden = waiting;
+  const part = Math.min(1, elapsed / (timeout * 1000));
+  // Twenty steps, so a screen reader isn't told of every frame
+  if (!waiting) progressBar.value = Math.round(part * 20) / 20;
+  const tried = search.expanded ? `Decoding… ${plural(search.expanded, "text")} tried` : "Decoding…";
+  const text = waiting ? "Loading Ciphey…" : late ? "Finishing the last step…" : tried;
+  if (progressText.textContent !== text) progressText.textContent = text;
   search.frame = requestAnimationFrame(tick);
 }
 
@@ -660,9 +728,9 @@ function finish(ending: Ending, error: Shown["error"] = null, speak = true): voi
   s.shown.error = s.found.length ? null : error;
   s.shown.elapsedMs = elapsed;
   const early = {
-    stopped: `You stopped the search after ${duration(elapsed)}.`,
-    memory: `Ciphey stopped after ${duration(elapsed)} to stay within your browser's memory.`,
-    timed_out: `The time limit (${options.timeout} s) ended the search.`,
+    stopped: `The search was stopped after ${duration(elapsed)}.`,
+    memory: `Ciphey stopped after ${duration(elapsed)} to stay within the browser’s memory.`,
+    timed_out: `The time limit of ${plural(options.timeout, "second")} ended the search.`,
     error: error?.message ?? null,
   };
   s.shown.note = s.found.length && ending in early ? early[ending as keyof typeof early] : null;
@@ -677,7 +745,7 @@ function finish(ending: Ending, error: Shown["error"] = null, speak = true): voi
     if (hadFocus) byId("result-title").focus({ preventScroll: true });
     const { title } = nothingFound(ending, { timeout: options.timeout, crib: options.regex !== "", elapsedMs: elapsed });
     const from = s.graft.from;
-    const found = first ? (first.id === from ? `This is already plaintext: ${first.plain}.` : `Plaintext found: ${preview(first.text, 140)}`) : title;
+    const found = first ? (first.id === from ? `Nothing left to decode: ${first.plain}.` : `Decoded: ${preview(first.text, 140)}`) : title;
     if (from !== 0) panel.say(error?.message ?? found);
     // An error notice is an alert, which a screen reader says by itself
     if (speak && !error) announce(first ? `${headline(s.shown).title}: ${preview(first.text, 140)}` : title);
@@ -685,7 +753,7 @@ function finish(ending: Ending, error: Shown["error"] = null, speak = true): voi
   persist();
 }
 
-byId("stop").addEventListener("click", () => cancel());
+byId("stop").addEventListener("click", () => stop());
 
 // --- Sharing ----------------------------------------------------------------------------------
 
@@ -696,10 +764,10 @@ function shareButton(s: Shown): HTMLElement {
     "button",
     {
       type: "button",
-      class: "button button--small",
+      class: "button",
       id: "share",
       disabled: tooLong,
-      title: tooLong ? `Texts over ${MAX_SHARE_CHARS.toLocaleString("en")} characters are too long for a link` : null,
+      "data-tip": tooLong ? `Texts over ${MAX_SHARE_CHARS.toLocaleString("en")} characters are too long for a link` : null,
       onclick: () => {
         const { timeout, regex, sensitivity, topResults } = s.options;
         shareInput.value = shareUrl(location.href, {
@@ -713,16 +781,17 @@ function shareButton(s: Shown): HTMLElement {
         shareInput.select();
       },
     },
-    icon("link"),
-    "Share",
+    icon("share"),
+    "Share…",
   );
 }
 
 byId("share-close").addEventListener("click", () => shareDialog.close());
 byId("share-copy").addEventListener("click", async () => {
   const ok = await copyText(shareInput.value);
-  announce(ok ? "Link copied to the clipboard" : "Couldn't copy the link");
   if (ok) shareDialog.close();
+  if (ok) notify("Link copied.");
+  else announce("Couldn’t copy the link");
 });
 
 /** A shared text stays in the address bar only while it's on the page. */
@@ -745,6 +814,7 @@ function openShared(): void {
   });
 }
 
+drawIcons();
 const handedOver = pickUp();
 if (handedOver) input.value = handedOver.slice(0, MAX_INPUT_CHARS);
 inputChanged();

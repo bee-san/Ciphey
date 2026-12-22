@@ -144,6 +144,8 @@ pub mod base62_decoder;
 
 /// The base100_decoder module decodes Base100 (emoji)
 pub mod base100_decoder;
+/// The base2048_decoder module decodes Base2048 (11 bits per Unicode character)
+pub mod base2048_decoder;
 /// The base64_alt_decoder module decodes Base64 written with a non-standard alphabet
 pub mod base64_alt_decoder;
 /// The base64_decoder module decodes base64
@@ -247,6 +249,9 @@ pub mod runic_decoder;
 /// The substitution_generic_decoder module handles generic substitution ciphers
 pub mod substitution_generic_decoder;
 
+/// The brainfuck_dialects_decoder module runs Alphuck, Pikalang, ReverseFuck, Blub!,
+/// Binaryfuck and Spoon programs (Brainfuck with other symbols)
+pub mod brainfuck_dialects_decoder;
 /// A brainfuck interpreter
 pub mod brainfuck_interpreter;
 
@@ -288,6 +293,7 @@ pub mod pollux_decoder;
 use atbash_decoder::AtbashDecoder;
 use backslash_escape_decoder::BackslashEscapeDecoder;
 use baconian_decoder::BaconianDecoder;
+use base2048_decoder::Base2048Decoder;
 use base32_decoder::Base32Decoder;
 use base32_variants_decoder::Base32VariantsDecoder;
 use base36_decoder::Base36Decoder;
@@ -374,6 +380,7 @@ use z85_decoder::Z85Decoder;
 use zero_width_decoder::ZeroWidthDecoder;
 use zlib_decoder::ZlibDecoder;
 
+use brainfuck_dialects_decoder::BrainfuckDialectsDecoder;
 use brainfuck_interpreter::BrainfuckInterpreter;
 
 use once_cell::sync::Lazy;
@@ -448,6 +455,8 @@ pub enum DecoderType {
     Base64AltDecoder(base64_alt_decoder::Base64AltDecoder),
     /// base100 (emoji) decoder
     Base100Decoder(base100_decoder::Base100Decoder),
+    /// base2048 decoder
+    Base2048Decoder(base2048_decoder::Base2048Decoder),
     /// base65536 decoder
     Base65536Decoder(base65536_decoder::Base65536Decoder),
     /// base85 (RFC 1924) decoder
@@ -538,6 +547,8 @@ pub enum DecoderType {
     SubstitutionGenericDecoder(substitution_generic_decoder::SubstitutionGenericDecoder),
     /// brainfuck interpreter
     BrainfuckInterpreter(brainfuck_interpreter::BrainfuckInterpreter),
+    /// interpreter for Brainfuck with other symbols
+    BrainfuckDialectsDecoder(brainfuck_dialects_decoder::BrainfuckDialectsDecoder),
     /// Ook! interpreter
     OokDecoder(ook_decoder::OokDecoder),
     /// JSFuck decoder
@@ -657,6 +668,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         ("Base91", DecoderBox::new(Decoder::<Base91Decoder>::new())),
         ("Base92", DecoderBox::new(Decoder::<Base92Decoder>::new())),
         ("Base100", DecoderBox::new(Decoder::<Base100Decoder>::new())),
+        (
+            "Base2048",
+            DecoderBox::new(Decoder::<Base2048Decoder>::new()),
+        ),
         (
             "Base65536",
             DecoderBox::new(Decoder::<Base65536Decoder>::new()),
@@ -798,6 +813,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "Brainfuck",
             DecoderBox::new(Decoder::<BrainfuckInterpreter>::new()),
+        ),
+        (
+            "Brainfuck dialects",
+            DecoderBox::new(Decoder::<BrainfuckDialectsDecoder>::new()),
         ),
         ("Ook!", DecoderBox::new(Decoder::<OokDecoder>::new())),
         (
