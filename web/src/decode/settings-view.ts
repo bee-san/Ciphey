@@ -228,7 +228,10 @@ export class SettingsView {
 
   private addImported(words: string[], name: string, file: GithubFile): boolean {
     const old = this.lists.find((l) => l.from === file.from);
+    const top = this.link.getBoundingClientRect().top;
     if (!this.setLists(addWords(this.lists, words, name, file.from), (message) => this.importError(message))) return false;
+    // The saved lists above got longer: scroll along, so the next press lands where it's aimed
+    window.scrollBy(0, this.link.getBoundingClientRect().top - top);
     // Only this list is undone: others may have changed since
     notify(`${name} added, with ${plural(words.length, "word")}.`, () => this.setLists(this.lists.flatMap((l) => (l.from !== file.from ? [l] : old ? [old] : []))));
     return true;
