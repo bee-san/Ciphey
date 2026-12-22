@@ -15,6 +15,7 @@ use crate::decoders::backslash_escape_decoder::BackslashEscapeDecoder;
 use crate::decoders::baconian_decoder::BaconianDecoder;
 use crate::decoders::base100_decoder::Base100Decoder;
 use crate::decoders::base2048_decoder::Base2048Decoder;
+use crate::decoders::base32768_decoder::Base32768Decoder;
 use crate::decoders::base32_decoder::Base32Decoder;
 use crate::decoders::base32_variants_decoder::Base32VariantsDecoder;
 use crate::decoders::base36_decoder::Base36Decoder;
@@ -251,6 +252,14 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "hello world");
     /// ```
     base32: Base32Decoder, aliases ["b32"], key None;
+
+    /// Decodes Base32768, which writes 15 bits as one Unicode character.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::base32768("媒腻㐤┖ꈳ埳");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    /// ```
+    base32768: Base32768Decoder, aliases [], key None;
 
     /// Decodes Base32 written with base32hex, Crockford's or the z-base-32 alphabet, trying
     /// each one. The key names the alphabet. Standard Base32 is [`base32`](fn@base32).

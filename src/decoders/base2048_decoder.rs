@@ -69,7 +69,7 @@ const MIN_FIRST_BYTE: u8 = b'\t';
 const MAX_CANDIDATE: usize = 16 * 1024;
 
 /// Marks a character that isn't in the repertoire, in [`Version::values`].
-const NOT_A_DIGIT: u16 = u16::MAX;
+pub(super) const NOT_A_DIGIT: u16 = u16::MAX;
 
 /// One of the two versions of Base2048.
 struct Version {
@@ -110,7 +110,7 @@ static VERSIONS: Lazy<[Version; 2]> = Lazy::new(|| {
 });
 
 /// The value of every character in `ranges`, indexed by its code point.
-fn char_values(ranges: &str) -> Vec<u16> {
+pub(super) fn char_values(ranges: &str) -> Vec<u16> {
     let mut ends = ranges.chars();
     let mut values = Vec::new();
     let mut value = 0;
@@ -210,18 +210,18 @@ impl Version {
 
 /// Collects bits into bytes, the most significant bit first.
 #[derive(Default)]
-struct BitBuffer {
+pub(super) struct BitBuffer {
     /// The complete bytes
-    bytes: Vec<u8>,
+    pub(super) bytes: Vec<u8>,
     /// The bits after them
-    rest: u32,
+    pub(super) rest: u32,
     /// How many bits `rest` has, 0 to 7
-    rest_bits: u32,
+    pub(super) rest_bits: u32,
 }
 
 impl BitBuffer {
     /// Adds the lowest `bits` bits of `value`. The others have to be zero.
-    fn push(&mut self, value: u32, bits: u32) {
+    pub(super) fn push(&mut self, value: u32, bits: u32) {
         self.rest = (self.rest << bits) | value;
         self.rest_bits += bits;
         while self.rest_bits >= 8 {

@@ -146,6 +146,8 @@ pub mod base62_decoder;
 pub mod base100_decoder;
 /// The base2048_decoder module decodes Base2048 (11 bits per Unicode character)
 pub mod base2048_decoder;
+/// The base32768_decoder module decodes Base32768 (15 bits per Unicode character)
+pub mod base32768_decoder;
 /// The base64_alt_decoder module decodes Base64 written with a non-standard alphabet
 pub mod base64_alt_decoder;
 /// The base64_decoder module decodes base64
@@ -288,6 +290,7 @@ use atbash_decoder::AtbashDecoder;
 use backslash_escape_decoder::BackslashEscapeDecoder;
 use baconian_decoder::BaconianDecoder;
 use base2048_decoder::Base2048Decoder;
+use base32768_decoder::Base32768Decoder;
 use base32_decoder::Base32Decoder;
 use base32_variants_decoder::Base32VariantsDecoder;
 use base36_decoder::Base36Decoder;
@@ -449,6 +452,8 @@ pub enum DecoderType {
     Base100Decoder(base100_decoder::Base100Decoder),
     /// base2048 decoder
     Base2048Decoder(base2048_decoder::Base2048Decoder),
+    /// base32768 decoder
+    Base32768Decoder(base32768_decoder::Base32768Decoder),
     /// base65536 decoder
     Base65536Decoder(base65536_decoder::Base65536Decoder),
     /// base85 (RFC 1924) decoder
@@ -659,6 +664,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "Base2048",
             DecoderBox::new(Decoder::<Base2048Decoder>::new()),
+        ),
+        (
+            "Base32768",
+            DecoderBox::new(Decoder::<Base32768Decoder>::new()),
         ),
         (
             "Base65536",
