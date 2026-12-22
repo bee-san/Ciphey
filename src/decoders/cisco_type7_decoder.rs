@@ -85,16 +85,16 @@ impl Crack for Decoder<CiscoType7Decoder> {
         trace!("Trying Cisco Type 7 with text {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
 
-        let Some(decoded) = decode_type7(text) else {
+        let Some(plaintext) = decode_type7(text) else {
             debug!("Not a Cisco type 7 string of printable ASCII");
             return results;
         };
-        if !check_string_success(&decoded, text) {
+        if !check_string_success(&plaintext, text) {
             return results;
         }
 
-        let checker_result = checker.check(&decoded);
-        results.unencrypted_text = Some(vec![decoded]);
+        let checker_result = checker.check(&plaintext);
+        results.unencrypted_text = Some(vec![plaintext]);
         results.update_checker(&checker_result);
         results
     }
