@@ -25,11 +25,15 @@
 //! 1. Every key is scored by the letter pairs of its plaintext. Neighbours in the plaintext
 //!    are always on neighbouring rails, so the score is a sum over the pairs of
 //!    neighbouring rails, and each part of it is shared by many orders (see
-//!    [`score_orders`]). All keys together take 2 to 3 ms.
+//!    [`score_orders`]). All keys together take about 3 ms.
 //! 2. The best [`SHORTLIST`] are decrypted and ranked by their letter quadgrams.
 //! 3. The checker sees the best [`MAX_CHECKED`] of those, if they read like English. Text
 //!    without spaces also has to be made of dictionary words, since the best of so many
 //!    readings of jumbled English often looks like English to the checker.
+//!
+//! When the offset isn't 0, the answer can be the plaintext with its first letters moved to
+//! the end or its last ones to the front, which is what a neighbouring offset gives (see
+//! [`OFFSET_ZERO_BONUS`]).
 
 use super::crack_results::CrackResult;
 use super::interface::{check_string_success, Crack, Decoder};
@@ -315,10 +319,10 @@ fn best_readings(chars: &[char]) -> Vec<(Key, String)> {
     readings
 }
 
-/// Whether a reading without spaces is made of English words. The checker alone accepts the
-/// best readings of about half of all columnar transpositions of 30 to 70 letters, since
-/// there are so many keys to choose from. On sentences from books this keeps 95% or more of the
-/// plaintexts, and under 1% of those.
+/// Whether a reading without spaces is made of English words. There are so many keys to
+/// choose from that the checker alone accepts a reading of about half of all columnar
+/// transpositions of 30 to 70 letters. With this it accepts one of about 1 in 250 jumbled
+/// sentences, and still 94% or more of the plaintexts.
 fn is_made_of_words(plaintext: &str) -> bool {
     quadgram_score(plaintext)
         .is_some_and(|fitness| fitness + WORD_WEIGHT * word_coverage(plaintext) >= MIN_WORD_FITNESS)
