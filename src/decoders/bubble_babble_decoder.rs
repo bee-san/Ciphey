@@ -5,8 +5,7 @@
 //! The text starts and ends with `x`. In between, every two bytes are six characters,
 //! vowel, consonant, vowel, consonant, `-` and consonant, and the last three characters are
 //! the last byte, or `x` between two vowels if the number of bytes is even. The vowels also
-//! carry a checksum of the bytes before them, so nearly every text that only looks like
-//! Bubble Babble is rejected.
+//! carry a checksum of the bytes before them, and text with a wrong checksum is rejected.
 //!
 //! The fingerprint of an SSH key is a hash, so it decodes to bytes that aren't text, and
 //! this decoder returns nothing for it.
