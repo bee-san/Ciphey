@@ -36,9 +36,11 @@ use crate::decoders::baudot_decoder::BaudotDecoder;
 use crate::decoders::beaufort_decoder::BeaufortDecoder;
 use crate::decoders::big_integer_decoder::BigIntegerDecoder;
 use crate::decoders::binary_decoder::BinaryDecoder;
+use crate::decoders::bitwise_rotate_decoder::BitwiseRotateDecoder;
 use crate::decoders::braille_decoder::BrailleDecoder;
 use crate::decoders::brainfuck_dialects_decoder::BrainfuckDialectsDecoder;
 use crate::decoders::brainfuck_interpreter::BrainfuckInterpreter;
+use crate::decoders::bubble_babble_decoder::BubbleBabbleDecoder;
 use crate::decoders::bzip2_decoder::Bzip2Decoder;
 use crate::decoders::caesar_decoder::CaesarDecoder;
 use crate::decoders::chuck_norris_decoder::ChuckNorrisDecoder;
@@ -90,6 +92,7 @@ use crate::decoders::utf16_decoder::Utf16Decoder;
 use crate::decoders::uuencode_decoder::UuencodeDecoder;
 use crate::decoders::vigenere_autokey_decoder::VigenereAutokeyDecoder;
 use crate::decoders::vigenere_decoder::VigenereDecoder;
+use crate::decoders::whitespace_decoder::WhitespaceDecoder;
 use crate::decoders::xor_repeating_key_decoder::XorRepeatingKeyDecoder;
 use crate::decoders::xor_single_byte_decoder::XorSingleByteDecoder;
 use crate::decoders::xz_decoder::XzDecoder;
@@ -459,6 +462,21 @@ decoder_functions! {
     /// ```
     binary: BinaryDecoder, aliases ["bin"], key None;
 
+    /// Cracks bytes that all had their bits rotated, inverted (NOT) or reversed, given as
+    /// hex, Base64 or raw bytes. The key is what was done to the plaintext: `ROL 1` to
+    /// `ROL 7` (`ROL 5` is also `ROR 3`), `NOT` or `bit reverse`. Swapped nibbles are
+    /// `ROL 4 (nibble swap)`.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::bitwise_rotate("432b63637b01bb7b936323");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "hello world");
+    /// assert_eq!(plaintext.key.as_deref(), Some("ROL 3"));
+    /// ```
+    bitwise_rotate: BitwiseRotateDecoder,
+        aliases ["rol", "ror", "bitwise_not", "nibble_swap", "bit_reverse"],
+        key None;
+
     /// Decodes Braille.
     ///
     /// ```
@@ -490,6 +508,15 @@ decoder_functions! {
     /// ```
     brainfuck_dialects: BrainfuckDialectsDecoder,
         aliases ["alphuck", "pikalang", "reversefuck", "blub", "binaryfuck", "spoon"], key None;
+
+    /// Decodes Bubble Babble, bytes written as words that can be pronounced, as in the SSH
+    /// key fingerprints of `ssh-keygen -B`. The checksum has to be right.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::bubble_babble("xipak-herek-serid-batak-zusuk-sunex");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    /// ```
+    bubble_babble: BubbleBabbleDecoder, aliases [], key None;
 
     /// Decompresses bzip2 written as Base64 (`QlpoOTFBWSZTW…`), as hex (`425a68…`) or as
     /// raw bytes, including files with several streams.
@@ -1095,6 +1122,17 @@ decoder_functions! {
     vigenere_autokey: VigenereAutokeyDecoder,
         aliases ["vigenère_autokey", "autokey", "autoclave"],
         key Some(keys::VIGENERE_AUTOKEY);
+
+    /// Runs a program in Whitespace, the language made of spaces, tabs and line feeds, and
+    /// returns what it prints. Also reads programs written with the letters `S`, `T` and `L`
+    /// (or `N`), and ones hidden at the ends of another text's lines. Programs that run too
+    /// long are stopped.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::whitespace("   \t\t \t   \n\t\n     \t\t \t  \t\n\t\n  \n\n\n");
+    /// assert_eq!(decoded.candidates[0].text, "hi");
+    /// ```
+    whitespace: WhitespaceDecoder, aliases [], key None;
 
     /// Cracks XOR with a repeating key of 2 to 40 bytes, given as hex, Base64 or raw bytes.
     /// To decrypt with a known key, use

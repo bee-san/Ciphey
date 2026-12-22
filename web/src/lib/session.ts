@@ -215,7 +215,7 @@ export const MAX_SESSIONS = 100;
 /** Characters of the history, as JSON. localStorage holds about 5 million for the whole origin. */
 export const MAX_HISTORY_CHARS = 2_000_000;
 /** Side texts kept with a session, besides the paths and what was decoded by hand. */
-const KEPT_SIDE_NODES = 40;
+export const KEPT_SIDE_NODES = 40;
 const KEPT_TEXT = 2_000;
 
 /** A copy of `s` small enough to keep: every path, and the first of the other texts tried. */
