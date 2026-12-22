@@ -236,6 +236,8 @@ fn spell(word: &[char], decoded: &mut String) {
         let options = match (pair, rune) {
             (Some(options), _) => options,
             (None, '\'') => &["'"],
+            // English words don't end in j
+            (None, 'ᛃ' | 'ᛄ') if after.is_empty() => &["y"],
             (None, rune) => readings(*rune),
         };
         rest = if pair.is_some() { &after[1..] } else { after };
@@ -349,7 +351,7 @@ mod tests {
         let words = "back cake clock key make like public accomplice \
             queen require cup skull box exactly next books topics \
             wave view very west loved never invitation \
-            job yes joy enjoy object";
+            job yes joy enjoy object ciphey";
         for word in words.split_whitespace() {
             assert_eq!(decode_runes(&encode(word)), word);
         }
