@@ -23,6 +23,7 @@ use once_cell::sync::Lazy;
 use super::crack_results::CrackResult;
 use super::interface::Crack;
 use super::interface::Decoder;
+use super::kenny_code_decoder::is_kenny_code;
 
 use log::{debug, trace};
 
@@ -254,7 +255,9 @@ fn unconfirmed(candidates: &[Candidate]) -> Vec<&Candidate> {
 
 /// Tries every key on `bytes` and returns the candidates, best first, as
 /// `(key, score, plaintext)`. Views under [`MIN_BYTES`] bytes, with fewer than
-/// [`MIN_DISTINCT_BYTES`] distinct byte values, or that are [`numeric_text`] have none.
+/// [`MIN_DISTINCT_BYTES`] distinct byte values, or that are [`numeric_text`] or Kenny code
+/// have none. XOR turns the m, p and f of Kenny code into o, r and d, and the English checker
+/// can accept that.
 ///
 /// Keys are scored on the first [`RANK_BYTES`] bytes, from a byte histogram, and only keys
 /// that pass the score checks are applied to the whole view. A key is a candidate if its
@@ -264,7 +267,7 @@ fn unconfirmed(candidates: &[Candidate]) -> Vec<&Candidate> {
 /// * scores higher than `bytes` itself when `bytes` is already printable text. This stops
 ///   XOR from "improving" text that was fine to begin with, such as Base64 of English.
 fn crack_bytes(bytes: &[u8]) -> Vec<(u8, f32, String)> {
-    if bytes.len() < MIN_BYTES || numeric_text(bytes) {
+    if bytes.len() < MIN_BYTES || numeric_text(bytes) || is_kenny_code(bytes) {
         return Vec::new();
     }
     let histogram = Histogram::new(&bytes[..bytes.len().min(RANK_BYTES)]);
@@ -903,6 +906,20 @@ mod tests {
                 b't' ^ key,
                 b'a' ^ key
             ]));
+        }
+    }
+
+    #[test]
+    fn kenny_code_is_not_cracked() {
+        // Base64 of `They killed Kenny` in Kenny code. The English checker accepted it XORed
+        // with 0x02: `Dorodrorrddo"roroddrodrodorroro"Rororrrrrrrrddo`
+        let text = "Rm1wbWZwbXBwZmZtIHBtcG1mZnBtZnBtZm1wcG1wbSBQbXBtcHBwcHBwcHBmZm0=";
+        assert!(!byte_views(text).is_empty());
+        assert!(crack(text).unencrypted_text.is_none());
+        // English doesn't become Kenny code under any key
+        for key in 1..=u8::MAX {
+            let bytes: Vec<u8> = FOX.bytes().map(|byte| byte ^ key).collect();
+            assert!(!is_kenny_code(&bytes), "key {key:#04x}");
         }
     }
 
