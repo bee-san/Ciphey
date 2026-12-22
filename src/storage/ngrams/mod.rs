@@ -26,7 +26,7 @@ const QUADGRAMS: usize = 26 * 26 * 26 * 26;
 pub(crate) static QUADGRAM_TABLE: &[u8; QUADGRAMS] = include_bytes!("english_quadgrams.bin");
 
 /// See `QUADGRAM_SCALE` in `generate.py`.
-const QUADGRAM_SCALE: f64 = 25.0;
+pub(crate) const QUADGRAM_SCALE: f64 = 25.0;
 
 /// log10 probabilities of the runs of 0, 1, 2 and 3 letters, summed up from the quadgrams
 /// that start with them. The index of a run is made like a quadgram's.

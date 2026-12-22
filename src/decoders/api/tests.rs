@@ -156,6 +156,7 @@ fn crackers_with_keys_take_keys() {
             "affine",
             "beaufort",
             "caesar",
+            "four_square",
             "hill",
             "monoalphabetic_substitution",
             "playfair",
@@ -634,6 +635,14 @@ fn ebcdic_decodes() {
 }
 
 #[test]
+fn four_square_cracks() {
+    let decoded = four_square("FYGMKYHOBXMFKKKIMD");
+    assert_plaintext(&decoded, "HELPMEOBIWANKENOBI");
+    assert_eq!(plaintext_key(&decoded), "EXAMPLE KEYWORD");
+    assert!(four_square("hello world").is_empty());
+}
+
+#[test]
 fn gzip_decompresses() {
     assert_plaintext(
         &gzip("1f8b08000000000002ff0bc94855484ecc4e55c82c564854c8c94cd551482a2d5128c900f2535293f35332f3d2417245a98939004bd5f6822c000000"),
@@ -695,6 +704,16 @@ fn jwt_decodes() {
 }
 
 #[test]
+fn kenny_code_decodes() {
+    assert_plaintext(
+        &kenny_code("Fmpmfpmppffm pmpmffpmfpmfmppmpm Pmpmppppppppffm!"),
+        "They killed Kenny!",
+    );
+    assert!(kenny_code("They killed Kenny!").is_empty());
+    assert_eq!(decoder_info("kennyspeak").unwrap().name, "Kenny code");
+}
+
+#[test]
 fn keyboard_layout_decodes() {
     let decoded = keyboard_layout("itssg vgksr");
     assert_plaintext(&decoded, "hello world");
@@ -743,6 +762,18 @@ fn manchester_decodes() {
     assert_eq!(
         decoder_info("phase_encoding").unwrap().name,
         "Manchester code"
+    );
+}
+
+#[test]
+fn microsoft_script_decodes() {
+    assert_plaintext(
+        &microsoft_script("#@~^FAAAAA==\\ko$K6,Jt\x7FV^GPSW.V9JEAcAAA==^#~@"),
+        "MsgBox \"hello world\"",
+    );
+    assert_eq!(
+        decoder_info("vbe").unwrap().name,
+        "Microsoft Script Encoder"
     );
 }
 
@@ -1010,6 +1041,21 @@ fn runic_decodes() {
 }
 
 #[test]
+fn skip_cracks() {
+    let lighthouse =
+        "Meet me at the old lighthouse after midnight and bring the map, the key and a torch.";
+    // Every 11th character, starting at the 31st
+    let decoded = skip(
+        "agn dehtrah tmlsdba htifhgt eeh nekoedenrpa. gtt hat omd er   ii,nMthe te  oui mycal",
+    );
+    assert_plaintext(&decoded, lighthouse);
+    assert_eq!(plaintext_key(&decoded), "skip=11, start=30");
+    assert_eq!(decoder_info("jump cipher").unwrap().name, "Skip");
+    // Already English
+    assert!(skip(lighthouse).is_empty());
+}
+
+#[test]
 fn standard_galactic_alphabet_decodes() {
     assert_plaintext(&standard_galactic_alphabet("⍑ᒷꖎꖎ𝙹 ∴𝙹∷ꖎ↸"), "hello world");
     let decoded = decode_with(
@@ -1272,6 +1318,16 @@ fn zlib_inflates() {
         &zlib("eJxzzizISK1UyMxLy0ksSS1WqMrJTFIoLilKTcwtVkjLL1KozC8FAPwuDa0="),
         "Ciphey inflates zlib streams for you",
     );
+}
+
+#[test]
+fn zstandard_decompresses() {
+    assert_plaintext(
+        &zstandard("KLUv/SAmMQEAQ2lwaGV5IGRlY29tcHJlc3NlcyB6c3RkIGZpbGVzIGZvciB5b3U="),
+        "Ciphey decompresses zstd files for you",
+    );
+    assert_eq!(decoder_info("zstd").unwrap().name, "Zstandard");
+    assert!(zstandard("hello").is_empty());
 }
 
 // Keys
@@ -1577,6 +1633,41 @@ fn playfair_decrypts_with_a_key() {
     for key in ["", "  ", "key1", "café"] {
         assert!(
             key_error("playfair", "BMODZB", key).contains("keyword"),
+            "{key:?}"
+        );
+    }
+}
+
+#[test]
+fn four_square_decrypts_with_a_key() {
+    // Wikipedia's example: J is a letter of the squares, so Q is the missing one
+    let squares = "EXAMPLBCDFGHIJKNORSTUVWYZ KEYWORDABCFGHIJLMNPSTUVXZ";
+    for key in [
+        "example keyword",
+        "EXAMPLE, KEYWORD",
+        "Example/Keyword",
+        squares,
+    ] {
+        let decoded = with_key("four-square", "FY GM KY HO BX MF KK KI MD", key);
+        assert_first(&decoded, "HELPMEOBIWANKENOBI");
+    }
+    // Practical Cryptography's example, whose squares have no J
+    let decoded = four_square_with_key(
+        "tiybfhtizbsy",
+        "zgptfoihmuwdrcnykeqaxvsbl",
+        "mfnbdcrhsaxyogvituewlqzkp",
+    )
+    .unwrap();
+    assert_eq!(decoded.candidates.len(), 1);
+    assert_first(&decoded, "ATTACKATDAWN");
+    // An odd number of letters, or both J and Q, isn't four-square ciphertext
+    for text in ["FYG", "FYGMJQ"] {
+        let decoded = four_square_with_key(text, "example", "keyword").unwrap();
+        assert!(decoded.is_empty(), "{text:?}");
+    }
+    for key in ["", "EXAMPLE", "one two three", "key1 key2", "café keyword"] {
+        assert!(
+            key_error("four_square", "FYGM", key).contains("keyword"),
             "{key:?}"
         );
     }

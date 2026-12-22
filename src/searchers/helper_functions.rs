@@ -119,12 +119,15 @@ pub fn is_common_sequence(prev_decoder: &str, current_cipher: &str) -> bool {
         "UTF-16",
         "UTF-7",
         "EBCDIC",
+        // A script can be encoded twice
+        "Microsoft Script Encoder",
         // Compressed data is usually wrapped in one of the above, and can be nested
         "Zlib",
         "Gzip",
         "Raw DEFLATE",
         "Bzip2",
         "XZ",
+        "Zstandard",
     ];
     STACKABLE.contains(&prev_decoder) && STACKABLE.contains(&current_cipher)
 }
