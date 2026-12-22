@@ -216,6 +216,10 @@ summary.way::-webkit-details-marker { display: none; }
 .lists__row + .lists__row { border-top: 1px solid var(--border); }
 .lists__row label { flex: 1; min-width: 0; min-height: var(--control); display: flex; align-items: center; gap: var(--large); overflow-wrap: anywhere; }
 .lists__row label input { margin: 0; }
+.lists__row .muted { white-space: nowrap; }
+.lists__name { flex: 1; min-width: 0; padding: var(--small) 0; overflow-wrap: anywhere; }
+.github { display: flex; gap: var(--medium); width: 100%; }
+.github input { flex: 1; min-width: 0; }
 
 /* --- Footer --- */
 

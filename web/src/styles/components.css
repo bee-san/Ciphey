@@ -47,6 +47,8 @@
 }
 .icon-button:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--accent-border); }
 .icon-button:active:not(:disabled) { background: var(--accent-soft); }
+/* Nothing to press: what it does is under way, or done */
+.icon-button[aria-disabled="true"]:is(:hover, :active) { background: transparent; border-color: transparent; }
 .icon-button .icon { width: var(--icon-flat); height: var(--icon-flat); }
 
 /* Icons are drawn on a 16-unit grid with one-unit lines, in the text's colour */
@@ -212,7 +214,7 @@ input.switch:focus-visible { outline-offset: 2px; }
 }
 .button:hover:not(:disabled) { border-color: var(--accent-border); }
 .button:active:not(:disabled) { background: var(--accent-soft); border-color: var(--accent-border); }
-.button:disabled { opacity: 0.55; }
+.button:disabled, .button[aria-disabled="true"] { opacity: 0.55; }
 /* The default button of a view */
 .button--primary { background: var(--accent-soft); border-color: var(--accent-border); }
 .button--primary:hover:not(:disabled) { background: var(--surface-hover); }
@@ -313,6 +315,8 @@ dialog .actions { margin-top: var(--grid); justify-content: flex-end; }
   display: flex;
   align-items: center;
   gap: var(--large);
+  /* As wide as its message: starting at the middle, it would otherwise wrap at half the window */
+  width: max-content;
   max-width: calc(100vw - 2 * var(--large));
   padding: var(--small) var(--small) var(--small) var(--large);
   border: 1px solid var(--border-strong);

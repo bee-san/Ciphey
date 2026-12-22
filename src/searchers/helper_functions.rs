@@ -100,6 +100,7 @@ pub fn is_common_sequence(prev_decoder: &str, current_cipher: &str) -> bool {
         "Decimal",
         "Base-N character codes",
         "Chuck Norris unary",
+        "Manchester code",
         "Big integer to bytes",
         "Binary",
         "Octal",

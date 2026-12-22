@@ -8,7 +8,7 @@ import { SENSITIVITIES } from "../lib/protocol";
 import { activeWords } from "../lib/settings";
 import { answerOf, type Ending, Graft, isWhole, newSession, type Session, type SessionNode, Tree } from "../lib/session";
 import { choiceField, decodeHash, intField, MAX_SHARE_CHARS, shareUrl } from "../lib/share";
-import { announce, button, byId, copyButton, copyText, drawIcons, h, icon, notify, printable, readTextFile, wireFileInput } from "../shell/dom";
+import { announce, button, byId, copyButton, copyText, drawIcons, h, icon, notify, printable, readTextFile, showBlocks, wireFileInput } from "../shell/dom";
 import { EngineClient } from "../shell/engine";
 import { handOff, pickUp } from "../shell/handoff";
 import { Bench, cipheyWorker, Identifier } from "./engines";
@@ -126,11 +126,13 @@ const panel = new Panel(panelBox, {
     notify("Branch removed.", () => {
       s.session.nodes = nodes;
       s.session.answers = answers;
-      s.tree = new Tree(s.session);
-      s.tree.remarkPaths();
+      // The text may have been left and opened again since
+      const now = shown?.session === s.session ? shown : s;
+      now.tree = new Tree(s.session);
+      now.tree.remarkPaths();
       persist();
-      if (shown !== s) return;
-      graph.show(s.tree);
+      if (shown !== now) return;
+      graph.show(now.tree);
       drawResult();
       if (view === "result") select(node.id);
     });
@@ -144,10 +146,9 @@ function show(next: View): void {
   document.title = TITLES[next];
   for (const v of ["new", "result", "settings"] as const) byId(`view-${v}`).hidden = v !== next;
   byId("open-settings").toggleAttribute("aria-current", next === "settings");
-  if (next !== "result") {
-    selected = null;
-    panel.hide();
-  }
+  // The panel is about a box of the text that was on the page
+  selected = null;
+  panel.hide();
   past.mark(next === "result" ? (shown?.session.id ?? null) : null);
   document.body.classList.remove("history-open");
   byId("history-toggle").setAttribute("aria-expanded", "false");
@@ -165,8 +166,9 @@ function startNew(): void {
 
 function open(s: Session): void {
   dropSharedHash();
-  // The session being searched keeps its own state
-  if (search?.shown.session === s) shown = search.shown;
+  // The session being identified or searched keeps its own state
+  const busy = [identifying, search?.shown].find((x) => x?.session === s);
+  if (busy) shown = busy;
   else if (shown?.session !== s) shown = { session: s, tree: new Tree(s), options: currentOptions(), error: null, elapsedMs: 0, note: null };
   showResult();
 }
@@ -428,14 +430,10 @@ function drawResult(): void {
   const answer = answerOf(session);
   if (session.inside.length && !session.identity && (!answer || (answer.parent === null && answer.plain === "English words"))) blocks.push(insideList(session));
   // A block that says the same stays as it is: a press on its buttons, and the focus, aren't
-  // lost when pyWhat's answer or a search's update redraws the result
-  const old = drawn === s ? [...answerBox.children] : [];
+  // lost when pyWhat's answer or a search's update redraws the result. Another text's blocks
+  // all go, since their buttons are for that text
+  showBlocks(answerBox, blocks, drawn === s);
   drawn = s;
-  // (moving an element takes its focus away, so the ones that stay aren't touched)
-  let kept = 0;
-  while (kept < blocks.length && old[kept]?.isEqualNode(blocks[kept] as HTMLElement)) kept++;
-  for (const block of old.slice(kept)) block.remove();
-  answerBox.append(...blocks.slice(kept));
   progressBox.hidden = !searching;
   if (identifying === s) {
     progressWait.hidden = false;
