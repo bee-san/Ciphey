@@ -638,6 +638,18 @@ fn leetspeak_decodes() {
 }
 
 #[test]
+fn manchester_decodes() {
+    let decoded = manchester("01101001100101010110100101100110011010011010010101101001101001010110100110101010010110010101010101101010011010100110100110101010011010100101100101101001101001010110100101100101");
+    assert_plaintext(&decoded, "hello world");
+    assert_eq!(plaintext_key(&decoded), "G. E. Thomas, 8-bit");
+    assert_first(&manchester("10011010011010101001011001101001"), "Hi");
+    assert_eq!(
+        decoder_info("phase_encoding").unwrap().name,
+        "Manchester code"
+    );
+}
+
+#[test]
 fn mime_encoded_word_decodes() {
     assert_first(
         &mime_encoded_word("=?utf-8?b?Q2Fmw6kgb2zDqSDigJMgcsOpc3Vtw6k=?="),

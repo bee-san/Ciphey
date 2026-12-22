@@ -55,6 +55,7 @@ use crate::decoders::jwt_decoder::JwtDecoder;
 use crate::decoders::keyboard_layout_decoder::KeyboardLayoutDecoder;
 use crate::decoders::keyboard_shift_decoder::KeyboardShiftDecoder;
 use crate::decoders::leetspeak_decoder::LeetspeakDecoder;
+use crate::decoders::manchester_decoder::ManchesterDecoder;
 use crate::decoders::mime_encoded_word_decoder::MimeEncodedWordDecoder;
 use crate::decoders::monoalphabetic_substitution_decoder::MonoalphabeticSubstitutionDecoder;
 use crate::decoders::morse_code::MorseCodeDecoder;
@@ -665,6 +666,20 @@ decoder_functions! {
     /// assert_eq!(decoded.plaintext().unwrap().text, "leet speak is elite");
     /// ```
     leetspeak: LeetspeakDecoder, aliases ["leet", "1337"], key None;
+
+    /// Decodes Manchester code (phase encoding), which writes each bit as `01` or `10`, in
+    /// the IEEE 802.3 or the G. E. Thomas convention. The key names the convention and the
+    /// character length. Bits that aren't text are returned as `0`s and `1`s.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::manchester(
+    ///     "10010110011010101001011010011001100101100101101010010110010110101001011001010101101001101010101010010101100101011001011001010101100101011010011010010110010110101001011010011010",
+    /// );
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "hello world");
+    /// assert_eq!(plaintext.key.as_deref(), Some("IEEE 802.3, 8-bit"));
+    /// ```
+    manchester: ManchesterDecoder, aliases ["phase_encoding"], key None;
 
     /// Decodes MIME encoded-words (RFC 2047), the `=?charset?B?...?=` and
     /// `=?charset?Q?...?=` of email headers.
