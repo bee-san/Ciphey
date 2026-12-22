@@ -47,7 +47,7 @@ fn text_that_was_not_written_backwards_is_cracked() {
     assert_cracked(
         "⊥ɥǝ bnᴉɔʞ qɹoʍu ɟox ɾnɯds oʌǝɹ ʇɥǝ ꞁɐzʎ poƃ",
         FOX,
-        &["Upside-down Text", "Reverse"],
+        &["Reverse", "Upside-down Text"],
     );
 }
 

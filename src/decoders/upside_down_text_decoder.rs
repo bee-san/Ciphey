@@ -25,7 +25,7 @@
 //! or punctuation marks are kept too.
 //!
 //! Text that was turned but not written backwards (`ɥǝꞁꞁo`) comes out backwards. The search
-//! finds the plaintext with the Reverse decoder next.
+//! finds the plaintext with the Reverse decoder and this one.
 //!
 //! Call upside_down_text_decoder.crack to use. It returns a `CrackResult` whose
 //! `unencrypted_text` is `None` when the input isn't upside-down text.
@@ -456,7 +456,7 @@ mod tests {
     }
 
     #[test]
-    fn leaves_text_that_was_not_written_backwards_to_reverse() {
+    fn reverses_text_that_was_not_written_backwards() {
         assert_decodes("ɥǝꞁꞁo ʍoɹꞁp", "dlrow olleh");
     }
 
