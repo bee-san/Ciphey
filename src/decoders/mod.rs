@@ -234,6 +234,9 @@ pub mod whitespace_decoder;
 /// The xz_decoder module decompresses XZ and legacy LZMA (`.lzma`) files
 pub mod xz_decoder;
 
+/// The zstandard_decoder module decompresses Zstandard (zstd)
+pub mod zstandard_decoder;
+
 /// The interface module defines the interface for decoders
 /// Each and every decoder has the same struct & traits
 pub mod interface;
@@ -441,6 +444,7 @@ use yunying_decoder::YunyingDecoder;
 use z85_decoder::Z85Decoder;
 use zero_width_decoder::ZeroWidthDecoder;
 use zlib_decoder::ZlibDecoder;
+use zstandard_decoder::ZstandardDecoder;
 
 use brainfuck_dialects_decoder::BrainfuckDialectsDecoder;
 use brainfuck_interpreter::BrainfuckInterpreter;
@@ -569,6 +573,8 @@ pub enum DecoderType {
     Bzip2Decoder(bzip2_decoder::Bzip2Decoder),
     /// xz and lzma-alone decoder
     XzDecoder(xz_decoder::XzDecoder),
+    /// zstandard decoder
+    ZstandardDecoder(zstandard_decoder::ZstandardDecoder),
     /// Hill cipher cracker
     HillDecoder(hill_decoder::HillDecoder),
     /// url decoder
@@ -826,6 +832,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         ("Gzip", DecoderBox::new(Decoder::<GzipDecoder>::new())),
         ("Bzip2", DecoderBox::new(Decoder::<Bzip2Decoder>::new())),
         ("XZ", DecoderBox::new(Decoder::<XzDecoder>::new())),
+        (
+            "Zstandard",
+            DecoderBox::new(Decoder::<ZstandardDecoder>::new()),
+        ),
         ("URL", DecoderBox::new(Decoder::<URLDecoder>::new())),
         (
             "Punycode",
