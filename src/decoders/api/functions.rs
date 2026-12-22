@@ -69,6 +69,7 @@ use crate::decoders::leetspeak_decoder::LeetspeakDecoder;
 use crate::decoders::malbolge_decoder::MalbolgeDecoder;
 use crate::decoders::manchester_decoder::ManchesterDecoder;
 use crate::decoders::mime_encoded_word_decoder::MimeEncodedWordDecoder;
+use crate::decoders::modhex_decoder::ModhexDecoder;
 use crate::decoders::monoalphabetic_substitution_decoder::MonoalphabeticSubstitutionDecoder;
 use crate::decoders::morse_code::MorseCodeDecoder;
 use crate::decoders::multi_tap_decoder::MultiTapDecoder;
@@ -850,6 +851,18 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "Café olé – résumé");
     /// ```
     mime_encoded_word: MimeEncodedWordDecoder, aliases ["rfc2047", "encoded_word"], key None;
+
+    /// Decodes Modhex, the hexadecimal with the letters `cbdefghijklnrtuv` that YubiKeys
+    /// type. Output that isn't text, such as a one-time password, is hex.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::modhex("hj hg hr hr hv dc ii hv id hr hf");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    ///
+    /// let decoded = ciphey::decoders::modhex("cccjgjgkhcbbirdrfdnlnghhfgrtnnlgedjlftrbdeut");
+    /// assert_eq!(decoded.candidates[0].text, "0008585960117c2c42bab56645cdbba5328a4dc123ed");
+    /// ```
+    modhex: ModhexDecoder, aliases ["yubikey"], key None;
 
     /// Cracks monoalphabetic substitution, where any permutation of the alphabet is the
     /// key (cryptograms, Aristocrats, Patristocrats). It needs at least 60 letters. The key
