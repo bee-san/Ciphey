@@ -213,6 +213,14 @@ input = "👄👜👜👫🐗👤👜🐗👘👫🐗👫👟👜🐗👦👣�
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# rot8000.js from https://github.com/rottytooth/rot8000
+kind = "single"
+name = "rot8000"
+layers = ["ROT8000"]
+input = "籖籮籮籽 籶籮 籪籽 籽籱籮 籸籵籭 籵籲籰籱籽籱籸籾籼籮 籪籯籽籮类 籶籲籭籷籲籰籱籽 籪籷籭 籫类籲籷籰 籽籱籮 籶籪籹簵 籽籱籮 籴籮粂 籪籷籭 籪 籽籸类籬籱簷"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 # LingoJam's Standard Galactic Alphabet: t is `ℸ ̣ `, p is `!¡`, y is `||`, capitals kept
 kind = "single"
 name = "standard_galactic_alphabet"
@@ -777,6 +785,14 @@ kind = "multi"
 name = "base100_base64"
 layers = ["Base100", "Base64"]
 input = "8J+RhPCfkZzwn5Gc8J+Rq/CfkJfwn5Gk8J+RnPCfkJfwn5GY8J+Rq/CfkJfwn5Gr8J+Rn/CfkZzwn5CX8J+RpvCfkaPwn5Gb8J+Ql/CfkaPwn5Gg8J+RnvCfkZ/wn5Gr8J+Rn/Cfkabwn5Gs8J+RqvCfkZzwn5CX8J+RmPCfkZ3wn5Gr8J+RnPCfkanwn5CX8J+RpPCfkaDwn5Gb8J+RpfCfkaDwn5Ge8J+Rn/Cfkavwn5CX8J+RmPCfkaXwn5Gb8J+Ql/CfkZnwn5Gp8J+RoPCfkaXwn5Ge8J+Ql/Cfkavwn5Gf8J+RnPCfkJfwn5Gk8J+RmPCfkafwn5Cj8J+Ql/Cfkavwn5Gf8J+RnPCfkJfwn5Gi8J+RnPCfkbDwn5CX8J+RmPCfkaXwn5Gb8J+Ql/CfkZjwn5CX8J+Rq/Cfkabwn5Gp8J+RmvCfkZ/wn5Cl"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# base64.b64encode of the UTF-8 of search/single/rot8000
+kind = "multi"
+name = "rot8000_base64"
+layers = ["ROT8000", "Base64"]
+input = "57GW57Gu57Gu57G9IOextuexriDnsarnsb0g57G957Gx57GuIOexuOexteexrSDnsbXnsbLnsbDnsbHnsb3nsbHnsbjnsb7nsbznsa4g57Gq57Gv57G957Gu57G7IOextuexsuexreext+exsuexsOexseexvSDnsarnsbfnsa0g57Gr57G757Gy57G357GwIOexveexseexriDnsbbnsarnsbnnsLUg57G957Gx57GuIOextOexrueygiDnsarnsbfnsa0g57GqIOexveexuOexu+exrOexseewtw=="
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]

@@ -890,6 +890,12 @@ fn rot47_cracks() {
 }
 
 #[test]
+fn rot8000_decodes() {
+    assert_plaintext(&rot8000("籑籮籵籵籸 籠籸类籵籭"), "Hello World");
+    assert!(rot8000("Hello World").is_empty());
+}
+
+#[test]
 fn route_transposition_cracks() {
     let decoded = route_transposition(
         "M  ge hbh y eaoh mtret tetltai i haot dhfdanmenr t otnnga dcmhlueid pk heeisrg t,ea.",
