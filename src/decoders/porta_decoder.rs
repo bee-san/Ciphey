@@ -29,12 +29,13 @@
 //! 2. It improves the best [`REFINED`] of these keys with letter quadgrams.
 //! 3. If the text is short, it also tries every word of a dictionary as the key, which finds
 //!    long keywords in texts with only two letters for each letter of the key.
-//! 4. The checker sees the plaintext with the most evidence, if it has enough.
+//! 4. The checker sees the plaintext with the most evidence, if it has enough. A ciphertext
+//!    that repeats itself needs more (see [`repetition`]).
 //!
-//! In a test on book sentences with random words as keys, 400 for each length, it read 62% of
-//! those with about 12 letters, 90% with 16, 97% with 20 and 99% or more from 25 on. If the key
+//! In a test on book sentences with random words as keys, 1,200 for each length, it read 65% of
+//! those with about 12 letters, 90% with 16, 96% with 20 and 99% or more from 25 on. If the key
 //! isn't a word, it needs about four letters of text for each letter of the key: with 9 to 16
-//! random letters as the key it read half of the texts of 40 letters, 90% with 60 and 99% with
+//! random letters as the key it read half of the texts of 40 letters, 89% with 60 and 97% with
 //! 80. With fewer letters it can get one or two letters of such a key wrong, so that a few words
 //! come out misspelt.
 
@@ -51,6 +52,7 @@ use crate::storage::ngrams::{LetterRun, BIGRAMS, QUADGRAM_TABLE};
 use gibberish_or_not::{is_word, Sensitivity};
 use log::{debug, trace};
 use once_cell::sync::Lazy;
+use std::collections::HashMap;
 
 /// Number of alphabets.
 const ALPHABETS: usize = 13;
@@ -101,13 +103,20 @@ const WORDS_LOG: f64 = 4.4;
 /// log10 of how many key lengths there are.
 const PERIODS_LOG: f64 = 1.3;
 
-/// Least evidence for a plaintext to be shown to the checker. Of 184,800 texts of 12 to 80
-/// letters that weren't Porta (other ciphers, random letters), 19 had a plaintext with this much
-/// that the checker accepted, and none of the 5,731 junk texts captured from searches.
+/// Least evidence for a plaintext to be shown to the checker. Of 187,000 texts of 12 to 80
+/// letters that weren't Porta (other ciphers, random letters, repeated words), 7 had a plaintext
+/// with this much that the checker accepted, and none of the junk texts captured from searches.
 const MIN_EVIDENCE: f64 = 3.0;
 
 /// The same for a flag with a flag word in front of the braces, which is evidence of its own.
 const MIN_EVIDENCE_FOR_FLAG: f64 = 0.0;
+
+/// The evidence for a repeated pattern from a letter that is the same one as the last time, after
+/// the four letters before it came up again: `log10(0.9 / (1 / 26))`...
+const REPEATED: f64 = 1.37;
+
+/// ...and from one that is another letter, `log10(0.1 / 25 / (1 / 26))`.
+const NOT_REPEATED: f64 = -0.98;
 
 /// The Porta cracker. Call:
 /// `let decoder = Decoder::<PortaDecoder>::new()` to create one,
@@ -154,6 +163,7 @@ impl Crack for Decoder<PortaDecoder> {
             .map(|letter| letter.to_ascii_uppercase() - b'A')
             .collect();
         let checker = checker.with_sensitivity(Sensitivity::Low);
+        let repetition = repetition(&letters);
         let mut keys = ranked_keys(&letters);
         // With a crib, the crib alone decides which of the keys is right
         let crib = get_config().regex.is_some();
@@ -167,7 +177,7 @@ impl Crack for Decoder<PortaDecoder> {
             } else {
                 MIN_EVIDENCE
             };
-            if !crib && key.evidence < enough {
+            if !crib && key.evidence < enough + repetition {
                 break;
             }
             if drops_whitespace(text) && !has_mostly_words(&plaintext, 1.0) {
@@ -257,6 +267,24 @@ fn key_name(shifts: &[u8]) -> String {
     let spellings = 1 << shifts.len().min(LONGEST_SPELLED);
     let word = (0..spellings).map(spell).find(|word| is_word(word));
     word.unwrap_or_else(|| spell(0))
+}
+
+/// The evidence that `letters` are a pattern that repeats itself and not a text: how many times
+/// likelier that makes them than random letters, as a log10, or 0 if it doesn't.
+///
+/// A key as long as the pattern can turn `XQKZXQKZXQKZ` into `THATTHATTHAT`, and every
+/// repetition would count as more evidence for that key.
+fn repetition(letters: &[u8]) -> f64 {
+    let mut next = HashMap::new();
+    let mut evidence = 0.0;
+    for run in letters.windows(5) {
+        evidence += match next.insert(&run[..4], run[4]) {
+            Some(expected) if expected == run[4] => REPEATED,
+            Some(_) => NOT_REPEATED,
+            None => 0.0,
+        };
+    }
+    evidence.max(0.0)
 }
 
 /// Finds the most likely keys of `letters` (0 to 25), the one with the most evidence first.
@@ -753,6 +781,27 @@ mod tests {
                 assert!((rest - constant).abs() < 0.01, "{key}: {rest} {constant}");
             }
         }
+    }
+
+    #[test]
+    fn rejects_repeated_patterns() {
+        // Keys turn these into `EERENTHEEERENTHE...`, `atthersthatthersth...` and the like
+        for (pattern, times) in [
+            ("ZFWLTSYRQOBHVXLED", 5),
+            ("QIKMRSVPUKUOILOLGNBXNJCO", 9),
+            ("xdkozbikr ", 3),
+            ("pgceasyv ", 4),
+            ("SDWQYWRBCWOUSFKO", 2),
+            ("qwerasdf", 4),
+        ] {
+            let text = pattern.repeat(times);
+            let result = crack(&text);
+            assert!(!result.success, "{text:?}: {:?}", result.unencrypted_text);
+        }
+        let repetition = |text: &str| repetition(&letters_of(text));
+        assert!(repetition("SDWQYWRBCWOUSFKOSDWQYWRBCWOUSFKO") > 12.0);
+        assert_eq!(repetition(LEMON_CIPHERTEXT), 0.0);
+        assert_eq!(repetition("ABC"), 0.0);
     }
 
     #[test]
