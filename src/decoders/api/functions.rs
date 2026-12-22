@@ -51,6 +51,7 @@ use crate::decoders::core_socialist_values_decoder::CoreSocialistValuesDecoder;
 use crate::decoders::decimal_decoder::DecimalDecoder;
 use crate::decoders::dna_codon_decoder::DnaCodonDecoder;
 use crate::decoders::dtmf_decoder::DtmfDecoder;
+use crate::decoders::four_square_decoder::FourSquareDecoder;
 use crate::decoders::gzip_decoder::GzipDecoder;
 use crate::decoders::hexadecimal_decoder::HexadecimalDecoder;
 use crate::decoders::hexdump_decoder::HexdumpDecoder;
@@ -622,6 +623,21 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "8675309");
     /// ```
     dtmf: DtmfDecoder, aliases ["touch_tone"], key None;
+
+    /// Cracks the four-square cipher, which encrypts pairs of letters with two keyed 5×5
+    /// squares. It tries well-known keywords from 18 letters, dictionary words from 40, and
+    /// any squares from 200, which can take a second or two. The plaintext comes back upper
+    /// case and without spaces. The key is the two keywords, or the two squares row by row,
+    /// the top right one first. To decrypt with known keywords, use
+    /// [`four_square_with_key`](super::four_square_with_key).
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::four_square("FYGMKYHOBXMFKKKIMD");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "HELPMEOBIWANKENOBI");
+    /// assert_eq!(plaintext.key.as_deref(), Some("EXAMPLE KEYWORD"));
+    /// ```
+    four_square: FourSquareDecoder, aliases [], key Some(keys::FOUR_SQUARE);
 
     /// Decompresses gzip written as Base64 or hex. The key is the file name stored in the
     /// archive, if it has one.

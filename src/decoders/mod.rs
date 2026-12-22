@@ -119,6 +119,8 @@ pub mod decimal_decoder;
 pub mod dna_codon_decoder;
 /// The dtmf_decoder module decodes DTMF (touch-tone) frequency pairs
 pub mod dtmf_decoder;
+/// The four_square_decoder module cracks the four-square cipher
+pub mod four_square_decoder;
 /// The hexadecimal_decoder module decodes hexadecimal
 pub mod hexadecimal_decoder;
 /// The hexdump_decoder module decodes the output of xxd, hexdump and od
@@ -355,6 +357,7 @@ use chuck_norris_decoder::ChuckNorrisDecoder;
 use cisco_type7_decoder::CiscoType7Decoder;
 use citrix_ctx1_decoder::CitrixCTX1Decoder;
 use core_socialist_values_decoder::CoreSocialistValuesDecoder;
+use four_square_decoder::FourSquareDecoder;
 use gzip_decoder::GzipDecoder;
 use hill_decoder::HillDecoder;
 use jsfuck_decoder::JsFuckDecoder;
@@ -436,6 +439,8 @@ pub enum DecoderType {
     BeaufortDecoder(beaufort_decoder::BeaufortDecoder),
     /// Polybius square decoder
     PolybiusDecoder(polybius_decoder::PolybiusDecoder),
+    /// Four-square cracker
+    FourSquareDecoder(four_square_decoder::FourSquareDecoder),
     /// Playfair cracker
     PlayfairDecoder(playfair_decoder::PlayfairDecoder),
     /// base32 decoder
@@ -826,6 +831,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "Polybius Square",
             DecoderBox::new(Decoder::<PolybiusDecoder>::new()),
+        ),
+        (
+            "Four-square",
+            DecoderBox::new(Decoder::<FourSquareDecoder>::new()),
         ),
         (
             "Playfair",

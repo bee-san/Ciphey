@@ -23,10 +23,10 @@ use once_cell::sync::Lazy;
 const QUADGRAMS: usize = 26 * 26 * 26 * 26;
 
 /// One byte per quadgram: `log10 P(quadgram) = -byte / QUADGRAM_SCALE`.
-static QUADGRAM_TABLE: &[u8; QUADGRAMS] = include_bytes!("english_quadgrams.bin");
+pub(crate) static QUADGRAM_TABLE: &[u8; QUADGRAMS] = include_bytes!("english_quadgrams.bin");
 
 /// See `QUADGRAM_SCALE` in `generate.py`.
-const QUADGRAM_SCALE: f64 = 25.0;
+pub(crate) const QUADGRAM_SCALE: f64 = 25.0;
 
 /// Common words of one to three characters, one per line, sorted.
 static SHORT_WORDS: &str = include_str!("english_short_words.txt");
