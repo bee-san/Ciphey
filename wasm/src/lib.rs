@@ -37,7 +37,7 @@ export type SearchStatus = "running" | "decoded" | "not_found" | "timed_out";
 export type EnglishSensitivity = "low" | "medium" | "high";
 
 /** A plaintext checker, by id. */
-export type CheckerId = "regex" | "wordlist" | "lemmeknow" | "json" | "password" | "english" | "code" | "jwt_structure";
+export type CheckerId = "regex" | "wordlist" | "lemmeknow" | "json" | "password" | "english" | "code" | "jwt_structure" | "hash_match";
 
 /** Options for `new Search` and `decode`. Every field is optional. */
 export interface SearchOptions {

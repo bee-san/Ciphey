@@ -1,7 +1,7 @@
 //! The `list_decoders` and `decode_with` tools: list the decoders, and run one of them,
 //! chosen by name, with [`ciphey::list_decoders`] and [`ciphey::decode_with`].
 
-use ciphey::{Candidate, DecodeOptions, Decoded};
+use ciphey::{Candidate, DecodeOptions, Decoded, HashCandidate};
 use rmcp::schemars;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
@@ -204,7 +204,8 @@ pub enum DecodeWithStatus {
     /// The decoder gave candidates, but none passed the plaintext check: judge them
     /// yourself.
     NoPlaintext,
-    /// The decoder gave nothing, usually because the text isn't in its format.
+    /// The decoder gave nothing, usually because the text isn't in its format. For the
+    /// `hash` decoder, no word in its wordlist has this hash: see `hash_candidates`.
     NoCandidates,
 }
 
@@ -224,6 +225,40 @@ pub struct DecodeWithOutput {
     /// to keep the result to 100 candidates and 65536 characters of text (as JSON writes it,
     /// so an escaped control character such as `\u0001` counts as 6).
     pub total_candidates: usize,
+    /// Every hash type the text can be, the common ones first, whether or not the hash was
+    /// cracked. Only from the `hash` decoder; left out if there are none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hash_candidates: Vec<HashCandidateOutput>,
+}
+
+/// A hash type a text can be.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct HashCandidateOutput {
+    /// The hash type's name, such as `MD5` or `bcrypt`.
+    pub name: String,
+    /// Its hashcat mode (`hashcat -m`), or null if hashcat has none.
+    pub hashcat: Option<u32>,
+    /// Its John the Ripper format (`john --format`), or null if John has none.
+    pub john: Option<String>,
+    /// What the hash is or where it is used, or null.
+    pub description: Option<String>,
+    /// Whether it is one of the hash types people meet most often.
+    pub popular: bool,
+    /// Whether it is a rarer variant, such as `md5(md5(md5($pass)))`.
+    pub extended: bool,
+}
+
+impl From<HashCandidate> for HashCandidateOutput {
+    fn from(candidate: HashCandidate) -> Self {
+        Self {
+            name: candidate.name,
+            hashcat: candidate.hashcat,
+            john: candidate.john,
+            description: candidate.description,
+            popular: candidate.popular,
+            extended: candidate.extended,
+        }
+    }
 }
 
 /// One decoding of the text.
@@ -259,8 +294,17 @@ impl DecodeWithOutput {
             status,
             candidates: limit_candidates(decoded.candidates.into_iter().map(CandidateOutput::from)),
             total_candidates,
+            hash_candidates: hash_types(decoded.hash_candidates),
         }
     }
+}
+
+/// The library's hash types as the tools return them.
+pub fn hash_types(candidates: Vec<HashCandidate>) -> Vec<HashCandidateOutput> {
+    candidates
+        .into_iter()
+        .map(HashCandidateOutput::from)
+        .collect()
 }
 
 impl From<Candidate> for CandidateOutput {
@@ -475,6 +519,27 @@ mod tests {
             "Internet Protocol (IP) Address Version 4"
         );
         assert_eq!(detection.confidence, Some(0.7));
+    }
+
+    #[test]
+    fn hashes_list_their_types_cracked_or_not() {
+        // MD5 of "password"
+        let output = decode(params("hash", "5f4dcc3b5aa765d61d8327deb882cf99"));
+        assert_eq!(output.status, DecodeWithStatus::PlaintextFound);
+        assert_eq!(output.candidates[0].text, "password");
+        assert_eq!(output.hash_candidates[0].name, "MD5");
+        assert_eq!(output.hash_candidates[0].hashcat, Some(0));
+
+        // hashcat's example NTLM hash, which Ciphey can't crack
+        let output = decode(params("hash", "b4b9b02e6f09a9bd760f388b67351e2b"));
+        assert_eq!(output.status, DecodeWithStatus::NoCandidates);
+        assert!(output
+            .hash_candidates
+            .iter()
+            .any(|hash| hash.name == "NTLM"));
+
+        let output = decode(params("hash", "not a hash"));
+        assert!(output.hash_candidates.is_empty());
     }
 
     #[test]

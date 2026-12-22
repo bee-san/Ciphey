@@ -17,6 +17,7 @@ export function checkerLabel(id: string | null, name: string | null = null): str
     password: "the password checker",
     code: "the code checker",
     jwt_structure: "the JWT checker",
+    hash_match: "its hash",
   };
   const byName: Record<string, string> = {
     "English Checker": "the English checker",

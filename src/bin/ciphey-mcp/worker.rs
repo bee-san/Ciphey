@@ -212,6 +212,7 @@ fn crack(request: CrackRequest) -> WorkerResponse<DecodeOutput> {
         ciphey::perform_cracking(&request.text, config),
         request.timeout_secs,
     )
+    .map(|output| output.or_hash_types(&request.text))
 }
 
 /// Ends the worker with the error `message` once its resident memory passes `limit` bytes.
