@@ -113,6 +113,8 @@ winapi-util = "0.1.9"
 [dev-dependencies]
 # The XZ decoder's tests build their own .xz and .lzma files (bombs, size limits)
 lzma-rust2 = { version = "0.26.1", default-features = false, features = ["std", "xz", "encoder"] }
+# Checks that the SVG pictures (src/graph_svg.rs) are well-formed XML, and reads them
+roxmltree = "0.21.3"
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 criterion = "0.8.2"

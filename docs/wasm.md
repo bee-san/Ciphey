@@ -97,6 +97,7 @@ link all three.
 | `decode(input, options?)` | The whole search at once: the first `SearchResult`, or `null`. Blocks up to the timeout |
 | `listDecoders()` | `[{name, id, aliases, tags, description, link, keyFormat}]` |
 | `detectPlaintext(text, options?)` | What Ciphey's plaintext checkers take `text` for: `{checker, checkerName, description, confidence}` or `null`. Options: `checkers` (ids), `sensitivity`, `regex` |
+| `renderGraphSvg(graph, options?)` | An SVG picture of how a text was decoded, as a string (below) |
 | `cipheyVersion()` | The library's version, such as `"0.12.1"` |
 
 The options of `new Search` and `decode`, all optional:
@@ -147,6 +148,27 @@ text, 11 to 14 s under Node.js, most of it in the Base58 decoders
 timeout before every decoder. Searches never prompt, use no cache and print nothing. A
 panic is logged to `console.error` before the module aborts; the instance is unusable
 after that, so start a new one.
+
+`renderGraphSvg` draws a tree of texts like the website's Steps graph, with the library's
+`ciphey::graph_svg`, which the MCP server can use too. The SVG needs nothing else to show, so
+a page can offer it as a file:
+
+```js
+const svg = renderGraphSvg({
+  nodes: [
+    { id: 0, text: "dXJ5eWIgamJleXE=" },
+    { id: 1, parent: 0, decoder: "Base64", text: "uryyb jbeyq" },
+    { id: 2, parent: 1, decoder: "caesar", key: "13", text: "hello world", checker: "English Checker" },
+    { id: 3, parent: 0, decoder: "Reverse", text: "=EXelJmagIWe5JXd" }, // tried, off the path
+  ],
+});
+```
+
+A node comes after its parent. `checker` marks the answer, and the way to it is highlighted;
+without an answer, `onPath: true` on the last text of the path does that. `length` is the
+number of characters of the whole text, if `text` is only the start of it. The options are
+`maxBoxes` (default 60) and `textChars`, how much of a text its box's tooltip has (default
+1,000).
 
 ### Memory
 
