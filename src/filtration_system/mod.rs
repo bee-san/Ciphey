@@ -96,6 +96,7 @@ use crate::decoders::z85_decoder::Z85Decoder;
 use crate::decoders::zero_width_decoder::ZeroWidthDecoder;
 use crate::decoders::zlib_decoder::ZlibDecoder;
 
+use crate::decoders::brainfuck_dialects_decoder::BrainfuckDialectsDecoder;
 use crate::decoders::brainfuck_interpreter::BrainfuckInterpreter;
 
 use crate::parallel::*;
@@ -377,6 +378,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let xz = Decoder::<XzDecoder>::new();
 
     let brainfuck = Decoder::<BrainfuckInterpreter>::new();
+    let brainfuck_dialects = Decoder::<BrainfuckDialectsDecoder>::new();
     let aaencode = Decoder::<AAEncodeDecoder>::new();
     let xor_single_byte = Decoder::<XorSingleByteDecoder>::new();
     let monoalphabetic_substitution = Decoder::<MonoalphabeticSubstitutionDecoder>::new();
@@ -575,6 +577,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             Box::new(gzip),
             Box::new(bzip2),
             Box::new(brainfuck),
+            Box::new(brainfuck_dialects),
             Box::new(aaencode),
             Box::new(zlib),
             Box::new(raw_deflate),

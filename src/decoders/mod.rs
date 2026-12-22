@@ -242,6 +242,9 @@ pub mod standard_galactic_alphabet_decoder;
 /// The substitution_generic_decoder module handles generic substitution ciphers
 pub mod substitution_generic_decoder;
 
+/// The brainfuck_dialects_decoder module runs Alphuck, Pikalang, ReverseFuck, Blub!,
+/// Binaryfuck and Spoon programs (Brainfuck with other symbols)
+pub mod brainfuck_dialects_decoder;
 /// A brainfuck interpreter
 pub mod brainfuck_interpreter;
 
@@ -367,6 +370,7 @@ use z85_decoder::Z85Decoder;
 use zero_width_decoder::ZeroWidthDecoder;
 use zlib_decoder::ZlibDecoder;
 
+use brainfuck_dialects_decoder::BrainfuckDialectsDecoder;
 use brainfuck_interpreter::BrainfuckInterpreter;
 
 use once_cell::sync::Lazy;
@@ -527,6 +531,8 @@ pub enum DecoderType {
     SubstitutionGenericDecoder(substitution_generic_decoder::SubstitutionGenericDecoder),
     /// brainfuck interpreter
     BrainfuckInterpreter(brainfuck_interpreter::BrainfuckInterpreter),
+    /// interpreter for Brainfuck with other symbols
+    BrainfuckDialectsDecoder(brainfuck_dialects_decoder::BrainfuckDialectsDecoder),
     /// Ook! interpreter
     OokDecoder(ook_decoder::OokDecoder),
     /// JSFuck decoder
@@ -782,6 +788,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "Brainfuck",
             DecoderBox::new(Decoder::<BrainfuckInterpreter>::new()),
+        ),
+        (
+            "Brainfuck dialects",
+            DecoderBox::new(Decoder::<BrainfuckDialectsDecoder>::new()),
         ),
         ("Ook!", DecoderBox::new(Decoder::<OokDecoder>::new())),
         (
