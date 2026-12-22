@@ -84,6 +84,17 @@ const USUAL_KEY_BONUS: f64 = 5.0;
 /// a word, while Base64 does it in one pair in four.
 const LOWER_UPPER_PAIRS_ONE_IN: usize = 8;
 
+/// Highest index of coincidence of a long ciphertext. The changing shift evens the letters out,
+/// so it is about 0.038, or 0.054 with step 13, which only switches between two shifts. English
+/// and its Caesar shifts have 0.066, and text that uses few letters, such as Baconian, more.
+/// Step 13 turns a run of one letter into `ananan`, which looks like English.
+const MAX_COINCIDENCE: f64 = 0.055;
+
+/// This divided by the number of letters is added to [`MAX_COINCIDENCE`], since short texts
+/// vary more. Together they let through 99.8% of ciphertexts of 8 to 300 letters, and 90% or
+/// more of those with step 13.
+const COINCIDENCE_SPREAD: f64 = 1.2;
+
 /// Share of the words of a plaintext that have to be English words for [`MIN_EVIDENCE`].
 const MIN_WORD_RATIO: f64 = 0.75;
 
@@ -248,15 +259,17 @@ impl fmt::Display for Key {
 
 /// Whether `text` could be Trithemius of English: at least [`MIN_LETTERS`] ASCII letters
 /// that make up two thirds of the characters other than whitespace, few changes of case
-/// inside words, and not English or JSON already. Everything but the last two is one pass
-/// over the text.
+/// inside words, none of the letters too common, and not English or JSON already. All but
+/// the last two are one pass over the text.
 fn could_be_trithemius(text: &str) -> bool {
     let (mut letters, mut visible, mut pairs, mut lower_upper) = (0, 0, 0, 0);
+    let mut counts = [0; 26];
     let mut previous = ' ';
     for c in text.chars() {
         visible += usize::from(!c.is_whitespace());
         if c.is_ascii_alphabetic() {
             letters += 1;
+            counts[c.to_ascii_uppercase() as usize - 'A' as usize] += 1;
             if previous.is_ascii_alphabetic() {
                 pairs += 1;
                 lower_upper += usize::from(previous.is_ascii_lowercase() && c.is_ascii_uppercase());
@@ -267,8 +280,17 @@ fn could_be_trithemius(text: &str) -> bool {
     letters >= MIN_LETTERS
         && letters * 3 >= visible * 2
         && lower_upper * LOWER_UPPER_PAIRS_ONE_IN <= pairs.max(LOWER_UPPER_PAIRS_ONE_IN)
+        && index_of_coincidence(&counts, letters)
+            <= MAX_COINCIDENCE + COINCIDENCE_SPREAD / letters as f64
         && quadgram_score(text).is_some_and(|fitness| fitness < ENGLISH_FITNESS)
         && !is_json_object_or_array(text)
+}
+
+/// The chance that two of the `letters` letters of a text, which has `counts` of each, are
+/// the same.
+fn index_of_coincidence(counts: &[usize; 26], letters: usize) -> f64 {
+    let same: usize = counts.iter().map(|n| n * n.saturating_sub(1)).sum();
+    same as f64 / (letters * (letters - 1)) as f64
 }
 
 /// The first of the most English plaintexts of `text` that the checker accepts, and what it
@@ -566,6 +588,9 @@ mod tests {
             "M ahlihetmi  nhatkaaretm tteodlgtos fe ingtadbigtemp h e n  oc.ee   huardhnr  ,eydth",
             // Random letters
             "QEOTFMBKNIXD",
+            // A Brainfuck program in Alphuck, and Baconian: few letters, in runs
+            "aceeeeeeeepaeeeeeeeeeeeeecisajiiijeeeeeeejjeeejpisceeeepaeeeeeeeecisajp",
+            "AABBB AABAA ABABA ABABA ABBAB BABAA ABBAB BAAAA ABABA AAABB",
             // Hexadecimal, Base64 and JSON
             "4d656574206d6520617420746865206f6c64206c69676874686f757365",
             "TWVldCBtZSBhdCB0aGUgb2xkIGxpZ2h0aG91c2UgYWZ0ZXIgbWlkbmlnaHQ=",
