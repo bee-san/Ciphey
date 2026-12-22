@@ -421,6 +421,13 @@ fn beaufort_cracks() {
 }
 
 #[test]
+fn bech32_decodes() {
+    // The same text in Bech32m
+    assert_plaintext(&bech32("ciphey1dpjkcmr0ypmk7unvvsqj97rz"), "hello world");
+    assert_eq!(decoder_info("bech32m").unwrap().name, "Bech32");
+}
+
+#[test]
 fn big_integer_decodes() {
     assert_plaintext(
         &big_integer(
