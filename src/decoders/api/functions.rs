@@ -37,6 +37,7 @@ use crate::decoders::braille_decoder::BrailleDecoder;
 use crate::decoders::brainfuck_interpreter::BrainfuckInterpreter;
 use crate::decoders::bzip2_decoder::Bzip2Decoder;
 use crate::decoders::caesar_decoder::CaesarDecoder;
+use crate::decoders::chuck_norris_decoder::ChuckNorrisDecoder;
 use crate::decoders::cisco_type7_decoder::CiscoType7Decoder;
 use crate::decoders::citrix_ctx1_decoder::CitrixCTX1Decoder;
 use crate::decoders::core_socialist_values_decoder::CoreSocialistValuesDecoder;
@@ -462,6 +463,17 @@ decoder_functions! {
     /// assert_eq!(plaintext.key.as_deref(), Some("13"));
     /// ```
     caesar: CaesarDecoder, aliases ["rot13"], key Some(keys::CAESAR);
+
+    /// Decodes Chuck Norris unary, the CodinGame puzzle's way of writing 7-bit ASCII with only
+    /// zeros and spaces.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::chuck_norris(
+    ///     "0 0 00 00 0 0 00 000 0 00 00 0 0 0 00 00 0 0 00 0 0 0 00 0000 0 0",
+    /// );
+    /// assert_eq!(decoded.plaintext().unwrap().text, "Hi!");
+    /// ```
+    chuck_norris: ChuckNorrisDecoder, aliases ["unary"], key None;
 
     /// Decodes Cisco IOS type 7 passwords, the `password 7 …` of a router config: an
     /// offset of 00 to 15, then the password XORed with a fixed key, in hex. A `password 7`

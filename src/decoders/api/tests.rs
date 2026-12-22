@@ -462,6 +462,14 @@ fn caesar_cracks() {
 }
 
 #[test]
+fn chuck_norris_decodes() {
+    let hi = "0 0 00 00 0 0 00 000 0 00 00 0 0 0 00 00 0 0 00 0 0 0 00 0000 0 0";
+    assert_plaintext(&chuck_norris(hi), "Hi!");
+    assert_first(&chuck_norris("0 0 00 0000 0 00"), "C");
+    assert_eq!(decoder_info("unary").unwrap().name, "Chuck Norris unary");
+}
+
+#[test]
 fn cisco_type7_decodes() {
     assert_plaintext(&cisco_type7("02050D480809"), "cisco");
     // The example of https://github.com/bee-san/Ciphey/issues/949, a password the checks
