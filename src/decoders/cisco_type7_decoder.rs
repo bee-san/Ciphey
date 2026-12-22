@@ -85,16 +85,16 @@ impl Crack for Decoder<CiscoType7Decoder> {
         trace!("Trying Cisco Type 7 with text {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
 
-        let Some(password) = decode_type7(text) else {
-            debug!("Not a Cisco type 7 password of printable ASCII");
+        let Some(decoded) = decode_type7(text) else {
+            debug!("Not a Cisco type 7 string of printable ASCII");
             return results;
         };
-        if !check_string_success(&password, text) {
+        if !check_string_success(&decoded, text) {
             return results;
         }
 
-        let checker_result = checker.check(&password);
-        results.unencrypted_text = Some(vec![password]);
+        let checker_result = checker.check(&decoded);
+        results.unencrypted_text = Some(vec![decoded]);
         results.update_checker(&checker_result);
         results
     }
@@ -219,9 +219,9 @@ mod tests {
         assert!(!result.success);
     }
 
-    /// Encodes `password` as type 7 from `offset`, the way passlib does
-    fn encode(password: &str, offset: usize) -> String {
-        let hex: String = password
+    /// Encodes `plain` as type 7 from `offset`, the way passlib does
+    fn encode(plain: &str, offset: usize) -> String {
+        let hex: String = plain
             .bytes()
             .enumerate()
             .map(|(i, byte)| format!("{:02X}", byte ^ KEY[(offset + i) % KEY.len()]))
@@ -250,7 +250,7 @@ mod tests {
     #[test]
     fn published_vectors_decode() {
         // passlib's test vectors (passlib/tests/test_handlers_cisco.py) and Wikipedia's example
-        for (text, password) in [
+        for (text, expected) in [
             ("04480E051A33490E", "secure "),
             (
                 "153B1F1F443E22292D73212D5300194315591954465A0D0B59",
@@ -264,7 +264,7 @@ mod tests {
             ("0822455D0A16", "cisco"),
             ("0832585B1910010713181F", "stupidpass"),
         ] {
-            assert_eq!(decode_type7(text).as_deref(), Some(password), "{text}");
+            assert_eq!(decode_type7(text).as_deref(), Some(expected), "{text}");
         }
     }
 

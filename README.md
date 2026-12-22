@@ -107,12 +107,12 @@ Ciphey doesn't need to be told what it's looking at. It searches chains of decod
 
 There is also a timer: if Ciphey hasn't found anything after 5 seconds, it stops and says so (`-c` changes the limit).
 
-It knows 24 decoders and crackers:
+It knows 25 decoders and crackers:
 
 | Kind | Decoders |
 | --- | --- |
 | Base encodings | Base64 (standard and URL-safe), Base32, Base58 (Bitcoin, Flickr, Monero, Ripple), Base91, Base65536, Z85 |
-| Other encodings | Hexadecimal, binary, URL (percent-encoding), Morse code, Braille, A1Z26, Citrix CTX1 |
+| Other encodings | Hexadecimal, binary, URL (percent-encoding), Morse code, Braille, A1Z26, Citrix CTX1, Cisco IOS type 7 |
 | Ciphers | Caesar (including ROT13), ROT47, Atbash, Vigenère (it works out the key itself), rail fence, reversed text |
 | Oddities | Brainfuck (it runs the program), Morse or binary written with other symbols |
 
