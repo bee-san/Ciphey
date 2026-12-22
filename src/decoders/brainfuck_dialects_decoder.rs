@@ -14,19 +14,18 @@
 //! | Binaryfuck | `010` | `011` | `000` | `001` | `100` | `101` | `110` | `111` |
 //! | Spoon | `010` | `011` | `1` | `000` | `001010` | `0010110` | `00100` | `0011` |
 //!
-//! A program is translated to Brainfuck and run with the same interpreter and instruction
-//! limit as the [Brainfuck decoder](super::brainfuck_interpreter). What it prints is the
-//! plaintext, and the dialect is the key. Blub! without the `Blub`s is the same as short
-//! Ook!, which the [Ook! decoder](super::ook_decoder) runs.
+//! A program is translated to Brainfuck and run with the same interpreter as in the
+//! [Brainfuck decoder](super::brainfuck_interpreter). What it prints is the plaintext, and
+//! the dialect is the key. Blub! without the `Blub`s is the same as short Ook!, which the
+//! [Ook! decoder](super::ook_decoder) runs.
 //!
 //! The whole input has to be instructions of one dialect, with any whitespace. Programs
 //! that read input, have unmatched loops, print control characters, print more than 10,000
-//! bytes or don't stop within the instruction limit are not decoded.
+//! bytes or don't stop within 100,000 instructions are not decoded.
 
 use std::io;
 
 use crate::checkers::CheckerTypes;
-use crate::decoders::brainfuck_interpreter::BRAINFUCK_INSTRUCTION_LIMIT;
 
 use super::bzip2_decoder::as_plaintext;
 use super::crack_results::CrackResult;
@@ -143,6 +142,11 @@ const DIALECTS: [Dialect; 6] = [
 /// Programs with fewer instructions aren't run. Setting a cell to a printable character
 /// takes more.
 const MIN_INSTRUCTIONS: usize = 8;
+
+/// A program that runs longer than this is stopped. `Hello World!` takes about 1,000
+/// instructions. The limit is a tenth of the Brainfuck decoder's, because binary data can be
+/// a Spoon or Binaryfuck program by chance, and one that never stops would hold up the search.
+const INSTRUCTION_LIMIT: usize = 100_000;
 
 /// A program that prints more bytes than this is stopped, which keeps the checker call cheap.
 const MAX_OUTPUT_BYTES: usize = 10_000;
@@ -301,7 +305,7 @@ impl io::Write for TextOutput {
 fn run(program: &str) -> Option<String> {
     let mut output = TextOutput(Vec::new());
     Brainfuck::new(program)
-        .with_instructions_limit(BRAINFUCK_INSTRUCTION_LIMIT)
+        .with_instructions_limit(INSTRUCTION_LIMIT)
         // On by default: it times the run with std::time::Instant, which panics on
         // wasm32-unknown-unknown
         .with_bench_execution(false)
