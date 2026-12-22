@@ -59,12 +59,12 @@ fn base64_is_cracked_inside_it() {
 
 #[test]
 #[serial]
-fn it_is_cracked_inside_binary() {
-    // Rotated left by 6: the Binary decoder passes the bytes on as Latin-1 text
+fn it_is_cracked_inside_backslash_escapes() {
+    // Rotated left by 6: the bytes are passed on as Latin-1 text
     assert_cracked(
-        "01010011 01011001 01011001 00011101 00001000 01011011 01011001 00001000 10011000 01011110 00001000 00011101 00011010 01011001 00001000 11011011 00011011 00011001 00001000 11011011 01011000 11011010 00001000 00011101 10011100 01011001 01011001 00001000 01011000 00011101 00001000 10011011 11011011 11011011 10011011",
+        r"\x53\x59\x59\x1d\x08\x5b\x59\x08\x98\x5e\x08\x1d\x1a\x59\x08\xdb\x1b\x19\x08\xdb\x58\xda\x08\x1d\x9c\x59\x59\x08\x58\x1d\x08\x9b\xdb\xdb\x9b",
         "Meet me by the old oak tree at noon",
-        &["Binary", NAME],
+        &["Backslash Escapes", NAME],
     );
 }
 

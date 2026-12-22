@@ -41,8 +41,11 @@ use super::xor_single_byte_decoder::{byte_views, is_printable, is_printable_utf8
 
 use log::{debug, trace};
 
-/// What can have been done to every byte of the plaintext, and the function that undoes it.
-const OPERATIONS: [(&str, fn(u8) -> u8); 9] = [
+/// Undoes an operation on one byte.
+type Undo = fn(u8) -> u8;
+
+/// What can have been done to every byte of the plaintext, and how to undo it.
+const OPERATIONS: [(&str, Undo); 9] = [
     ("ROL 1", |byte| byte.rotate_right(1)),
     ("ROL 2", |byte| byte.rotate_right(2)),
     ("ROL 3", |byte| byte.rotate_right(3)),
@@ -146,7 +149,7 @@ fn candidates(text: &str) -> Vec<(&'static str, String)> {
 
 /// `undo` applied to every byte, if that gives printable text. Stops at the first control
 /// character.
-fn plaintext(bytes: &[u8], undo: fn(u8) -> u8) -> Option<String> {
+fn plaintext(bytes: &[u8], undo: Undo) -> Option<String> {
     let plaintext: Option<Vec<u8>> = bytes
         .iter()
         .map(|&byte| Some(undo(byte)).filter(|&byte| !is_control(byte)))
