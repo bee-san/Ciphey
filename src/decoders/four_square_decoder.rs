@@ -841,3 +841,273 @@ pub(crate) fn decrypt_with_keywords(text: &str, keywords: [&str; 2]) -> Vec<(Str
         .map(|solution| (solution.plaintext, solution.key))
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::checkers::{
+        athena::Athena,
+        checker_type::{Check, Checker},
+    };
+    use crate::filtration_system::{get_all_decoders, get_decoder_by_name};
+
+    /// A text, its encryption and the two squares, top right first.
+    struct Vector {
+        ciphertext: &'static str,
+        plaintext: &'static str,
+        squares: [&'static str; 2],
+        missing: Missing,
+        key: &'static str,
+    }
+
+    /// Wikipedia's example and the issue's.
+    const ISSUE: Vector = Vector {
+        ciphertext: "FYGMKYHOBXMFKKKIMD",
+        plaintext: "HELPMEOBIWANKENOBI",
+        squares: ["EXAMPLBCDFGHIJKNORSTUVWYZ", "KEYWORDABCFGHIJLMNPSTUVXZ"],
+        missing: Missing::Q,
+        key: "EXAMPLE KEYWORD",
+    };
+
+    // The other ciphertexts were made with a Python four-square that reproduces the
+    // examples of Wikipedia and Practical Cryptography.
+
+    /// Two of the [`COMMON_KEYWORDS`].
+    const COMMON: Vector = Vector {
+        ciphertext: "QCRDPUYCTITUQNTCIPBLIGQGKKKW",
+        plaintext: "THEIURYISOUTUNTILTHEMORNINGX",
+        squares: ["SHERLOCKABDFGIMNPQTUVWXYZ", "HOLMESABCDFGIKNPQRTUVWXYZ"],
+        missing: Missing::J,
+        key: "SHERLOCK HOLMES",
+    };
+
+    /// Two words of the dictionary (`medium` in `benches/data/decoders.toml`).
+    const DICTIONARY: Vector = Vector {
+        ciphertext: "JDHUJDHONBTLFIFTSTNBJURDLHRNNFENFBSTKNFNIPEKEPADBDPOADJMVNFNHOCUGA",
+        plaintext: "MEETMEATTHEOLDLIGHTHOUSEAFTERMIDNIGHTANDBRINGTHEMAPTHEKEYANDATORCH",
+        squares: ["LIGHTOUSEABCDFJKMNPRVWXYZ", "MIDNGHTABCEFJKLOPRSUVWXYZ"],
+        missing: Missing::Q,
+        key: "LIGHTHOUSE MIDNIGHT",
+    };
+
+    /// 300 letters of Treasure Island (chapter 1), encrypted with two random squares.
+    const TREASURE: Vector = Vector {
+        ciphertext: "ZWXRXRWTSCKEXKOBNWITYTIIDPAHGIBISSXGXAGHTLCINENVHHPNNEHITRSCKWYNXUPNDPPAJLJZNEZTXDNEXBKENEXJCAAIAKYLBTUIJLDPYLJBPNGMMEDHAVJZFECANSDPAKDFDJNVCJECAAHCJBEZAHSBXHPOVRWIYLKJKWYOZECGALYGWOCKNSSSCAXWUTZCCGCAXWGNVVCGMCSBALXUJUYLTUHECJFVCACWPNUNAVXGDHXUYLSPHRXGPNGRCUZWDYHCMJAYNSYIZWXRXRWTSCKETLERNEZVTHHISBXG",
+        plaintext: "IREMEMBERHIMASIFITWEREYESTERDAYASHECAMEPLODDINGTOTHEINNDOORHISSEACHESTFOLLOWINGBEHINDHIMINAHANDBARROWATALLSTRONGHEAVYNUTBROWNMANHISTARRYPIGTAILFALLINGOVERTHESHOULDEROFHISSOILEDBLUECOATHISHANDSRAGGEDANDSCARREDWITHBLACKBROKENNAILSANDTHESABRECUTACROSSONECHEEKADIRTYLIVIDWHITEIREMEMBERHIMLOOKINGROUNDTHEC",
+        squares: ["GAXCWOZKNPEJFHTUVSDYBLRMI", "UTNIGJCSBDALOERKVPWHMFXYZ"],
+        missing: Missing::Q,
+        key: "GAXCWOZKNPEJFHTUVSDYBLRMI UTNIGJCSBDALOERKVPWHMFXYZ",
+    };
+
+    /// Encrypts `plaintext` the way the cipher is described: the first letter of a pair is
+    /// looked up in the top left square and the second in the bottom right one.
+    fn encrypt(plaintext: &str, vector: &Vector) -> String {
+        let plain = square_string(&cells_of("", vector.missing), vector.missing);
+        let [right, left] = vector.squares.map(str::as_bytes);
+        let (pairs, _) = plaintext.as_bytes().as_chunks::<2>();
+        pairs
+            .iter()
+            .flat_map(|pair| {
+                let [first, second] = pair.map(|byte| plain.find(char::from(byte)).unwrap());
+                [
+                    right[first / 5 * 5 + second % 5],
+                    left[second / 5 * 5 + first % 5],
+                ]
+            })
+            .map(char::from)
+            .collect()
+    }
+
+    /// Cracks `text` with the Athena checker, as the search does.
+    fn crack(text: &str) -> CrackResult {
+        let checker = CheckerTypes::CheckAthena(Checker::<Athena>::new());
+        Decoder::<FourSquareDecoder>::new().crack(text, &checker)
+    }
+
+    #[track_caller]
+    fn assert_cracked(text: &str, vector: &Vector) {
+        let result = crack(text);
+        assert!(result.success, "{result:?}");
+        assert_eq!(
+            result.unencrypted_text,
+            Some(vec![vector.plaintext.to_string()])
+        );
+        assert_eq!(result.key.as_deref(), Some(vector.key));
+    }
+
+    #[test]
+    fn vectors_match_their_squares() {
+        for vector in [ISSUE, COMMON, DICTIONARY, TREASURE] {
+            assert_eq!(encrypt(vector.plaintext, &vector), vector.ciphertext);
+            let decrypted = decrypt_with_keywords(vector.ciphertext, vector.squares);
+            assert_eq!(decrypted.len(), 1);
+            assert_eq!(decrypted[0].0, vector.plaintext);
+        }
+    }
+
+    #[test]
+    fn every_pair_of_letters_decrypts() {
+        for vector in [ISSUE, COMMON] {
+            let alphabet = square_string(&cells_of("", vector.missing), vector.missing);
+            let pairs: String = alphabet
+                .chars()
+                .flat_map(|a| alphabet.chars().flat_map(move |b| [a, b]))
+                .collect();
+            assert_eq!(pairs.len(), 2 * 625);
+            let decrypted = decrypt_with_keywords(&encrypt(&pairs, &vector), vector.squares);
+            assert_eq!(decrypted[0].0, pairs);
+        }
+    }
+
+    #[test]
+    fn squares_come_from_keywords() {
+        for vector in [ISSUE, COMMON, DICTIONARY] {
+            for (keyword, square) in vector.key.split(' ').zip(vector.squares) {
+                let cells = cells_of(keyword, vector.missing);
+                assert_eq!(square_string(&cells, vector.missing), square);
+            }
+        }
+        // J is I, or Q is dropped
+        let square = |keyword, missing| square_string(&cells_of(keyword, missing), missing);
+        assert_eq!(square("JAIL", Missing::J), "IALBCDEFGHKMNOPQRSTUVWXYZ");
+        assert_eq!(square("QUEEN", Missing::Q), "UENABCDFGHIJKLMOPRSTVWXYZ");
+    }
+
+    #[test]
+    fn cracks_the_issue_example() {
+        assert_cracked(ISSUE.ciphertext, &ISSUE);
+    }
+
+    #[test]
+    fn cracks_common_keywords() {
+        assert_cracked(COMMON.ciphertext, &COMMON);
+    }
+
+    #[test]
+    fn cracks_dictionary_words() {
+        assert_cracked(DICTIONARY.ciphertext, &DICTIONARY);
+    }
+
+    #[test]
+    fn cracks_random_squares() {
+        assert_cracked(TREASURE.ciphertext, &TREASURE);
+    }
+
+    #[test]
+    fn cracks_groups_and_lower_case() {
+        for (length, vector) in [(2, ISSUE), (5, DICTIONARY)] {
+            let groups: Vec<&str> = vector
+                .ciphertext
+                .as_bytes()
+                .chunks(length)
+                .map(|group| std::str::from_utf8(group).unwrap())
+                .collect();
+            assert_cracked(&groups.join(" "), &vector);
+            assert_cracked(&groups.join("\n").to_ascii_lowercase(), &vector);
+        }
+    }
+
+    #[test]
+    fn finds_nothing_in_other_texts() {
+        for text in [
+            "",
+            "   ",
+            "😀😀😀😀😀😀",
+            "hello world",
+            "The quick brown fox jumps over the lazy dog",
+            DICTIONARY.plaintext,
+            TREASURE.plaintext,
+            "ZGROZBMOVKEIPMOLYRAFLYQMOMBVDM", // Playfair
+        ] {
+            let result = crack(text);
+            assert!(!result.success, "{text:?}: {result:?}");
+            assert_eq!(result.unencrypted_text, None, "{text:?}");
+            assert_eq!(result.key, None, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn rejects_text_that_is_not_four_square_before_searching() {
+        assert!(parse(ISSUE.ciphertext).is_some());
+        for text in [
+            "FYGMKYHOBXMFKKKI",                         // too short
+            "FYGMKYHOBXMFKKKIM",                        // an odd number of letters
+            "FYGMKYHOBXMFKKKIMDJQ",                     // both J and Q
+            "FYGMKYHOBXMFKKKIMd",                       // both cases
+            "FYGMKYHOBX1FKKKIMD",                       // a digit
+            "FYGMKYHOBXMFKKKIM\u{c4}",                  // not ASCII
+            "FYG MKYHO BXMFKK KIMD",                    // words
+            "FYGMK YHOBX MFKKK IMDFYG",                 // the last group is longer
+            "ITWASTHEBESTOFTIMESITWASTHEWORSTOFTIMESX", // English
+        ] {
+            assert!(parse(text).is_none(), "{text:?}");
+        }
+        assert!(parse(&ISSUE.ciphertext.repeat(MAX_BYTES / 18)).is_some());
+        assert!(parse(&ISSUE.ciphertext.repeat(MAX_BYTES / 18 + 1)).is_none());
+    }
+
+    #[test]
+    fn annealing_needs_four_square_statistics() {
+        let letters = |text| parse(text).unwrap();
+        assert!(can_anneal(&letters(TREASURE.ciphertext)));
+        assert!(!can_anneal(&letters(DICTIONARY.ciphertext)), "too short");
+        // A substitution keeps the index of coincidence of English
+        let atbash: Vec<u8> = TREASURE.plaintext.bytes().map(|byte| b'Z' - byte).collect();
+        assert!(!can_anneal(&atbash));
+        // Pairs don't repeat in random letters
+        let mut rng = Rng::new(1);
+        let random: Vec<u8> = (0..300).map(|_| rng.below(25) as u8).collect();
+        assert!(!can_anneal(&random));
+    }
+
+    #[test]
+    fn swaps_update_the_decryption() {
+        let (pairs, _) = TREASURE.ciphertext.as_bytes().as_chunks::<2>();
+        let pairs: Vec<[u8; 2]> = pairs.iter().map(|pair| pair.map(|b| b - b'A')).collect();
+        let mut rng = Rng::new(1);
+        let squares = random_squares(Missing::Q, &mut rng);
+        let mut annealer = Annealer::new(&pairs, Missing::Q, squares);
+        let whole = |text: &[u8]| -> u32 { text.windows(4).map(quadgram_cost).sum() };
+        for _ in 0..50 {
+            let index = rng.below(annealer.swaps.len());
+            let (text, cost) = (annealer.text.clone(), whole(&annealer.text));
+            let before = annealer.swaps[index].cost(&annealer.text);
+            annealer.swap(index);
+            let after = annealer.swaps[index].cost(&annealer.text);
+            assert_eq!(whole(&annealer.text) + before, cost + after);
+            let fresh = Annealer::new(&pairs, Missing::Q, annealer.squares);
+            assert_eq!(annealer.text, fresh.text);
+            annealer.swap(index);
+            assert_eq!(annealer.text, text);
+            annealer.swap(index);
+        }
+    }
+
+    #[test]
+    fn stops_at_the_deadline() {
+        let (pairs, _) = TREASURE.ciphertext.as_bytes().as_chunks::<2>();
+        let pairs: Vec<[u8; 2]> = pairs.iter().map(|pair| pair.map(|b| b - b'A')).collect();
+        let mut rng = Rng::new(1);
+        let squares = random_squares(Missing::Q, &mut rng);
+        let mut annealer = Annealer::new(&pairs, Missing::Q, squares);
+        assert!(!annealer.run(&mut rng, Some(Instant::now())));
+        assert_eq!(annealer.squares, squares);
+    }
+
+    #[test]
+    fn is_registered_once_and_before_the_other_classical_ciphers() {
+        let decoders = get_decoder_by_name("Four-square");
+        assert_eq!(decoders.components.len(), 1);
+        assert_eq!(decoders.components[0].get_name(), "Four-square");
+        assert!(!decoders.components[0].get_tags().contains(&"decoder"));
+
+        let all = get_all_decoders();
+        let position = |name: &str| {
+            let found = all.components.iter().position(|d| d.get_name() == name);
+            found.unwrap_or_else(|| panic!("{name} isn't registered"))
+        };
+        for other in ["Hill", "Playfair", "Vigenere"] {
+            assert!(position("Four-square") < position(other), "{other}");
+        }
+    }
+}
