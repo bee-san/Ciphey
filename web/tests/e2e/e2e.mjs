@@ -621,6 +621,32 @@ await check("history: off means nothing is stored, and Clear asks first", async 
   return "nothing stored";
 });
 
+await check("home: pyWhat's answer doesn't take the focus or the buttons away", async () => {
+  const page = await open("");
+  try {
+    await engineReady(page);
+    // Hold pyWhat's answer back, as a slow machine does
+    await page.evaluate(() => {
+      const post = Worker.prototype.postMessage;
+      Worker.prototype.postMessage = function (message, ...rest) {
+        if (message?.type === "identify") setTimeout(() => post.call(this, message, ...rest), 1500);
+        else post.call(this, message, ...rest);
+      };
+    });
+    await submit(page, "Server log: 10.0.0.7 sent mail to sam@example.com yesterday evening");
+    await decodeResult(page);
+    const share = await page.$("#share");
+    await share.focus();
+    assert((await page.$("#answer .inside")) === null, "pyWhat had already answered");
+    await page.waitForSelector("#answer .inside", { timeout: 30_000 });
+    const state = await share.evaluate((el) => [el.isConnected, document.activeElement === el]);
+    assert(state[0] && state[1], `still on the page, still focused: ${state}`);
+    return "the answer's card stayed";
+  } finally {
+    await page.closeAll();
+  }
+});
+
 await check("home: Ctrl+Enter identifies, and the share dialog warns and links", async () => {
   await decode.click("#new");
   await setValue(decode, "#input", "aGVsbG8gdGhlcmUgZ2VuZXJhbA==");
