@@ -247,6 +247,8 @@ pub mod redefence_decoder;
 pub mod rot18_decoder;
 /// For the rot47 decoder
 pub mod rot47_decoder;
+/// The rot8000_decoder module decodes ROT8000, the ROT13 of Unicode
+pub mod rot8000_decoder;
 /// The route_transposition_decoder module cracks the scytale, the Caesar box and route ciphers
 pub mod route_transposition_decoder;
 
@@ -385,6 +387,7 @@ use redefence_decoder::RedefenceDecoder;
 use reverse_decoder::ReverseDecoder;
 use rot18_decoder::Rot18Decoder;
 use rot47_decoder::ROT47Decoder;
+use rot8000_decoder::ROT8000Decoder;
 use route_transposition_decoder::RouteTranspositionDecoder;
 use runic_decoder::RunicDecoder;
 use standard_galactic_alphabet_decoder::StandardGalacticAlphabetDecoder;
@@ -571,6 +574,8 @@ pub enum DecoderType {
     Rot18Decoder(rot18_decoder::Rot18Decoder),
     /// rot47 decoder
     Rot47Decoder(rot47_decoder::ROT47Decoder),
+    /// ROT8000 decoder
+    Rot8000Decoder(rot8000_decoder::ROT8000Decoder),
     /// route transposition cracker
     RouteTranspositionDecoder(route_transposition_decoder::RouteTranspositionDecoder),
     /// ASCII shift cracker
@@ -850,6 +855,7 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         ),
         ("rot18", DecoderBox::new(Decoder::<Rot18Decoder>::new())),
         ("rot47", DecoderBox::new(Decoder::<ROT47Decoder>::new())),
+        ("ROT8000", DecoderBox::new(Decoder::<ROT8000Decoder>::new())),
         (
             "Route Transposition",
             DecoderBox::new(Decoder::<RouteTranspositionDecoder>::new()),
