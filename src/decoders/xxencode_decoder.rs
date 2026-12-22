@@ -149,8 +149,8 @@ fn decode_xxencode(text: &str) -> Option<Vec<u8>> {
 }
 
 /// Decodes the `length` bytes in `symbols` onto the end of `bytes`. The last group of four
-/// symbols can have one or two bytes too many. They are usually zero, but some encoders leave
-/// other bytes there, so they aren't checked.
+/// symbols can have one or two bytes too many. They should be zero, but aren't checked: UUDeview
+/// ignores them too.
 fn decode_symbols(symbols: &[u8], length: usize, bytes: &mut Vec<u8>) -> Option<()> {
     let end = bytes.len() + length;
     for group in symbols.chunks(4) {
