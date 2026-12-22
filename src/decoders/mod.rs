@@ -268,6 +268,9 @@ pub mod runic_decoder;
 /// The periodic_table_decoder module decodes words spelled with atomic numbers
 pub mod periodic_table_decoder;
 
+/// The kenny_code_decoder module decodes the mumbling of South Park's Kenny
+pub mod kenny_code_decoder;
+
 /// The substitution_generic_decoder module handles generic substitution ciphers
 pub mod substitution_generic_decoder;
 
@@ -366,6 +369,7 @@ use gzip_decoder::GzipDecoder;
 use hill_decoder::HillDecoder;
 use jsfuck_decoder::JsFuckDecoder;
 use jwt_decoder::JwtDecoder;
+use kenny_code_decoder::KennyCodeDecoder;
 use keyboard_layout_decoder::KeyboardLayoutDecoder;
 use keyboard_shift_decoder::KeyboardShiftDecoder;
 use leetspeak_decoder::LeetspeakDecoder;
@@ -598,6 +602,8 @@ pub enum DecoderType {
     RunicDecoder(runic_decoder::RunicDecoder),
     /// periodic table (atomic numbers) decoder
     PeriodicTableDecoder(periodic_table_decoder::PeriodicTableDecoder),
+    /// Kenny code (South Park) decoder
+    KennyCodeDecoder(kenny_code_decoder::KennyCodeDecoder),
     /// substitution decoder
     SubstitutionGenericDecoder(substitution_generic_decoder::SubstitutionGenericDecoder),
     /// brainfuck interpreter
@@ -890,6 +896,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "Periodic table",
             DecoderBox::new(Decoder::<PeriodicTableDecoder>::new()),
+        ),
+        (
+            "Kenny code",
+            DecoderBox::new(Decoder::<KennyCodeDecoder>::new()),
         ),
         (
             "simplesubstitution",

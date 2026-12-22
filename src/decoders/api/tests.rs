@@ -658,6 +658,16 @@ fn jwt_decodes() {
 }
 
 #[test]
+fn kenny_code_decodes() {
+    assert_plaintext(
+        &kenny_code("Fmpmfpmppffm pmpmffpmfpmfmppmpm Pmpmppppppppffm!"),
+        "They killed Kenny!",
+    );
+    assert!(kenny_code("They killed Kenny!").is_empty());
+    assert_eq!(decoder_info("kennyspeak").unwrap().name, "Kenny code");
+}
+
+#[test]
 fn keyboard_layout_decodes() {
     let decoded = keyboard_layout("itssg vgksr");
     assert_plaintext(&decoded, "hello world");

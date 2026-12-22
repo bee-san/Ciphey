@@ -58,6 +58,7 @@ use crate::decoders::hill_decoder::HillDecoder;
 use crate::decoders::html_entity_decoder::HtmlEntityDecoder;
 use crate::decoders::jsfuck_decoder::JsFuckDecoder;
 use crate::decoders::jwt_decoder::JwtDecoder;
+use crate::decoders::kenny_code_decoder::KennyCodeDecoder;
 use crate::decoders::keyboard_layout_decoder::KeyboardLayoutDecoder;
 use crate::decoders::keyboard_shift_decoder::KeyboardShiftDecoder;
 use crate::decoders::leetspeak_decoder::LeetspeakDecoder;
@@ -705,6 +706,15 @@ decoder_functions! {
     /// assert_eq!(payload.key.as_deref(), Some(r#"{"alg":"HS256","typ":"JWT"}"#));
     /// ```
     jwt: JwtDecoder, aliases ["json_web_token"], key None;
+
+    /// Decodes Kenny code (KennySpeak), which writes each letter as three of the sounds `m`,
+    /// `p` and `f` that South Park's Kenny makes.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::kenny_code("Mfpmpppmfpmfppf");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "Hello");
+    /// ```
+    kenny_code: KennyCodeDecoder, aliases ["kenny", "kennyspeak", "southpark"], key None;
 
     /// Decodes text typed on one keyboard layout and read as another: QWERTY, Dvorak,
     /// Colemak and AZERTY, each way, and the keyboard cipher that writes the alphabet in
