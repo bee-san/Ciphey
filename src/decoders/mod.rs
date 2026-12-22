@@ -250,6 +250,8 @@ pub mod nato_phonetic_decoder;
 
 /// For the caesar cipher decoder
 pub mod caesar_decoder;
+/// The porta_decoder module cracks the Porta cipher, a relative of Vigenère with 13 alphabets
+pub mod porta_decoder;
 /// The trithemius_decoder module cracks the Trithemius cipher (progressive Caesar)
 pub mod trithemius_decoder;
 
@@ -405,6 +407,7 @@ use periodic_table_decoder::PeriodicTableDecoder;
 use playfair_decoder::PlayfairDecoder;
 use pollux_decoder::PolluxDecoder;
 use polybius_decoder::PolybiusDecoder;
+use porta_decoder::PortaDecoder;
 use punycode_decoder::PunycodeDecoder;
 use quoted_printable_decoder::QuotedPrintableDecoder;
 use railfence_decoder::RailfenceDecoder;
@@ -602,6 +605,8 @@ pub enum DecoderType {
     NatoPhoneticDecoder(nato_phonetic_decoder::NatoPhoneticDecoder),
     /// caesar decoder
     CaesarDecoder(caesar_decoder::CaesarDecoder),
+    /// Porta cipher cracker
+    PortaDecoder(porta_decoder::PortaDecoder),
     /// Trithemius (progressive Caesar) cracker
     TrithemiusDecoder(trithemius_decoder::TrithemiusDecoder),
     /// railfence decoder
@@ -896,6 +901,7 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<PlayfairDecoder>::new()),
         ),
         ("caesar", DecoderBox::new(Decoder::<CaesarDecoder>::new())),
+        ("Porta", DecoderBox::new(Decoder::<PortaDecoder>::new())),
         (
             "Trithemius",
             DecoderBox::new(Decoder::<TrithemiusDecoder>::new()),

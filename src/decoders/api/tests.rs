@@ -894,6 +894,17 @@ fn polybius_decodes() {
 }
 
 #[test]
+fn porta_cracks() {
+    // pycipher 0.5.2 Porta('SECRET').encipher(...), case and spaces kept
+    let decoded = porta("Vtsl on we fpt fus svdk apzt lfa");
+    assert_plaintext(&decoded, "Meet me at the old east wall now");
+    assert_eq!(plaintext_key(&decoded), "SECRET");
+    assert_eq!(decoder_info("della porta").unwrap().name, "Porta");
+    // ROT13 is a Caesar cipher
+    assert!(porta("Zrrg zr ng gur byq rnfg jnyy abj").is_empty());
+}
+
+#[test]
 fn punycode_decodes() {
     assert_first(&punycode("xn--bcher-kva"), "bücher");
     assert_first(
