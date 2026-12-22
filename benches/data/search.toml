@@ -346,6 +346,14 @@ input = "Meet=20me=20at=20the=20old=20lighthouse=20after=20midnight=20and=20brin
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# All of the text in one Base64 run
+kind = "single"
+name = "utf7"
+layers = ["UTF-7"]
+input = "+AE0AZQBlAHQAIABtAGUAIABhAHQAIAB0AGgAZQAgAG8AbABkACAAbABpAGcAaAB0AGgAbwB1AHMAZQAgAGEAZgB0AGUAcgAgAG0AaQBkAG4AaQBnAGgAdAAgAGEAbgBkACAAYgByAGkAbgBnACAAdABoAGUAIABtAGEAcAAsACAAdABoAGUAIABrAGUAeQAgAGEAbgBkACAAYQAgAHQAbwByAGMAaAAu-"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 kind = "single"
 name = "mime_encoded_word"
 layers = ["MIME Encoded-Word"]
@@ -945,6 +953,14 @@ kind = "multi"
 name = "utf16le_base64"
 layers = ["UTF-16", "Base64"]
 input = "TQBlAGUAdAAgAG0AZQAgAGEAdAAgAHQAaABlACAAbwBsAGQAIABsAGkAZwBoAHQAaABvAHUAcwBlACAAYQBmAHQAZQByACAAbQBpAGQAbgBpAGcAaAB0ACAAYQBuAGQAIABiAHIAaQBuAGcAIAB0AGgAZQAgAG0AYQBwACwAIAB0AGgAZQAgAGsAZQB5ACAAYQBuAGQAIABhACAAdABvAHIAYwBoAC4A"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# Base64 of search/single/utf7
+kind = "multi"
+name = "utf7_base64"
+layers = ["UTF-7", "Base64"]
+input = "K0FFMEFaUUJsQUhRQUlBQnRBR1VBSUFCaEFIUUFJQUIwQUdnQVpRQWdBRzhBYkFCa0FDQUFiQUJwQUdjQWFBQjBBR2dBYndCMUFITUFaUUFnQUdFQVpnQjBBR1VBY2dBZ0FHMEFhUUJrQUc0QWFRQm5BR2dBZEFBZ0FHRUFiZ0JrQUNBQVlnQnlBR2tBYmdCbkFDQUFkQUJvQUdVQUlBQnRBR0VBY0FBc0FDQUFkQUJvQUdVQUlBQnJBR1VBZVFBZ0FHRUFiZ0JrQUNBQVlRQWdBSFFBYndCeUFHTUFhQUF1LQ=="
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]

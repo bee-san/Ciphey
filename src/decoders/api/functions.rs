@@ -93,6 +93,7 @@ use crate::decoders::unicode_escape_decoder::UnicodeEscapeDecoder;
 use crate::decoders::unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
 use crate::decoders::url_decoder::URLDecoder;
 use crate::decoders::utf16_decoder::Utf16Decoder;
+use crate::decoders::utf7_decoder::Utf7Decoder;
 use crate::decoders::uuencode_decoder::UuencodeDecoder;
 use crate::decoders::vigenere_autokey_decoder::VigenereAutokeyDecoder;
 use crate::decoders::vigenere_decoder::VigenereDecoder;
@@ -1120,6 +1121,15 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].key.as_deref(), Some("LE"));
     /// ```
     utf16: Utf16Decoder, aliases [], key None;
+
+    /// Decodes UTF-7, which writes characters outside ASCII as Base64 between `+` and `-`,
+    /// and the variant of IMAP folder names, which starts with `&` (`&U,BTFw-`).
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::utf7("Hi Mom -+Jjo--!");
+    /// assert_eq!(decoded.candidates[0].text, "Hi Mom -☺-!");
+    /// ```
+    utf7: Utf7Decoder, aliases ["imap_utf7"], key None;
 
     /// Decodes Uuencode, with or without its `begin` and `end` lines.
     ///
