@@ -1037,6 +1037,21 @@ fn xz_decompresses() {
 }
 
 #[test]
+fn yenc_decodes() {
+    assert_plaintext(
+        &yenc("\u{92}\u{8F}\u{96}\u{96}\u{99}J\u{A1}\u{99}\u{9C}\u{96}\u{8E}"),
+        "hello world",
+    );
+    // Base64 of a message with its header, made with npm yencode
+    assert_plaintext(
+        &yenc("PXliZWdpbiBsaW5lPTEyOCBzaXplPTExIG5hbWU9aGVsbG8udHh0DQqSj5aWmUqhmZyWjg0KPXllbmQgc2l6ZT0xMSBjcmMzMj0wZDRhMTE4NQ=="),
+        "hello world",
+    );
+    assert_eq!(decoder_info("yEncode").unwrap().name, "yEnc");
+    assert!(yenc("hello").is_empty());
+}
+
+#[test]
 fn yunying_decodes() {
     assert_plaintext(
         &yunying("21084210842042108820108840884108401088408108421084208821"),

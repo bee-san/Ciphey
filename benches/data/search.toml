@@ -479,6 +479,14 @@ input = "HYrREYAwCMVWeQN4buIQaLFwltZD/HB7lb9ckoU5YAwKhDBGK2haJWTc12f3YIdp6b8D9YL
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# The encoded lines (one here) without =ybegin and =yend, from npm yenc 2.0.0
+kind = "single"
+name = "yenc"
+layers = ["yEnc"]
+input = "w\u008F\u008F\u009EJ\u0097\u008FJ\u008B\u009EJ\u009E\u0092\u008FJ\u0099\u0096\u008EJ\u0096\u0093\u0091\u0092\u009E\u0092\u0099\u009F\u009D\u008FJ\u008B\u0090\u009E\u008F\u009CJ\u0097\u0093\u008E\u0098\u0093\u0091\u0092\u009EJ\u008B\u0098\u008EJ\u008C\u009C\u0093\u0098\u0091J\u009E\u0092\u008FJ\u0097\u008B\u009AVJ\u009E\u0092\u008FJ\u0095\u008F\u00A3J\u008B\u0098\u008EJ\u008BJ\u009E\u0099\u009C\u008D\u0092X"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 # Base64 of Python's lzma.compress(text). XZ reads the Base64 itself, so it is one step.
 kind = "single"
 name = "xz"
@@ -873,6 +881,14 @@ kind = "multi"
 name = "bzip2_hex_base64"
 layers = ["Bzip2", "Hexadecimal", "Base64"]
 input = "NDI1YTY4MzkzMTQxNTkyNjUzNTk2MzAxOTcyODAwMDAwOTE1ODA0MDA1MDAwMjNmZWZkZTIwMjAwMDQ4NmE5ZTUzMzQ0ZjQ4YzI2YzgxMTA2NDFhMWEwMGQyNTNkZThmYjIyMjM3MzRmYTBhZjZhNTAwYzkwNTYwZDlkMjRmYWM3YjY3YWFmODE5MDBiODU4ZDZjOWU2ODAxODFlZGU3NzI0OGY1NDg0OTY0YzE2YzRiZTJlZTQ4YTcwYTEyMGM2MDMyZTUw"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# search/single/yenc in hex
+kind = "multi"
+name = "yenc_hex"
+layers = ["yEnc", "Hexadecimal"]
+input = "778f8f9e4a978f4a8b9e4a9e928f4a99968e4a969391929e92999f9d8f4a8b909e8f9c4a97938e989391929e4a8b988e4a8c9c9398914a9e928f4a978b9a564a9e928f4a958fa34a8b988e4a8b4a9e999c8d9258"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
