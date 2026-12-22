@@ -376,8 +376,16 @@ mod tests {
     #[test]
     fn decodes_the_issue_example() {
         let plaintext = "Sphinx of black quartz, judge my vow.";
-        assert_decodes("ЬणƒອङɽੲĢӼĘຕΖźఈർঽȡÙફ൰Ռ৩వǠՍցӇ", plaintext, "rust-base2048");
-        assert_decodes("ծࠆɬචߧѕঐƕ۱ƋඌҭɔଚಣओϦYৡಛݰच୯Αݱޛಳ", plaintext, "qntm");
+        assert!(assert_decodes(
+            "ЬणƒອङɽੲĢӼĘຕΖźఈർঽȡÙફ൰Ռ৩వǠՍցӇ",
+            plaintext,
+            "rust-base2048"
+        ));
+        assert!(assert_decodes(
+            "ծࠆɬචߧѕঐƕ۱ƋඌҭɔଚಣओϦYৡಛݰच୯Αݱޛಳ",
+            plaintext,
+            "qntm"
+        ));
     }
 
     #[test]
