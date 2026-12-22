@@ -150,6 +150,8 @@ pub mod base62_decoder;
 pub mod base100_decoder;
 /// The base2048_decoder module decodes Base2048 (11 bits per Unicode character)
 pub mod base2048_decoder;
+/// The base32768_decoder module decodes Base32768 (15 bits per Unicode character)
+pub mod base32768_decoder;
 /// The base64_alt_decoder module decodes Base64 written with a non-standard alphabet
 pub mod base64_alt_decoder;
 /// The base64_decoder module decodes base64
@@ -235,6 +237,8 @@ pub mod caesar_decoder;
 
 /// For the railfence cipher decoder
 pub mod railfence_decoder;
+/// The redefence_decoder module cracks Redefence, the rail fence with a key
+pub mod redefence_decoder;
 /// For the ROT5 / ROT18 decoder (digits rotated by 5, letters by a Caesar shift)
 pub mod rot18_decoder;
 /// For the rot47 decoder
@@ -308,6 +312,7 @@ use atbash_decoder::AtbashDecoder;
 use backslash_escape_decoder::BackslashEscapeDecoder;
 use baconian_decoder::BaconianDecoder;
 use base2048_decoder::Base2048Decoder;
+use base32768_decoder::Base32768Decoder;
 use base32_decoder::Base32Decoder;
 use base32_variants_decoder::Base32VariantsDecoder;
 use base36_decoder::Base36Decoder;
@@ -374,6 +379,7 @@ use punycode_decoder::PunycodeDecoder;
 use quoted_printable_decoder::QuotedPrintableDecoder;
 use railfence_decoder::RailfenceDecoder;
 use raw_deflate_decoder::RawDeflateDecoder;
+use redefence_decoder::RedefenceDecoder;
 use reverse_decoder::ReverseDecoder;
 use rot18_decoder::Rot18Decoder;
 use rot47_decoder::ROT47Decoder;
@@ -479,6 +485,8 @@ pub enum DecoderType {
     Base100Decoder(base100_decoder::Base100Decoder),
     /// base2048 decoder
     Base2048Decoder(base2048_decoder::Base2048Decoder),
+    /// base32768 decoder
+    Base32768Decoder(base32768_decoder::Base32768Decoder),
     /// base65536 decoder
     Base65536Decoder(base65536_decoder::Base65536Decoder),
     /// base85 (RFC 1924) decoder
@@ -551,6 +559,8 @@ pub enum DecoderType {
     CaesarDecoder(caesar_decoder::CaesarDecoder),
     /// railfence decoder
     RailfenceDecoder(railfence_decoder::RailfenceDecoder),
+    /// Redefence (keyed rail fence) cracker
+    RedefenceDecoder(redefence_decoder::RedefenceDecoder),
     /// ROT5 / ROT18 decoder
     Rot18Decoder(rot18_decoder::Rot18Decoder),
     /// rot47 decoder
@@ -709,6 +719,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<Base2048Decoder>::new()),
         ),
         (
+            "Base32768",
+            DecoderBox::new(Decoder::<Base32768Decoder>::new()),
+        ),
+        (
             "Base65536",
             DecoderBox::new(Decoder::<Base65536Decoder>::new()),
         ),
@@ -823,6 +837,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "railfence",
             DecoderBox::new(Decoder::<RailfenceDecoder>::new()),
+        ),
+        (
+            "Redefence",
+            DecoderBox::new(Decoder::<RedefenceDecoder>::new()),
         ),
         ("rot18", DecoderBox::new(Decoder::<Rot18Decoder>::new())),
         ("rot47", DecoderBox::new(Decoder::<ROT47Decoder>::new())),

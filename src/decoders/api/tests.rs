@@ -283,6 +283,11 @@ fn base32_decodes() {
 }
 
 #[test]
+fn base32768_decodes() {
+    assert_plaintext(&base32768("媒腻㐤┖ꈳ埳"), "hello world");
+}
+
+#[test]
 fn base32_variants_decodes() {
     let decoded =
         base32_variants("ktwgkedtqiwsg43ycj3g675qrbug66bypj4s4hdurbzzc3m1rb4go3jyptozw6jyctzsq");
@@ -851,6 +856,16 @@ fn raw_deflate_inflates() {
     );
     assert!(raw_deflate("hello world").is_empty());
     assert_eq!(decoder_info("raw_inflate").unwrap().name, "Raw DEFLATE");
+}
+
+#[test]
+fn redefence_cracks() {
+    // The example of the American Cryptogram Association
+    let decoded = redefence("IIWRI LCPEC LFDHV AEIR");
+    assert_plaintext(&decoded, "CIVILWARFIELDCIPHER");
+    assert_eq!(plaintext_key(&decoded), "rails=3, order=2-1-3, offset=0");
+    // A rail fence without a key
+    assert!(redefence("WECRLTEERDSOEEFEAOCAIVDEN").is_empty());
 }
 
 #[test]
