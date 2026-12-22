@@ -98,7 +98,7 @@ const MAX_CHECKED: usize = 3;
 /// dictionary words can cover this share of its letters: High accepts most strings of
 /// English letters. Correct readings of English paragraphs cover at least 0.92, wrong
 /// readings that score well 0.6 to 0.88.
-const MIN_COVERAGE: f64 = 0.9;
+pub(super) const MIN_COVERAGE: f64 = 0.9;
 
 /// The word coverage of a reading looks at this many letters at most.
 const COVERAGE_LETTERS: usize = 1_000;
@@ -813,7 +813,7 @@ impl Dictionary {
 /// The share of the letters of `plaintext` that dictionary words can cover, with the
 /// words placed so that they cover as many as possible. Only the first
 /// [`COVERAGE_LETTERS`] letters are looked at.
-fn word_coverage(plaintext: &str) -> f64 {
+pub(super) fn word_coverage(plaintext: &str) -> f64 {
     let letters: Vec<u8> = plaintext
         .bytes()
         .filter(u8::is_ascii_alphabetic)

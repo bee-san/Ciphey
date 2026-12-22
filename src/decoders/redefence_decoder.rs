@@ -27,11 +27,15 @@
 //!    neighbouring rails, and each part of it is shared by many orders (see
 //!    [`score_orders`]). All keys together take 2 to 3 ms.
 //! 2. The best [`SHORTLIST`] are decrypted and ranked by their letter quadgrams.
-//! 3. The checker sees the best [`MAX_CHECKED`] of those, if they read like English.
+//! 3. The checker sees the best [`MAX_CHECKED`] of those, if they read like English. Text
+//!    without spaces also has to be made of dictionary words, since the best of so many
+//!    readings of jumbled English often looks like English to the checker.
 
 use super::crack_results::CrackResult;
 use super::interface::{check_string_success, Crack, Decoder};
-use super::route_transposition_decoder::{check_letters, drops_whitespace, fits_english_letters};
+use super::route_transposition_decoder::{
+    check_letters, drops_whitespace, fits_english_letters, word_coverage, MIN_COVERAGE,
+};
 use crate::checkers::CheckerTypes;
 use crate::storage::ngrams::{quadgram_score, quadgram_score_and_letters, BIGRAMS};
 use gibberish_or_not::Sensitivity;
@@ -71,8 +75,9 @@ const MIN_FITNESS: f64 = -5.5;
 /// and most fences start at the first rail.
 const OFFSET_ZERO_BONUS: f64 = 4.0;
 
-/// Taken off readings that start or end with whitespace, which are rotated plaintexts too.
-const OUTER_SPACE_PENALTY: f64 = 5.0;
+/// Taken off readings that start with the end of a sentence or with a space, or end with a
+/// space: they are rotated plaintexts too (`.Meet me at the lighthouse`).
+const ROTATED_PENALTY: f64 = 10.0;
 
 /// Stands for every character that isn't an ASCII letter in [`PAIRS`].
 const NOT_A_LETTER: usize = 26;
@@ -130,13 +135,18 @@ impl Crack for Decoder<RedefenceDecoder> {
         let Some(chars) = ciphertext(text) else {
             return results;
         };
+        let spaced = chars.iter().any(|c| c.is_whitespace());
         let checker = checker.with_sensitivity(Sensitivity::Low);
         for (key, plaintext) in best_readings(&chars) {
             if key.is_rail_fence() {
                 debug!("Redefence leaves {key} to the rail fence decoder");
                 return results;
             }
-            if !check_string_success(&plaintext, text) {
+            // Without spaces the checker accepts the best readings of half of all jumbled
+            // English, so dictionary words have to cover most of those
+            if !check_string_success(&plaintext, text)
+                || (!spaced && word_coverage(&plaintext) < MIN_COVERAGE)
+            {
                 continue;
             }
             let check = checker.check(&plaintext);
@@ -198,40 +208,49 @@ fn ciphertext(text: &str) -> Option<Vec<char>> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 struct Key {
     /// Number of rails.
-    rails: usize,
+    rails: u8,
     /// How far into the zigzag the text starts. 0 is the top rail, and `rails - 1`, the
     /// bottom one, is the same as 0 with the fence upside down.
-    offset: usize,
+    offset: u8,
     /// The first `rails` entries are the rails in the order they are read, 0 at the top.
-    order: [usize; MAX_RAILS],
+    order: [u8; MAX_RAILS],
 }
 
 impl Key {
+    /// The rails in the order they are read.
+    fn order(&self) -> &[u8] {
+        &self.order[..usize::from(self.rails)]
+    }
+
+    /// The rail of each character of a plaintext of `len` characters.
+    fn rails_of(&self, len: usize) -> impl Iterator<Item = usize> {
+        let (rails, offset) = (usize::from(self.rails), usize::from(self.offset));
+        (0..len).map(move |position| rail(position, rails, offset))
+    }
+
     /// Whether the rails are read from top to bottom or from bottom to top. The second is a
     /// rail fence too, with another offset.
     fn is_rail_fence(&self) -> bool {
-        let order = &self.order[..self.rails];
-        order.is_sorted() || order.iter().rev().is_sorted()
+        self.order().is_sorted() || self.order().iter().rev().is_sorted()
     }
 
     /// Undoes the transposition of `chars`.
     fn decrypt(&self, chars: &[char]) -> String {
         let mut lengths = [0; MAX_RAILS];
-        for position in 0..chars.len() {
-            lengths[rail(position, self.rails, self.offset)] += 1;
+        for rail in self.rails_of(chars.len()) {
+            lengths[rail] += 1;
         }
         // Where the next character of each rail is in the ciphertext
         let mut next = [0; MAX_RAILS];
         let mut start = 0;
-        for &rail in &self.order[..self.rails] {
+        for rail in self.order().iter().copied().map(usize::from) {
             next[rail] = start;
             start += lengths[rail];
         }
-        (0..chars.len())
-            .map(|position| {
-                let next = &mut next[rail(position, self.rails, self.offset)];
-                *next += 1;
-                chars[*next - 1]
+        self.rails_of(chars.len())
+            .map(|rail| {
+                next[rail] += 1;
+                chars[next[rail] - 1]
             })
             .collect()
     }
@@ -241,7 +260,7 @@ impl fmt::Display for Key {
     /// `rails=3, order=3-1-2, offset=0`
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "rails={}, order=", self.rails)?;
-        for (i, rail) in self.order[..self.rails].iter().enumerate() {
+        for (i, rail) in self.order().iter().enumerate() {
             let separator = if i == 0 { "" } else { "-" };
             write!(f, "{separator}{}", rail + 1)?;
         }
@@ -269,8 +288,10 @@ fn best_readings(chars: &[char]) -> Vec<(Key, String)> {
             if key.offset == 0 {
                 score += OFFSET_ZERO_BONUS;
             }
-            if plaintext.trim().len() < plaintext.len() {
-                score -= OUTER_SPACE_PENALTY;
+            if plaintext.starts_with(|c: char| c.is_whitespace() || ".,;:!?)".contains(c))
+                || plaintext.ends_with(char::is_whitespace)
+            {
+                score -= ROTATED_PENALTY;
             }
             Some((score, key, plaintext))
         })
@@ -371,14 +392,15 @@ fn score_orders(letters: &[usize], rails: usize, offset: usize, scored: &mut Vec
             })
             .sum()
     };
-    // The sums so far, by k and the sets of rails (as bits) read before rails k and k + 1
-    let mut sums: Vec<Option<f32>> = vec![None; (rails - 1) << (2 * rails)];
+    // The sums so far, by k and the sets of rails (as bits) read before rails k and k + 1.
+    // NaN is a sum that isn't known yet.
+    let mut sums = vec![f32::NAN; (rails - 1) << (2 * rails)];
     let mut order = [0, 1, 2, 3, 4, 5, 6];
     loop {
         let mut before = [0; MAX_RAILS];
         let mut starts = [0; MAX_RAILS];
         let (mut read, mut start) = (0, 0);
-        for &rail in &order[..rails] {
+        for rail in order[..rails].iter().copied().map(usize::from) {
             before[rail] = read;
             starts[rail] = start;
             read |= 1 << rail;
@@ -386,18 +408,20 @@ fn score_orders(letters: &[usize], rails: usize, offset: usize, scored: &mut Vec
         }
         let score = (0..rails - 1)
             .map(|k| {
-                *sums[(((k << rails) | before[k]) << rails) | before[k + 1]]
-                    .get_or_insert_with(|| sum(k, starts[k], starts[k + 1]))
+                let known = &mut sums[(((k << rails) | before[k]) << rails) | before[k + 1]];
+                if known.is_nan() {
+                    *known = sum(k, starts[k], starts[k + 1]);
+                }
+                *known
             })
             .sum();
-        scored.push((
-            score,
-            Key {
-                rails,
-                offset,
-                order,
-            },
-        ));
+        // At most 7 rails, so both fit
+        let key = Key {
+            rails: rails as u8,
+            offset: offset as u8,
+            order,
+        };
+        scored.push((score, key));
         if !next_permutation(&mut order[..rails]) {
             break;
         }
@@ -406,7 +430,7 @@ fn score_orders(letters: &[usize], rails: usize, offset: usize, scored: &mut Vec
 
 /// Turns `order` into the next permutation in lexicographic order, or returns `false` if it
 /// is the last one.
-fn next_permutation(order: &mut [usize]) -> bool {
+fn next_permutation(order: &mut [u8]) -> bool {
     let Some(pivot) = order.windows(2).rposition(|pair| pair[0] < pair[1]) else {
         return false;
     };
@@ -432,13 +456,13 @@ mod tests {
         "Meet me at the old lighthouse after midnight and bring the map, the key and a torch.";
 
     /// The key that reads `rails` (counted from 1, as in the key's text) with `offset`.
-    fn key(rails: &[usize], offset: usize) -> Key {
+    fn key(rails: &[u8], offset: u8) -> Key {
         let mut order = [0, 1, 2, 3, 4, 5, 6];
         for (slot, rail) in order.iter_mut().zip(rails) {
             *slot = rail - 1;
         }
         Key {
-            rails: rails.len(),
+            rails: rails.len() as u8,
             offset,
             order,
         }
@@ -446,13 +470,16 @@ mod tests {
 
     /// Writes `plaintext` on the rails, one string each, and joins them in the key's order.
     fn encrypt(plaintext: &str, key: Key) -> String {
-        let mut rails = vec![String::new(); key.rails];
-        for (position, c) in plaintext.chars().enumerate() {
-            rails[rail(position, key.rails, key.offset)].push(c);
+        let mut rails = [const { String::new() }; MAX_RAILS];
+        for (rail, c) in key
+            .rails_of(plaintext.chars().count())
+            .zip(plaintext.chars())
+        {
+            rails[rail].push(c);
         }
-        key.order[..key.rails]
+        key.order()
             .iter()
-            .map(|&rail| rails[rail].as_str())
+            .map(|&rail| rails[usize::from(rail)].as_str())
             .collect()
     }
 
@@ -511,6 +538,8 @@ mod tests {
 
     #[test]
     fn cracks_seven_rails_with_an_offset() {
+        // Also a check that the full stop isn't moved to the front, a reading with another
+        // offset
         assert_cracks(
             &encrypt(LIGHTHOUSE, key(&[3, 7, 1, 5, 2, 6, 4], 4)),
             LIGHTHOUSE,
@@ -527,6 +556,30 @@ mod tests {
             plaintext,
             "rails=3, order=2-1-3, offset=0",
         );
+    }
+
+    #[test]
+    fn rejects_other_transpositions_without_spaces() {
+        // Columnar transpositions of the start of LIGHTHOUSE. The checker alone accepts the
+        // best Redefence reading of many texts like these.
+        let letters: Vec<char> = LIGHTHOUSE
+            .chars()
+            .filter(char::is_ascii_alphabetic)
+            .map(|c| c.to_ascii_uppercase())
+            .collect();
+        for columns in [
+            [4, 1, 6, 3, 7, 2, 5],
+            [2, 7, 1, 5, 3, 6, 4],
+            [7, 3, 5, 1, 6, 4, 2],
+        ] {
+            for len in [35, 42, 49, 56] {
+                let text: String = columns
+                    .iter()
+                    .flat_map(|column| letters[..len].iter().skip(column - 1).step_by(7))
+                    .collect();
+                assert!(crack(&text).unencrypted_text.is_none(), "{text}");
+            }
+        }
     }
 
     #[test]
@@ -602,10 +655,10 @@ mod tests {
         let chars: Vec<char> = "ÄIVDENWECRLTEERDSOEEFEAOC".chars().collect();
         let text: String = chars.iter().collect();
         for rails in MIN_RAILS..=MAX_RAILS {
-            let order: Vec<usize> = (1..=rails).collect();
+            let order: Vec<u8> = (1..=rails as u8).collect();
             for offset in 0..rails - 1 {
                 assert_eq!(
-                    key(&order, offset).decrypt(&chars),
+                    key(&order, offset as u8).decrypt(&chars),
                     railfence_decoder(&text, rails, offset)
                 );
             }
