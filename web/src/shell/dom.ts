@@ -180,3 +180,11 @@ export function characterCount(text: string): string {
   for (const _ of text) n++;
   return `${n.toLocaleString("en")} ${n === 1 ? "character" : "characters"}`;
 }
+
+/**
+ * Text for a one-line preview: control characters, and the characters that reorder text
+ * (bidirectional overrides and isolates), show as "·", so decoder junk can't garble the row.
+ */
+export function printable(text: string): string {
+  return text.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "·");
+}

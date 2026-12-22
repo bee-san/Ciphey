@@ -5,6 +5,7 @@
 //!
 //! - `new Search(input, options)` and `search.step(budgetMs)` run the search a step at a
 //!   time and report the search tree as it grows, so a page can show it live;
+//! - `search.runDecoder(name, text)` runs one decoder with the search's options;
 //! - `decode(input, options)` runs a whole search and returns its answer;
 //! - `listDecoders()` lists the decoders;
 //! - `detectPlaintext(text, options)` says whether a text is plaintext, and what it is;
@@ -24,7 +25,7 @@ use ciphey::detection::{CheckerKind, DetectOptions, Detection, Sensitivity};
 use ciphey::search::{
     PathStep, Progress, Search, SearchNode, SearchOptions, SearchResult, SearchState,
 };
-use ciphey::{detect_plaintext, list_decoders as decoders, DecoderInfo};
+use ciphey::{detect_plaintext, list_decoders as decoders, Candidate, DecoderInfo};
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
@@ -47,6 +48,8 @@ export interface SearchOptions {
   timeoutMs?: number;
   /** A crib: only text this regular expression (Rust syntax) matches is plaintext, and the other checkers are off. */
   regex?: string;
+  /** Text that is exactly one of these is plaintext too, checked before the other checkers. A crib turns it off. */
+  wordlist?: string[];
   /** Keep searching after the first plaintext, until the timeout or the end, and report every one. Default false. */
   topResults?: boolean;
   /** The English checker's sensitivity, for the input and the decoders that don't choose (the ciphers do). Default "medium". */
@@ -145,6 +148,19 @@ export interface DecoderInfo {
   link: string;
   /** The key it can decrypt with and how to write it, or null if it takes none. */
   keyFormat: string | null;
+}
+
+/** One decoding of a text, from `search.runDecoder`. */
+export interface Decoding {
+  text: string;
+  /** The key that gave this text, such as "13" for a Caesar shift, if the decoder reports one. */
+  key: string | null;
+  /** The id of the checker that accepted it as plaintext, if one did. */
+  checker: CheckerId | null;
+  checkerName: string | null;
+  /** What that checker took it for, such as "Words". */
+  description: string | null;
+  confidence: number | null;
 }
 
 /** Options for `detectPlaintext`. Every field is optional. */
@@ -275,6 +291,18 @@ impl JsSearch {
         status(self.search.state()).to_string()
     }
 
+    /// Runs one decoder on `text`, checking what it makes of it with this search's options.
+    /// Returns every decoding (a Caesar shift for each key, say), an accepted one alone. It
+    /// doesn't change the search.
+    ///
+    /// # Errors
+    ///
+    /// Throws if no decoder has the name `decoder`.
+    #[wasm_bindgen(js_name = runDecoder, unchecked_return_type = "Decoding[]")]
+    pub fn run_decoder(&self, decoder: &str, text: &str) -> Result<JsValue, JsError> {
+        to_js(&decodings(&self.search, decoder, text)?)
+    }
+
     /// The plaintexts found so far, in order.
     ///
     /// # Errors
@@ -332,6 +360,8 @@ pub struct JsSearchOptions {
     pub timeout_ms: Option<f64>,
     /// `regex`
     pub regex: Option<String>,
+    /// `wordlist`
+    pub wordlist: Option<Vec<String>>,
     /// `topResults`
     pub top_results: Option<bool>,
     /// `sensitivity`
@@ -577,6 +607,52 @@ impl From<Detection> for JsPlaintextDetection {
     }
 }
 
+/// A `Candidate`, as JavaScript gets it.
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct JsDecoding {
+    /// `text`
+    pub text: String,
+    /// `key`
+    pub key: Option<String>,
+    /// `checker`
+    pub checker: Option<&'static str>,
+    /// `checkerName`
+    pub checker_name: Option<&'static str>,
+    /// `description`
+    pub description: Option<String>,
+    /// `confidence`
+    pub confidence: Option<f32>,
+}
+
+impl From<Candidate> for JsDecoding {
+    fn from(candidate: Candidate) -> Self {
+        let found = candidate.detection.map(JsPlaintextDetection::from);
+        JsDecoding {
+            text: candidate.text,
+            key: candidate.key,
+            checker: found.as_ref().map(|found| found.checker),
+            checker_name: found.as_ref().map(|found| found.checker_name),
+            confidence: found.as_ref().and_then(|found| found.confidence),
+            description: found.map(|found| found.description),
+        }
+    }
+}
+
+/// `search.runDecoder`, on Rust values.
+///
+/// # Errors
+///
+/// If no decoder has the name `decoder`.
+pub fn decodings(search: &Search, decoder: &str, text: &str) -> Result<Vec<JsDecoding>, Error> {
+    let decoded = search.run_decoder(decoder, text)?;
+    Ok(decoded
+        .candidates
+        .into_iter()
+        .map(JsDecoding::from)
+        .collect())
+}
+
 /// `decode`, on Rust values.
 ///
 /// # Errors
@@ -647,6 +723,9 @@ pub fn search_options(options: JsSearchOptions) -> Result<SearchOptions, Error> 
     }
     if let Some(regex) = options.regex {
         search = search.regex(&regex)?;
+    }
+    if let Some(words) = options.wordlist {
+        search = search.wordlist(words.into_iter().collect());
     }
     if let Some(sensitivity) = options.sensitivity {
         search = search.sensitivity(sensitivity);
@@ -885,6 +964,25 @@ mod tests {
             ..JsDetectOptions::default()
         };
         assert!(detect_with_options("hello", unknown).is_err());
+    }
+
+    #[test]
+    fn one_decoder_runs_with_the_searchs_options() {
+        let options: JsSearchOptions = serde_json::from_str(r#"{"wordlist": ["qwpzx7"]}"#).unwrap();
+        let search = Search::new("", search_options(options).unwrap()).unwrap();
+        let found = decodings(&search, "Base64", "cXdwejh4").unwrap();
+        assert_eq!((found.len(), found[0].text.as_str()), (1, "qwpz8x"));
+        assert_eq!(found[0].checker, None);
+        let found = decodings(&search, "b64", "cXdweng3").unwrap();
+        assert_eq!(found[0].text, "qwpzx7");
+        assert_eq!(found[0].checker, Some("wordlist"));
+        assert!(decodings(&search, "Base64", "not base64!")
+            .unwrap()
+            .is_empty());
+        assert!(decodings(&search, "nope", "x").is_err());
+        let json = serde_json::to_value(&found[0]).unwrap();
+        assert_eq!(json["checkerName"], "Wordlist Checker");
+        assert_eq!(json["key"], serde_json::Value::Null);
     }
 
     #[test]

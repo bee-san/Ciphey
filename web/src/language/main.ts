@@ -1,7 +1,6 @@
 import "../styles/main.css";
-import { duration, fraction } from "../lib/format";
+import { capitalise, duration, fraction } from "../lib/format";
 import versions from "../wasm/versions.json";
-import { capitalise } from "../decode/words";
 import { isLanguageAt, languageName, listNames, THRESHOLDS } from "../lib/language";
 import type { LanguageEvent, LanguageRequest, LanguageVerdict, Sensitivity } from "../lib/protocol";
 import { announce, byId, characterCount, h, icon } from "../shell/dom";

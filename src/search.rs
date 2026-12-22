@@ -48,6 +48,7 @@
 //! decoders' statistics, which the search's costs use, so their trees can differ from
 //! those of searches run one after another. Their answers didn't, in Ciphey's tests.
 
+use std::collections::HashSet;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -56,7 +57,7 @@ use crate::clock::{Deadline, Instant};
 use crate::config::{self, Config, SearchConfig};
 use crate::detection::{self, CheckerKind, Detection, Sensitivity};
 use crate::searchers::astar::{AStar, Expanded, StepEnd};
-use crate::{CipheyError, CrackResult, DecoderResult};
+use crate::{CipheyError, CrackResult, DecodeOptions, Decoded, DecoderResult};
 
 /// Options for one [`Search`].
 ///
@@ -81,6 +82,9 @@ pub struct SearchOptions {
     /// A crib: only text this regular expression matches is plaintext, and the other
     /// checkers are off, like `ciphey --regex`. None by default.
     pub regex: Option<String>,
+    /// Text that is exactly one of these entries is plaintext too, checked before the other
+    /// checkers, like `ciphey --wordlist`. A crib turns it off. None by default.
+    pub wordlist: Option<Arc<HashSet<String>>>,
     /// Keep searching after the first plaintext, until the timeout or until there is
     /// nothing left to search, and report every plaintext found, like
     /// `ciphey --top-results`. Off by default.
@@ -98,6 +102,7 @@ impl Default for SearchOptions {
         SearchOptions {
             timeout: Duration::from_secs(5),
             regex: None,
+            wordlist: None,
             top_results: false,
             sensitivity: Sensitivity::Medium,
             preview_chars: 120,
@@ -126,6 +131,12 @@ impl SearchOptions {
         regex::Regex::new(pattern).map_err(CipheyError::InvalidRegex)?;
         self.regex = Some(pattern.to_string());
         Ok(self)
+    }
+
+    /// Sets [`SearchOptions::wordlist`].
+    pub fn wordlist(mut self, words: HashSet<String>) -> Self {
+        self.wordlist = Some(Arc::new(words));
+        self
     }
 
     /// Sets [`SearchOptions::top_results`].
@@ -393,6 +404,18 @@ impl Search {
         }
     }
 
+    /// Runs one decoder on `text`, as [`decode_with`](crate::decode_with) without a key
+    /// does, checking what it makes of it with this search's crib and wordlist. The search
+    /// itself doesn't change, so it can be running or over.
+    ///
+    /// # Errors
+    ///
+    /// [`CipheyError::UnknownDecoder`] if no decoder has the name `decoder`.
+    pub fn run_decoder(&self, decoder: &str, text: &str) -> Result<Decoded, CipheyError> {
+        config::use_search_config(self.config);
+        crate::decode_with(decoder, text, &DecodeOptions::default())
+    }
+
     /// Where the search is.
     pub fn state(&self) -> SearchState {
         self.state
@@ -540,7 +563,7 @@ fn search_result(
 const KEPT_CONFIGS: usize = 16;
 
 /// The config for a search with `options`. A config lives as long as the process (about
-/// 1 KB, plus the crib's text), so the last [`KEPT_CONFIGS`] are kept and used again for
+/// 1 KB, plus the crib's text and the wordlist), so the last [`KEPT_CONFIGS`] are kept and used again for
 /// options seen before. The crib's compiled regex isn't part of it: the regex checker
 /// compiles it, and each thread keeps only the last one.
 fn search_config(options: &SearchOptions) -> Result<&'static SearchConfig, CipheyError> {
@@ -568,6 +591,7 @@ fn search_config(options: &SearchOptions) -> Result<&'static SearchConfig, Ciphe
     let config = Config {
         timeout: whole_seconds(options.timeout),
         regex: options.regex.clone(),
+        wordlist: options.wordlist.as_deref().cloned(),
         top_results: options.top_results,
         human_checker_on: false,
         api_mode: true,
