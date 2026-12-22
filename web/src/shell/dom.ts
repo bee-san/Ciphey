@@ -49,6 +49,9 @@ export function byId<T extends HTMLElement = HTMLElement>(id: string): T {
  * colour, whatever size they are shown at.
  */
 const ICONS = {
+  // A page with lines, and a pair of braces
+  details: '<path d="M3.5 2.5h9v11h-9zM5.5 5.5h5M5.5 8h5M5.5 10.5h3"/>',
+  json: '<path d="M6.5 2.5h-1a1 1 0 0 0-1 1v3L3 8l1.5 1.5v3a1 1 0 0 0 1 1h1M9.5 2.5h1a1 1 0 0 1 1 1v3L13 8l-1.5 1.5v3a1 1 0 0 1-1 1h-1"/>',
   copy: '<path d="M5.5 5.5h8v8h-8z"/><path d="M10.5 5.5v-3h-8v8h3"/>',
   check: '<path d="m3 8.5 3.5 3.5L13 4.5"/>',
   link: '<path d="M6.5 9.5a2.8 2.8 0 0 0 4 0l2-2a2.8 2.8 0 0 0-4-4l-.7.7"/><path d="M9.5 6.5a2.8 2.8 0 0 0-4 0l-2 2a2.8 2.8 0 0 0 4 4l.7-.7"/>',
@@ -101,14 +104,17 @@ export function button(label: string, name: IconName, attrs: Attrs = {}, tone?: 
   return h("button", { type: "button", class: "button", ...attrs }, icon(name, tone), label);
 }
 
+/** The dialog in front, if one is open. What is behind it can't be focused, pressed or heard. */
+const openDialog = (): Element | undefined => [...document.querySelectorAll("dialog[open]")].at(-1);
+
 /**
- * Says `message` through the page's polite live region. Repeating the same message still
+ * Says `message` through the page's polite live region, or the one of the dialog in front. Repeating the same message still
  * announces it: the region is emptied first.
  */
 let pending = 0;
 
 export function announce(message: string): void {
-  const region = document.getElementById("announcer");
+  const region = openDialog()?.querySelector("[role=status]") ?? document.getElementById("announcer");
   if (!region) return;
   // A newer message replaces one still waiting to be said
   window.clearTimeout(pending);
@@ -147,7 +153,7 @@ export function notify(message: string, undo?: () => void): void {
     window.clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => (toast.matches(":hover, :focus-within") ? wait() : closeToast()), TOAST_MS);
   };
-  document.body.append(toast);
+  (openDialog() ?? document.body).append(toast);
   wait();
   announce(act ? `${message} Press Control+Z to undo.` : message);
 }
@@ -157,9 +163,9 @@ function closeToast(): void {
   undoLast = null;
   const toast = document.getElementById("toast");
   if (!toast) return;
-  const hadFocus = toast.contains(document.activeElement);
+  const next = toast.contains(document.activeElement) && (toast.closest("dialog")?.querySelector<HTMLElement>("h2") ?? document.getElementById("main"));
   toast.remove();
-  if (hadFocus) document.getElementById("main")?.focus({ preventScroll: true });
+  if (next) next.focus({ preventScroll: true });
 }
 
 // (the unit tests load this file without a page)
@@ -179,7 +185,7 @@ export async function copyText(text: string): Promise<boolean> {
   } catch {
     const area = h("textarea", { class: "visually-hidden", "aria-hidden": "true", tabindex: -1 });
     area.value = text;
-    document.body.append(area);
+    (openDialog() ?? document.body).append(area);
     area.select();
     let ok = false;
     try {
@@ -206,13 +212,13 @@ export function responsiveLabel(long: string, short?: string): HTMLElement {
  * what a screen reader hears after a copy ("Plaintext copied"); `short` a label for narrow
  * screens.
  */
-export function copyButton(label: string, get: () => string, options: { spoken?: string; short?: string } = {}): HTMLButtonElement {
+export function copyButton(label: string, get: () => string, options: { spoken?: string; short?: string; icon?: IconName } = {}): HTMLButtonElement {
   const text = responsiveLabel(label, options.short);
-  const el = h("button", { type: "button", class: "button", "aria-label": options.short ? label : null }, icon("copy"), text);
+  const el = h("button", { type: "button", class: "button", "aria-label": options.short ? label : null }, icon(options.icon ?? "copy"), text);
+  const saved = [...text.childNodes];
   let timer = 0;
   el.addEventListener("click", async () => {
     const ok = await copyText(get());
-    const saved = [...text.childNodes];
     text.replaceChildren(ok ? "Copied" : "Couldn’t copy");
     announce(ok ? (options.spoken ?? `${label}: copied`) : "Couldn’t copy to the clipboard");
     window.clearTimeout(timer);

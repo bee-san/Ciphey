@@ -1,9 +1,10 @@
 import "../styles/main.css";
 import "../styles/app.css";
+import type { SearchFacts } from "../lib/details";
 import { duration, plural, preview } from "../lib/format";
 import { hashList, nameHash } from "../lib/hashes";
 import { acceptedAs, explain, type Identity, identifyByFormat, identifyLocally, insideMatches, LIKELY, wholeMatches } from "../lib/identity";
-import type { DecodeErrorKind, DecodeEvent, DecodeOptions, DecodeRequest, DecoderInfo, Decoding, SearchUpdate } from "../lib/protocol";
+import type { Accepted, DecodeErrorKind, DecodeEvent, DecodeOptions, DecodeRequest, DecoderInfo, Decoding, SearchUpdate } from "../lib/protocol";
 import { SENSITIVITIES } from "../lib/protocol";
 import { activeWords } from "../lib/settings";
 import { answerOf, type Ending, Graft, isWhole, newSession, type Session, type SessionNode, Tree } from "../lib/session";
@@ -11,6 +12,7 @@ import { choiceField, decodeHash, intField, MAX_SHARE_CHARS, shareUrl } from "..
 import { announce, button, byId, copyButton, copyText, drawIcons, h, icon, notify, printable, readTextFile, showBlocks, wireFileInput } from "../shell/dom";
 import { EngineClient } from "../shell/engine";
 import { handOff, pickUp } from "../shell/handoff";
+import { DetailsDialog } from "./details-dialog";
 import { Bench, cipheyWorker, Identifier } from "./engines";
 import { EXAMPLES } from "./examples";
 import { Graph } from "./graph";
@@ -64,9 +66,18 @@ const past = new HistoryView(
   },
 );
 
+/** The lists that the words of a search are from, for its details. */
+const listsOf = new WeakMap<string[], SearchFacts["wordLists"]>();
+function currentWords(): string[] {
+  const { lists } = settingsView;
+  const words = activeWords(lists);
+  listsOf.set(words, lists.filter((l) => l.on).map((l) => ({ name: l.name, words: l.words })));
+  return words;
+}
+
 const currentOptions = (): DecodeOptions => {
   const { timeout, sensitivity, topResults, regex } = settingsView.settings;
-  return { timeout, sensitivity, topResults, regex, wordlist: activeWords(settingsView.lists) };
+  return { timeout, sensitivity, topResults, regex, wordlist: currentWords() };
 };
 
 // --- What the page shows ----------------------------------------------------------------------
@@ -112,6 +123,7 @@ const panel = new Panel(panelBox, {
   options: () => shown?.options ?? currentOptions(),
   whole,
   close: closePanel,
+  details: openDetails,
   busy: () => search !== null,
   run: (node) => void runFrom(node),
   decodeAs,
@@ -137,6 +149,27 @@ const panel = new Panel(panelBox, {
       if (view === "result") select(node.id);
     });
   },
+});
+
+const details = new DetailsDialog(byId<HTMLDialogElement>("details"), {
+  known: (tree, node) => {
+    const s = shown as Shown;
+    const { minRarity, ignore } = settingsView.settings;
+    return {
+      url: location.origin + location.pathname,
+      // On the card, "Its contents:" leads to the text under it
+      result: headline(s).title.replace(" Its contents:", "") || "Not known yet",
+      decoder: decoders.find((d) => d.name === node.decoder),
+      accepted: accepted.get(node),
+      search: searchFacts(s),
+      filters: { minRarity, maxRarity: 1, ignored: ignore },
+    };
+  },
+  whole,
+  identify: (text) => identifier.identify(text, settingsView.settings),
+  share: () => shareButton(shown as Shown),
+  // The box in the panel is the selected one again, if there is one
+  closed: () => graph.select(selected),
 });
 
 const TITLES: Record<View, string> = { new: document.title, result: "Result — Ciphey", settings: "Settings — Ciphey" };
@@ -259,7 +292,7 @@ byId<HTMLFormElement>("text-form").addEventListener("submit", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
-  if (shareDialog.open) return;
+  if (document.querySelector("dialog[open]")) return;
   if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && view === "new") {
     e.preventDefault();
     submit(currentOptions());
@@ -327,7 +360,7 @@ function stop(): void {
 /** What pyWhat says about the text. */
 async function identify(s: Shown): Promise<void> {
   const { session, options } = s;
-  const matches = await identifier.identify(session.input, settingsView.settings);
+  const { matches } = (await identifier.identify(session.input, settingsView.settings)) ?? { matches: [] };
   if (!session.identity) {
     const sure = identifyByFormat(session.input, matches);
     // With a crib set, the reader is after something else than what the text looks like
@@ -398,15 +431,23 @@ function drawResult(): void {
     const answer = answerOf(session);
     const text = h("pre", { class: "answer__text", id: "plaintext", tabindex: 0, "aria-label": "Answer" }, head.text);
     const node = answer && head.text === answer.text ? answer : null;
+    const open = button("Details", "info", { id: "details-open", "aria-haspopup": "dialog", onclick: () => openDetails(cardNode(s), open) });
     // A long plaintext from the history was kept in part: make the rest again
     if (node && !isWhole(node)) void whole(tree, node).then((t) => t !== null && shown === s && (text.textContent = t));
     blocks.push(
       h(
         "div",
-        { class: "answer__card" },
+        {
+          class: "answer__card",
+          // The whole card does what its Details button does, but for its other buttons, and a
+          // drag over the text, which selects it
+          onclick: (e) => {
+            if (!(e.target as Element).closest("button") && getSelection()?.isCollapsed !== false) open.click();
+          },
+        },
         icon("ok", "good"),
         h("div", { class: "answer__main" }, h("p", { class: "answer__title" }, head.title), text, head.about ? h("p", {}, head.about) : null),
-        h("div", { class: "answer__actions" }, copyButton("Copy", () => text.textContent ?? "", { spoken: "Copied" }), shareButton(s)),
+        h("div", { class: "answer__actions" }, copyButton("Copy", () => text.textContent ?? "", { spoken: "Copied" }), open, shareButton(s, "share")),
       ),
     );
   } else if (s.error) {
@@ -419,7 +460,7 @@ function drawResult(): void {
         { class: "answer__none" },
         icon("info"),
         h("div", { class: "answer__main" }, h("p", { class: "answer__title" }, title), tips.length ? h("ul", {}, ...tips.map((t) => h("li", {}, t))) : null),
-        h("div", { class: "answer__actions" }, button("Search Again", "again", { onclick: () => again(s) }), shareButton(s)),
+        h("div", { class: "answer__actions" }, button("Search Again", "again", { onclick: () => again(s) }), shareButton(s, "share")),
       ),
     );
   }
@@ -515,6 +556,18 @@ function select(id: number): void {
   if (window.matchMedia("(max-width: 1023px)").matches) panelBox.scrollIntoView({ block: "start" });
 }
 
+/** The box the answer's card is about: the plaintext, or the text itself if that is what was identified. */
+function cardNode({ session, tree }: Shown): SessionNode {
+  return ((session.identity?.kind !== "sure" && answerOf(session)) || tree.get(0)) as SessionNode;
+}
+
+/** Opens the dialog with everything known about a box, and marks the box in the tree meanwhile. */
+function openDetails(node: SessionNode, opener: HTMLElement): void {
+  if (!shown) return;
+  graph.select(node.id);
+  void details.show(shown.tree, node, opener);
+}
+
 function closePanel(): void {
   const id = selected;
   selected = null;
@@ -544,6 +597,7 @@ function decodeAs(node: SessionNode, decoder: string, made: Decoding): void {
   tree.markPath(child.id);
   if (made.checker) {
     child.plain = acceptedAs(made);
+    accepted.set(child, { checker: made.checker, checkerName: made.checkerName, description: made.description, confidence: null, elapsedMs: null });
     putFirst(session, child.id);
   }
   drawResult();
@@ -565,7 +619,7 @@ async function runFrom(node: SessionNode): Promise<void> {
     panel.say(`This text is too long: Ciphey takes up to ${INPUT_LIMIT.toLocaleString("en")} characters.`);
     return;
   }
-  s.options = { ...s.options, wordlist: activeWords(settingsView.lists) };
+  s.options = { ...s.options, wordlist: currentWords() };
   start(s, node.id, text);
   panel.say("Decoding…");
   drawResult();
@@ -583,6 +637,17 @@ interface Search {
   memoryBytes: number;
   frame: number;
   found: SessionNode[];
+}
+
+/** Each text's last search, and who accepted each answer, for the details. The history doesn't keep them. */
+const searches = new WeakMap<Session, SearchFacts>();
+const accepted = new WeakMap<SessionNode, Accepted>();
+
+function searchFacts({ session }: Shown): SearchFacts | null {
+  const last = searches.get(session);
+  if (!last) return null;
+  if (search?.shown.session !== session) return last;
+  return { ...last, running: true, elapsedMs: performance.now() - search.started, tried: search.expanded };
 }
 
 const engine = new EngineClient<DecodeRequest, DecodeEvent>(cipheyWorker, "Ciphey");
@@ -642,6 +707,8 @@ function start(s: Shown, from: number, text: string): void {
   s.session.ending = null;
   const request: DecodeRequest = { type: "decode", id: nextId++, input: text, options: s.options, memoryLimit: MEMORY_BUDGET };
   search = { id: request.id, shown: s, graft: new Graft(s.tree, from), request, started: performance.now(), expanded: 0, memoryBytes: 0, frame: 0, found: [] };
+  const { wordlist, ...options } = s.options;
+  searches.set(s.session, { ...options, wordLists: listsOf.get(wordlist) ?? [], from, running: false, elapsedMs: 0, tried: 0, note: null });
   waiting = !ready;
   if (ready) engine.post(request);
   else if (loadError) restartEngine();
@@ -673,6 +740,7 @@ function onUpdate(s: Search, update: SearchUpdate): void {
   s.graft.add(update.nodes);
   for (const r of update.results) {
     const node = s.graft.addResult(r, acceptedAs(r));
+    accepted.set(node, { checker: r.checker, checkerName: r.checkerName, description: r.description, confidence: r.confidence, elapsedMs: r.elapsedMs });
     // What the reader asked for now goes before an older answer
     if (s.found.length === 0) putFirst(s.shown.session, node.id);
     if (!s.found.includes(node)) s.found.push(node);
@@ -732,6 +800,7 @@ function finish(ending: Ending, error: Shown["error"] = null, speak = true): voi
     error: error?.message ?? null,
   };
   s.shown.note = s.found.length && ending in early ? early[ending as keyof typeof early] : null;
+  searches.set(session, { ...(searches.get(session) as SearchFacts), elapsedMs: elapsed, tried: s.expanded, note: s.shown.note ?? error?.message ?? null });
 
   // A crashed module can't search again, and one that grew its memory can't give it back:
   // start a fresh one for the next search
@@ -755,7 +824,7 @@ byId("stop").addEventListener("click", () => stop());
 
 // --- Sharing ----------------------------------------------------------------------------------
 
-function shareButton(s: Shown): HTMLElement {
+function shareButton(s: Shown, id?: string): HTMLElement {
   const { input: text } = s.session;
   const tooLong = Array.from(text).length > MAX_SHARE_CHARS;
   return h(
@@ -763,7 +832,7 @@ function shareButton(s: Shown): HTMLElement {
     {
       type: "button",
       class: "button",
-      id: "share",
+      id,
       disabled: tooLong,
       "data-tip": tooLong ? `Texts over ${MAX_SHARE_CHARS.toLocaleString("en")} characters are too long for a link` : null,
       onclick: () => {
@@ -808,7 +877,7 @@ function openShared(): void {
     regex: fields.get("crib")?.slice(0, 1000) ?? "",
     sensitivity: choiceField(fields, "sensitivity", SENSITIVITIES) ?? "medium",
     topResults: fields.get("all") === "1",
-    wordlist: activeWords(settingsView.lists),
+    wordlist: currentWords(),
   });
 }
 
