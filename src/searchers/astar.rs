@@ -12,6 +12,7 @@
 use crate::cli_pretty_printing::decoded_how_many_times;
 use crate::clock::Deadline;
 use crate::decoders::interface::Crack;
+use crate::decoders::modhex_decoder::is_modhex;
 use crate::decoders::DECODER_MAP;
 use crate::filtration_system::get_all_decoders;
 
@@ -256,11 +257,14 @@ fn expand_node(
     };
     let last_decoder = current_node.state.path.last();
     let decoders = get_all_decoders();
+    // Modhex is only letters, which most ciphers can turn into English-looking junk
+    let is_modhex = is_modhex(text);
 
     decoders
         .components
         .par_iter()
         .filter(|d| should_try_decoder(d.as_ref(), last_decoder))
+        .filter(|d| !is_modhex || matches!(d.get_name(), "Modhex" | "Reverse"))
         .flat_map_iter(|decoder| {
             let mut children = Vec::new();
             if stop.load(AtomicOrdering::Relaxed) || deadline.has_passed() {
