@@ -70,6 +70,7 @@ use crate::decoders::manchester_decoder::ManchesterDecoder;
 use crate::decoders::mime_encoded_word_decoder::MimeEncodedWordDecoder;
 use crate::decoders::modhex_decoder::ModhexDecoder;
 use crate::decoders::monoalphabetic_substitution_decoder::MonoalphabeticSubstitutionDecoder;
+use crate::decoders::morbit_decoder::MorbitDecoder;
 use crate::decoders::morse_code::MorseCodeDecoder;
 use crate::decoders::multi_tap_decoder::MultiTapDecoder;
 use crate::decoders::nato_phonetic_decoder::NatoPhoneticDecoder;
@@ -879,6 +880,20 @@ decoder_functions! {
     monoalphabetic_substitution: MonoalphabeticSubstitutionDecoder,
         aliases ["monoalphabetic", "cryptogram", "aristocrat", "patristocrat"],
         key Some(keys::MONOALPHABETIC_SUBSTITUTION);
+
+    /// Cracks Morbit, Morse code with a digit from 1 to 9 for each pair of dots, dashes and
+    /// separators. The key lists the digit of each pair, as far as they are in the message.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::morbit("9911485932657275859396");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "HELLO WORLD");
+    /// assert_eq!(
+    ///     plaintext.key.as_deref(),
+    ///     Some("..=9 .-=5 .x=8 -.=4 --=2 -x=7 x.=1 x-=3 xx=6")
+    /// );
+    /// ```
+    morbit: MorbitDecoder, aliases [], key None;
 
     /// Decodes Morse code.
     ///
