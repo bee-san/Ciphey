@@ -124,7 +124,7 @@ impl Crack for Decoder<JJEncodeDecoder> {
         trace!("Trying JJEncode with text {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
 
-        if let Some(source) = decode(text) {
+        if let Some(source) = decode_jjencode(text) {
             results.update_checker(&checker.check(&source));
             results.unencrypted_text = Some(vec![source]);
         } else {
@@ -157,7 +157,7 @@ impl Crack for Decoder<JJEncodeDecoder> {
 
 /// The JavaScript source of the JJEncode program `text`, or `None` if it isn't one or the source
 /// is empty. Nothing is allocated for text that doesn't start with a name and `=~[];`.
-fn decode(text: &str) -> Option<String> {
+fn decode_jjencode(text: &str) -> Option<String> {
     let text = text.trim_start();
     let unwrapped = text.strip_prefix(PALINDROME_START);
     let program = unwrapped.unwrap_or(text);
@@ -384,7 +384,7 @@ mod tests {
                 "éa" => "\u{e9a}".to_string(),
                 _ => v.runs.unwrap_or(v.source),
             };
-            assert_eq!(decode(&v.code), Some(expected), "{}", v.code);
+            assert_eq!(decode_jjencode(&v.code), Some(expected), "{}", v.code);
         }
     }
 
@@ -414,29 +414,37 @@ mod tests {
             })
             .collect();
         for text in wrapped {
-            assert_eq!(decode(&text).as_deref(), Some("hello world"), "{text}");
+            assert_eq!(
+                decode_jjencode(&text).as_deref(),
+                Some("hello world"),
+                "{text}"
+            );
         }
         for text in [
             format!("\n  {program}\n"),
             program.replace(';', ";\n\n").replace(',', ",\n    "),
             program.replace('=', " = ").replace('+', " + "),
         ] {
-            assert_eq!(decode(&text).as_deref(), Some("hello world"), "{text}");
+            assert_eq!(
+                decode_jjencode(&text).as_deref(),
+                Some("hello world"),
+                "{text}"
+            );
         }
         // Between quotes a space is a part of the source
         let space = program.replace(r#""\\"+$.$__+$.___"#, r#"" ""#);
         assert_ne!(space, program);
-        assert_eq!(decode(&space).as_deref(), Some("hello world"));
+        assert_eq!(decode_jjencode(&space).as_deref(), Some("hello world"));
     }
 
     #[test]
     fn last_semicolon_is_optional() {
         let program = hello_world();
         let end = program.strip_suffix(';').unwrap();
-        assert_eq!(decode(end).as_deref(), Some("hello world"));
+        assert_eq!(decode_jjencode(end).as_deref(), Some("hello world"));
         // Any other part is not
         for (at, _) in end.char_indices() {
-            assert_eq!(decode(&end[..at]), None, "{at}");
+            assert_eq!(decode_jjencode(&end[..at]), None, "{at}");
         }
         assert_rejected(&format!("{program};"));
         assert_rejected(&format!("{program}alert(1)"));
@@ -482,7 +490,7 @@ mod tests {
         }
         // With a string the encoder does write in the same place
         let changed = program.replacen(l, "$._", 1);
-        assert_eq!(decode(&changed).as_deref(), Some("heuo world"));
+        assert_eq!(decode_jjencode(&changed).as_deref(), Some("heuo world"));
     }
 
     #[test]
@@ -492,7 +500,7 @@ mod tests {
         assert_rejected(&format!(r#"{preamble}"\"")())();"#));
         // The same with an `a` in it
         let program = format!(r#"{preamble}$.$_$_+"\"")())();"#);
-        assert_eq!(decode(&program).as_deref(), Some("a"));
+        assert_eq!(decode_jjencode(&program).as_deref(), Some("a"));
     }
 
     #[test]
@@ -500,7 +508,7 @@ mod tests {
         let program = hello_world();
         let program = program.trim_end_matches(';');
         let palindrome = format!(r#""'\"+'+",{program},',)())()"#);
-        assert_eq!(decode(&palindrome).as_deref(), Some("hello world"));
+        assert_eq!(decode_jjencode(&palindrome).as_deref(), Some("hello world"));
         assert_rejected(&format!(r#""'\"+'+",{program}"#));
         assert_rejected(&format!("{program},',)())()"));
     }
