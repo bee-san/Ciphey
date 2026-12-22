@@ -15,15 +15,15 @@
 //! ```
 //!
 //! `a` is the accumulator, `c` the address of the instruction and `d` the address of the data.
-//! After an instruction the word at `c` is replaced by another one ([`CIPHER`]), and `c` and `d`
-//! move on by one.
+//! After an instruction the word at `c` is replaced by another one from a fixed table, and `c`
+//! and `d` move on by one.
 //!
 //! Every character of a program has to be one of these eight instructions, which 1 in 12
 //! characters is by chance, so other text is turned away within a few characters.
 //!
-//! Where the specification and the original interpreter differ, this does what the interpreter
-//! does, as every other one: 5 prints and 23 reads. The one exception is a word outside `!` to
-//! `~`, which ends the program, as specified. The original interpreter hangs there.
+//! The specification has 5 and 23 the other way round. This does what the original interpreter
+//! does, which programs are written for. A word outside `!` to `~` ends the program, as
+//! specified. The original interpreter hangs there, after it printed the same.
 //!
 //! Programs that read input, print nothing visible, print more than 10,000 bytes or run for more
 //! than 1,000,000 instructions (as in the [Brainfuck decoder](super::brainfuck_interpreter)) are
@@ -61,8 +61,7 @@ pub struct MalbolgeDecoder;
 /// How many words the memory has, 3^10. That is also how many values a word has.
 const MEMORY_WORDS: usize = 59_049;
 
-/// The rest of the memory is filled from the last two characters, and shorter text can be a
-/// program by chance. At this length that is 1 text in 5 * 10^10.
+/// Shorter text can be a program by chance. At this length that is 1 text in 5 * 10^10.
 const MIN_INSTRUCTIONS: usize = 10;
 
 /// A program that prints more bytes than this is stopped, which keeps the checker call cheap.
