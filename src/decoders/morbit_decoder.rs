@@ -17,8 +17,8 @@
 //!
 //! There are 9! = 362,880 keys. The search gives the digits their pairs in the order they
 //! first appear, and drops a partial key as soon as what it reads isn't Morse code or is less
-//! likely to be a message than the digits are to be noise. That leaves so few keys that it
-//! takes about 10 ms, whatever the length.
+//! likely to be a message than the digits are to be noise. That leaves few enough keys that
+//! it takes 5 to 10 ms on most texts, whatever the length.
 //!
 //! Many keys read a short text as some letters, so the probability decides:
 //! * A text's score is the log10 probability of its letters in English, each given the three
@@ -27,9 +27,10 @@
 //! * It has to beat the probability of the digits if they are no message at all (see
 //!   [`noise_score`]), with all the keys to choose from, by [`MIN_MARGIN`].
 //!
-//! Only the most likely text is shown to the checker. In a test with book sentences, 94% of
-//! those with 10 to 12 letters (23 digits) were found, and all but 1% from 20 letters on. Of
-//! random strings of 20 to 24 digits, 1 in 1,000 or fewer reads as a message.
+//! Only the most likely text is shown to the checker. In a test with book sentences and
+//! random keys, 83% of those with 10 or 11 letters (about 23 digits) were read exactly right,
+//! 97% of those with 12 to 19 and all but one in 800 longer ones. Of 18,000 strings of 16 to
+//! 40 random digits, 5 gave a message.
 
 use super::crack_results::CrackResult;
 use super::interface::{Crack, Decoder};
@@ -68,8 +69,8 @@ const REPEATED: f64 = -0.05;
 /// ...and that it is one of the others.
 const NOT_REPEATED: f64 = -1.9;
 
-/// The search stops after reading this many digits, about 50 ms. Sentences take up to
-/// 1,100,000, repeated patterns more.
+/// The search stops after reading this many digits, which takes about 50 ms. The slowest of
+/// 3,600 sentences took 840,000. Only some repeated patterns take more than this.
 const MAX_WORK: usize = 2_000_000;
 
 /// The Morbit cracker. Call:
