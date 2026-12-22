@@ -6,165 +6,167 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
-<title>Ciphey: find out what any text really is</title>
-<meta name="description" content="Paste text or open a file, and Ciphey tells you what it is: an access token, a hash, a web address, a CTF flag and more. If it's been encoded or encrypted, Ciphey works that out too. Runs entirely in your browser.">
-<link rel="icon" href="/favicon.png" type="image/png">
+<title>Identify Any Text — Ciphey</title>
+<meta name="description" content="Paste text or open a file to see what it is: an access token, a hash, a web address, a CTF flag, and more. Encoded or encrypted text is decoded too. Runs entirely in the browser.">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
 <script src="/theme.js"></script>
 </head>
 <body class="app">
 <a class="skip-link" href="#main">Skip to main content</a>
 
 <header class="sidebar" id="sidebar">
-  <a class="sidebar__logo" href="./"><img src="/logo.png" alt="Ciphey" width="68" height="88"></a>
-  <button type="button" class="button sidebar__new" id="new"><span aria-hidden="true">+ </span>New</button>
-  <button type="button" class="button sidebar__toggle" id="history-toggle" aria-expanded="false" aria-controls="history">History</button>
+  <a class="sidebar__logo" href="./"><img src="/logo.svg" alt="Ciphey" width="54" height="54"></a>
+  <button type="button" class="button button--primary sidebar__new" id="new" data-icon="add">New</button>
+  <button type="button" class="button sidebar__toggle" id="history-toggle" aria-expanded="false" aria-controls="history" data-icon="history">History</button>
   <nav class="history" id="history" aria-label="History">
     <div class="history__find" id="history-find" hidden>
       <label for="find" class="visually-hidden">Search history</label>
-      <input type="search" id="find" placeholder="Search history" autocomplete="off">
+      <input type="search" id="find" placeholder="Search history…" autocomplete="off">
     </div>
     <div id="history-list" class="history__list"></div>
   </nav>
-  <button type="button" class="sidebar__settings" id="open-settings">Settings</button>
+  <button type="button" class="button button--flat sidebar__settings" id="open-settings" data-icon="settings">Settings</button>
 </header>
 
 <div class="stage">
 <main id="main" class="main" tabindex="-1">
 
   <section id="view-new" class="view view--new" aria-labelledby="new-title">
-    <h1 id="new-title"><span class="first-visit">Find out what any text really is</span><span class="returning">What text do you want to understand?</span></h1>
-    <p class="lede first-visit">Paste text or open a file, and Ciphey tells you what it is: an access token, a hash, a web address, an email address, a CTF flag and more. If it's been encoded or encrypted, Ciphey works that out too.</p>
+    <div class="intro first-visit">
+      <h1 id="new-title">Identify Any Text</h1>
+      <p>Paste text or open a file to see what it is: an access token, a hash, a web address, an email address, a CTF flag, and more. Encoded or encrypted text is decoded too.</p>
+    </div>
     <form id="text-form" class="composer dropzone" novalidate>
       <label for="input" class="visually-hidden">Text to identify</label>
       <textarea id="input" name="input" rows="5" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="Paste any text, or drop a file here" aria-describedby="file-note input-error"></textarea>
       <p class="composer__error" id="input-error" hidden></p>
       <input type="file" id="file" aria-label="File to identify" hidden>
       <div class="composer__actions">
-        <button type="button" class="button" id="open-file">Open a file</button>
+        <button type="button" class="button" id="open-file" data-icon="open">Open File…</button>
         <span class="composer__note" id="file-note">Text files, up to 65,536 characters</span>
-        <button type="submit" class="button button--primary" id="identify" aria-keyshortcuts="Control+Enter Meta+Enter">Identify</button>
+        <button type="submit" class="button button--primary" id="identify" aria-keyshortcuts="Control+Enter Meta+Enter" data-icon="search">Identify</button>
       </div>
       <div class="dropzone__overlay" aria-hidden="true">Drop the file to identify it</div>
     </form>
     <div class="examples">
-      <h2>Or fill in an example to try it</h2>
+      <h2>Examples</h2>
       <div class="examples__grid" id="examples"></div>
     </div>
-    <p class="first-visit muted">Everything runs in your browser. Your text and files are never sent to a server.</p>
+    <p class="first-visit muted">Everything runs in the browser. Text and files are never sent to a server.</p>
   </section>
 
   <section id="view-result" class="view view--result" aria-labelledby="result-title" hidden>
-    <h1 id="result-title" class="visually-hidden">Result</h1>
+    <h1 id="result-title" class="visually-hidden" tabindex="-1">Result</h1>
     <div id="answer" class="answer"></div>
     <div id="progress" class="progress" hidden>
-      <span class="spinner" aria-hidden="true"></span>
-      <p id="progress-text">Searching…</p>
-      <button type="button" class="button button--small" id="stop" aria-keyshortcuts="Escape">Stop</button>
+      <span class="spinner" id="progress-wait" aria-hidden="true"></span>
+      <progress id="progress-bar" max="1" value="0" aria-label="Time used"></progress>
+      <p id="progress-text">Identifying…</p>
+      <button type="button" class="button" id="stop" aria-keyshortcuts="Escape" data-icon="stop">Stop</button>
     </div>
     <section aria-labelledby="path-title">
       <div class="graph-head">
         <div>
-          <h2 id="path-title">Decoding path</h2>
-          <p class="muted" id="path-hint">Select a box to continue from it</p>
+          <h2 id="path-title">Steps</h2>
+          <p class="muted" id="path-hint">Select a box to continue from it.</p>
         </div>
         <div class="graph-tools">
-          <button type="button" class="button" id="path-only" aria-pressed="false">Path only</button>
-          <div class="zoom" role="group" aria-label="Zoom">
-            <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
-            <button type="button" id="zoom-reset">100%</button>
-            <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
-            <button type="button" id="zoom-fit">Fit</button>
+          <button type="button" class="button button--flat" id="path-only"></button>
+          <div class="zoom">
+            <button type="button" class="icon-button" id="zoom-out" aria-label="Zoom Out" data-tip="Zoom Out" data-icon="zoom-out"></button>
+            <button type="button" class="button button--flat" id="zoom-reset" data-tip="Reset Zoom">100%</button>
+            <button type="button" class="icon-button" id="zoom-in" aria-label="Zoom In" data-tip="Zoom In" data-icon="zoom-in"></button>
+            <button type="button" class="icon-button" id="zoom-fit" aria-label="Fit to View" data-tip="Fit to View" data-tip-at="end" data-icon="fit"></button>
           </div>
         </div>
       </div>
-      <div class="graph" id="graph" role="group" aria-label="Decoding path. Arrow keys move between boxes"></div>
+      <div class="graph" id="graph" role="group" aria-label="Steps. Arrow keys move between boxes"></div>
     </section>
   </section>
 
   <section id="view-settings" class="view view--settings" aria-labelledby="settings-title" hidden>
     <div class="settings-head">
-      <div>
-        <h1 id="settings-title">Settings</h1>
-        <p class="muted">Changes apply to the next text you check.</p>
-      </div>
-      <button type="button" class="button" id="settings-done">Done</button>
+      <button type="button" class="button button--flat" id="settings-done" data-icon="back">Back</button>
+      <h1 id="settings-title" tabindex="-1">Settings</h1>
     </div>
 
-    <section aria-labelledby="s-theme">
-      <h2 id="s-theme">Theme</h2>
-      <div class="themes" id="themes" role="group" aria-labelledby="s-theme"></div>
-    </section>
+    <div class="form">
+      <h2>Appearance</h2>
+      <span class="form__label" id="l-theme">Theme:</span>
+      <div class="form__control"><div class="themes" id="themes" role="radiogroup" aria-labelledby="l-theme"></div></div>
 
-    <section aria-labelledby="s-lists">
-      <h2 id="s-lists">Word lists</h2>
-      <p class="muted">Ciphey stops when the whole decoded text matches a line in one of your lists. Use them for names, passwords or answers that aren't ordinary English.</p>
-      <div id="lists" class="lists"></div>
-      <div class="field dropzone" id="words-zone">
-        <label for="words">Add words, one per line</label>
-        <textarea id="words" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-describedby="words-error"></textarea>
-        <div class="dropzone__overlay" aria-hidden="true">Drop the word list here</div>
+      <h2>Word Lists</h2>
+      <label class="form__label" for="words">Word lists:</label>
+      <div class="form__control">
+        <div id="lists" class="lists" role="group" aria-label="Saved word lists"></div>
+        <div class="dropzone" id="words-zone">
+          <textarea id="words" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="New words, one per line" aria-describedby="words-hint words-error"></textarea>
+          <div class="dropzone__overlay" aria-hidden="true">Drop the word list here</div>
+        </div>
+        <p class="field__error" id="words-error" hidden></p>
+        <input type="file" id="words-file" aria-label="Word list file" hidden>
+        <div class="actions">
+          <button type="button" class="button" id="add-words" data-icon="add">Add Words</button>
+          <button type="button" class="button" id="open-words" data-icon="open">Open Word List…</button>
+        </div>
+        <p class="field__hint" id="words-hint">A search stops when the whole decoded text matches a line of a list. Use lists for names, passwords, or answers that aren’t ordinary English.</p>
       </div>
-      <p class="field__error" id="words-error" hidden></p>
-      <input type="file" id="words-file" aria-label="Word list file" hidden>
-      <div class="actions">
-        <button type="button" class="button" id="add-words">Add these words</button>
-        <button type="button" class="button" id="open-words">Open a list from a file</button>
-      </div>
-    </section>
 
-    <section aria-labelledby="s-search">
-      <h2 id="s-search">Search</h2>
-      <div class="field">
-        <label for="timeout">Time limit</label>
+      <h2>Search</h2>
+      <label class="form__label" for="timeout">Time limit:</label>
+      <div class="form__control">
         <div class="input-suffix"><input type="number" id="timeout" min="1" max="60" step="1" inputmode="numeric" aria-describedby="timeout-hint"><span>seconds</span></div>
-        <p class="field__hint" id="timeout-hint">How long Ciphey searches before it gives up, from 1 to 60. A long search can stop sooner, once it has used the memory your browser can give it.</p>
+        <p class="field__hint" id="timeout-hint">From 1 to 60. A long search can stop sooner, once it has used the memory the browser can give it.</p>
       </div>
-      <fieldset class="field">
-        <legend>Sensitivity</legend>
-        <div class="segmented">
+      <span class="form__label" id="l-sens">Sensitivity:</span>
+      <div class="form__control">
+        <div class="segmented" role="radiogroup" aria-labelledby="l-sens" aria-describedby="sens-hint">
           <input type="radio" name="sensitivity" id="sens-low" value="low"><label for="sens-low">Low</label>
           <input type="radio" name="sensitivity" id="sens-medium" value="medium"><label for="sens-medium">Medium</label>
           <input type="radio" name="sensitivity" id="sens-high" value="high"><label for="sens-high">High</label>
         </div>
-        <p class="field__hint">How easily Ciphey accepts text as English. Low is the strictest.</p>
-      </fieldset>
-      <div class="check">
-        <input type="checkbox" id="top-results" aria-describedby="top-hint">
-        <div><label for="top-results">Find every plaintext</label><p class="field__hint" id="top-hint">Keep searching after the first one, until the time limit.</p></div>
+        <p class="field__hint" id="sens-hint">How easily text is accepted as English. Low is the strictest.</p>
       </div>
-      <div class="field">
-        <label for="regex">Text the answer must contain</label>
+      <span class="form__label"></span>
+      <div class="form__control">
+        <div class="check"><input type="checkbox" role="switch" class="switch" id="top-results" aria-describedby="top-hint"><label for="top-results">Find every answer</label></div>
+        <p class="field__hint" id="top-hint">Keeps searching after the first one, until the time limit.</p>
+      </div>
+      <label class="form__label" for="regex">Required text:</label>
+      <div class="form__control">
         <input type="text" id="regex" class="mono" spellcheck="false" autocomplete="off" autocapitalize="off" maxlength="1000" placeholder="flag\{" aria-describedby="regex-hint regex-error">
-        <p class="field__hint" id="regex-hint">A regular expression, also called a crib. While it's set, nothing else counts as plaintext, including your word lists.</p>
+        <p class="field__hint" id="regex-hint">A regular expression, also called a crib. While it is set, nothing else counts as an answer, including the word lists.</p>
         <p class="field__error" id="regex-error" hidden></p>
       </div>
-    </section>
 
-    <section aria-labelledby="s-identify">
-      <h2 id="s-identify">Identification</h2>
-      <div class="field">
-        <label for="rarity">Ignore vague matches</label>
+      <h2>Identification</h2>
+      <label class="form__label" for="rarity">Ignore vague matches:</label>
+      <div class="form__control">
         <div class="input-suffix"><input type="range" id="rarity" min="0" max="1" step="0.1" aria-describedby="rarity-hint"><output for="rarity" id="rarity-value"></output></div>
-        <p class="field__hint" id="rarity-hint">pyWhat rates each kind of text by rarity, from 0 to 1. Raise this to hide kinds that ordinary text often matches by accident.</p>
+        <p class="field__hint" id="rarity-hint">Each kind of text has a rarity, from 0 to 1. A higher value hides kinds that ordinary text often matches by accident.</p>
       </div>
-      <div class="field">
-        <label for="ignore">Kinds to ignore</label>
+      <label class="form__label" for="ignore">Ignored kinds:</label>
+      <div class="form__control">
         <input type="text" id="ignore" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Phone Number, Credit Card" aria-describedby="ignore-hint ignore-error">
-        <p class="field__hint" id="ignore-hint">pyWhat tags, separated by commas.</p>
+        <p class="field__hint" id="ignore-hint">Tags of the kinds, separated by commas.</p>
         <p class="field__error" id="ignore-error" hidden></p>
       </div>
-    </section>
-
-    <section aria-labelledby="s-history">
-      <h2 id="s-history">History</h2>
-      <div class="check">
-        <input type="checkbox" id="keep-history" aria-describedby="keep-hint">
-        <div><label for="keep-history">Keep a history in this browser</label><p class="field__hint" id="keep-hint">What you check is saved on this device and never sent anywhere. Turn this off before you paste something secret on a shared computer.</p></div>
+      <span class="form__label"></span>
+      <div class="form__control">
+        <button type="button" class="button" id="reset" data-icon="undo">Restore Defaults</button>
+        <p class="field__hint">For Search and Identification only.</p>
       </div>
-      <div class="actions"><button type="button" class="button button--danger" id="clear-history">Clear history</button></div>
-    </section>
 
-    <div><button type="button" class="button" id="reset">Reset search and identification</button></div>
+      <h2>History</h2>
+      <span class="form__label"></span>
+      <div class="form__control">
+        <div class="check"><input type="checkbox" role="switch" class="switch" id="keep-history" aria-describedby="keep-hint"><label for="keep-history">Keep history in this browser</label></div>
+        <p class="field__hint" id="keep-hint">Checked texts are saved on this device and never sent anywhere. Turn this off before pasting something secret on a shared computer.</p>
+      </div>
+      <span class="form__label"></span>
+      <div class="form__control"><button type="button" class="button" id="clear-history" data-icon="trash" data-icon-tone="danger">Clear History</button></div>
+    </div>
   </section>
 
   <!--shell:home-footer-->
@@ -173,15 +175,15 @@
 </div>
 
 <dialog id="share-dialog" aria-labelledby="share-title" aria-describedby="share-warning">
-  <h2 id="share-title">Share this text</h2>
-  <p id="share-warning" class="notice notice--warning">The link holds your text, so anyone who gets it can read it. Don't share secrets, keys or passwords this way. The text stays in the part of the link after <code>#</code>, which browsers don't send to the server.</p>
+  <h2 id="share-title">Share</h2>
+  <p id="share-warning" class="notice notice--warning">The link holds the text, so anyone who gets it can read it. Don’t share secrets, keys, or passwords this way. The text stays in the part of the link after <code>#</code>, which browsers don’t send to the server.</p>
   <div class="field">
-    <label for="share-url">Link</label>
+    <label for="share-url">Link:</label>
     <input type="text" id="share-url" class="mono" readonly>
   </div>
   <div class="actions">
-    <button type="button" class="button" id="share-close">Close</button>
-    <button type="button" class="button button--primary" id="share-copy">Copy link</button>
+    <button type="button" class="button button--primary" id="share-copy" data-icon="copy">Copy Link</button>
+    <button type="button" class="button" id="share-close" data-icon="x">Close</button>
   </div>
 </dialog>
 

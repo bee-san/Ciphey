@@ -159,6 +159,14 @@ input = "6X6FW9Fv3pE3p6JtGkbStCFRnzXNxB2FpZzj3qrCm9DJAyJXHm7eixRZfy9rkN8nTwk8SRH
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# encode from the base2048 0.1.3 package on PyPI
+kind = "single"
+name = "base2048"
+layers = ["Base2048"]
+input = "ϼșѹΕฦ৩षऩԽΩϐ໔ഴŁఒȧӜଝƞဆɲ৩वඪӄৰƚชχɥમĴǃěઆΕǹɥಎཔԽΩϐຕŸŰगণӂÙ๖ၕïౡ৬ġǃଞວസठ།"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 # encodebytes from the pybase62 1.0.0 package on PyPI
 kind = "single"
 name = "base62"
@@ -889,6 +897,14 @@ kind = "multi"
 name = "base45_base64"
 layers = ["Base45", "Base64"]
 input = "RFo5NyRDTDQ0RFpDSUVDUzQ0KzhETjQ0U1ZESzQ0U0VEQTlENTlENyVFRFpDNEVDN1dFQkpFSiRERlZDU0VEQTlEOTQ0MC9EQTQ0KktFMy9EUzQ0KzhETDQ0RUVDMVE1QVdFRFpDL1BEM0VGQ0VDUlRDT0NDSFdFWEtFVTdE"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# base64.b64encode(encode(plaintext)), base2048 0.1.3 from PyPI
+kind = "multi"
+name = "base2048_base64"
+layers = ["Base2048", "Base64"]
+input = "z7zImdG5zpXguKbgp6ngpLfgpKnUvc6pz5Dgu5TgtLTFgeCwksin05zgrJ3GnuGAhsmy4Kep4KS14Laq04Tgp7DGmuC4is+HyaXgqq7EtMeDxJvgqobOlce5yaXgso7gvZTUvc6pz5DgupXFuMWw4KSX4Kaj04LDmeC5luGBlcOv4LGh4KesxKHHg+CsnuC6p+C0uOCkoOC8jQ=="
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]

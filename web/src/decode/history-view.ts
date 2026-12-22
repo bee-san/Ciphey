@@ -3,7 +3,7 @@
 import { preview } from "../lib/format";
 import { capped, groupByDay, HISTORY_KEY, parseHistory, type Session, summary, trimmed } from "../lib/session";
 import { forget, load, save } from "../lib/store";
-import { announce, byId, h, icon, printable } from "../shell/dom";
+import { byId, h, icon, notify, printable } from "../shell/dom";
 
 const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 const date = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
@@ -43,10 +43,17 @@ export class HistoryView {
     this.draw();
   }
 
-  clear(): void {
+  /** Empties the history, and returns what puts it back. */
+  clear(): () => void {
+    const was = this.sessions;
     this.sessions = [];
     forget(HISTORY_KEY);
     this.draw();
+    return () => {
+      const ids = new Set(this.sessions.map((s) => s.id));
+      this.sessions = [...this.sessions, ...was.filter((s) => !ids.has(s.id))];
+      this.save();
+    };
   }
 
   /** Saves the list, without the oldest texts if the browser has no room for all of them. */
@@ -70,7 +77,7 @@ export class HistoryView {
         h("section", { "aria-label": g.label }, h("h2", {}, g.label), h("ul", {}, ...g.sessions.map((s) => this.row(s, g.label === "Earlier" ? date : time)))),
       ),
     );
-    if (!groups.length && this.sessions.length) byId("history-list").append(h("p", { class: "muted" }, "Nothing in your history matches."));
+    if (!groups.length && this.sessions.length) byId("history-list").append(h("p", { class: "muted" }, "No matches."));
   }
 
   private row(s: Session, when: Intl.DateTimeFormat): HTMLElement {
@@ -90,17 +97,24 @@ export class HistoryView {
         "button",
         {
           type: "button",
-          class: "history__remove",
+          class: "icon-button history__remove",
           "aria-label": `Remove ${name} from the history`,
+          "data-tip": "Remove",
+          "data-tip-at": "left",
           onclick: () => {
+            const at = this.sessions.indexOf(s);
             this.sessions = this.sessions.filter((x) => x !== s);
             this.save();
             this.onRemoved(s.id);
             byId("new").focus();
-            announce("Removed from the history");
+            notify("Removed from the history.", () => {
+              if (this.sessions.includes(s)) return;
+              this.sessions.splice(Math.min(at, this.sessions.length), 0, s);
+              this.save();
+            });
           },
         },
-        icon("x"),
+        icon("x", "danger"),
       ),
     );
   }

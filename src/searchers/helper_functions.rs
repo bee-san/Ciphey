@@ -86,6 +86,7 @@ pub fn is_common_sequence(prev_decoder: &str, current_cipher: &str) -> bool {
         "Base85",
         "Base91",
         "Base92",
+        "Base2048",
         "Base65536",
         "Base100",
         // Chinese CTFs wrap it in Base64 or hex, and hide Base64 inside it
