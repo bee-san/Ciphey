@@ -1,37 +1,38 @@
-/* Design tokens. Colours use light-dark(): the page follows the system theme unless
-   data-theme on <html> pins one (public/theme.js applies it before the first paint). The
-   attribute works on any element, which is how Settings draws its samples. Every text colour is at least 4.5:1 on the surfaces it is used on, and
-   every control boundary and focus ring at least 3:1 (the numbers are in web/README.md). */
+/* Design tokens, after the KDE Human Interface Guidelines (https://develop.kde.org/hig/).
+   Colours are Breeze Light and Breeze Dark, with the ones that carry text or mark a control
+   moved just far enough to meet WCAG contrast: text is at least 4.5:1 on the surfaces it is
+   used on, and control boundaries and focus rings at least 3:1 (the numbers are in
+   web/README.md). Sizes are Kirigami's units. light-dark() follows the system theme unless
+   data-theme pins one (public/theme.js applies it before the first paint); the attribute
+   works on any element, which is how Settings draws its samples. */
 
 :root, [data-theme] {
-
-  --bg: light-dark(#f7f6f2, #1f2125);
-  --surface: light-dark(#fff, #17181b);
-  --surface-sunken: light-dark(#f2f0ea, #25282d);
-  --surface-hover: light-dark(#ebe8df, #30343a);
-  --border: light-dark(#dcd8cd, #3a3e45);
-  --border-strong: light-dark(#8f8a7c, #7d838d);
-  --text: light-dark(#1b1d21, #e9e7e1);
-  --text-muted: light-dark(#575c66, #a9adb5);
-  --accent: #ffd400;
-  --accent-hover: #ffe14d;
-  --accent-border: light-dark(#8a6d00, #ffd400);
-  --on-accent: #17181b;
-  --accent-text: light-dark(#7a5a00, #ffd84d);
-  --accent-soft: light-dark(#fff4c2, #443b12);
-  --link: light-dark(#0b6577, #7fd0e0);
-  --success: light-dark(#1d6b32, #7fdc98);
-  --success-soft: light-dark(#e3f4e6, #1c3325);
-  --danger: light-dark(#b42318, #ffb0a6);
-  --danger-soft: light-dark(#fdeae7, #43211d);
-  --edge: light-dark(#bdb8aa, #646a74);
-  --line-strong: light-dark(#17181b, #f6f4ee);
-  --focus-soft: light-dark(#eef4ff, #20293a);
-  --focus: light-dark(#0b57d0, #8ab4ff);
-  --shadow-1: light-dark(rgb(20 20 10 / 0.06), transparent);
-  --shadow-2: light-dark(rgb(20 20 10 / 0.22), transparent);
-  --shadow: 0 1px 2px var(--shadow-1);
-  --shadow-raised: 0 1px 2px var(--shadow-1), 0 14px 32px -20px var(--shadow-2);
+  --bg: light-dark(#eff0f1, #202326);
+  --surface: light-dark(#ffffff, #141618);
+  --button: light-dark(#fcfcfc, #292c30);
+  --text: light-dark(#232629, #fcfcfc);
+  --surface-sunken: light-dark(#f7f8f8, #1a1c1f);
+  --surface-hover: light-dark(#d8effb, #1e3c4c);
+  --accent-soft: light-dark(#c1e5f8, #234d63);
+  --success-soft: light-dark(#d8f0e2, #173125);
+  --danger-soft: light-dark(#f8dde0, #381e23);
+  --warning-soft: light-dark(#fde6d1, #3d2714);
+  --border: light-dark(#c6c8c9, #4c4e51);
+  --border-strong: light-dark(#898a8b, #737577);
+  --text-muted: light-dark(#616364, #b6b7b8);
+  --accent: #3daee9;
+  --on-accent: #232629;
+  --accent-hover: #6ec2ee;
+  --accent-border: light-dark(#3392c4, #3daee9);
+  --accent-text: light-dark(#25688c, #6ac1ee);
+  --link: light-dark(#246fa1, #1d99f3);
+  --success: light-dark(#1b7842, #27ae60);
+  --danger: light-dark(#b53845, #e7858f);
+  --warning: light-dark(#d66500, #f67400);
+  --edge: light-dark(#898a8b, #737577);
+  --line-strong: light-dark(#3392c4, #3daee9);
+  --focus: light-dark(#2f86b3, #3daee9);
+  --focus-soft: light-dark(#c1e5f8, #234d63);
 
   /* Highlight colours for pyWhat's matches (backgrounds behind text, and their swatches) */
   --hl-1: light-dark(#ffe58a, #5c4a00);
@@ -41,21 +42,40 @@
   --hl-5: light-dark(#ddd4ff, #3d2f79);
   --hl-6: light-dark(#ffd6b3, #6b3814);
 
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", "Liberation Sans", Arial, sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", "SF Mono", Menlo, "Cascadia Mono", "Segoe UI Mono", "Roboto Mono", "DejaVu Sans Mono", "Liberation Mono", Consolas, monospace;
+  --font-sans: "Noto Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Liberation Sans", Arial, sans-serif;
+  --font-mono: "Hack", ui-monospace, "SFMono-Regular", "SF Mono", Menlo, "Cascadia Mono", "Segoe UI Mono", "Roboto Mono", "DejaVu Sans Mono", "Liberation Mono", Consolas, monospace;
 
-  --radius-s: 6px;
-  --radius: 8px;
-  --radius-l: 14px;
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 24px;
-  --space-6: 32px;
-  --space-7: 48px;
-  --page-width: 1200px;
-  --gutter: clamp(16px, 4vw, 32px);
+  /* Kirigami.Units: smallSpacing, mediumSpacing, largeSpacing, gridUnit, cornerRadius */
+  --small: 4px;
+  --medium: 6px;
+  --large: 8px;
+  --grid: 18px;
+  --radius: 5px;
+  /* A control is two grid units tall */
+  --control: 36px;
+  /* Icon sizes: small in raised buttons, smallMedium in flat ones and list items */
+  --icon: 16px;
+  --icon-flat: 22px;
+  /* Durations: short, long */
+  --short: 100ms;
+  --long: 200ms;
+
+  /* The older names, as multiples of the units */
+  --radius-s: 3px;
+  --radius-l: var(--radius);
+  --space-1: var(--small);
+  --space-2: var(--medium);
+  --space-3: var(--large);
+  --space-4: calc(2 * var(--large));
+  --space-5: var(--grid);
+  --space-6: calc(2 * var(--grid));
+  --space-7: calc(3 * var(--grid));
+  --page-width: 1206px;
+  --gutter: clamp(8px, 3vw, 18px);
+}
+/* Fingers need more than a mouse pointer does (Kirigami's tablet mode) */
+@media (pointer: coarse) {
+  :root { --control: 44px; }
 }
 
 :root { color-scheme: light dark; }
@@ -64,6 +84,9 @@
 
 /* The themes of Ciphey's command line, on dark backgrounds of the same family */
 [data-theme="capptucin"] {
+  --button: #363a4f;
+  --warning: #f5a97f;
+  --warning-soft: #4a3f45;
   --surface: #24273a;
   --bg: #1e2030;
   --surface-sunken: #303449;
@@ -89,6 +112,9 @@
   --accent-hover: color-mix(in srgb, var(--accent) 82%, white);
 }
 [data-theme="darcula"] {
+  --button: #343746;
+  --warning: #ffb86c;
+  --warning-soft: #4b4038;
   --surface: #282a36;
   --bg: #21222c;
   --surface-sunken: #343746;
@@ -114,6 +140,9 @@
   --accent-hover: color-mix(in srgb, var(--accent) 82%, white);
 }
 [data-theme="girly"] {
+  --button: #3a1e2f;
+  --warning: #f1daa5;
+  --warning-soft: #4d3530;
   --surface: #2b1522;
   --bg: #221019;
   --surface-sunken: #3a1e2f;
@@ -154,16 +183,18 @@ body {
   flex-direction: column;
   background: var(--bg);
   color: var(--text);
-  font: 400 1rem/1.55 var(--font-sans);
+  font: 400 0.9375rem/1.5 var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
 
 main { flex: 1; }
 
-h1, h2, h3, h4 { margin: 0; line-height: 1.2; }
-h1 { font-size: clamp(1.75rem, 1.4rem + 1.5vw, 2.25rem); font-weight: 750; letter-spacing: -0.02em; }
-h2 { font-size: 1.125rem; font-weight: 650; letter-spacing: -0.005em; }
-h3 { font-size: 1rem; font-weight: 650; }
+/* Kirigami.Heading: levels 1 to 4 are 1.35, 1.2, 1.15 and 1.1 times the text, not bold */
+h1, h2, h3, h4 { margin: 0; line-height: 1.3; font-weight: 400; }
+h1 { font-size: 1.35rem; }
+h2 { font-size: 1.2rem; }
+h3 { font-size: 1.15rem; }
+h4 { font-size: 1.1rem; }
 p { margin: 0; }
 
 a { color: var(--link); text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
@@ -173,16 +204,16 @@ code, kbd, pre, samp, textarea.mono { font-family: var(--font-mono); }
 code { font-size: 0.92em; }
 
 button, input, select, textarea { font: inherit; color: inherit; }
-button { cursor: pointer; }
-button:disabled { cursor: not-allowed; }
+/* The pointing hand is for links only */
+button, summary, label { cursor: default; }
 
 :focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
-  border-radius: var(--radius-s);
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+  border-radius: var(--radius);
 }
 
-::selection { background: light-dark(#ffe58a, #6b5800); color: var(--text); }
+::selection { background: var(--accent); color: var(--on-accent); }
 
 .visually-hidden {
   position: absolute !important;
@@ -203,10 +234,9 @@ button:disabled { cursor: not-allowed; }
   left: var(--space-4);
   top: -100px;
   z-index: 10;
-  padding: var(--space-2) var(--space-4);
+  padding: var(--medium) var(--large);
   background: var(--accent);
   color: var(--on-accent);
-  font-weight: 650;
   border-radius: var(--radius);
   text-decoration: none;
 }

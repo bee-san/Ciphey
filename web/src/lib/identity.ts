@@ -21,16 +21,16 @@ const SURE = 0.9;
 /** pyWhat's rarity from which a format is worth naming as a possibility. */
 export const LIKELY = 0.5;
 
-const CTF = "Capture The Flag (CTF) is a hacking competition. The flag is the hidden text you hand in to prove you solved a challenge.";
+const CTF = "Capture The Flag (CTF) is a hacking competition. The flag is the hidden text handed in to prove a challenge was solved.";
 /** For pyWhat's formats that come without a description. */
 const ABOUT: Readonly<Record<string, string>> = {
   "Capture The Flag (CTF) Flag": CTF,
-  "Uniform Resource Locator (URL)": "A web address. Check where it goes before you open it.",
+  "Uniform Resource Locator (URL)": "A web address. Check where it goes before opening it.",
   "Email Address": "An address that email can be sent to.",
   "Internet Protocol (IP) Address Version 4": "The number that identifies a device or server on a network.",
   "Internet Protocol (IP) Address Version 6": "The number that identifies a device or server on a network.",
   "JSON Web Token":
-    "A signed token that a site gives you when you log in. Anyone who has it may be able to use your account until it expires, so don't share it.",
+    "A signed token that a site gives out at login. Anyone who has it may be able to use the account until it expires, so don’t share it.",
   "Amazon Web Services Access Key":
     "The public half of a key pair for Amazon Web Services. The secret half is stored separately.",
 };
@@ -63,7 +63,7 @@ export function identifyLocally(text: string): Identity | null {
     return {
       label: `Possible ${hash.name} hash`,
       kind: "hash",
-      about: "A hash is a fingerprint of some text. It can't be decoded, only cracked: by hashing guesses until one matches.",
+      about: "A hash is a fingerprint of some text. It can’t be decoded, only cracked: by hashing guesses until one matches.",
     };
   }
   return null;
@@ -98,8 +98,8 @@ export function insideMatches(text: string, matches: readonly IdentifyMatch[]): 
 
 /** What a checker took a plaintext for, as the page says it: "English words", "your crib". */
 export function acceptedAs(r: Pick<DecodeResult, "checker" | "checkerName" | "description">): string {
-  if (r.checker === "regex") return "matches your crib";
-  if (r.checker === "wordlist") return "in your word lists";
+  if (r.checker === "regex") return "matches the required text";
+  if (r.checker === "wordlist") return "in the word lists";
   if (r.checker === "english" && (!r.description || r.description === "Words")) return "English words";
-  return r.description || (r.checkerName ?? "").replace(/ Checker$/, "") || "plaintext";
+  return r.description || (r.checkerName ?? "").replace(/ Checker$/, "") || "readable text";
 }

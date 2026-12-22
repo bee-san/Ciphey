@@ -6,8 +6,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
-<title>Is it language? gibberish-or-not in your browser</title>
-<meta name="description" content="Type some text and gibberish-or-not says whether it's natural language or gibberish, the check Ciphey uses to know it has found the plaintext. Runs entirely in your browser.">
+<title>Is It Language? — Ciphey</title>
+<meta name="description" content="Type some text and gibberish-or-not says whether it’s natural language or gibberish, the check Ciphey uses to know it has found the plaintext. Runs entirely in the browser.">
 <link rel="icon" href="/favicon.png" type="image/png">
 <script src="/theme.js"></script>
 </head>
@@ -15,8 +15,8 @@
 <!--shell:header-->
 <main id="main" class="page page--language" tabindex="-1">
   <div class="page-intro">
-    <h1>Is it language?</h1>
-    <p class="lede"><a href="https://github.com/bee-san/gibberish-or-not">gibberish-or-not</a> tells natural language apart from gibberish. It's how Ciphey knows a decoded text reads as words. Type, and its verdict follows.</p>
+    <h1>Is It Language?</h1>
+    <p class="lede"><a href="https://github.com/bee-san/gibberish-or-not">gibberish-or-not</a> tells natural language apart from gibberish. It’s how Ciphey knows a decoded text reads as words. Type, and its verdict follows.</p>
   </div>
 
   <div class="workbench">
@@ -28,7 +28,7 @@
           <span class="field__meta" id="text-count">0 characters</span>
         </div>
         <textarea id="text" rows="6" spellcheck="false" autocomplete="off" placeholder="Type or paste text" aria-describedby="text-hint"></textarea>
-        <p class="field__hint" id="text-hint">The verdict updates as you type, up to 10,000 characters.</p>
+        <p class="field__hint" id="text-hint">The verdict updates while typing, up to 10,000 characters.</p>
       </div>
       <fieldset class="field">
         <legend>Sensitivity</legend>
@@ -40,7 +40,7 @@
         <p class="field__hint">Low is the strictest: it needs the highest score to call text language. Ciphey uses Medium.</p>
       </fieldset>
       <fieldset class="field">
-        <legend>Try an example</legend>
+        <legend>Examples</legend>
         <div class="chips" id="examples"></div>
       </fieldset>
       <p class="engine-status" id="engine-status"><span class="spinner" aria-hidden="true"></span>Loading gibberish-or-not…</p>
@@ -71,7 +71,7 @@
         </div>
         <p class="field__hint">The score is from 0 to 1. Text counts as language from 0.50 at High, 0.75 at Medium and 0.90 at Low.</p>
       </div>
-      <p class="notice" id="password-note" hidden>This is also one of the common passwords gibberish-or-not knows, which Ciphey's password checker accepts.</p>
+      <p class="notice" id="password-note" hidden>This is also one of the common passwords gibberish-or-not knows, which Ciphey’s password checker accepts.</p>
       <p class="field__hint" id="languages-note"></p>
     </section>
   </div>

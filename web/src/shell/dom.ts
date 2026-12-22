@@ -31,24 +31,60 @@ export function byId<T extends HTMLElement = HTMLElement>(id: string): T {
   return el as T;
 }
 
-/** Inline SVG icons, drawn on a 24-unit grid with the .icon stroke style. */
+/**
+ * Inline SVG icons in Breeze's style: a 16-unit grid and one-pixel lines in the text's
+ * colour, whatever size they are shown at.
+ */
 const ICONS = {
-  copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>',
-  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
-  link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>',
-  external: '<path d="M14 4.5h5.5V10M19.5 4.5 11 13M10 6H6a1.5 1.5 0 0 0-1.5 1.5v10.5A1.5 1.5 0 0 0 6 19.5h10.5A1.5 1.5 0 0 0 18 18v-4"/>',
-  x: '<path d="m7 7 10 10M17 7 7 17"/>',
-  ok: '<circle cx="12" cy="12" r="8.5"/><path d="m8.2 12.3 2.6 2.6 5-5.4"/>',
-  no: '<circle cx="12" cy="12" r="8.5"/><path d="m9 9 6 6M15 9l-6 6"/>',
-  arrow: '<path d="M12 5v14M6.5 13.5 12 19l5.5-5.5"/>',
-  search: '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 4.5 4.5"/>',
+  copy: '<path d="M5.5 5.5h8v8h-8z"/><path d="M10.5 5.5v-3h-8v8h3"/>',
+  check: '<path d="m3 8.5 3.5 3.5L13 4.5"/>',
+  link: '<path d="M6.5 9.5a2.8 2.8 0 0 0 4 0l2-2a2.8 2.8 0 0 0-4-4l-.7.7"/><path d="M9.5 6.5a2.8 2.8 0 0 0-4 0l-2 2a2.8 2.8 0 0 0 4 4l.7-.7"/>',
+  share: '<circle cx="12" cy="3.5" r="1.5"/><circle cx="4" cy="8" r="1.5"/><circle cx="12" cy="12.5" r="1.5"/><path d="m5.3 7.3 5.4-3M5.3 8.7l5.4 3"/>',
+  external: '<path d="M9.5 2.5h4v4M13.5 2.5l-6 6M6.5 3.5h-4v10h10v-4"/>',
+  x: '<path d="m4 4 8 8M12 4l-8 8"/>',
+  trash: '<path d="M2.5 4.5h11M6.5 4.5v-2h3v2M4 4.5l.5 9h7l.5-9M6.5 7v4M9.5 7v4"/>',
+  ok: '<circle cx="8" cy="8" r="5.5"/><path d="m5.5 8.2 1.8 1.8 3.2-3.6"/>',
+  no: '<circle cx="8" cy="8" r="5.5"/><path d="m6 6 4 4M10 6l-4 4"/>',
+  info: '<circle cx="8" cy="8" r="5.5"/><path d="M8 7.5V11M8 5v.5"/>',
+  warning: '<path d="M8 2.5l6 11H2zM8 6.5V10M8 11.5v.5"/>',
+  arrow: '<path d="M8 3v10M4.5 9.5 8 13l3.5-3.5"/>',
+  search: '<circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/>',
+  add: '<path d="M8 3v10M3 8h10"/>',
+  open: '<path d="M2.5 12.5v-9h4l1.5 2h5.5v7z"/>',
+  settings: '<path d="M2 4.5h7M12 4.5h2M2 11.5h2M7 11.5h7"/><circle cx="10.5" cy="4.5" r="1.5"/><circle cx="5.5" cy="11.5" r="1.5"/>',
+  run: '<path d="M4.5 3l8 5-8 5z"/>',
+  stop: '<path d="M4.5 4.5h7v7h-7z"/>',
+  "zoom-in": '<circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5M5 7h4M7 5v4"/>',
+  "zoom-out": '<circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5M5 7h4"/>',
+  fit: '<path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/>',
+  back: '<path d="M9.5 3.5 5 8l4.5 4.5"/>',
+  undo: '<path d="M3 6.5h6.5a3.5 3.5 0 0 1 0 7H6M5.5 4 3 6.5 5.5 9"/>',
+  history: '<circle cx="8" cy="8" r="5.5"/><path d="M8 4.5V8l2.5 1.5"/>',
+  again: '<path d="M13 8a5 5 0 1 1-1.5-3.5M12.5 2v3h-3"/>',
+  filter: '<path d="M2.5 3.5h11l-4 5v4l-3 1v-5z"/>',
+  tree: '<path d="M2.5 6.5h4v3h-4zM9.5 2.5h4v3h-4zM9.5 10.5h4v3h-4zM6.5 8H8M9.5 4H8v8h1.5"/>',
 } as const;
+export type IconName = keyof typeof ICONS;
 
-export function icon(name: keyof typeof ICONS): SVGSVGElement {
+/** An icon; `tone` colours it: red for what removes or destroys, green for success. */
+export function icon(name: IconName, tone?: "danger" | "good" | "warn"): SVGSVGElement {
   const tpl = document.createElement("template");
   // A fixed string from ICONS above, never data
-  tpl.innerHTML = `<svg class="icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`;
+  tpl.innerHTML = `<svg class="icon${tone ? ` icon--${tone}` : ""}" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`;
   return tpl.content.firstElementChild as SVGSVGElement;
+}
+
+/** Gives the page's own buttons the icons their `data-icon` (and `data-icon-tone`) names. */
+export function drawIcons(root: ParentNode = document): void {
+  for (const el of root.querySelectorAll<HTMLElement>("[data-icon]")) {
+    const name = el.dataset.icon as string;
+    if (name in ICONS && !el.querySelector(":scope > svg.icon")) el.prepend(icon(name as IconName, el.dataset.iconTone as "danger" | undefined));
+  }
+}
+
+/** A button with an icon before its label. */
+export function button(label: string, name: IconName, attrs: Attrs = {}, tone?: "danger"): HTMLButtonElement {
+  return h("button", { type: "button", class: "button", ...attrs }, icon(name, tone), label);
 }
 
 /**
@@ -67,6 +103,59 @@ export function announce(message: string): void {
     region.textContent = message;
   }, 50);
 }
+
+/** How long a notification stays, unless the pointer or the focus is on it. */
+const TOAST_MS = 10_000;
+let toastTimer = 0;
+let undoLast: (() => void) | null = null;
+
+/**
+ * A passive notification at the bottom of the page: what just happened, and a way to undo
+ * it (also Ctrl+Z, outside a text field). A new one replaces the one before.
+ */
+export function notify(message: string, undo?: () => void): void {
+  closeToast();
+  const act = undo
+    ? () => {
+        closeToast();
+        undo();
+      }
+    : null;
+  undoLast = act;
+  const toast = h(
+    "div",
+    { class: "toast", id: "toast", role: "group", "aria-label": "Notification" },
+    h("p", {}, message),
+    act ? button("Undo", "undo", { id: "undo", onclick: act, "aria-keyshortcuts": "Control+Z Meta+Z" }) : null,
+    h("button", { type: "button", class: "icon-button", "aria-label": "Close", "data-tip": "Close", "data-tip-at": "left", onclick: closeToast }, icon("x")),
+  );
+  const wait = () => {
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => (toast.matches(":hover, :focus-within") ? wait() : closeToast()), TOAST_MS);
+  };
+  document.body.append(toast);
+  wait();
+  announce(act ? `${message} Press Control+Z to undo.` : message);
+}
+
+function closeToast(): void {
+  window.clearTimeout(toastTimer);
+  undoLast = null;
+  const toast = document.getElementById("toast");
+  if (!toast) return;
+  const hadFocus = toast.contains(document.activeElement);
+  toast.remove();
+  if (hadFocus) document.getElementById("main")?.focus({ preventScroll: true });
+}
+
+// (the unit tests load this file without a page)
+globalThis.document?.addEventListener("keydown", (e) => {
+  if (e.key.toLowerCase() !== "z" || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || !undoLast) return;
+  // A text field has its own undo
+  if ((e.target as Element).closest("input, textarea")) return;
+  e.preventDefault();
+  undoLast();
+});
 
 /** Copies `text`, with the old way as a fallback where the Clipboard API isn't allowed. */
 export async function copyText(text: string): Promise<boolean> {
@@ -105,17 +194,17 @@ export function responsiveLabel(long: string, short?: string): HTMLElement {
  */
 export function copyButton(label: string, get: () => string, options: { spoken?: string; short?: string } = {}): HTMLButtonElement {
   const text = responsiveLabel(label, options.short);
-  const button = h("button", { type: "button", class: "button button--small", "aria-label": options.short ? label : null }, icon("copy"), text);
+  const el = h("button", { type: "button", class: "button", "aria-label": options.short ? label : null }, icon("copy"), text);
   let timer = 0;
-  button.addEventListener("click", async () => {
+  el.addEventListener("click", async () => {
     const ok = await copyText(get());
     const saved = [...text.childNodes];
-    text.replaceChildren(ok ? "Copied" : "Couldn't copy");
-    announce(ok ? (options.spoken ?? `${label}: copied`) : "Couldn't copy to the clipboard");
+    text.replaceChildren(ok ? "Copied" : "Couldn’t copy");
+    announce(ok ? (options.spoken ?? `${label}: copied`) : "Couldn’t copy to the clipboard");
     window.clearTimeout(timer);
     timer = window.setTimeout(() => text.replaceChildren(...saved), 2000);
   });
-  return button;
+  return el;
 }
 
 /**
@@ -126,7 +215,7 @@ export async function readTextFile(file: File, maxChars: number): Promise<{ text
   const tooLong = (n: string) =>
     `${file.name} has ${n} characters: files up to ${maxChars.toLocaleString("en")} characters can be read here. Open a smaller file, or paste part of it.`;
   const looksBinary = (t: string) => t.includes("\u0000") || (t.match(/\uFFFD/g)?.length ?? 0) > t.length / 20;
-  const notText = { error: `${file.name} doesn't look like text. Ciphey and pyWhat read text, such as a .txt file.` };
+  const notText = { error: `${file.name} doesn’t look like text. Open a text file, such as a .txt file.` };
   // A photo is refused as not text, whatever its size: look at its start first
   const decoder = new TextDecoder("utf-8", { fatal: false });
   if (looksBinary(decoder.decode(await file.slice(0, 4096).arrayBuffer()))) return notText;

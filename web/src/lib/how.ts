@@ -9,7 +9,7 @@ const RULES: Readonly<Record<string, (key: string | null) => string>> = {
   "Morse Code": () => "Each group of dots and dashes is one letter. A slash is a space.",
   URL: () => "Each % and the 2 hex digits after it are one byte.",
   Decimal: () => "Each number is one character code.",
-  a1z26: () => "Each number is a letter's place in the alphabet.",
+  a1z26: () => "Each number is a letter’s place in the alphabet.",
   caesar: (key) =>
     key && /^\d+$/.test(key)
       ? `Every letter moves back ${key} ${key === "1" ? "place" : "places"} in the alphabet. Ciphey tried all 25 keys.`
@@ -17,7 +17,7 @@ const RULES: Readonly<Record<string, (key: string | null) => string>> = {
   atbash: () => "The alphabet is flipped, so A swaps with Z and B with Y.",
   Reverse: () => "The text is read backwards, so the last character comes first.",
   rot47: () => "Every printable character moves the same number of places along the ASCII table.",
-  JWT: () => "The middle part of the token is Base64 for its contents. The last part is a signature, which isn't checked here.",
+  JWT: () => "The middle part of the token is Base64 for its contents. The last part is a signature, which isn’t checked here.",
 };
 
 /** The rule in a sentence, or null for a decoder without one here. */

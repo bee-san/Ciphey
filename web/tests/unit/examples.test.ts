@@ -28,7 +28,7 @@ const make: Record<string, (plaintext: string) => string> = {
   base64x3: (p) => b64(b64(b64(p))),
 };
 
-describe("the home page's examples", () => {
+describe("the home page’s examples", () => {
   it("have a check each", () => {
     expect(EXAMPLES.map((e) => e.id).sort()).toEqual(Object.keys(make).sort());
   });
