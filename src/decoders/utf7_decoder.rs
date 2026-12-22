@@ -373,7 +373,7 @@ mod tests {
             "+AKO-",
             "+AGgAaR-",
             // One good run and one bad one
-            "+AKM-1 for +ZeVnLIqf-",
+            "+AKM-1 or +AKN-2",
             // Surrogates without their other half, also when it is in the next run
             "+2D0-",
             "+3gA-",
