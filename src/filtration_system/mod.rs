@@ -31,6 +31,7 @@ use crate::decoders::hexdump_decoder::HexdumpDecoder;
 use crate::decoders::html_entity_decoder::HtmlEntityDecoder;
 use crate::decoders::octal_decoder::OctalDecoder;
 use crate::decoders::ook_decoder::OokDecoder;
+use crate::decoders::periodic_table_decoder::PeriodicTableDecoder;
 use crate::decoders::playfair_decoder::PlayfairDecoder;
 use crate::decoders::pollux_decoder::PolluxDecoder;
 use crate::decoders::polybius_decoder::PolybiusDecoder;
@@ -392,6 +393,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let brailledecoder = Decoder::<BrailleDecoder>::new();
     let standard_galactic_alphabet = Decoder::<StandardGalacticAlphabetDecoder>::new();
     let runic = Decoder::<RunicDecoder>::new();
+    let periodic_table = Decoder::<PeriodicTableDecoder>::new();
     let substitution_generic = Decoder::<SubstitutionGenericDecoder>::new();
     let zlib = Decoder::<ZlibDecoder>::new();
     let raw_deflate = Decoder::<RawDeflateDecoder>::new();
@@ -618,6 +620,8 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             Box::new(brailledecoder),
             Box::new(standard_galactic_alphabet),
             Box::new(runic),
+            // After Decimal, Polybius and A1Z26, whose numbers are atomic numbers too
+            Box::new(periodic_table),
             Box::new(substitution_generic),
             Box::new(gzip),
             Box::new(bzip2),

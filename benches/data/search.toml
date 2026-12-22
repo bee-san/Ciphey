@@ -237,6 +237,14 @@ input = "ᛗᛖᛖᛏ ᛗᛖ ᚨᛏ ᚦᛖ ᛟᛚᛞ ᛚᛁᚷᚺᚦᛟᚢᛋᛖ
 expected = "meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# Hyphens between the atomic numbers of a word, spaces between words
+kind = "single"
+name = "periodic_table"
+layers = ["Periodic table"]
+input = "2 53-16 56-6-19 49 1-53-16 8-9-9-53-58 4-20-92-34 102 8-10 19-102-74-16 90-53-16 6-53-15-1-68"
+expected = "HE IS BACK IN HIS OFFICE BECAUSE NO ONE KNOWS THIS CIPHER"
+
+[[case]]
 kind = "single"
 name = "binary"
 layers = ["Binary"]
@@ -810,6 +818,14 @@ name = "runic_base64"
 layers = ["Runic", "Base64"]
 input = "4ZuX4ZuW4ZuW4ZuPIOGbl+GbliDhmqjhm48g4Zqm4ZuWIOGbn+GbmuGbniDhm5rhm4Hhmrfhmrrhmqbhm5/hmqLhm4vhm5Yg4Zqo4Zqg4ZuP4ZuW4ZqxIOGbl+GbgeGbnuGavuGbgeGat+GauuGbjyDhmqjhmr7hm54g4ZuS4Zqx4ZuB4ZudIOGapuGbliDhm5fhmqjhm4gsIOGapuGbliDhmrLhm5bhm4Mg4Zqo4Zq+4ZueIOGaqCDhm4/hm5/hmrHhmrLhmrou"
 expected = "meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# base64.b64encode of search/single/periodic_table
+kind = "multi"
+name = "periodic_table_base64"
+layers = ["Periodic table", "Base64"]
+input = "MiA1My0xNiA1Ni02LTE5IDQ5IDEtNTMtMTYgOC05LTktNTMtNTggNC0yMC05Mi0zNCAxMDIgOC0xMCAxOS0xMDItNzQtMTYgOTAtNTMtMTYgNi01My0xNS0xLTY4"
+expected = "HE IS BACK IN HIS OFFICE BECAUSE NO ONE KNOWS THIS CIPHER"
 
 [[case]]
 kind = "multi"

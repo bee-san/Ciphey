@@ -263,6 +263,9 @@ pub mod standard_galactic_alphabet_decoder;
 /// The runic_decoder module decodes text written in runes (Elder Futhark)
 pub mod runic_decoder;
 
+/// The periodic_table_decoder module decodes words spelled with atomic numbers
+pub mod periodic_table_decoder;
+
 /// The substitution_generic_decoder module handles generic substitution ciphers
 pub mod substitution_generic_decoder;
 
@@ -373,6 +376,7 @@ use nato_phonetic_decoder::NatoPhoneticDecoder;
 use null_cipher_decoder::NullCipherDecoder;
 use octal_decoder::OctalDecoder;
 use ook_decoder::OokDecoder;
+use periodic_table_decoder::PeriodicTableDecoder;
 use playfair_decoder::PlayfairDecoder;
 use pollux_decoder::PolluxDecoder;
 use polybius_decoder::PolybiusDecoder;
@@ -587,6 +591,8 @@ pub enum DecoderType {
     ),
     /// runic (Elder Futhark) decoder
     RunicDecoder(runic_decoder::RunicDecoder),
+    /// periodic table (atomic numbers) decoder
+    PeriodicTableDecoder(periodic_table_decoder::PeriodicTableDecoder),
     /// substitution decoder
     SubstitutionGenericDecoder(substitution_generic_decoder::SubstitutionGenericDecoder),
     /// brainfuck interpreter
@@ -875,6 +881,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<StandardGalacticAlphabetDecoder>::new()),
         ),
         ("Runic", DecoderBox::new(Decoder::<RunicDecoder>::new())),
+        (
+            "Periodic table",
+            DecoderBox::new(Decoder::<PeriodicTableDecoder>::new()),
+        ),
         (
             "simplesubstitution",
             DecoderBox::new(Decoder::<SubstitutionGenericDecoder>::new()),

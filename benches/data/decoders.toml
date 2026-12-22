@@ -1364,6 +1364,22 @@ success = true
 input = "ᚲᛁᛈᚺᛖᛃ ᛁᛋ ᚨᚾ ᚨᚢᛏᛟᛗᚨᛏᛖᛞ ᛞᛖᚲᛟᛞᛁᛝ ᛏᛟᛟᛚ. ᛃᛟᚢ ᚷᛁᚹᛖ ᛁᛏ ᛖᚾᚲᚱᛃᛈᛏᛖᛞ ᛟᚱ ᛖᚾᚲᛟᛞᛖᛞ ᛏᛖᚲᛋᛏ ᚨᚾᛞ ᛁᛏ ᛏᚱᛁᛖᛋ ᛏᛟ ᚹᛟᚱᚲ ᛟᚢᛏ ᚹᚺᚨᛏ ᚹᚨᛋ ᛞᛟᚾᛖ ᛏᛟ ᛁᛏ, ᚹᛁᚦᛟᚢᛏ ᛃᛟᚢ ᚺᚨᚹᛁᛝ ᛏᛟ ᚲᚾᛟᚹ ᚦᛖ ᚲᛖᛃ ᛟᚱ ᛖᚹᛖᚾ ᚦᛖ ᚲᛁᛈᚺᛖᚱ. ᛁᛏ ᛋᛖᚨᚱᚲᚺᛖᛋ ᚦᚱᛟᚢᚷᚺ ᛗᚨᚾᛃ ᛈᛟᛋᛋᛁᛒᛚᛖ ᛞᛖᚲᛟᛞᛁᛝᛋ, ᚲᚺᛖᚲᚲᛋ ᛖᚨᚲᚺ ᚲᚨᚾᛞᛁᛞᚨᛏᛖ ᛏᛟ ᛋᛖᛖ ᚹᚺᛖᚦᛖᚱ ᛁᛏ ᛚᛟᛟᚲᛋ ᛚᛁᚲᛖ ᛖᛝᛚᛁᛋᚺ ᛟᚱ ᛗᚨᛏᚲᚺᛖᛋ ᚨ ᚲᚾᛟᚹᚾ ᛈᚨᛏᛏᛖᚱᚾ ᛋᚢᚲᚺ ᚨᛋ ᚨᚾ ᛖᛗᚨᛁᛚ ᚨᛞᛞᚱᛖᛋᛋ, ᚨᚾᛞ ᛋᛏᛟᛈᛋ ᚹᚺᛖᚾ ᛁᛏ ᚠᛁᚾᛞᛋ ᛋᛟᛗᛖᚦᛁᛝ ᚦᚨᛏ ᚱᛖᚨᛞᛋ ᛚᛁᚲᛖ ᛈᛚᚨᛁᚾᛏᛖᚲᛋᛏ. ᛗᛟᛋᛏ ᛟᚠ ᚦᛖ ᛏᛁᛗᛖ ᚦᛁᛋ ᛏᚨᚲᛖᛋ ᛚᛖᛋᛋ ᚦᚨᚾ ᚨ ᛋᛖᚲᛟᚾᛞ, ᚹᚺᛁᚲᚺ ᛗᚨᚲᛖᛋ ᛁᛏ ᚺᚨᚾᛞᛃ ᚠᛟᚱ ᚲᚨᛈᛏᚢᚱᛖ ᚦᛖ ᚠᛚᚨᚷ ᚲᚺᚨᛚᛚᛖᛝᛖᛋ, ᛈᚢᛉᛉᛚᛖ ᚺᚢᚾᛏᛋ ᚨᚾᛞ ᚠᛟᚱ ᚨᚾᛃᛟᚾᛖ ᚹᚺᛟ ᛋᛏᚢᛗᛒᛚᛖᛋ ᚨᚲᚱᛟᛋᛋ ᚨ ᛋᛏᚱᚨᛝᛖ ᛋᛏᚱᛁᛝ ᛁᚾ ᚨ ᛚᛟᚷ ᚠᛁᛚᛖ."
 expected = "ciphey is an automated decoding tool. you give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. it searches through many possible decodings, checks each candidate to see whether it looks like english or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
 
+# Words that the element symbols of PyPI periodictable 2.1.0 can spell (there is no way to
+# write "the" or "and"): hyphens between the numbers of a word, spaces between words
+[[case]]
+decoder = "Periodic table"
+size = "medium"
+success = true
+input = "2 53-16 56-6-19 49 1-53-16 8-9-9-53-58 4-20-92-34 102 8-10 19-102-74-16 90-53-16 6-53-15-1-68"
+expected = "HE IS BACK IN HIS OFFICE BECAUSE NO ONE KNOWS THIS CIPHER"
+
+[[case]]
+decoder = "Periodic table"
+size = "long"
+success = true
+input = "2 53-16 56-6-19 49 1-53-16 8-9-9-53-58 4-20-92-34 102 8-10 19-102-74-16 90-53-16 6-53-15-1-68 2 1-33 16-67-74-7 92-16 67-74 1-53-16 56-7-19 74-33 49 8-7 90-53-16 102 8-10 74-33 33 20-92-22-8-92-16 33 1-53-16 35-8-90-68 4-20-92-34 8-9 90-53-16 1-53-16 75-94-73-22-8-7 74-33 49 44-49-16 49 1-53-16 67-92-34 2 20-7 27-8-19 56-27-7 102-74 2 53-16 49 59-53-16-8-7 16-2 74-33 49 102 84-14-22-8-7 8-9 84-74-68 1-53-16 8-6-29-91-22-8-7 74-33 16-8 8-5-23-53-8-92-16 15-53-6-19 92-15 1-53-16 27-85 4-9-8-75 102-8-7 2 19-102-74-16 15-1-39-14-55 53-117 9-92-7-6-22-8-7 53-16 92-7-19-102-74-7 8-9 1-53-16 33-16-8-6-53-85-99 102 8-10 74-33 33 7-68-23-8-92-16 33 1-53-16 35-8-90-68"
+expected = "HE IS BACK IN HIS OFFICE BECAUSE NO ONE KNOWS THIS CIPHER HE HAS SHOWN US HOW HIS BANK WAS IN ON THIS NO ONE WAS AS CAUTIOUS AS HIS BROTHER BECAUSE OF THIS HIS REPUTATION WAS IN RUINS IN HIS HOUSE HE CAN COOK BACON NOW HE IS IN PRISON SHE WAS IN NO POSITION OF POWER HIS OCCUPATION WAS SO OBVIOUS PICK UP HIS COAT BEFORE NOON HE KNOWS PHYSICS ITS FUNCTION IS UNKNOWN OF HIS ASSOCIATES NO ONE WAS AS NERVOUS AS HIS BROTHER"
+
 # Every character escaped as \uXXXX: CyberChef's "Escape Unicode Characters" with
 # "Encode all chars" on and the other options at their defaults (prefix \u, padding 4,
 # uppercase hex). Literal strings ('...'), so TOML leaves the backslashes alone.
