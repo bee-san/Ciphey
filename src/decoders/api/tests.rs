@@ -341,6 +341,16 @@ fn base64_alt_decodes() {
 }
 
 #[test]
+fn base2048_decodes() {
+    let decoded = base2048("ڵϠɲණæஊಢࢷ");
+    assert_plaintext(&decoded, "hello world");
+    assert_eq!(plaintext_key(&decoded), "qntm");
+    let decoded = base2048("ӜțƘ໐û౩ൻট");
+    assert_plaintext(&decoded, "hello world");
+    assert_eq!(plaintext_key(&decoded), "rust-base2048");
+}
+
+#[test]
 fn base65536_decodes() {
     assert_first(
         &base65536("𒅓鹨𖡮𒀠啦ꍢ顡啫𓍱𓁡𠁴唬𓍪鱤啥𖥭𔐠𔕯ᔮ"),
