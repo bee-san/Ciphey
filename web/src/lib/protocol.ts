@@ -103,6 +103,9 @@ export interface DecoderInfo {
   link: string;
 }
 
+/** What a checker said of a text it accepted, and when the search got there (null if none did). */
+export type Accepted = Pick<DecodeResult, "checker" | "checkerName" | "description" | "confidence"> & { elapsedMs: number | null };
+
 /** What one decoder made of a text. */
 export interface Decoding {
   key: string | null;
@@ -180,18 +183,20 @@ export interface IdentifyMatch {
   fragment: boolean;
 }
 
+/** pyWhat's answer about one text. */
+export interface Identified {
+  matches: IdentifyMatch[];
+  /** The regular expression of each format in `matches`, by its name: too long to repeat in every match. */
+  regexes: ReadonlyMap<string, string>;
+  /** pyWhat stopped at MAX_MATCHES (lib/pieces.ts): the text has more. */
+  capped: boolean;
+}
+
 export type IdentifyRequest = { type: "identify"; id: number; text: string; options: IdentifyOptions };
 
 export type IdentifyEvent =
   | { type: "ready"; version: string; tags: string[] }
-  | {
-      type: "identified";
-      id: number;
-      matches: IdentifyMatch[];
-      /** pyWhat stopped at MAX_MATCHES (lib/pieces.ts): the text has more. */
-      capped: boolean;
-      elapsedMs: number;
-    }
+  | ({ type: "identified"; id: number; elapsedMs: number } & Identified)
   /** `crashed`: the module aborted, and the page must start a new worker. */
   | { type: "error"; id: number | null; message: string; crashed?: boolean };
 

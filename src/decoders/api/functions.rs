@@ -35,6 +35,7 @@ use crate::decoders::baudot_decoder::BaudotDecoder;
 use crate::decoders::beaufort_decoder::BeaufortDecoder;
 use crate::decoders::big_integer_decoder::BigIntegerDecoder;
 use crate::decoders::binary_decoder::BinaryDecoder;
+use crate::decoders::bitwise_rotate_decoder::BitwiseRotateDecoder;
 use crate::decoders::braille_decoder::BrailleDecoder;
 use crate::decoders::brainfuck_dialects_decoder::BrainfuckDialectsDecoder;
 use crate::decoders::brainfuck_interpreter::BrainfuckInterpreter;
@@ -452,6 +453,21 @@ decoder_functions! {
     /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
     /// ```
     binary: BinaryDecoder, aliases ["bin"], key None;
+
+    /// Cracks bytes that all had their bits rotated, inverted (NOT) or reversed, given as
+    /// hex, Base64 or raw bytes. The key is what was done to the plaintext: `ROL 1` to
+    /// `ROL 7` (`ROL 5` is also `ROR 3`), `NOT` or `bit reverse`. Swapped nibbles are
+    /// `ROL 4 (nibble swap)`.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::bitwise_rotate("432b63637b01bb7b936323");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "hello world");
+    /// assert_eq!(plaintext.key.as_deref(), Some("ROL 3"));
+    /// ```
+    bitwise_rotate: BitwiseRotateDecoder,
+        aliases ["rol", "ror", "bitwise_not", "nibble_swap", "bit_reverse"],
+        key None;
 
     /// Decodes Braille.
     ///
