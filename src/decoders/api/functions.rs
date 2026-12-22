@@ -36,6 +36,7 @@ use crate::decoders::beaufort_decoder::BeaufortDecoder;
 use crate::decoders::big_integer_decoder::BigIntegerDecoder;
 use crate::decoders::binary_decoder::BinaryDecoder;
 use crate::decoders::braille_decoder::BrailleDecoder;
+use crate::decoders::brainfuck_dialects_decoder::BrainfuckDialectsDecoder;
 use crate::decoders::brainfuck_interpreter::BrainfuckInterpreter;
 use crate::decoders::bzip2_decoder::Bzip2Decoder;
 use crate::decoders::caesar_decoder::CaesarDecoder;
@@ -464,6 +465,19 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "Hello, World!");
     /// ```
     brainfuck: BrainfuckInterpreter, aliases ["bf"], key None;
+
+    /// Runs a program in Alphuck, Pikalang, ReverseFuck, Blub!, Binaryfuck or Spoon, which
+    /// are Brainfuck with other symbols, and returns what it prints. The key is the dialect.
+    /// Programs that run too long are stopped.
+    ///
+    /// ```
+    /// // `++++++++[>+++++++++++++<-]>.+.` in Alphuck
+    /// let decoded = ciphey::decoders::brainfuck_dialects("eeeeeeeepaeeeeeeeeeeeeecisajej");
+    /// assert_eq!(decoded.candidates[0].text, "hi");
+    /// assert_eq!(decoded.candidates[0].key.as_deref(), Some("Alphuck"));
+    /// ```
+    brainfuck_dialects: BrainfuckDialectsDecoder,
+        aliases ["alphuck", "pikalang", "reversefuck", "blub", "binaryfuck", "spoon"], key None;
 
     /// Decompresses bzip2 written as Base64 (`QlpoOTFBWSZTW…`), as hex (`425a68…`) or as
     /// raw bytes, including files with several streams.
