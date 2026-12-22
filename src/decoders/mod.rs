@@ -318,6 +318,8 @@ pub mod monoalphabetic_substitution_decoder;
 
 /// The t9_decoder module decodes T9 predictive text (phone keypad digits)
 pub mod t9_decoder;
+/// The xxencode_decoder module decodes Xxencode (Uuencode with letters, digits, `+` and `-`)
+pub mod xxencode_decoder;
 /// The yenc_decoder module decodes yEnc (8-bit Usenet encoding)
 pub mod yenc_decoder;
 /// The yunying_decoder module decodes the 01248 (Yunying) cipher, letters as sums of 1, 2, 4 and 8
@@ -429,6 +431,7 @@ use vigenere_decoder::VigenereDecoder;
 use whitespace_decoder::WhitespaceDecoder;
 use xor_repeating_key_decoder::XorRepeatingKeyDecoder;
 use xor_single_byte_decoder::XorSingleByteDecoder;
+use xxencode_decoder::XxencodeDecoder;
 use xz_decoder::XzDecoder;
 use yenc_decoder::YencDecoder;
 use yunying_decoder::YunyingDecoder;
@@ -587,6 +590,8 @@ pub enum DecoderType {
     YencDecoder(yenc_decoder::YencDecoder),
     /// uuencode decoder
     UuencodeDecoder(uuencode_decoder::UuencodeDecoder),
+    /// Xxencode decoder
+    XxencodeDecoder(xxencode_decoder::XxencodeDecoder),
     /// reverse decoder
     ReverseDecoder(reverse_decoder::ReverseDecoder),
     /// morse decoder
@@ -858,6 +863,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "Uuencode",
             DecoderBox::new(Decoder::<UuencodeDecoder>::new()),
+        ),
+        (
+            "Xxencode",
+            DecoderBox::new(Decoder::<XxencodeDecoder>::new()),
         ),
         ("Reverse", DecoderBox::new(Decoder::<ReverseDecoder>::new())),
         (

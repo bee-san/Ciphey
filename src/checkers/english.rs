@@ -1,6 +1,7 @@
 use crate::checkers::checker_result::CheckResult;
 use crate::checkers::lemmeknow_checker::{has_control_characters, is_ctf_flag_shaped};
 use crate::decoders::nato_phonetic_decoder::decode_nato;
+use crate::decoders::xxencode_decoder::is_xxencoded_file;
 use crate::storage::ngrams::{is_short_word, quadgram_score, quadgram_score_and_letters};
 use gibberish_or_not::{is_word, Detector, Lang, Sensitivity};
 use lemmeknow::Identifier;
@@ -186,6 +187,10 @@ fn identify_with(
     // Control characters (other than tabs and line breaks) are decoder bytes, not writing:
     // `hello\u{17}world` is a wrong decoding of `hello world`
     if has_control_characters(text) {
+        return None;
+    }
+    // Before the data is skipped as a secret, which leaves `begin`, a file name and `end`
+    if is_xxencoded_file(text) {
         return None;
     }
     let without_opaque = without_opaque_tokens(text);
@@ -1235,6 +1240,15 @@ mod tests {
         }
         // Words that only spell digits are left to the other rules
         assert!(english("one two three four", Sensitivity::Medium));
+    }
+
+    #[test]
+    fn an_xxencoded_file_is_not_english() {
+        // The example on Wikipedia, `http://www.wikipedia.org` and a line break
+        let file = "begin 644 wikipedia-url.txt\nOO5FoQ1cj9rRrRmtrOKhdQ4JYOK2iPr7b1Ec+\n+\nend\n";
+        assert!(!english(file, Sensitivity::High));
+        // Not a file without the mode: the same words around a password
+        assert!(english(&file.replace(" 644 ", " "), Sensitivity::Low));
     }
 
     #[test]
