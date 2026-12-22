@@ -14,6 +14,7 @@ use crate::decoders::atbash_decoder::AtbashDecoder;
 use crate::decoders::backslash_escape_decoder::BackslashEscapeDecoder;
 use crate::decoders::baconian_decoder::BaconianDecoder;
 use crate::decoders::base100_decoder::Base100Decoder;
+use crate::decoders::base2048_decoder::Base2048Decoder;
 use crate::decoders::base32_decoder::Base32Decoder;
 use crate::decoders::base32_variants_decoder::Base32VariantsDecoder;
 use crate::decoders::base36_decoder::Base36Decoder;
@@ -231,6 +232,17 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "hello world");
     /// ```
     base100: Base100Decoder, aliases ["emoji"], key None;
+
+    /// Decodes Base2048, which writes 11 bits as one Unicode character. The key says whose
+    /// characters it uses: `qntm` (the original, npm) or `rust-base2048` (also PyPI).
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::base2048("ڵϠɲණæஊಢࢷ");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "hello world");
+    /// assert_eq!(plaintext.key.as_deref(), Some("qntm"));
+    /// ```
+    base2048: Base2048Decoder, aliases [], key None;
 
     /// Decodes Base32.
     ///

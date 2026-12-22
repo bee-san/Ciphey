@@ -42,6 +42,7 @@ use crate::decoders::a1z26_decoder::A1Z26Decoder;
 use crate::decoders::aaencode_decoder::AAEncodeDecoder;
 use crate::decoders::affine_decoder::AffineDecoder;
 use crate::decoders::base100_decoder::Base100Decoder;
+use crate::decoders::base2048_decoder::Base2048Decoder;
 use crate::decoders::base64_alt_decoder::Base64AltDecoder;
 use crate::decoders::base64_decoder::Base64Decoder;
 use crate::decoders::base65536_decoder::Base65536Decoder;
@@ -335,6 +336,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let base91 = Decoder::<Base91Decoder>::new();
     let base92 = Decoder::<Base92Decoder>::new();
     let core_socialist_values = Decoder::<CoreSocialistValuesDecoder>::new();
+    let base2048 = Decoder::<Base2048Decoder>::new();
     let base65536 = Decoder::<Base65536Decoder>::new();
     let base100 = Decoder::<Base100Decoder>::new();
     let citrix_ctx1 = Decoder::<CitrixCTX1Decoder>::new();
@@ -476,6 +478,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // decodes this encoding to junk: when two decoders find plaintext in the same
             // step, the search reports the one listed first.
             Box::new(core_socialist_values),
+            Box::new(base2048),
             Box::new(base65536),
             // Before rot47, which reads each emoji as its low byte and so turns Base100 of
             // printable ASCII back into the ASCII with a shift of 9
