@@ -171,6 +171,8 @@ pub mod base91_decoder;
 pub mod base92_decoder;
 /// The base_n_decoder module decodes character codes in base 3 and other uncommon bases
 pub mod base_n_decoder;
+/// The bech32_decoder module decodes Bech32 and Bech32m (`bc1…`, `npub1…`)
+pub mod bech32_decoder;
 /// The chuck_norris_decoder module decodes Chuck Norris unary
 pub mod chuck_norris_decoder;
 /// The cisco_type7_decoder module decodes Cisco IOS type 7 passwords
@@ -212,6 +214,8 @@ pub mod unicode_fancy_text_decoder;
 pub mod url_decoder;
 /// The utf16_decoder module decodes UTF-16 (LE/BE) text
 pub mod utf16_decoder;
+/// The utf7_decoder module decodes UTF-7 and IMAP's variant of it
+pub mod utf7_decoder;
 /// The uuencode_decoder module decodes Uuencode (Unix-to-Unix encoding)
 pub mod uuencode_decoder;
 /// The whitespace_decoder module runs programs in Whitespace, made of spaces, tabs and line feeds
@@ -264,6 +268,9 @@ pub mod standard_galactic_alphabet_decoder;
 
 /// The runic_decoder module decodes text written in runes (Elder Futhark)
 pub mod runic_decoder;
+
+/// The periodic_table_decoder module decodes words spelled with atomic numbers
+pub mod periodic_table_decoder;
 
 /// The substitution_generic_decoder module handles generic substitution ciphers
 pub mod substitution_generic_decoder;
@@ -353,6 +360,7 @@ use base85_decoder::Base85Decoder;
 use base91_decoder::Base91Decoder;
 use base92_decoder::Base92Decoder;
 use base_n_decoder::BaseNDecoder;
+use bech32_decoder::Bech32Decoder;
 use braille_decoder::BrailleDecoder;
 use caesar_decoder::CaesarDecoder;
 use chuck_norris_decoder::ChuckNorrisDecoder;
@@ -376,6 +384,7 @@ use nato_phonetic_decoder::NatoPhoneticDecoder;
 use null_cipher_decoder::NullCipherDecoder;
 use octal_decoder::OctalDecoder;
 use ook_decoder::OokDecoder;
+use periodic_table_decoder::PeriodicTableDecoder;
 use playfair_decoder::PlayfairDecoder;
 use pollux_decoder::PolluxDecoder;
 use polybius_decoder::PolybiusDecoder;
@@ -398,6 +407,7 @@ use unicode_escape_decoder::UnicodeEscapeDecoder;
 use unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
 use url_decoder::URLDecoder;
 use utf16_decoder::Utf16Decoder;
+use utf7_decoder::Utf7Decoder;
 use uuencode_decoder::UuencodeDecoder;
 use vigenere_autokey_decoder::VigenereAutokeyDecoder;
 use vigenere_decoder::VigenereDecoder;
@@ -502,6 +512,8 @@ pub enum DecoderType {
     Base91Decoder(base91_decoder::Base91Decoder),
     /// base92 decoder
     Base92Decoder(base92_decoder::Base92Decoder),
+    /// Bech32 decoder
+    Bech32Decoder(bech32_decoder::Bech32Decoder),
     /// base-N character codes decoder
     BaseNDecoder(base_n_decoder::BaseNDecoder),
     /// Chuck Norris unary decoder
@@ -546,6 +558,8 @@ pub enum DecoderType {
     MimeEncodedWordDecoder(mime_encoded_word_decoder::MimeEncodedWordDecoder),
     /// UTF-16 decoder
     Utf16Decoder(utf16_decoder::Utf16Decoder),
+    /// UTF-7 decoder
+    Utf7Decoder(utf7_decoder::Utf7Decoder),
     /// Bubble Babble decoder
     BubbleBabbleDecoder(bubble_babble_decoder::BubbleBabbleDecoder),
     /// yEnc decoder
@@ -590,6 +604,8 @@ pub enum DecoderType {
     ),
     /// runic (Elder Futhark) decoder
     RunicDecoder(runic_decoder::RunicDecoder),
+    /// periodic table (atomic numbers) decoder
+    PeriodicTableDecoder(periodic_table_decoder::PeriodicTableDecoder),
     /// substitution decoder
     SubstitutionGenericDecoder(substitution_generic_decoder::SubstitutionGenericDecoder),
     /// brainfuck interpreter
@@ -723,6 +739,7 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         ("Base85", DecoderBox::new(Decoder::<Base85Decoder>::new())),
         ("Base91", DecoderBox::new(Decoder::<Base91Decoder>::new())),
         ("Base92", DecoderBox::new(Decoder::<Base92Decoder>::new())),
+        ("Bech32", DecoderBox::new(Decoder::<Bech32Decoder>::new())),
         ("Base100", DecoderBox::new(Decoder::<Base100Decoder>::new())),
         (
             "Base2048",
@@ -794,6 +811,7 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<MimeEncodedWordDecoder>::new()),
         ),
         ("UTF-16", DecoderBox::new(Decoder::<Utf16Decoder>::new())),
+        ("UTF-7", DecoderBox::new(Decoder::<Utf7Decoder>::new())),
         ("Base32", DecoderBox::new(Decoder::<Base32Decoder>::new())),
         (
             "Base32 Variants",
@@ -880,6 +898,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<StandardGalacticAlphabetDecoder>::new()),
         ),
         ("Runic", DecoderBox::new(Decoder::<RunicDecoder>::new())),
+        (
+            "Periodic table",
+            DecoderBox::new(Decoder::<PeriodicTableDecoder>::new()),
+        ),
         (
             "simplesubstitution",
             DecoderBox::new(Decoder::<SubstitutionGenericDecoder>::new()),

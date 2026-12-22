@@ -35,6 +35,7 @@ use crate::decoders::base92_decoder::Base92Decoder;
 use crate::decoders::base_n_decoder::BaseNDecoder;
 use crate::decoders::baudot_decoder::BaudotDecoder;
 use crate::decoders::beaufort_decoder::BeaufortDecoder;
+use crate::decoders::bech32_decoder::Bech32Decoder;
 use crate::decoders::big_integer_decoder::BigIntegerDecoder;
 use crate::decoders::binary_decoder::BinaryDecoder;
 use crate::decoders::bitwise_rotate_decoder::BitwiseRotateDecoder;
@@ -71,6 +72,7 @@ use crate::decoders::nato_phonetic_decoder::NatoPhoneticDecoder;
 use crate::decoders::null_cipher_decoder::NullCipherDecoder;
 use crate::decoders::octal_decoder::OctalDecoder;
 use crate::decoders::ook_decoder::OokDecoder;
+use crate::decoders::periodic_table_decoder::PeriodicTableDecoder;
 use crate::decoders::playfair_decoder::PlayfairDecoder;
 use crate::decoders::pollux_decoder::PolluxDecoder;
 use crate::decoders::polybius_decoder::PolybiusDecoder;
@@ -93,6 +95,7 @@ use crate::decoders::unicode_escape_decoder::UnicodeEscapeDecoder;
 use crate::decoders::unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
 use crate::decoders::url_decoder::URLDecoder;
 use crate::decoders::utf16_decoder::Utf16Decoder;
+use crate::decoders::utf7_decoder::Utf7Decoder;
 use crate::decoders::uuencode_decoder::UuencodeDecoder;
 use crate::decoders::vigenere_autokey_decoder::VigenereAutokeyDecoder;
 use crate::decoders::vigenere_decoder::VigenereDecoder;
@@ -452,6 +455,19 @@ decoder_functions! {
     /// assert_eq!(plaintext.key.as_deref(), Some("LEMON"));
     /// ```
     beaufort: BeaufortDecoder, aliases [], key Some(keys::BEAUFORT);
+
+    /// Decodes Bech32 and Bech32m, such as Bitcoin's SegWit addresses (`bc1…`) and Nostr's
+    /// keys (`npub1…`). The checksum has to be right. Output that isn't text is hex; for a
+    /// SegWit address it is the witness program, without the version.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::bech32("ciphey1dpjkcmr0ypmk7unvvs4w4jxq");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    ///
+    /// let decoded = ciphey::decoders::bech32("bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4");
+    /// assert_eq!(decoded.candidates[0].text, "751e76e8199196d454941c45d1b3a323f1433bd6");
+    /// ```
+    bech32: Bech32Decoder, aliases ["bech32m"], key None;
 
     /// Decodes a big integer: the bytes of the text read as one big-endian number and
     /// written in decimal, as PyCryptodome's `long_to_bytes` decodes it. An optional
@@ -876,6 +892,16 @@ decoder_functions! {
     /// ```
     ook: OokDecoder, aliases ["short_ook"], key None;
 
+    /// Decodes atomic numbers to the element symbols that spell the text, in upper case.
+    /// Element symbols that stand for ASCII codes come back as those numbers, which
+    /// [`decimal`] reads.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::periodic_table("32 28 92 16");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "GENIUS");
+    /// ```
+    periodic_table: PeriodicTableDecoder, aliases ["atomic_numbers", "elements"], key None;
+
     /// Cracks the Playfair cipher, which encrypts pairs of letters with a 5×5 key square.
     /// It needs at least 200 letters, and the search for the square can take a second or
     /// so. The plaintext comes back upper case and with the cipher's X fillers, and the key
@@ -1130,6 +1156,15 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].key.as_deref(), Some("LE"));
     /// ```
     utf16: Utf16Decoder, aliases [], key None;
+
+    /// Decodes UTF-7, which writes characters outside ASCII as Base64 between `+` and `-`,
+    /// and the variant of IMAP folder names, which starts with `&` (`&U,BTFw-`).
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::utf7("Hi Mom -+Jjo--!");
+    /// assert_eq!(decoded.candidates[0].text, "Hi Mom -☺-!");
+    /// ```
+    utf7: Utf7Decoder, aliases ["imap_utf7"], key None;
 
     /// Decodes Uuencode, with or without its `begin` and `end` lines.
     ///

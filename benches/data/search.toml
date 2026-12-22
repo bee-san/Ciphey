@@ -206,6 +206,14 @@ input = "=5^dl?57>ogS$p[GEU&taJ'bhnke,79eK=H4OSb$:es:+Z<HHn1kZu'b*&iH*]UkHms3ld3
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# bech32_encode from the bech32 1.2.0 package on PyPI
+kind = "single"
+name = "bech32"
+layers = ["Bech32"]
+input = "ciphey1f4jk2apqd4jjqct5yp6xsefqdakxggrvd9nksargda6hxefqv9n8getjypkkjerwd9nksapqv9hxggrzwf5kueeqw35x2grdv9czcgr5dpjjq6m90ysxzmnyypsjqar0wf3ksts4gcsfl"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 kind = "single"
 name = "base100"
 layers = ["Base100"]
@@ -235,6 +243,14 @@ name = "runic"
 layers = ["Runic"]
 input = "ᛗᛖᛖᛏ ᛗᛖ ᚨᛏ ᚦᛖ ᛟᛚᛞ ᛚᛁᚷᚺᚦᛟᚢᛋᛖ ᚨᚠᛏᛖᚱ ᛗᛁᛞᚾᛁᚷᚺᛏ ᚨᚾᛞ ᛒᚱᛁᛝ ᚦᛖ ᛗᚨᛈ, ᚦᛖ ᚲᛖᛃ ᚨᚾᛞ ᚨ ᛏᛟᚱᚲᚺ."
 expected = "meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# Hyphens between the atomic numbers of a word, spaces between words
+kind = "single"
+name = "periodic_table"
+layers = ["Periodic table"]
+input = "2 53-16 56-6-19 49 1-53-16 8-9-9-53-58 4-20-92-34 102 8-10 19-102-74-16 90-53-16 6-53-15-1-68"
+expected = "HE IS BACK IN HIS OFFICE BECAUSE NO ONE KNOWS THIS CIPHER"
 
 [[case]]
 kind = "single"
@@ -335,6 +351,14 @@ kind = "single"
 name = "quoted_printable"
 layers = ["Quoted-Printable"]
 input = "Meet=20me=20at=20the=20old=20lighthouse=20after=20midnight=20and=20bring=20=\nthe=20map,=20the=20key=20and=20a=20torch."
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# All of the text in one Base64 run
+kind = "single"
+name = "utf7"
+layers = ["UTF-7"]
+input = "+AE0AZQBlAHQAIABtAGUAIABhAHQAIAB0AGgAZQAgAG8AbABkACAAbABpAGcAaAB0AGgAbwB1AHMAZQAgAGEAZgB0AGUAcgAgAG0AaQBkAG4AaQBnAGgAdAAgAGEAbgBkACAAYgByAGkAbgBnACAAdABoAGUAIABtAGEAcAAsACAAdABoAGUAIABrAGUAeQAgAGEAbgBkACAAYQAgAHQAbwByAGMAaAAu-"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
@@ -820,6 +844,14 @@ input = "4ZuX4ZuW4ZuW4ZuPIOGbl+GbliDhmqjhm48g4Zqm4ZuWIOGbn+GbmuGbniDhm5rhm4Hhmrf
 expected = "meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# base64.b64encode of search/single/periodic_table
+kind = "multi"
+name = "periodic_table_base64"
+layers = ["Periodic table", "Base64"]
+input = "MiA1My0xNiA1Ni02LTE5IDQ5IDEtNTMtMTYgOC05LTktNTMtNTggNC0yMC05Mi0zNCAxMDIgOC0xMCAxOS0xMDItNzQtMTYgOTAtNTMtMTYgNi01My0xNS0xLTY4"
+expected = "HE IS BACK IN HIS OFFICE BECAUSE NO ONE KNOWS THIS CIPHER"
+
+[[case]]
 kind = "multi"
 name = "base64_reverse"
 layers = ["Base64", "Reverse"]
@@ -937,6 +969,14 @@ kind = "multi"
 name = "utf16le_base64"
 layers = ["UTF-16", "Base64"]
 input = "TQBlAGUAdAAgAG0AZQAgAGEAdAAgAHQAaABlACAAbwBsAGQAIABsAGkAZwBoAHQAaABvAHUAcwBlACAAYQBmAHQAZQByACAAbQBpAGQAbgBpAGcAaAB0ACAAYQBuAGQAIABiAHIAaQBuAGcAIAB0AGgAZQAgAG0AYQBwACwAIAB0AGgAZQAgAGsAZQB5ACAAYQBuAGQAIABhACAAdABvAHIAYwBoAC4A"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# Base64 of search/single/utf7
+kind = "multi"
+name = "utf7_base64"
+layers = ["UTF-7", "Base64"]
+input = "K0FFMEFaUUJsQUhRQUlBQnRBR1VBSUFCaEFIUUFJQUIwQUdnQVpRQWdBRzhBYkFCa0FDQUFiQUJwQUdjQWFBQjBBR2dBYndCMUFITUFaUUFnQUdFQVpnQjBBR1VBY2dBZ0FHMEFhUUJrQUc0QWFRQm5BR2dBZEFBZ0FHRUFiZ0JrQUNBQVlnQnlBR2tBYmdCbkFDQUFkQUJvQUdVQUlBQnRBR0VBY0FBc0FDQUFkQUJvQUdVQUlBQnJBR1VBZVFBZ0FHRUFiZ0JrQUNBQVlRQWdBSFFBYndCeUFHTUFhQUF1LQ=="
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
@@ -1065,6 +1105,14 @@ kind = "multi"
 name = "base92_base64"
 layers = ["Base92", "Base64"]
 input = "PTVeZGw/NTc+b2dTJHBbR0VVJnRhSidiaG5rZSw3OWVLPUg0T1NiJDplczorWjxISG4xa1p1J2IqJmlIKl1Va0htczNsZDNqJEZnUiVzIztGY1thXyVlPiQucFwkcCUxSnh2a1NsKio="
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# Base64 of search/single/bech32
+kind = "multi"
+name = "bech32_base64"
+layers = ["Bech32", "Base64"]
+input = "Y2lwaGV5MWY0amsyYXBxZDRqanFjdDV5cDZ4c2VmcWRha3hnZ3J2ZDlua3NhcmdkYTZoeGVmcXY5bjhnZXRqeXBra2plcndkOW5rc2FwcXY5aHhnZ3J6d2Y1a3VlZXF3MzV4MmdyZHY5Y3pjZ3I1ZHBqanE2bTkweXN4em1ueXlwc2pxYXIwd2Yza3N0czRnY3NmbA=="
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
