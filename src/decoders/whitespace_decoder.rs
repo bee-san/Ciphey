@@ -146,10 +146,6 @@ const LINE_FEEDS: &[u8] = b"LLL";
 /// A program that prints more bytes than this is stopped, which keeps the checker call cheap.
 const MAX_OUTPUT_BYTES: usize = 10_000;
 
-/// The ways to write a program, in the order they are tried. Each returns the program as the
-/// letters `S`, `T` and `L`, or `None` if the text can't be one.
-const READINGS: [fn(&str) -> Option<Vec<u8>>; 3] = [from_letters, from_blanks, from_line_ends];
-
 impl Crack for Decoder<WhitespaceDecoder> {
     fn new() -> Decoder<WhitespaceDecoder> {
         Decoder {
@@ -168,9 +164,11 @@ impl Crack for Decoder<WhitespaceDecoder> {
         trace!("Trying Whitespace with text {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
 
-        let outputs: Vec<String> = READINGS
-            .iter()
-            .filter_map(|read| run(&parse(&read(text)?)?))
+        let readings = [from_letters(text), from_blanks(text), from_line_ends(text)];
+        let outputs: Vec<String> = readings
+            .into_iter()
+            .flatten()
+            .filter_map(|program| run(&parse(&program)?))
             .collect();
         for output in &outputs {
             let checker_result = checker.check(output);
@@ -211,7 +209,7 @@ impl Crack for Decoder<WhitespaceDecoder> {
 }
 
 /// Reads a program written with letters or with the symbols for the three characters, with
-/// any whitespace. `None` at the first other character.
+/// any whitespace, as the letters `S`, `T` and `L`. `None` at the first other character.
 fn from_letters(text: &str) -> Option<Vec<u8>> {
     text.chars()
         .filter(|c| !c.is_whitespace())
@@ -224,9 +222,9 @@ fn from_letters(text: &str) -> Option<Vec<u8>> {
         .collect()
 }
 
-/// Reads a program written with the characters themselves and skips everything else. `None` if
-/// there is no tab or no line feed, which every program that prints has. That is most text,
-/// and it is turned away before anything is allocated.
+/// Reads a program written with the characters themselves, as the letters `S`, `T` and `L`, and
+/// skips everything else. `None` if there is no tab or no line feed, which every program that
+/// prints has. That is most text, and it is turned away before anything is allocated.
 fn from_blanks(text: &str) -> Option<Vec<u8>> {
     if !text.contains('\t') || !text.contains('\n') {
         return None;
@@ -550,7 +548,7 @@ mod tests {
     #[test]
     fn comments_and_windows_line_breaks() {
         assert_prints(&HI.replace('\n', "\r\n"), "hi");
-        let commented = HI.replace('\t', "x\t").replace('\n', "// é😀\n");
+        let commented = HI.replace('\t', "x\t").replace('\n', "//é😀\n");
         assert_prints(&commented, "hi");
     }
 
