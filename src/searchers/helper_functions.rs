@@ -117,6 +117,7 @@ pub fn is_common_sequence(prev_decoder: &str, current_cipher: &str) -> bool {
         "Quoted-Printable",
         "UTF-16",
         "UTF-7",
+        "EBCDIC",
         // Compressed data is usually wrapped in one of the above, and can be nested
         "Zlib",
         "Gzip",

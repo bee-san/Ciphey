@@ -121,6 +121,8 @@ pub mod dna_codon_decoder;
 pub mod dna_nucleotide_decoder;
 /// The dtmf_decoder module decodes DTMF (touch-tone) frequency pairs
 pub mod dtmf_decoder;
+/// The ebcdic_decoder module decodes EBCDIC, the character encoding of IBM mainframes
+pub mod ebcdic_decoder;
 /// The hexadecimal_decoder module decodes hexadecimal
 pub mod hexadecimal_decoder;
 /// The hexdump_decoder module decodes the output of xxd, hexdump and od
@@ -345,6 +347,7 @@ use decimal_decoder::DecimalDecoder;
 use dna_codon_decoder::DnaCodonDecoder;
 use dna_nucleotide_decoder::DnaNucleotideDecoder;
 use dtmf_decoder::DtmfDecoder;
+use ebcdic_decoder::EbcdicDecoder;
 use hexadecimal_decoder::HexadecimalDecoder;
 use hexdump_decoder::HexdumpDecoder;
 use html_entity_decoder::HtmlEntityDecoder;
@@ -483,6 +486,8 @@ pub enum DecoderType {
     DnaNucleotideDecoder(dna_nucleotide_decoder::DnaNucleotideDecoder),
     /// DTMF decoder
     DtmfDecoder(dtmf_decoder::DtmfDecoder),
+    /// EBCDIC decoder
+    EbcdicDecoder(ebcdic_decoder::EbcdicDecoder),
     /// hexadecimal decoder
     HexadecimalDecoder(hexadecimal_decoder::HexadecimalDecoder),
     /// hexdump decoder
@@ -700,6 +705,7 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         ),
         ("Decimal", DecoderBox::new(Decoder::<DecimalDecoder>::new())),
         ("DTMF", DecoderBox::new(Decoder::<DtmfDecoder>::new())),
+        ("EBCDIC", DecoderBox::new(Decoder::<EbcdicDecoder>::new())),
         (
             "Big integer to bytes",
             DecoderBox::new(Decoder::<BigIntegerDecoder>::new()),
