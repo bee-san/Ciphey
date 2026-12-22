@@ -5,6 +5,7 @@ use super::{decrypted, name_of, Decoded, KeySupport};
 use crate::decoders::affine_decoder::{self, AffineDecoder};
 use crate::decoders::beaufort_decoder::{self, BeaufortDecoder};
 use crate::decoders::caesar_decoder::{self, CaesarDecoder};
+use crate::decoders::four_square_decoder::{self, FourSquareDecoder};
 use crate::decoders::hill_decoder::{self, HillDecoder, KeyError};
 use crate::decoders::interface::{bytes_to_string, Crack, Decoder};
 use crate::decoders::monoalphabetic_substitution_decoder::{
@@ -420,6 +421,46 @@ pub fn playfair_with_key(text: &str, key: &str) -> Result<Decoded, CipheyError> 
     ))
 }
 
+/// Decrypts the four-square cipher with a known key.
+///
+/// The key is the keywords the two keyed squares were made from, `top_right` and
+/// `bottom_left`, or the squares themselves, their 25 letters row by row. A keyword's square
+/// starts with its letters, each once, and goes on with the rest of the alphabet.
+///
+/// The letters of the text are decrypted in pairs, and everything else is dropped. The squares
+/// have no J (written as I) or no Q. If neither the text nor the key tells which, there are
+/// two candidates, with the one that reads more like English first. Text with both letters, or
+/// with an odd number of letters, isn't four-square ciphertext and gives none.
+///
+/// ```
+/// let decoded = ciphey::decoders::four_square_with_key("FYGMKYHOBXMFKKKIMD", "example", "keyword")?;
+/// assert_eq!(decoded.candidates[0].text, "HELPMEOBIWANKENOBI");
+/// assert_eq!(decoded.candidates[0].key.as_deref(), Some("EXAMPLE KEYWORD"));
+/// # Ok::<(), ciphey::CipheyError>(())
+/// ```
+///
+/// # Errors
+///
+/// [`CipheyError::InvalidKey`] if a keyword is empty or has anything but ASCII letters.
+pub fn four_square_with_key(
+    text: &str,
+    top_right: &str,
+    bottom_left: &str,
+) -> Result<Decoded, CipheyError> {
+    let keywords = [top_right, bottom_left];
+    for keyword in keywords {
+        if keyword.is_empty() || !keyword.bytes().all(|byte| byte.is_ascii_alphabetic()) {
+            return Err(invalid_key::<FourSquareDecoder>(format!(
+                "{keyword:?} isn't a keyword in letters, such as EXAMPLE, or the 25 letters of \
+                 a square"
+            )));
+        }
+    }
+    Ok(decrypted::<FourSquareDecoder>(
+        four_square_decoder::decrypt_with_keywords(text, keywords),
+    ))
+}
+
 /// Caesar's key for [`decode_with`](super::decode_with).
 pub(super) const CAESAR: KeySupport = KeySupport {
     format: "A whole number, the shift that decodes the text (taken mod 26), as the cracker \
@@ -502,6 +543,13 @@ pub(super) const PLAYFAIR: KeySupport = KeySupport {
     decrypt: playfair_with_key,
 };
 
+/// Four-square's key for [`decode_with`](super::decode_with).
+pub(super) const FOUR_SQUARE: KeySupport = KeySupport {
+    format: "The keywords of the top right and bottom left squares, as the cracker reports \
+             them: EXAMPLE KEYWORD. Or the 25 letters of each square, row by row.",
+    decrypt: four_square_key,
+};
+
 /// [`caesar_with_key`] with the key written as [`CAESAR`] says.
 fn caesar_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
     Ok(caesar_with_key(text, parse_integer::<CaesarDecoder>(key)?))
@@ -525,6 +573,21 @@ fn vigenere_autokey_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
 /// [`beaufort_with_key`] with the key written as [`BEAUFORT`] says.
 fn beaufort_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
     beaufort_with_key(text, key.trim())
+}
+
+/// [`four_square_with_key`] with the key written as [`FOUR_SQUARE`] says: two words separated
+/// by spaces, commas or slashes.
+fn four_square_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
+    let words: Vec<&str> = key
+        .split(|c: char| c.is_whitespace() || matches!(c, ',' | '/'))
+        .filter(|word| !word.is_empty())
+        .collect();
+    match words[..] {
+        [top_right, bottom_left] => four_square_with_key(text, top_right, bottom_left),
+        _ => Err(invalid_key::<FourSquareDecoder>(format!(
+            "{key:?} isn't two keywords, as in EXAMPLE KEYWORD"
+        ))),
+    }
 }
 
 /// [`affine_with_key`] with the key written as [`AFFINE`] says.

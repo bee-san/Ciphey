@@ -1073,7 +1073,7 @@ fn new_date(expression: &[u16]) -> Option<i64> {
 
 /// The string a JavaScript string literal stands for, if `literal` is exactly one, in
 /// sloppy mode: legacy octal escapes such as `\101` and `\40` are allowed.
-fn string_literal(literal: &[u16]) -> Option<Vec<u16>> {
+pub(super) fn string_literal(literal: &[u16]) -> Option<Vec<u16>> {
     let (&quote, mut rest) = literal.split_first()?;
     let mut out = Vec::with_capacity(rest.len());
     loop {
