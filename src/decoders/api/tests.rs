@@ -446,6 +446,18 @@ fn brainfuck_runs() {
 }
 
 #[test]
+fn brainfuck_dialects_run() {
+    // dCode's ReverseFuck example
+    let decoded = brainfuck_dialects(
+        "----------]<-<---<-------<---------->>>>+[<<<------------,+++++++++++++,<++++++++++++++,>,<++++,-,>,",
+    );
+    assert_first(&decoded, "REVERSE");
+    assert_eq!(decoded.candidates[0].key.as_deref(), Some("ReverseFuck"));
+    assert!(brainfuck_dialects("hello world").is_empty());
+    assert_eq!(decoder_info("pikalang").unwrap().name, "Brainfuck dialects");
+}
+
+#[test]
 fn bzip2_decompresses() {
     // Python: base64.b64encode(bz2.compress(b"flag{bzip2_block_sorting}"))
     assert_plaintext(

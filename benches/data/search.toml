@@ -597,6 +597,14 @@ input = "Ook. Ook? Ook? Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. O
 expected = "hello world"
 
 [[case]]
+# A Brainfuck program that prints `hello world`, written in Alphuck
+kind = "single"
+name = "alphuck"
+layers = ["Brainfuck dialects"]
+input = "aceeeeeeeepaeeeeeeeeeeeeecisajiiijeeeeeeejjeeejpisceeeepaeeeeeeeecisajpisceeeeeeeeeepaeeeeeeeeeeeecisaijiiiiiiiijeeejiiiiiijiiiiiiiij"
+expected = "hello world"
+
+[[case]]
 kind = "multi"
 name = "base64_x3"
 layers = ["Base64", "Base64", "Base64"]
