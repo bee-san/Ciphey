@@ -469,6 +469,14 @@ input = "11100 00001 00001 10000 00100 11100 00001 00100 00011 10000 00100 10000
 expected = "MEET ME AT THE OLD LIGHTHOUSE AFTER MIDNIGHT AND BRING THE MAP, THE KEY AND A TORCH."
 
 [[case]]
+# Four-square with the keywords LIGHTHOUSE and MIDNIGHT, without Q in the squares
+kind = "single"
+name = "four_square"
+layers = ["Four-square"]
+input = "JDHUJDHONBTLFIFTSTNBJURDLHRNNFENFBSTKNFNIPEKEPADBDPOADJMVNFNHOCUGA"
+expected = "MEETMEATTHEOLDLIGHTHOUSEAFTERMIDNIGHTANDBRINGTHEMAPTHEKEYANDATORCH"
+
+[[case]]
 # pycipher 0.5.2 PolybiusSquare, standard 5x5 square, one word at a time
 kind = "single"
 name = "polybius"
@@ -823,6 +831,14 @@ name = "keyboard_layout_base64"
 layers = ["Keyboard layout", "Base64"]
 input = "TS4ueSBtLiBheSB5ZC4gcm5lIG5jaWR5ZHJnby4gYXV5LnAgbWNlYmNpZHkgYWJlIHhwY2JpIHlkLiBtYWx3IHlkLiB0LmYgYWJlIGEgeXJwamR2"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# base64.b64encode of search/single/four_square
+kind = "multi"
+name = "four_square_base64"
+layers = ["Four-square", "Base64"]
+input = "SkRIVUpESE9OQlRMRklGVFNUTkJKVVJETEhSTk5GRU5GQlNUS05GTklQRUtFUEFEQkRQT0FESk1WTkZOSE9DVUdB"
+expected = "MEETMEATTHEOLDLIGHTHOUSEAFTERMIDNIGHTANDBRINGTHEMAPTHEKEYANDATORCH"
 
 [[case]]
 # base64.b64encode of search/single/redefence
