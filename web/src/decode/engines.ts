@@ -1,7 +1,7 @@
 // Two engines that answer questions: pyWhat (what is this text?), and a second Ciphey worker
 // that runs single decoders for the panel. The search has a worker of its own in main.ts.
 
-import type { DecodeEvent, DecodeOptions, DecoderInfo, DecodeRequest, Decoding, IdentifyEvent, IdentifyMatch, IdentifyRequest, ReplayStep } from "../lib/protocol";
+import type { DecodeEvent, DecodeOptions, DecoderInfo, DecodeRequest, Decoding, Identified, IdentifyEvent, IdentifyRequest, ReplayStep } from "../lib/protocol";
 import type { Settings } from "../lib/settings";
 import { EngineClient } from "../shell/engine";
 
@@ -13,7 +13,7 @@ export class Identifier {
     () => new Worker(new URL("../workers/identify.worker.ts", import.meta.url), { type: "module", name: "pywhat" }),
     "pyWhat",
   );
-  private readonly waiting = new Map<number, (matches: IdentifyMatch[]) => void>();
+  private readonly waiting = new Map<number, (found: Identified | null) => void>();
   private nextId = 1;
   /** pyWhat's tags, once it has loaded. */
   tags: string[] = [];
@@ -21,11 +21,11 @@ export class Identifier {
   constructor() {
     this.client.on((event) => {
       if (event.type === "ready") this.tags = event.tags;
-      else if (event.type === "identified") this.settle(event.id, event.matches);
-      else if (event.id !== null && !event.crashed) this.settle(event.id, []);
+      else if (event.type === "identified") this.settle(event.id, event);
+      else if (event.id !== null && !event.crashed) this.settle(event.id, null);
       else {
         // It didn't load, or it crashed: the page goes on without its answers
-        for (const id of [...this.waiting.keys()]) this.settle(id, []);
+        for (const id of [...this.waiting.keys()]) this.settle(id, null);
         this.client.stop();
       }
     });
@@ -35,13 +35,13 @@ export class Identifier {
     this.client.start();
   }
 
-  private settle(id: number, matches: IdentifyMatch[]): void {
-    this.waiting.get(id)?.(matches);
+  private settle(id: number, found: Identified | null): void {
+    this.waiting.get(id)?.(found);
     this.waiting.delete(id);
   }
 
-  /** The formats pyWhat finds in `text`: none if it can't run. */
-  identify(text: string, settings: Settings): Promise<IdentifyMatch[]> {
+  /** The formats pyWhat finds in `text`, or null if it can't run. */
+  identify(text: string, settings: Settings): Promise<Identified | null> {
     const id = this.nextId++;
     return new Promise((resolve) => {
       this.waiting.set(id, resolve);

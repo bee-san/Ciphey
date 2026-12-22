@@ -604,6 +604,14 @@ input = "WSRZWSFRAVCAQLFKNVAVYYOEPZRGJQHFLONVFMWPCJLDXDHIKYYVHIQOUWWPFRPJBN"
 expected = "MEETMEATTHEOLDLIGHTHOUSEAFTERMIDNIGHTANDBRINGTHEMAPTHEKEYANDATORCH"
 
 [[case]]
+# decoders.toml's medium input
+kind = "single"
+name = "bitwise_rotate"
+layers = ["Bitwise rotate / NOT", "Hexadecimal"]
+input = "6a2b2ba3016b2b010ba301a3432b017b632301634b3b43a3437bab9b2b010b33a32b93016b4b23734b3b43a3010b73230113934b733b01a3432b016b0b836101a3432b015b2bcb010b7323010b01a37b931b4371"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 kind = "single"
 name = "xor_single_byte"
 layers = ["Single-byte XOR", "Hexadecimal"]

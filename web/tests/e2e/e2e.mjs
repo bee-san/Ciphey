@@ -7,7 +7,8 @@
 //
 // Home: every example is identified or decoded; the tree grows while a search runs; a search
 // can be stopped, and one with no plaintext ends with advice; a selected box says how it was
-// made and can be decoded further; the history, the word lists and the themes are kept; a bad
+// made and can be decoded further; the answer's card opens everything known about it, to copy
+// or share; the history, the word lists and the themes are kept; a bad
 // crib is reported at the crib; a share link opens and runs its search. Identify: a few strings are
 // identified and highlighted, and the filters and sorting work. Is it language?: a sentence
 // is language, a keyboard mash isn't. On every page: axe-core finds no WCAG 2.2 A/AA or
@@ -210,6 +211,9 @@ async function decodeResult(page, timeout = 40_000) {
   }));
 }
 
+/** Waits for the details dialog to have everything. */
+const detailsReady = (page) => page.waitForSelector('#details[open] .details__body[aria-busy="false"]', { timeout: 30_000 });
+
 /** Changes settings through the Settings view, and goes back to the box. */
 async function settings(page, { timeout, crib, every, keep }) {
   await page.click("#open-settings");
@@ -359,6 +363,101 @@ await check("home: a selected box says how it was made, and its × closes the pa
   const after = await decode.evaluate(() => [document.getElementById("panel").hidden, document.activeElement.classList.contains("box--answer")]);
   assert(after[0] && after[1], `closed, focus back on the box: ${after}`);
   return "explained, closed";
+});
+
+await check("home: the answer’s card opens everything known about it, to copy and share", async () => {
+  const page = await open("");
+  try {
+    await page.browserContext().overridePermissions(origin, ["clipboard-read", "clipboard-sanitized-write"]);
+    await page.bringToFront();
+    await engineReady(page);
+    const { input, plaintext } = EXAMPLES.find((e) => e.id === "morse");
+    await submit(page, input);
+    await decodeResult(page);
+    const steps = () => page.$eval("#graph", (el) => JSON.stringify([el.getBoundingClientRect(), el.scrollLeft, el.scrollTop, window.scrollY]));
+    const state = () => page.evaluate(() => [document.getElementById("details").open, document.activeElement.id, document.querySelectorAll('#graph .box[aria-pressed="true"]').length].join());
+    const before = await steps();
+
+    await page.click("#answer .answer__title");
+    await detailsReady(page);
+    assert((await steps()) === before, "the steps moved");
+    assert((await page.$eval('#graph .box[aria-pressed="true"]', (el) => el.textContent)).includes("Morse Code"), "the answer’s box isn’t the selected one");
+    const said = await page.$eval("#details", (el) => el.innerText);
+    const want = ["Details: Morse Code", "Step 1. Decoded: English words", "Answer", plaintext, "How It Was Made", "Each group of dots and dashes is one letter", "-.-. → C", input, "What It Is", "No known format.", "Hash", "Not a hash.", "Steps", "Other texts tried at this step:", "Search", "Sensitivity:", "Time limit:", "Required text:", "Word lists:", "Rarity range of formats:", "Raw Data"];
+    for (const part of want) assert(said.includes(part), `the details don’t say ${part}`);
+
+    // A copy, once its button says so
+    const copied = async (label) => {
+      const [button] = await page.$$(`xpath/.//dialog[@id='details']//button[normalize-space()='${label}']`);
+      await button.click();
+      await page.waitForFunction((el) => el.textContent === "Copied", { timeout: 5_000 }, button);
+      await page.waitForFunction(() => /copied/.test(document.querySelector("#details [role=status]").textContent), { timeout: 5_000 });
+      return page.evaluate(() => navigator.clipboard.readText());
+    };
+    const md = await copied("Copy Details");
+    assert(md.startsWith("# Ciphey web result\n"), `Markdown starts ${md.slice(0, 40)}`);
+    const labels = await texts(page, "#details dt");
+    for (const part of ["```text\n" + input + "\n```", "```text\n" + plaintext + "\n```", ...labels.map((l) => `**${l}**`)]) assert(md.includes(part), `the Markdown has no ${part}`);
+    const json = await copied("Copy JSON");
+    const data = JSON.parse(json);
+    assert(json === (await text(page, "#details pre")) && data.input === input && data.answer.value === plaintext && data.search.sensitivity === "medium", "the JSON isn’t the raw data");
+    assert((await copied("Copy Text")) === plaintext, "Copy Text copied something else");
+
+    // Sharing opens over it, and Escape closes one at a time
+    await page.evaluate(() => [...document.querySelectorAll("#details button")].find((b) => b.textContent === "Share…").click());
+    const url = await page.$eval("#share-url", (el) => el.value);
+    assert(url.includes(`#${new URLSearchParams({ input })}`), `link ${url}`);
+    await page.click("#share-copy");
+    await page.waitForSelector("#details > #toast", { timeout: 5_000 });
+    assert((await page.evaluate(() => navigator.clipboard.readText())) === url, "the link wasn’t copied");
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => document.activeElement.id === "details-open", { timeout: 5_000 });
+    assert((await state()) === "false,details-open,0" && (await steps()) === before, `after Escape: ${await state()}`);
+
+    // The keyboard does the same, and the card shows where the focus is
+    const ring = await page.$eval(".answer__card", (el) => [getComputedStyle(el).outlineStyle, parseFloat(getComputedStyle(el).outlineWidth)]);
+    assert(ring[0] === "solid" && ring[1] >= 2, `the card’s focus ring: ${ring}`);
+    await page.keyboard.press("Enter");
+    await detailsReady(page);
+    await page.click('#details button[aria-label="Close"]');
+    await page.waitForFunction(() => document.activeElement.id === "details-open", { timeout: 5_000 });
+
+    // A drag selects some of the text instead
+    const { x, y, height } = await (await page.$("#plaintext")).boundingBox();
+    await page.mouse.move(x + 2, y + height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x + 60, y + height / 2, { steps: 4 });
+    await page.mouse.up();
+    const dragged = await page.evaluate(() => [String(getSelection()), document.getElementById("details").open]);
+    assert(dragged[0] !== "" && plaintext.startsWith(dragged[0]) && !dragged[1], `after a drag: ${dragged}`);
+    return `${labels.length} fields, ${md.length} characters of Markdown, ${json.length} of JSON`;
+  } finally {
+    await page.closeAll();
+  }
+});
+
+await check("home: any box has its details, with every format found and its regular expression", async () => {
+  const page = await open("");
+  try {
+    await engineReady(page);
+    const input = "Server log: 10.0.0.7 sent mail to sam@example.com yesterday evening";
+    await submit(page, input);
+    await decodeResult(page);
+    await page.click("#graph .box");
+    await page.click("#panel-details");
+    await detailsReady(page);
+    const said = await page.$eval("#details", (el) => el.innerText);
+    for (const part of ["Details: Input", "The original text", "Email Address", "Internet Protocol (IP) Address Version 4", "https://www.shodan.io/host/10.0.0.7", "25[0-5]"]) assert(said.includes(part), `the details don’t say ${part}`);
+    // The home page promises that no text leaves it: a lookup link is there to read, not to press
+    assert((await page.$$eval("#details a", (els) => els.length)) === 0, "a link in the details");
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => document.activeElement.id === "panel-details", { timeout: 5_000 });
+    const after = await page.evaluate(() => [document.getElementById("panel").hidden, document.querySelectorAll('#graph .box[aria-pressed="true"]').length]);
+    assert(!after[0] && after[1] === 1, `the panel closed too: ${after}`);
+    return `${(said.match(/Regular expression:/g) ?? []).length} formats`;
+  } finally {
+    await page.closeAll();
+  }
 });
 
 await check("home: a box can be decoded by hand, run from, and its branch removed", async () => {
@@ -1519,6 +1618,13 @@ await axeEverywhere("home (result, box selected)", "", async (page) => {
   await page.click("#graph .box--answer");
   await page.waitForFunction(() => /can’t read this text/.test(document.getElementById("panel").textContent), { timeout: 30_000 });
 });
+await axeEverywhere("home (details)", "", async (page) => {
+  await engineReady(page);
+  await submit(page, "sam@example.com");
+  await decodeResult(page);
+  await page.click("#details-open");
+  await detailsReady(page);
+});
 await axeEverywhere("home (searching)", "", async (page) => {
   await engineReady(page);
   await settings(page, { crib: "^no$" });
@@ -1549,7 +1655,7 @@ await axeEverywhere("home (share dialog)", "", async (page) => {
   await page.waitForSelector("#share-dialog[open]");
 });
 for (const theme of ["capptucin", "darcula", "girly"]) {
-  await check(`axe home ${theme}: the box, a result with a box selected, and the settings`, async () => {
+  await check(`axe home ${theme}: the box, a result with a box selected, its details, and the settings`, async () => {
     const page = await open("");
     try {
       await engineReady(page);
@@ -1562,9 +1668,13 @@ for (const theme of ["capptucin", "darcula", "girly"]) {
       await page.click("#graph .box--answer");
       await page.waitForFunction(() => /can’t read this text/.test(document.getElementById("panel").textContent), { timeout: 30_000 });
       await axe(page, `${theme} result`);
+      await page.click("#panel-details");
+      await detailsReady(page);
+      await axe(page, `${theme} details`);
+      await page.keyboard.press("Escape");
       await page.click("#open-settings");
       await axe(page, `${theme} settings`);
-      axeRuns += 3;
+      axeRuns += 4;
       return "0 violations";
     } finally {
       await page.closeAll();
@@ -1596,6 +1706,11 @@ await check("narrow screens: no page scrolls sideways at 320 px", async () => {
       await decodeResult(p);
       await p.click("#graph .box--answer");
       await p.waitForSelector(".way", { timeout: 30_000 });
+      await p.click("#panel-details");
+      await detailsReady(p);
+      const wide = await p.$eval("#details", (el) => el.scrollWidth - el.clientWidth);
+      assert(wide <= 0, `the details scroll sideways by ${wide} px`);
+      await p.keyboard.press("Escape");
       await p.click("#open-settings");
       const { overflow, out } = await sideways(p);
       assert(overflow <= 0, `settings scroll sideways by ${overflow} px (${out})`);
