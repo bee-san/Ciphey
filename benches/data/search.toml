@@ -387,6 +387,14 @@ expected = "Meet me at the old lighthouse after midnight and bring the map, the 
 [[case]]
 # decoders.toml's medium input
 kind = "single"
+name = "modhex"
+layers = ["Modhex"]
+input = "fthghgifdchthgdchbifdcifhjhgdchvhrhfdchrhkhihjifhjhvigiehgdchbhhifhgiddchthkhfhuhkhihjifdchbhuhfdchdidhkhuhidcifhjhgdchthbicdrdcifhjhgdchnhgikdchbhuhfdchbdcifhvidhehjdu"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# decoders.toml's medium input
+kind = "single"
 name = "chuck_norris"
 layers = ["Chuck Norris unary"]
 input = "0 0 00 00 0 00 00 0 0 000 00 00 0 0 00 0 0 000 00 00 0 0 00 0 0 0000 00 0 0 0 00 000 0 0 00 00000 0 00 00 0 0 00 00 0 0 000 00 00 0 0 00 0 0 0 00 0 0 0 00 00000 0 00 00 0000 0 0000 00 0 0 0 00 000 0 0 00 00000 0 000 00 0 0 0 00 00 0 00 00 0 0 0 00 000 0 00 00 00 0 0 00 0 0 0 00 0 0 0 00 00000 0 00 00 0 0 000000 00 0 0 00 00 00 0 00 00 00 0 0 00 000 0 0 00 00000 0 00 00 0 0 00 00 00 0 00 00 0 0 0 00 00 0 000 00 00 0 00000 00 0 0 0 00 000 0 000 00 0 0 0 00 00 0 00 00 0 0 0 00 000 0 00 00 0 0 0000000 00 0 0 0 00 0 0 0000 00 00 0 0000 00 00 0 0 00 0 0 0 00 0 0 0 00 00000 0 00 00 0000 0 000 00 00 0 00 00 0 0 000 00 0 0 0 00 00 0 00 00 00 0 0 00 0 0 0000 00 00 0 0 00 00 0 0 00 00000 0 00 00 0 0 00 00 0 0 000 00 0 0 0 00 00 0 000 00 00 0 0 00 00 0 00 00 0 0 000 00 0 0 00 00 0 0 0 00 00 0 000 00 00 0 00000 00 0 0 0 00 000 0 000 00 0 0 0 00 000 0 0 00 00000 0 00 00 0000 0 000 00 0 0 000 00 0 0 00 00 00 0 0 00 000 0 0 00 00000 0 00 00 000 0 0 00 0 0 000 00 00 0 0 00 0 0 00 00 0 0 0 00 00 0 000 00 0 0 000 00 0 0 00 00 00 0 000 00 0 0 0 00 00000 0 000 00 0 0 0 00 00 0 00 00 0 0 0 00 000 0 00 00 00 0 0 00 0 0 0 00 0 0 0 00 00000 0 00 00 0 0 00 00 0 0 000 00 0000 0 0000 00 00000 0 0 00 0 0 00 00 000 0 0 00 00000 0 000 00 0 0 0 00 00 0 00 00 0 0 0 00 000 0 00 00 00 0 0 00 0 0 0 00 0 0 0 00 00000 0 00 00 0 0 0 00 0 0 0000 00 00 0 0 00 0 0 00000 00 00 0 0 00 0 0 0 00 00000 0 00 00 0000 0 000 00 0 0 000 00 0 0 00 00 00 0 0 00 000 0 0 00 00000 0 00 00 0000 0 0 00 0 0 0 00 00000 0 000 00 0 0 0 00 00 0 00 00 0 0 0000000 00 00 0 0 00 0 0 00 00 000 0 0000 00 0 0 0 00 0000 0 0 00 0 0 000 00 0"
@@ -1050,6 +1058,14 @@ name = "mime_encoded_word_base64"
 layers = ["MIME Encoded-Word", "Base64"]
 input = "PT91dGYtOD9RP1RoZV9xdWlja19icm93bl9mb3hfanVtcHNfb3Zlcl90aGVfbGF6eV9kb2c/PQ=="
 expected = "The quick brown fox jumps over the lazy dog"
+
+[[case]]
+# Base64 of search/single/modhex
+kind = "multi"
+name = "modhex_base64"
+layers = ["Modhex", "Base64"]
+input = "ZnRoZ2hnaWZkY2h0aGdkY2hiaWZkY2lmaGpoZ2RjaHZocmhmZGNocmhraGloamlmaGpodmlnaWVoZ2RjaGJoaGlmaGdpZGRjaHRoa2hmaHVoa2hpaGppZmRjaGJodWhmZGNoZGlkaGtodWhpZGNpZmhqaGdkY2h0aGJpY2RyZGNpZmhqaGdkY2huaGdpa2RjaGJodWhmZGNoYmRjaWZodmlkaGVoamR1"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
 kind = "multi"

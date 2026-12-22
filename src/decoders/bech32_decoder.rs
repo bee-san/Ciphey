@@ -215,7 +215,7 @@ fn witness_program(prefix: &[u8], values: &[u8], checksum: u32) -> Option<Vec<u8
 }
 
 /// Lower case hex without separators
-fn to_hex(bytes: &[u8]) -> String {
+pub(super) fn to_hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
