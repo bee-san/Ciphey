@@ -21,6 +21,8 @@ export interface PanelHost {
   /** The whole of a node's text, or null if it can't be made again. */
   whole(tree: Tree, node: SessionNode): Promise<string | null>;
   close(): void;
+  /** Opens everything known about the box; `opener` gets the focus back. */
+  details(node: SessionNode, opener: HTMLElement): void;
   /** Whether a search is running. */
   busy(): boolean;
   run(node: SessionNode): void;
@@ -32,6 +34,16 @@ export interface PanelHost {
 const MAX_FORMATS = 4;
 /** Texts of one decoder listed when it makes several. */
 const MAX_TEXTS = 60;
+
+/** Where a box is in its tree, and what its text was found to be. */
+export function whereIs(tree: Tree, node: SessionNode): string {
+  if (node.parent === null) {
+    const what = node.plain ?? tree.session.identity?.label;
+    return `${tree.session.file ? `From ${tree.session.file}` : "The original text"}${what ? `. Identified: ${what}` : ""}`;
+  }
+  const step = tree.pathTo(node.id).length - 1;
+  return `Step ${step}${node.byHand ? ", added by hand" : ""}${node.plain ? `. Decoded: ${node.plain}` : ""}`;
+}
 
 export class Panel {
   /** Counts the times something else was shown, so late answers can tell. */
@@ -78,6 +90,7 @@ export class Panel {
     this.note = h("p", { class: "muted", role: "status", hidden: true });
     this.runButton = button("Continue From Here", "run", { class: "button button--primary", onclick: () => this.host.run(node) });
     this.sync();
+    const details = button("Details", "info", { id: "panel-details", "aria-haspopup": "dialog", onclick: () => this.host.details(node, details) });
 
     this.el.replaceChildren(
       h(
@@ -89,8 +102,9 @@ export class Panel {
           h("h2", { id: "panel-title" }, node.key ? `${name}, key ${preview(node.key, 60)}` : name),
           h("button", { type: "button", class: "icon-button", "aria-label": "Close", "data-tip": "Close", "data-tip-at": "left", "aria-keyshortcuts": "Escape", onclick: () => this.host.close() }, icon("x")),
         ),
-        h("p", { class: "muted" }, this.where(tree, node)),
+        h("p", { class: "muted" }, whereIs(tree, node)),
       ),
+      details,
       parent ? h("div", {}, h("h3", {}, `Before (${plural(parent.length, "character")})`), before) : "",
       h("div", {}, h("h3", {}, parent ? `After (${plural(node.length, "character")})` : `Text (${plural(node.length, "character")})`), after),
       parent ? how : "",
@@ -121,20 +135,11 @@ export class Panel {
     const hashes = nameHash(whole);
     hash.textContent = hashes.length ? hashList(hashes) : "Not a hash";
     this.listWays(decodeAs, find, node, whole, turn);
-    const matches = await this.host.identifier.identify(whole, this.host.settings());
+    const { matches } = (await this.host.identifier.identify(whole, this.host.settings())) ?? { matches: [] };
     if (turn !== this.shown) return;
     const t = whole.trim();
     const names = [...new Set([...matches].sort((a, b) => Number(b.matched.trim() === t) - Number(a.matched.trim() === t) || b.rarity - a.rarity).map((m) => m.name))];
     formats.textContent = names.length ? names.slice(0, MAX_FORMATS).join(", ") + (names.length > MAX_FORMATS ? ` and ${count(names.length - MAX_FORMATS)} more` : "") : "No known format";
-  }
-
-  private where(tree: Tree, node: SessionNode): string {
-    if (node.parent === null) {
-      const what = node.plain ?? tree.session.identity?.label;
-      return `${tree.session.file ? `From ${tree.session.file}` : "The original text"}${what ? `. Identified: ${what}` : ""}`;
-    }
-    const step = tree.pathTo(node.id).length - 1;
-    return `Step ${step}${node.byHand ? ", added by hand" : ""}${node.plain ? `. Decoded: ${node.plain}` : ""}`;
   }
 
   /** The rule, the first pieces matched up, and where to read more. */

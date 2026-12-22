@@ -107,6 +107,10 @@ pub mod beaufort_decoder;
 pub mod big_integer_decoder;
 /// The binary_decoder module decodes binary
 pub mod binary_decoder;
+/// The bitwise_rotate_decoder module cracks bytes with rotated, inverted or reversed bits
+pub mod bitwise_rotate_decoder;
+/// The bubble_babble_decoder module decodes Bubble Babble (`ssh-keygen -B` fingerprints)
+pub mod bubble_babble_decoder;
 /// The bzip2_decoder module decompresses bzip2 given as Base64, hex or raw bytes
 pub mod bzip2_decoder;
 /// The decimal_decoder module decodes decimal character codes
@@ -204,6 +208,9 @@ pub mod url_decoder;
 pub mod utf16_decoder;
 /// The uuencode_decoder module decodes Uuencode (Unix-to-Unix encoding)
 pub mod uuencode_decoder;
+/// The whitespace_decoder module runs programs in Whitespace, made of spaces, tabs and line feeds
+pub mod whitespace_decoder;
+
 /// The xz_decoder module decompresses XZ and legacy LZMA (`.lzma`) files
 pub mod xz_decoder;
 
@@ -314,6 +321,8 @@ use baudot_decoder::BaudotDecoder;
 use beaufort_decoder::BeaufortDecoder;
 use big_integer_decoder::BigIntegerDecoder;
 use binary_decoder::BinaryDecoder;
+use bitwise_rotate_decoder::BitwiseRotateDecoder;
+use bubble_babble_decoder::BubbleBabbleDecoder;
 use bzip2_decoder::Bzip2Decoder;
 use decimal_decoder::DecimalDecoder;
 use dna_codon_decoder::DnaCodonDecoder;
@@ -381,6 +390,7 @@ use utf16_decoder::Utf16Decoder;
 use uuencode_decoder::UuencodeDecoder;
 use vigenere_autokey_decoder::VigenereAutokeyDecoder;
 use vigenere_decoder::VigenereDecoder;
+use whitespace_decoder::WhitespaceDecoder;
 use xor_repeating_key_decoder::XorRepeatingKeyDecoder;
 use xor_single_byte_decoder::XorSingleByteDecoder;
 use xz_decoder::XzDecoder;
@@ -439,6 +449,8 @@ pub enum DecoderType {
     BigIntegerDecoder(big_integer_decoder::BigIntegerDecoder),
     /// binary decoder
     BinaryDecoder(binary_decoder::BinaryDecoder),
+    /// Bitwise rotate / NOT cracker
+    BitwiseRotateDecoder(bitwise_rotate_decoder::BitwiseRotateDecoder),
     /// decimal decoder
     DecimalDecoder(decimal_decoder::DecimalDecoder),
     /// DNA codon decoder
@@ -519,6 +531,8 @@ pub enum DecoderType {
     MimeEncodedWordDecoder(mime_encoded_word_decoder::MimeEncodedWordDecoder),
     /// UTF-16 decoder
     Utf16Decoder(utf16_decoder::Utf16Decoder),
+    /// Bubble Babble decoder
+    BubbleBabbleDecoder(bubble_babble_decoder::BubbleBabbleDecoder),
     /// yEnc decoder
     YencDecoder(yenc_decoder::YencDecoder),
     /// uuencode decoder
@@ -567,6 +581,8 @@ pub enum DecoderType {
     BrainfuckDialectsDecoder(brainfuck_dialects_decoder::BrainfuckDialectsDecoder),
     /// Ook! interpreter
     OokDecoder(ook_decoder::OokDecoder),
+    /// Whitespace interpreter
+    WhitespaceDecoder(whitespace_decoder::WhitespaceDecoder),
     /// JSFuck decoder
     JsFuckDecoder(jsfuck_decoder::JsFuckDecoder),
     /// vigenere decoder
@@ -638,6 +654,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<XorRepeatingKeyDecoder>::new()),
         ),
         ("Binary", DecoderBox::new(Decoder::<BinaryDecoder>::new())),
+        (
+            "Bitwise rotate / NOT",
+            DecoderBox::new(Decoder::<BitwiseRotateDecoder>::new()),
+        ),
         ("Decimal", DecoderBox::new(Decoder::<DecimalDecoder>::new())),
         ("DTMF", DecoderBox::new(Decoder::<DtmfDecoder>::new())),
         (
@@ -757,6 +777,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         ),
         ("Base36", DecoderBox::new(Decoder::<Base36Decoder>::new())),
         ("Base45", DecoderBox::new(Decoder::<Base45Decoder>::new())),
+        (
+            "Bubble Babble",
+            DecoderBox::new(Decoder::<BubbleBabbleDecoder>::new()),
+        ),
         ("yEnc", DecoderBox::new(Decoder::<YencDecoder>::new())),
         (
             "Uuencode",
@@ -844,6 +868,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<BrainfuckDialectsDecoder>::new()),
         ),
         ("Ook!", DecoderBox::new(Decoder::<OokDecoder>::new())),
+        (
+            "Whitespace",
+            DecoderBox::new(Decoder::<WhitespaceDecoder>::new()),
+        ),
         (
             "AAEncode",
             DecoderBox::new(Decoder::<AAEncodeDecoder>::new()),

@@ -433,6 +433,14 @@ fn binary_decodes() {
 }
 
 #[test]
+fn bitwise_rotate_cracks() {
+    let decoded = bitwise_rotate("979a939390df88908d939b");
+    assert_plaintext(&decoded, "hello world");
+    assert_eq!(plaintext_key(&decoded), "NOT");
+    assert_eq!(decoder_info("ror").unwrap().name, "Bitwise rotate / NOT");
+}
+
+#[test]
 fn braille_decodes() {
     assert_plaintext(&braille("⠓⠑⠇⠇⠕⠀⠺⠕⠗⠇⠙"), "hello world");
 }
@@ -455,6 +463,14 @@ fn brainfuck_dialects_run() {
     assert_eq!(decoded.candidates[0].key.as_deref(), Some("ReverseFuck"));
     assert!(brainfuck_dialects("hello world").is_empty());
     assert_eq!(decoder_info("pikalang").unwrap().name, "Brainfuck dialects");
+}
+
+#[test]
+fn bubble_babble_decodes() {
+    // A test vector of the draft
+    assert_plaintext(&bubble_babble("xigak-nyryk-humil-bosek-sonax"), "Pineapple");
+    assert_eq!(decoder_info("BubbleBabble").unwrap().name, "Bubble Babble");
+    assert!(bubble_babble("hello").is_empty());
 }
 
 #[test]
@@ -1032,6 +1048,19 @@ fn xor_repeating_key_cracks() {
         "Attack at dawn, and bring the maps of the northern pass with you.",
     );
     assert_eq!(plaintext_key(&decoded), "secret");
+}
+
+#[test]
+fn whitespace_runs() {
+    // Prints `hello world`, in the letters dCode shows
+    let program = "SSSTTSTSSSLTLSSSSSTTSSTSTLTLSSSSSTTSTTSSLTLSSSSSTTSTTSSLTLSSSSSTTSTTTTLTLSSSSSTSSSSSLTLSSSSSTTTSTTTLTLSSSSSTTSTTTTLTLSSSSSTTTSSTSLTLSSSSSTTSTTSSLTLSSSSSTTSSTSSLTLSSLLL";
+    assert_plaintext(&whitespace(program), "hello world");
+    let blanks = program
+        .replace('S', " ")
+        .replace('T', "\t")
+        .replace('L', "\n");
+    assert_plaintext(&whitespace(&blanks), "hello world");
+    assert!(whitespace("hello\n\tworld").is_empty());
 }
 
 #[test]
