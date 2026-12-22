@@ -220,7 +220,7 @@ fn symbols_to_numbers(text: &str) -> Option<String> {
         decoded.push_str(&(FIRST_PRINTABLE + index).to_string());
         symbols += 1;
     }
-    // I, U, W and Y are 5, `\\`, J and an apostrophe, which spell nothing by themselves
+    // I, U, W and Y are 5, `\`, J and an apostrophe, which spell nothing by themselves
     let has_long_symbol = text.bytes().any(|byte| byte.is_ascii_lowercase());
     (symbols >= MIN_SYMBOLS && has_long_symbol).then_some(decoded)
 }
@@ -291,8 +291,9 @@ mod tests {
     #[test]
     fn reads_every_element() {
         for (index, symbol) in SYMBOLS.iter().enumerate() {
-            let expected = format!("{}H", symbol.to_uppercase());
-            assert_reads(&format!("{}-1", index + 1), &expected);
+            // With H and Ce it is neither A1Z26 nor Decimal
+            let expected = format!("{}HCE", symbol.to_uppercase());
+            assert_reads(&format!("{}-1-58", index + 1), &expected);
         }
         // A few places where a slip in the table would show
         for (number, symbol) in [(26, "Fe"), (57, "La"), (79, "Au"), (89, "Ac"), (118, "Og")] {
