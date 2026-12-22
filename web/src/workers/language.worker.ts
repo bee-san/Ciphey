@@ -9,8 +9,8 @@ declare const self: DedicatedWorkerGlobalScope;
 /** Why the module didn't load, in words for the page. */
 function loadFailure(error: unknown, name: string): string {
   return error instanceof WebAssembly.CompileError
-    ? `This browser can't run ${name}. Try a recent Chrome, Firefox or Safari.`
-    : `Couldn't download ${name}. Check your connection, then press Try again.`;
+    ? `This browser can’t run ${name}. Try a recent Chrome, Firefox or Safari.`
+    : `Couldn’t download ${name}. Check the connection, then press Try Again.`;
 }
 const post = (event: LanguageEvent) => self.postMessage(event);
 

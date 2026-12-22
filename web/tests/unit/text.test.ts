@@ -39,7 +39,7 @@ describe("locate", () => {
 });
 
 describe("assignRanges", () => {
-  it("gives a format's n-th match of a text that text's n-th occurrence", () => {
+  it("gives a format’s n-th match of a text that text’s n-th occurrence", () => {
     const text = "1.1.1.1 and 1.1.1.1";
     const ranges = assignRanges(text, [
       { id: 0, name: "IPv4", matched: "1.1.1.1" },
@@ -50,7 +50,7 @@ describe("assignRanges", () => {
       { start: 12, end: 19, id: 1 },
     ]);
   });
-  it("lets two formats share one occurrence, and skips text it can't find", () => {
+  it("lets two formats share one occurrence, and skips text it can’t find", () => {
     const ranges = assignRanges("AIzaKEY", [
       { id: 0, name: "Google Cloud", matched: "AIzaKEY" },
       { id: 1, name: "Google API", matched: "AIzaKEY" },
@@ -119,7 +119,7 @@ describe("segment", () => {
 });
 
 describe("parseMarkup", () => {
-  it("turns pyWhat's Rich markup into text and links, dropping colours", () => {
+  it("turns pyWhat’s Rich markup into text and links, dropping colours", () => {
     expect(
       parseMarkup("An [#CAE4F1][link=https://en.wikipedia.org/wiki/Social_Security_number]American Identification Number[/link][/#CAE4F1]"),
     ).toEqual([
