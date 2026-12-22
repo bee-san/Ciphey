@@ -12,19 +12,23 @@
 // identified and highlighted, and the filters and sorting work. Is it language?: a sentence
 // is language, a keyboard mash isn't. On every page: axe-core finds no WCAG 2.2 A/AA or
 // best-practice violations, in both themes, at desktop and phone widths; keyboard focus is
-// visible; nothing is requested from another origin; no CSP violations or console errors.
+// visible; nothing is requested from another origin, but for the word lists a test imports from
+// GitHub (which this test answers itself); no CSP violations or console errors.
 // Prints PASS/FAIL per check; exits 1 if any failed.
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import puppeteer from "puppeteer-core";
+import { COMMON_LISTS } from "../../src/decode/common-lists.ts";
 import { EXAMPLES } from "../../src/decode/examples.ts";
 import { serve } from "../../scripts/serve.mjs";
 // The policy, written out: a test that imported it from scripts/shell.ts would follow a
-// weakened one
-const CSP =
-  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'";
+// weakened one. Only the home page may fetch from another site: word lists, from GitHub
+const RAW_GITHUB = "https://raw.githubusercontent.com";
+const policy = (connect) =>
+  `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src ${connect}; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'`;
+const CSP = { "": policy(`'self' ${RAW_GITHUB}`), "identify/": policy("'self'"), "language/": policy("'self'") };
 
 const require = createRequire(import.meta.url);
 const AXE = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
@@ -90,8 +94,12 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-/** A fresh page (own cache and storage), recording requests, console errors and CSP violations. */
-async function open(path, { width = 1280, height = 900, theme = "light", reducedMotion = false, deviceMemory, userAgent, on = browser } = {}) {
+/**
+ * A fresh page (own cache and storage), recording requests, console errors and CSP violations.
+ * `github` answers the page's requests to GitHub: raw URLs and what to respond, or a function
+ * that returns it. A request to any other URL there counts as one that left the site.
+ */
+async function open(path, { width = 1280, height = 900, theme = "light", reducedMotion = false, deviceMemory, userAgent, on = browser, github } = {}) {
   const context = await on.createBrowserContext();
   const page = await context.newPage();
   if (userAgent) await page.setUserAgent(userAgent);
@@ -106,8 +114,18 @@ async function open(path, { width = 1280, height = 900, theme = "light", reduced
   ]);
   page.on("request", (r) => {
     const u = r.url();
-    if (!u.startsWith("data:") && !u.startsWith("blob:") && new URL(u).origin !== origin) problems.foreign.add(u);
+    if (!u.startsWith("data:") && !u.startsWith("blob:") && new URL(u).origin !== origin && !(github && u in github)) problems.foreign.add(u);
   });
+  if (github) {
+    await page.setRequestInterception(true);
+    page.on("request", async (r) => {
+      const reply = github[r.url()];
+      if (reply === undefined) return r.continue();
+      const { status = 200, body = "", fail = false } = typeof reply === "function" ? await reply() : reply;
+      if (fail) return r.abort("failed");
+      return r.respond({ status, contentType: "text/plain; charset=utf-8", headers: { "access-control-allow-origin": "*" }, body });
+    });
+  }
   // WebSockets aren't requests to puppeteer: watch for them in the page and in every worker
   const watchSockets = async (session) => {
     await session.send("Network.enable").catch(() => {});
@@ -543,6 +561,132 @@ await check("settings: a word list makes its words plaintext, and is kept", asyn
   await decode.click("#lists .lists__row button");
   assert((await decode.$$eval("#lists .lists__row", (els) => els.length)) === 0, "Remove didn’t remove it");
   return r.title;
+});
+
+await check("settings: a word list from GitHub is imported once, used, and kept", async () => {
+  const url = `${RAW_GITHUB}/someone/lists/main/deep/top%201000.txt`;
+  let asked = 0;
+  let send;
+  const sent = new Promise((r) => (send = r));
+  const github = {
+    [url]: async () => {
+      asked++;
+      await sent;
+      return { body: "zxqvkjwp\r\n\n another \nzxqvkjwp\n" };
+    },
+  };
+  const page = await open("", { github });
+  try {
+    await engineReady(page);
+    await page.click("#open-settings");
+    assert(asked === 0, "a request before anything was imported");
+    await setValue(page, "#github-link", "https://github.com/someone/lists/blob/main/deep/top%201000.txt");
+    await page.click("#github-import", { count: 2 });
+    await page.focus("#github-link");
+    await page.keyboard.press("Enter");
+    const waiting = await page.$eval("#github-import", (el) => [el.textContent, el.getAttribute("aria-disabled"), el.querySelectorAll(".spinner").length]);
+    assert(String(waiting) === "Importing…,true,1", `while it loads the button says ${waiting}`);
+    await axe(page, "importing");
+    axeRuns++;
+    send();
+    await page.waitForSelector("#lists .lists__row");
+    const rows = await texts(page, "#lists .lists__row label");
+    assert(rows.length === 1 && rows[0] === "lists/top 1000.txt (2 words)", `the lists show ${rows}`);
+    assert(asked === 1, `${asked} requests`);
+    const after = await page.evaluate(() => [document.getElementById("github-link").value, document.getElementById("github-import").textContent, document.querySelector("#toast p").textContent]);
+    assert(String(after) === ",Import,lists/top 1000.txt added, with 2 words.", `afterwards: ${after}`);
+
+    await submit(page, b64("zxqvkjwp"));
+    const r = await decodeResult(page);
+    assert(r.plaintext === "zxqvkjwp" && /word lists/.test(r.title), `got ${r.title}: ${r.plaintext}`);
+    // Off, its words are only letters again
+    await page.click("#open-settings");
+    await page.click("#lists .switch");
+    await submit(page, b64("zxqvkjwp"));
+    assert((await decodeResult(page)).plaintext !== "zxqvkjwp", "used although it’s off");
+    await page.reload({ waitUntil: "load" });
+    await page.click("#open-settings");
+    const kept = await page.$$eval("#lists .switch", (els) => els.map((el) => el.checked));
+    assert(String(kept) === "false", `after a reload: ${kept}`);
+    await page.click("#lists .lists__row button");
+    assert((await page.$$eval("#lists .lists__row", (els) => els.length)) === 0, "Remove didn’t remove it");
+    return r.title;
+  } finally {
+    await page.closeAll();
+  }
+});
+
+await check("settings: a common list is one click, and shows it’s added until it’s removed", async () => {
+  const github = { [COMMON_LISTS[0].file.url]: { body: "123456\nadmin\n" } };
+  const page = await open("", { github });
+  try {
+    await engineReady(page);
+    await page.click("#open-settings");
+    const offered = await texts(page, "#common-lists .lists__name");
+    assert(offered.length === COMMON_LISTS.length && offered[1] === "Top 1,000 passwords (999 words, 7 KB)", `offered: ${offered.join("; ")}`);
+    const button = "#common-lists .lists__row:first-child button";
+    const label = () => page.$eval(button, (el) => [el.getAttribute("aria-label"), el.getAttribute("aria-disabled"), document.activeElement === el]);
+    await page.click(button);
+    await page.waitForSelector("#lists .lists__row");
+    const added = await label();
+    assert(String(added) === "Most used passwords of 2025: added,true,true", `once added: ${added}`);
+    await axe(page, "a common list added");
+    axeRuns++;
+    await page.click("#undo");
+    const undone = await label();
+    assert(undone[0] === "Add Most used passwords of 2025" && undone[1] === "false", `after Undo: ${undone}`);
+    assert((await page.$$eval("#lists .lists__row", (els) => els.length)) === 0, "Undo didn’t remove it");
+    return offered.join("; ");
+  } finally {
+    await page.closeAll();
+  }
+});
+
+await check("settings: an import that can’t work says why, and a list too big offers the part that fits", async () => {
+  const at = (name) => `${RAW_GITHUB}/o/r/main/${name}`;
+  const line = (i) => String(i).padStart(9, "w");
+  const github = {
+    [at("gone.txt")]: { status: 404, body: "404: Not Found" },
+    [at("offline.txt")]: { fail: true },
+    [at("big.txt")]: { body: Array.from({ length: 200_000 }, (_, i) => line(i)).join("\n") },
+  };
+  const page = await open("", { github });
+  const seen = problems.console.length;
+  try {
+    await engineReady(page);
+    await page.click("#open-settings");
+    const attempt = async (link) => {
+      await setValue(page, "#github-link", link);
+      await page.click("#github-import");
+      await page.waitForFunction(() => !document.getElementById("github-error").hidden && document.getElementById("github-import").textContent === "Import");
+      const message = await text(page, "#github-error");
+      await page.waitForFunction((m) => document.getElementById("announcer").textContent === m, { timeout: 5000 }, message);
+      return message;
+    };
+    const wrong = await attempt("https://example.com/names.txt");
+    assert(/starts with https:\/\/github\.com\//.test(wrong), `not GitHub: ${wrong}`);
+    assert((await page.$eval("#github-link", (el) => el.getAttribute("aria-invalid"))) === "true", "the link isn’t marked invalid");
+    const gone = await attempt(at("gone.txt"));
+    assert(/no file called gone\.txt/.test(gone), `404: ${gone}`);
+    const offline = await attempt(at("offline.txt"));
+    assert(/couldn’t be reached/.test(offline), `offline: ${offline}`);
+    const big = await attempt(at("big.txt"));
+    assert(big === "r/big.txt is too big: it has 2,000,000 characters, and there is room for 1,500,000.", `too big: ${big}`);
+    assert((await page.$$eval("#lists .lists__row", (els) => els.length)) === 0, "something was added");
+    assert((await text(page, "#github-part")) === "Import First 150,000 Words", `offered: ${await text(page, "#github-part")}`);
+    await axe(page, "a list too big");
+    axeRuns++;
+    await page.click("#github-part");
+    assert((await text(page, "#lists .lists__row label")) === "r/big.txt (150,000 words)", "the part wasn’t added");
+    const left = await page.evaluate(() => [document.getElementById("github-error").hidden, document.getElementById("github-part").hidden, document.activeElement.id]);
+    assert(String(left) === "true,true,github-link", `afterwards: ${left}`);
+    return big;
+  } finally {
+    // Chrome logs the 404 and the failed request themselves; anything else is a problem
+    const logged = problems.console.splice(seen);
+    problems.console.push(...logged.filter((m) => !/Failed to load resource/.test(m)));
+    await page.closeAll();
+  }
 });
 
 await check("settings: a crib that isn’t a valid regex is explained at the crib, and isn’t used", async () => {
@@ -1247,7 +1391,7 @@ for (const path of ["", "identify/", "language/"]) {
     const head = html.slice(0, html.indexOf("</head>"));
     const tags = [...head.matchAll(/<(meta|script|link|style|title|base)\b[^>]*>/gi)].map((m) => m[0]);
     assert(/^<meta charset=/i.test(tags[0] ?? ""), `first tag ${tags[0]}`);
-    assert(tags[1] === `<meta http-equiv="Content-Security-Policy" content="${CSP}">`, `second tag ${tags[1]}`);
+    assert(tags[1] === `<meta http-equiv="Content-Security-Policy" content="${CSP[path]}">`, `second tag ${tags[1]}`);
     assert(!/<script(?![^>]*\bsrc=)[^>]*>/i.test(html), "an inline script");
     assert(!/<style\b|\sstyle=|\son[a-z]+=/i.test(html), "an inline style or handler");
     assert((html.match(/Content-Security-Policy/g) ?? []).length === 1, "more than one policy");
@@ -1298,6 +1442,8 @@ await axeEverywhere("home (settings)", "", async (page) => {
   await page.click("#open-settings");
   await setValue(page, "#words", "one\ntwo");
   await page.click("#add-words");
+  await setValue(page, "#github-link", "https://example.com/names.txt");
+  await page.click("#github-import");
   await setValue(page, "#regex", "flag{");
   await page.waitForFunction(() => !document.getElementById("regex-error").hidden, { timeout: 20_000 });
 });
@@ -1397,7 +1543,7 @@ await check("every page’s footer states the privacy promise and its one except
 });
 
 if (!only) {
-  report("privacy: no request left the site’s origin", problems.foreign.size === 0, [...problems.foreign].slice(0, 5).join(", "));
+  report("privacy: no request left the site’s origin, but for the word lists imported", problems.foreign.size === 0, [...problems.foreign].slice(0, 5).join(", "));
   report("no CSP violations", problems.csp.length === 0, problems.csp.slice(0, 5).join("; "));
   report("no console errors", problems.console.length === 0, problems.console.slice(0, 5).join("; "));
 }

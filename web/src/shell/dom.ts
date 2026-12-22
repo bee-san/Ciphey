@@ -51,6 +51,7 @@ const ICONS = {
   search: '<circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/>',
   add: '<path d="M8 3v10M3 8h10"/>',
   open: '<path d="M2.5 12.5v-9h4l1.5 2h5.5v7z"/>',
+  download: '<path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M2.5 13.5h11"/>',
   settings: '<path d="M2 4.5h7M12 4.5h2M2 11.5h2M7 11.5h7"/><circle cx="10.5" cy="4.5" r="1.5"/><circle cx="5.5" cy="11.5" r="1.5"/>',
   run: '<path d="M4.5 3l8 5-8 5z"/>',
   stop: '<path d="M4.5 4.5h7v7h-7z"/>',
@@ -124,7 +125,7 @@ export function notify(message: string, undo?: () => void): void {
   undoLast = act;
   const toast = h(
     "div",
-    { class: "toast", id: "toast", role: "group", "aria-label": "Notification" },
+    { class: "toast", id: "toast", role: "region", "aria-label": "Notification" },
     h("p", {}, message),
     act ? button("Undo", "undo", { id: "undo", onclick: act, "aria-keyshortcuts": "Control+Z Meta+Z" }) : null,
     h("button", { type: "button", class: "icon-button", "aria-label": "Close", "data-tip": "Close", "data-tip-at": "left", onclick: closeToast }, icon("x")),
@@ -207,6 +208,11 @@ export function copyButton(label: string, get: () => string, options: { spoken?:
   return el;
 }
 
+/** Whether what was read as UTF-8 isn't text: it has a NUL, or many bytes that aren't UTF-8. */
+export function looksBinary(text: string): boolean {
+  return text.includes("\u0000") || (text.match(/\uFFFD/g)?.length ?? 0) > text.length / 20;
+}
+
 /**
  * Reads a file as UTF-8 text of at most `maxChars` characters (as the text fields count them).
  * A file over 4 bytes per allowed character can't fit, so it isn't read at all.
@@ -214,7 +220,6 @@ export function copyButton(label: string, get: () => string, options: { spoken?:
 export async function readTextFile(file: File, maxChars: number): Promise<{ text: string } | { error: string }> {
   const tooLong = (n: string) =>
     `${file.name} has ${n} characters: files up to ${maxChars.toLocaleString("en")} characters can be read here. Open a smaller file, or paste part of it.`;
-  const looksBinary = (t: string) => t.includes("\u0000") || (t.match(/\uFFFD/g)?.length ?? 0) > t.length / 20;
   const notText = { error: `${file.name} doesn’t look like text. Open a text file, such as a .txt file.` };
   // A photo is refused as not text, whatever its size: look at its start first
   const decoder = new TextDecoder("utf-8", { fatal: false });
