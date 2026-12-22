@@ -49,7 +49,7 @@ export function flattenMatches(json: string): IdentifyMatch[] | { error: string 
     void e;
     return {
       error:
-        "This text has more matches than pyWhat can list here. Narrow them down with Filters (raise the rarity's start, or hide tags), or identify a smaller part of the text.",
+        "This text has more matches than pyWhat can list here. Narrow them down with Filters (raise the rarity’s start, or hide tags), or identify a smaller part of the text.",
     };
   }
   if (typeof parsed !== "object" || parsed === null) return { error: "pyWhat returned no result" };

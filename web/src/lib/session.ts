@@ -205,7 +205,7 @@ export function summary(s: Session): { title: string; detail: string } {
   if (s.identity?.kind === "text") return { title: s.identity.label, detail: "Identified" };
   if (answer && answer.parent !== null) return { title: answer.text, detail: chainTo(s, answer.id) };
   if (s.identity) return { title: s.identity.label, detail: "Identified" };
-  return { title: s.input, detail: answer ? "Identified" : "Not decoded" };
+  return { title: s.input, detail: answer ? "Identified" : "Unknown" };
 }
 
 // --- The history ------------------------------------------------------------------------------
