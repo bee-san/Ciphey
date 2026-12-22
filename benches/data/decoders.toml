@@ -1271,6 +1271,22 @@ success = true
 input = "C╎!¡⍑ᒷ|| ╎ᓭ ᔑリ ᔑ⚍ℸ ̣ 𝙹ᒲᔑℸ ̣ ᒷ↸ ↸ᒷᓵ𝙹↸╎リ⊣ ℸ ̣ 𝙹𝙹ꖎ. Y𝙹⚍ ⊣╎⍊ᒷ ╎ℸ ̣  ᒷリᓵ∷||!¡ℸ ̣ ᒷ↸ 𝙹∷ ᒷリᓵ𝙹↸ᒷ↸ ℸ ̣ ᒷ ̇/ℸ ̣  ᔑリ↸ ╎ℸ ̣  ℸ ̣ ∷╎ᒷᓭ ℸ ̣ 𝙹 ∴𝙹∷ꖌ 𝙹⚍ℸ ̣  ∴⍑ᔑℸ ̣  ∴ᔑᓭ ↸𝙹リᒷ ℸ ̣ 𝙹 ╎ℸ ̣ , ∴╎ℸ ̣ ⍑𝙹⚍ℸ ̣  ||𝙹⚍ ⍑ᔑ⍊╎リ⊣ ℸ ̣ 𝙹 ꖌリ𝙹∴ ℸ ̣ ⍑ᒷ ꖌᒷ|| 𝙹∷ ᒷ⍊ᒷリ ℸ ̣ ⍑ᒷ ᓵ╎!¡⍑ᒷ∷. Iℸ ̣  ᓭᒷᔑ∷ᓵ⍑ᒷᓭ ℸ ̣ ⍑∷𝙹⚍⊣⍑ ᒲᔑリ|| !¡𝙹ᓭᓭ╎ʖꖎᒷ ↸ᒷᓵ𝙹↸╎リ⊣ᓭ, ᓵ⍑ᒷᓵꖌᓭ ᒷᔑᓵ⍑ ᓵᔑリ↸╎↸ᔑℸ ̣ ᒷ ℸ ̣ 𝙹 ᓭᒷᒷ ∴⍑ᒷℸ ̣ ⍑ᒷ∷ ╎ℸ ̣  ꖎ𝙹𝙹ꖌᓭ ꖎ╎ꖌᒷ Eリ⊣ꖎ╎ᓭ⍑ 𝙹∷ ᒲᔑℸ ̣ ᓵ⍑ᒷᓭ ᔑ ꖌリ𝙹∴リ !¡ᔑℸ ̣ ℸ ̣ ᒷ∷リ ᓭ⚍ᓵ⍑ ᔑᓭ ᔑリ ᒷᒲᔑ╎ꖎ ᔑ↸↸∷ᒷᓭᓭ, ᔑリ↸ ᓭℸ ̣ 𝙹!¡ᓭ ∴⍑ᒷリ ╎ℸ ̣  ⎓╎リ↸ᓭ ᓭ𝙹ᒲᒷℸ ̣ ⍑╎リ⊣ ℸ ̣ ⍑ᔑℸ ̣  ∷ᒷᔑ↸ᓭ ꖎ╎ꖌᒷ !¡ꖎᔑ╎リℸ ̣ ᒷ ̇/ℸ ̣ . M𝙹ᓭℸ ̣  𝙹⎓ ℸ ̣ ⍑ᒷ ℸ ̣ ╎ᒲᒷ ℸ ̣ ⍑╎ᓭ ℸ ̣ ᔑꖌᒷᓭ ꖎᒷᓭᓭ ℸ ̣ ⍑ᔑリ ᔑ ᓭᒷᓵ𝙹リ↸, ∴⍑╎ᓵ⍑ ᒲᔑꖌᒷᓭ ╎ℸ ̣  ⍑ᔑリ↸|| ⎓𝙹∷ ᓵᔑ!¡ℸ ̣ ⚍∷ᒷ ℸ ̣ ⍑ᒷ ⎓ꖎᔑ⊣ ᓵ⍑ᔑꖎꖎᒷリ⊣ᒷᓭ, !¡⚍⨅⨅ꖎᒷ ⍑⚍リℸ ̣ ᓭ ᔑリ↸ ⎓𝙹∷ ᔑリ||𝙹リᒷ ∴⍑𝙹 ᓭℸ ̣ ⚍ᒲʖꖎᒷᓭ ᔑᓵ∷𝙹ᓭᓭ ᔑ ᓭℸ ̣ ∷ᔑリ⊣ᒷ ᓭℸ ̣ ∷╎リ⊣ ╎リ ᔑ ꖎ𝙹⊣ ⎓╎ꖎᒷ."
 expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
 
+# Runic inputs use dCode's Elder Futhark table: one rune per letter, with c, k and q as `ᚲ`,
+# v and w as `ᚹ`, j and y as `ᛃ`, th as `ᚦ`, ng as `ᛝ` and x as `ᚲᛋ`. Runes have no case.
+[[case]]
+decoder = "Runic"
+size = "medium"
+success = true
+input = "ᛗᛖᛖᛏ ᛗᛖ ᚨᛏ ᚦᛖ ᛟᛚᛞ ᛚᛁᚷᚺᚦᛟᚢᛋᛖ ᚨᚠᛏᛖᚱ ᛗᛁᛞᚾᛁᚷᚺᛏ ᚨᚾᛞ ᛒᚱᛁᛝ ᚦᛖ ᛗᚨᛈ, ᚦᛖ ᚲᛖᛃ ᚨᚾᛞ ᚨ ᛏᛟᚱᚲᚺ."
+expected = "meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+decoder = "Runic"
+size = "long"
+success = true
+input = "ᚲᛁᛈᚺᛖᛃ ᛁᛋ ᚨᚾ ᚨᚢᛏᛟᛗᚨᛏᛖᛞ ᛞᛖᚲᛟᛞᛁᛝ ᛏᛟᛟᛚ. ᛃᛟᚢ ᚷᛁᚹᛖ ᛁᛏ ᛖᚾᚲᚱᛃᛈᛏᛖᛞ ᛟᚱ ᛖᚾᚲᛟᛞᛖᛞ ᛏᛖᚲᛋᛏ ᚨᚾᛞ ᛁᛏ ᛏᚱᛁᛖᛋ ᛏᛟ ᚹᛟᚱᚲ ᛟᚢᛏ ᚹᚺᚨᛏ ᚹᚨᛋ ᛞᛟᚾᛖ ᛏᛟ ᛁᛏ, ᚹᛁᚦᛟᚢᛏ ᛃᛟᚢ ᚺᚨᚹᛁᛝ ᛏᛟ ᚲᚾᛟᚹ ᚦᛖ ᚲᛖᛃ ᛟᚱ ᛖᚹᛖᚾ ᚦᛖ ᚲᛁᛈᚺᛖᚱ. ᛁᛏ ᛋᛖᚨᚱᚲᚺᛖᛋ ᚦᚱᛟᚢᚷᚺ ᛗᚨᚾᛃ ᛈᛟᛋᛋᛁᛒᛚᛖ ᛞᛖᚲᛟᛞᛁᛝᛋ, ᚲᚺᛖᚲᚲᛋ ᛖᚨᚲᚺ ᚲᚨᚾᛞᛁᛞᚨᛏᛖ ᛏᛟ ᛋᛖᛖ ᚹᚺᛖᚦᛖᚱ ᛁᛏ ᛚᛟᛟᚲᛋ ᛚᛁᚲᛖ ᛖᛝᛚᛁᛋᚺ ᛟᚱ ᛗᚨᛏᚲᚺᛖᛋ ᚨ ᚲᚾᛟᚹᚾ ᛈᚨᛏᛏᛖᚱᚾ ᛋᚢᚲᚺ ᚨᛋ ᚨᚾ ᛖᛗᚨᛁᛚ ᚨᛞᛞᚱᛖᛋᛋ, ᚨᚾᛞ ᛋᛏᛟᛈᛋ ᚹᚺᛖᚾ ᛁᛏ ᚠᛁᚾᛞᛋ ᛋᛟᛗᛖᚦᛁᛝ ᚦᚨᛏ ᚱᛖᚨᛞᛋ ᛚᛁᚲᛖ ᛈᛚᚨᛁᚾᛏᛖᚲᛋᛏ. ᛗᛟᛋᛏ ᛟᚠ ᚦᛖ ᛏᛁᛗᛖ ᚦᛁᛋ ᛏᚨᚲᛖᛋ ᛚᛖᛋᛋ ᚦᚨᚾ ᚨ ᛋᛖᚲᛟᚾᛞ, ᚹᚺᛁᚲᚺ ᛗᚨᚲᛖᛋ ᛁᛏ ᚺᚨᚾᛞᛃ ᚠᛟᚱ ᚲᚨᛈᛏᚢᚱᛖ ᚦᛖ ᚠᛚᚨᚷ ᚲᚺᚨᛚᛚᛖᛝᛖᛋ, ᛈᚢᛉᛉᛚᛖ ᚺᚢᚾᛏᛋ ᚨᚾᛞ ᚠᛟᚱ ᚨᚾᛃᛟᚾᛖ ᚹᚺᛟ ᛋᛏᚢᛗᛒᛚᛖᛋ ᚨᚲᚱᛟᛋᛋ ᚨ ᛋᛏᚱᚨᛝᛖ ᛋᛏᚱᛁᛝ ᛁᚾ ᚨ ᛚᛟᚷ ᚠᛁᛚᛖ."
+expected = "ciphey is an automated decoding tool. you give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. it searches through many possible decodings, checks each candidate to see whether it looks like english or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
+
 # Every character escaped as \uXXXX: CyberChef's "Escape Unicode Characters" with
 # "Encode all chars" on and the other options at their defaults (prefix \u, padding 4,
 # uppercase hex). Literal strings ('...'), so TOML leaves the backslashes alone.
