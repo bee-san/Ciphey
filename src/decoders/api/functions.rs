@@ -54,6 +54,7 @@ use crate::decoders::hexadecimal_decoder::HexadecimalDecoder;
 use crate::decoders::hexdump_decoder::HexdumpDecoder;
 use crate::decoders::hill_decoder::HillDecoder;
 use crate::decoders::html_entity_decoder::HtmlEntityDecoder;
+use crate::decoders::jjencode_decoder::JJEncodeDecoder;
 use crate::decoders::jsfuck_decoder::JsFuckDecoder;
 use crate::decoders::jwt_decoder::JwtDecoder;
 use crate::decoders::keyboard_layout_decoder::KeyboardLayoutDecoder;
@@ -660,6 +661,26 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "<b>Tom & Jerry</b>");
     /// ```
     html_entities: HtmlEntityDecoder, aliases ["html", "html_entity"], key None;
+
+    /// Decodes JJEncode, JavaScript written with only symbols and the name of one variable,
+    /// back to its source. A program starts `$=~[];$={___:++$,`. Nothing is run.
+    ///
+    /// ```
+    /// // jjencode("$", "hello world")
+    /// let program = concat!(
+    ///     r#"$=~[];$={___:++$,$$$$:(![]+"")[$],__$:++$,$_$_:(![]+"")[$],_$_:++$,$_$$:({}+"")[$],"#,
+    ///     r#"$$_$:($[$]+"")[$],_$$:++$,$$$_:(!""+"")[$],$__:++$,$_$:++$,$$__:({}+"")[$],"#,
+    ///     r#"$$_:++$,$$$:++$,$___:++$,$__$:++$};$.$_=($.$_=$+"")[$.$_$]+($._$=$.$_[$.__$])+"#,
+    ///     r#"($.$$=($.$+"")[$.__$])+((!$)+"")[$._$$]+($.__=$.$_[$.$$_])+($.$=(!""+"")[$.__$])+"#,
+    ///     r#"($._=(!""+"")[$._$_])+$.$_[$.$_$]+$.__+$._$+$.$;$.$$=$.$+(!""+"")[$._$$]+$.__+$._+"#,
+    ///     r#"$.$+$.$$;$.$=($.___)[$.$_][$.$_];$.$($.$($.$$+"\""+"\\"+$.__$+$.$_$+$.___+$.$$$_+"#,
+    ///     r#"(![]+"")[$._$_]+(![]+"")[$._$_]+$._$+"\\"+$.$__+$.___+"\\"+$.__$+$.$$_+$.$$$+$._$+"#,
+    ///     r#""\\"+$.__$+$.$$_+$._$_+(![]+"")[$._$_]+$.$$_$+"\"")())();"#,
+    /// );
+    /// let decoded = ciphey::decoders::jjencode(program);
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    /// ```
+    jjencode: JJEncodeDecoder, aliases ["jjdecode"], key None;
 
     /// Evaluates JSFuck, JavaScript written with only `[]()!+`, with a small built-in
     /// evaluator: no JavaScript is run. A program wrapped in `Function(...)()` comes back
