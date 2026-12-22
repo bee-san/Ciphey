@@ -607,6 +607,14 @@ input = '$=~[];$={___:++$,$$$$:(![]+"")[$],__$:++$,$_$_:(![]+"")[$],_$_:++$,$_$$
 expected = "hello world"
 
 [[case]]
+# `MsgBox "..."`, the same as decoders/microsoft_script_encoder/medium
+kind = "single"
+name = "microsoft_script"
+layers = ["Microsoft Script Encoder"]
+input = "#@~^XQAAAA==\\ko$K6,JH\u007F+D~:\u007FPCY,Y4n,WV9~VbotD4GEk+,lWYn.,:rN\tro4Y~C\tNP8.bxLPD4\u007FPhmwBPY4+,V+HPCx9PC~DWD14RrZCAAAA==^#~@"
+expected = "MsgBox \"Meet me at the old lighthouse after midnight and bring the map, the key and a torch.\""
+
+[[case]]
 # npm jsfuck@0.4.0 (4,103 characters)
 kind = "single"
 name = "jsfuck"
@@ -1181,6 +1189,14 @@ name = "jjencode_base64"
 layers = ["JJEncode", "Base64"]
 input = "JD1+W107JD17X19fOisrJCwkJCQkOighW10rIiIpWyRdLF9fJDorKyQsJF8kXzooIVtdKyIiKVskXSxfJF86KyskLCRfJCQ6KHt9KyIiKVskXSwkJF8kOigkWyRdKyIiKVskXSxfJCQ6KyskLCQkJF86KCEiIisiIilbJF0sJF9fOisrJCwkXyQ6KyskLCQkX186KHt9KyIiKVskXSwkJF86KyskLCQkJDorKyQsJF9fXzorKyQsJF9fJDorKyR9OyQuJF89KCQuJF89JCsiIilbJC4kXyRdKygkLl8kPSQuJF9bJC5fXyRdKSsoJC4kJD0oJC4kKyIiKVskLl9fJF0pKygoISQpKyIiKVskLl8kJF0rKCQuX189JC4kX1skLiQkX10pKygkLiQ9KCEiIisiIilbJC5fXyRdKSsoJC5fPSghIiIrIiIpWyQuXyRfXSkrJC4kX1skLiRfJF0rJC5fXyskLl8kKyQuJDskLiQkPSQuJCsoISIiKyIiKVskLl8kJF0rJC5fXyskLl8rJC4kKyQuJCQ7JC4kPSgkLl9fXylbJC4kX11bJC4kX107JC4kKCQuJCgkLiQkKyJcIiIrIlxcIiskLl9fJCskLiRfJCskLl9fXyskLiQkJF8rKCFbXSsiIilbJC5fJF9dKyghW10rIiIpWyQuXyRfXSskLl8kKyJcXCIrJC4kX18rJC5fX18rIlxcIiskLl9fJCskLiQkXyskLiQkJCskLl8kKyJcXCIrJC5fXyQrJC4kJF8rJC5fJF8rKCFbXSsiIilbJC5fJF9dKyQuJCRfJCsiXCIiKSgpKSgpOw=="
 expected = "hello world"
+
+[[case]]
+# Base64 of search/single/microsoft_script
+kind = "multi"
+name = "microsoft_script_base64"
+layers = ["Microsoft Script Encoder", "Base64"]
+input = "I0B+XlhRQUFBQT09XGtvJEs2LEpIfytEfjp/UENZLFk0bixXVjl+VmJvdEQ0R0VrKyxsV1luLiw6ck4Jcm80WX5DCU5QOC5ieExQRDR/UGhtd0JQWTQrLFYrSFBDeDlQQ35EV0QxNFJyWkNBQUFBPT1eI35A"
+expected = "MsgBox \"Meet me at the old lighthouse after midnight and bring the map, the key and a torch.\""
 
 [[case]]
 # GNU base64 -w0 of npm jsfuck@0.4.0's 653-character program for `a nice day`

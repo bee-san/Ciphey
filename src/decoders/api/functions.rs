@@ -66,6 +66,7 @@ use crate::decoders::keyboard_layout_decoder::KeyboardLayoutDecoder;
 use crate::decoders::keyboard_shift_decoder::KeyboardShiftDecoder;
 use crate::decoders::leetspeak_decoder::LeetspeakDecoder;
 use crate::decoders::manchester_decoder::ManchesterDecoder;
+use crate::decoders::microsoft_script_decoder::MicrosoftScriptDecoder;
 use crate::decoders::mime_encoded_word_decoder::MimeEncodedWordDecoder;
 use crate::decoders::monoalphabetic_substitution_decoder::MonoalphabeticSubstitutionDecoder;
 use crate::decoders::morse_code::MorseCodeDecoder;
@@ -815,6 +816,16 @@ decoder_functions! {
     /// assert_eq!(plaintext.key.as_deref(), Some("IEEE 802.3, 8-bit"));
     /// ```
     manchester: ManchesterDecoder, aliases ["phase_encoding"], key None;
+
+    /// Decodes Microsoft Script Encoder (`screnc.exe`), which hides JScript and VBScript in
+    /// `.jse` and `.vbe` files and in web pages. Each block from `#@~^` to `^#~@` is replaced
+    /// by its script, and other text stays.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::microsoft_script("#@~^FQAAAA==C^+.D`rt+^VK~hKDsNr#IRAcAAA==^#~@");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "alert(\"hello world\");");
+    /// ```
+    microsoft_script: MicrosoftScriptDecoder, aliases ["screnc", "jse", "vbe"], key None;
 
     /// Decodes MIME encoded-words (RFC 2047), the `=?charset?B?...?=` and
     /// `=?charset?Q?...?=` of email headers.

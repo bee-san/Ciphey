@@ -200,6 +200,8 @@ pub mod keyboard_shift_decoder;
 pub mod leetspeak_decoder;
 /// The manchester_decoder module decodes Manchester code
 pub mod manchester_decoder;
+/// The microsoft_script_decoder module decodes Microsoft Script Encoder (`.jse` and `.vbe` files)
+pub mod microsoft_script_decoder;
 /// The mime_encoded_word_decoder module decodes MIME encoded-words (RFC 2047)
 pub mod mime_encoded_word_decoder;
 /// The multi_tap_decoder module decodes Multi-tap phone keypad text like `44 33 555`
@@ -382,6 +384,7 @@ use keyboard_layout_decoder::KeyboardLayoutDecoder;
 use keyboard_shift_decoder::KeyboardShiftDecoder;
 use leetspeak_decoder::LeetspeakDecoder;
 use manchester_decoder::ManchesterDecoder;
+use microsoft_script_decoder::MicrosoftScriptDecoder;
 use mime_encoded_word_decoder::MimeEncodedWordDecoder;
 use monoalphabetic_substitution_decoder::MonoalphabeticSubstitutionDecoder;
 use morse_code::MorseCodeDecoder;
@@ -628,6 +631,8 @@ pub enum DecoderType {
     WhitespaceDecoder(whitespace_decoder::WhitespaceDecoder),
     /// JJEncode decoder
     JJEncodeDecoder(jjencode_decoder::JJEncodeDecoder),
+    /// Microsoft Script Encoder decoder
+    MicrosoftScriptDecoder(microsoft_script_decoder::MicrosoftScriptDecoder),
     /// JSFuck decoder
     JsFuckDecoder(jsfuck_decoder::JsFuckDecoder),
     /// vigenere decoder
@@ -941,6 +946,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "JJEncode",
             DecoderBox::new(Decoder::<JJEncodeDecoder>::new()),
+        ),
+        (
+            "Microsoft Script Encoder",
+            DecoderBox::new(Decoder::<MicrosoftScriptDecoder>::new()),
         ),
         ("JSFuck", DecoderBox::new(Decoder::<JsFuckDecoder>::new())),
         ("Zlib", DecoderBox::new(Decoder::<ZlibDecoder>::new())),
