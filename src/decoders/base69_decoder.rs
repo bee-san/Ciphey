@@ -70,21 +70,20 @@ impl Crack for Decoder<Base69Decoder> {
         trace!("Trying Base69 with text {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
 
-        let decoded_text = match decode_base69(text).map(as_plaintext) {
+        results.unencrypted_text = match decode_base69(text).map(as_plaintext) {
             Some(Ok(decoded_text)) => {
                 results.update_checker(&checker.check(&decoded_text));
-                decoded_text
+                Some(vec![decoded_text])
             }
             // One character per byte, which Zlib, Gzip, Bzip2 and XZ read as raw bytes
             Some(Err(binary)) if is_compressed(&binary) && binary.len() <= MAX_CANDIDATE => {
-                latin1_to_string(&binary)
+                Some(vec![latin1_to_string(&binary)])
             }
             _ => {
                 debug!("Failed to decode Base69: not Base69, or the output is binary");
-                return results;
+                None
             }
         };
-        results.unencrypted_text = Some(vec![decoded_text]);
         results
     }
 
