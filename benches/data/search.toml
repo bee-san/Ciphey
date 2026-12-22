@@ -175,6 +175,14 @@ input = "AaNrMAR14lFVVRnjHtwIgM9TZ8bEtfMonsyqJOdJ17sgkT6yhMKlh52xIzR7zeSwj7AfevJ
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# encode from the base69 0.1.0 package on npm
+kind = "single"
+name = "base69"
+layers = ["Base69"]
+input = "mAUBsASBhABAVBgBQAYAuA<ADAMBLBgBQAbAoBBBhABATBkBzAVBOABB>A9AlBuByADBMAWAzAMBFBtBQAbAtAWAjA5ANBiB0AdAEAGALA5ADBgAxAcAIBWAuBcA-AvB0AZAkAGAmBFAbBsAQAdANAGApABARBgB8ADBMAWAuBQA-AcBQAdANAyBTANALBuA"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 kind = "single"
 name = "base85"
 layers = ["Base85"]
@@ -937,6 +945,14 @@ kind = "multi"
 name = "base62_base64"
 layers = ["Base62", "Base64"]
 input = "QWFOck1BUjE0bEZWVlJuakh0d0lnTTlUWjhiRXRmTW9uc3lxSk9kSjE3c2drVDZ5aE1LbGg1MnhJelI3emVTd2o3QWZldkpKWEhadEJiTk9CWDBWbnBoY2tRdHQyR0tSQzJDR0dGbVlTc1haRkp5cm0="
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# Base64 of encode(plaintext), base69 0.1.0 from npm
+kind = "multi"
+name = "base69_base64"
+layers = ["Base69", "Base64"]
+input = "bUFVQnNBU0JoQUJBVkJnQlFBWUF1QTxBREFNQkxCZ0JRQWJBb0JCQmhBQkFUQmtCekFWQk9BQkI+QTlBbEJ1QnlBREJNQVdBekFNQkZCdEJRQWJBdEFXQWpBNUFOQmlCMEFkQUVBR0FMQTVBREJnQXhBY0FJQldBdUJjQS1BdkIwQVpBa0FHQW1CRkFiQnNBUUFkQU5BR0FwQUJBUkJnQjhBREJNQVdBdUJRQS1BY0JRQWRBTkF5QlRBTkFMQnVB"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]

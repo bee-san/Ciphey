@@ -359,6 +359,11 @@ fn base65536_decodes() {
 }
 
 #[test]
+fn base69_decodes() {
+    assert_plaintext(&base69("0AZAtABBeB8A-AyB3AXBIBBBgAAAAA3="), "hello world");
+}
+
+#[test]
 fn base85_decodes() {
     assert_first(
         &base85("Q*dZ$Zg?PXW*}m0VPk6`adlyGbb2fxYIS61Wgu;NAa-weE&"),
