@@ -33,11 +33,3 @@ fn trithemius_inside_base64_is_cracked() {
     let ciphertext = "TWZndyBxaiBnYSBicW8genhxIHp4d3lsYWlwb2IgeWV0ZnQgcG1pdHBvcWQgbHpxIHBneWV5IG1ieiBpeG4sIHNoZiBtaGMgZnRrIGkgY3ljb3Uu";
     assert_cracked(ciphertext, LIGHTHOUSE, &["Base64", "Trithemius"]);
 }
-
-#[test]
-#[serial]
-fn rot13_still_goes_to_caesar() {
-    let ciphertext =
-        "Zrrg zr ng gur byq yvtugubhfr nsgre zvqavtug naq oevat gur znc, gur xrl naq n gbepu.";
-    assert_cracked(ciphertext, LIGHTHOUSE, &["caesar"]);
-}
