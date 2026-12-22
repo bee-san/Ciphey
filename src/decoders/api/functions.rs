@@ -66,6 +66,7 @@ use crate::decoders::kenny_code_decoder::KennyCodeDecoder;
 use crate::decoders::keyboard_layout_decoder::KeyboardLayoutDecoder;
 use crate::decoders::keyboard_shift_decoder::KeyboardShiftDecoder;
 use crate::decoders::leetspeak_decoder::LeetspeakDecoder;
+use crate::decoders::malbolge_decoder::MalbolgeDecoder;
 use crate::decoders::manchester_decoder::ManchesterDecoder;
 use crate::decoders::mime_encoded_word_decoder::MimeEncodedWordDecoder;
 use crate::decoders::monoalphabetic_substitution_decoder::MonoalphabeticSubstitutionDecoder;
@@ -812,6 +813,20 @@ decoder_functions! {
     /// assert_eq!(decoded.plaintext().unwrap().text, "leet speak is elite");
     /// ```
     leetspeak: LeetspeakDecoder, aliases ["leet", "1337"], key None;
+
+    /// Runs a program in Malbolge, the language made to be as hard to program in as possible,
+    /// and returns what it prints. Programs that read input or run too long are stopped.
+    ///
+    /// ```
+    /// // From https://en.wikipedia.org/wiki/Malbolge
+    /// let program = concat!(
+    ///     r#"(=<`#9]~6ZY327Uv4-QsqpMn&+Ij"'E%e{Ab~w=_:]Kw"#,
+    ///     r#"%o44Uqp0/Q?xNvL:`H%c#DD2^WV>gY;dts76qKJImZkj"#,
+    /// );
+    /// let decoded = ciphey::decoders::malbolge(program);
+    /// assert_eq!(decoded.plaintext().unwrap().text, "Hello, world.");
+    /// ```
+    malbolge: MalbolgeDecoder, aliases [], key None;
 
     /// Decodes Manchester code (phase encoding), which writes each bit as `01` or `10`, in
     /// the IEEE 802.3 or the G. E. Thomas convention. The key names the convention and the
