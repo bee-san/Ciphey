@@ -13,6 +13,7 @@ use crate::decoders::baconian_decoder::BaconianDecoder;
 use crate::decoders::base32_decoder::Base32Decoder;
 use crate::decoders::base32_variants_decoder::Base32VariantsDecoder;
 use crate::decoders::base36_decoder::Base36Decoder;
+use crate::decoders::base45_decoder::Base45Decoder;
 use crate::decoders::base58_bitcoin_decoder::Base58BitcoinDecoder;
 use crate::decoders::base58_monero_decoder::Base58MoneroDecoder;
 use crate::decoders::baudot_decoder::BaudotDecoder;
@@ -344,6 +345,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let base32 = Decoder::<Base32Decoder>::new();
     let base32_variants = Decoder::<Base32VariantsDecoder>::new();
     let base36 = Decoder::<Base36Decoder>::new();
+    let base45 = Decoder::<Base45Decoder>::new();
     let uuencode = Decoder::<UuencodeDecoder>::new();
     let reversedecoder = Decoder::<ReverseDecoder>::new();
     let morsecodedecoder = Decoder::<MorseCodeDecoder>::new();
@@ -490,6 +492,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             Box::new(base32),
             Box::new(base32_variants),
             Box::new(base36),
+            Box::new(base45),
             Box::new(uuencode),
             // Before rot47: when two decoders find plaintext in the same step the search
             // reports the one listed first, and LemmeKnow takes rot47 of `104,101,108,...`

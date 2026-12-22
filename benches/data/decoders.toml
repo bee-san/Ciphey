@@ -272,6 +272,21 @@ success = true
 input = "so9prlhidreohee7vqsbzqgjgjbislomh4zfqf7cr7dty1t0wk9h4246juaqptqdorc293hcqp4dqadd9wvuo3zf8klii9nbinprs1dbgzqldbxipnhncjpg08whsddclrkls0cqei18vw7n3376bwg9fejfup7jedcazxqlivitsxsn99fasliyd64f7hbjqsupshms5hx5td2h4wp0sgyivbkyepdre7852ids631vek03vxnoas21ym9fnw00ryo3bqxam556f58uehbptz3jnb5a868t2th0dvofsh1cp7tv43pfmmj7oll9hixlzl2l2xadbpbngm0prwdpwzvmvfabi2uaolw738atg2v6oaf1sdwh48hhdj5b8nzzh7dfcsaog1zk7glbs00e58mhr0y7867grmz00tzi1zw7q0j142auvuijuzq18u1w60c5560k40jqbagv3oomcagpa80hcr5hxks64kwmpy8cysuuy4kjctrpjr6i57dfd5q3jpzv0x8go92z0th7qxo2gxc8e3832n9pqu1sm5m9i04bz1wcmcvb6x1or5k6qoj734yl45ua8qotyxmwd9e9sbbvtaxl89hodhj2j1ia31mxdq7b3klzvbkep05l7vifkcddt55mnxv5qbst4ox6x26eok1h8tuyy07jz3os0mxlyj9nch1gepcjl7tl88sv4dt3lbpkgu6l5v8xwr8vf92cl1pxyvw58g7lf55z9po7x5k70mro38vg5rr9hnzj9el5qe0wj1gy8980uix4lu4xzwsuvp2fduqmgkb5k4mz50801dxss09fi2qf5l4uio9ziejotroeozja4jpa61z3qcsjtdzovg485kirbgu81vi68sncmr2"
 expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
 
+# Base45 inputs come from b45encode in the base45 0.4.4 package on PyPI.
+[[case]]
+decoder = "Base45"
+size = "medium"
+success = true
+input = "DZ97$CL44DZCIECS44+8DN44SVDK44SEDA9D59D7%EDZC4EC7WEBJEJ$DFVCSEDA9D9440/DA44*KE3/DS44+8DL44EEC1Q5AWEDZC/PD3EFCECRTCOCCHWEXKEU7D"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+decoder = "Base45"
+size = "long"
+success = true
+input = "MN8L9EC$CH44.OECEC9448%E+3EIEC  CC44Z CV3EZEDU1DHWE*3EI$5ZDBE ED3DO/EH44SUE1$CXPC%FF7WERTC04ED44:.DV3E  CS44B$CSUECECRTC-EDS44*KE6$CS4482EK4F-KEN448%EV44 8DSUE64F.OEGVC1/DS4482E-ED1Q5E4FAWE34ESUE$FFE E 8DS/E3/DS4482E7QD54ES44+8DJ44C$CN44BJE9$C1$CS44+8DB44$ED+8DPJEU34SUELQEGECNPC6$CS4489D34EC3DL44CEC3EFS9EZQENEDTVDC44Z CV3EZEDN3D1Q5NPCZ CCQDD441ECG7DGPC0/DPEDIECDZCHWER44$ CV44+8DAWE5$CH44SUE*VD%3E.OEXVD/PDQ343/DXVDOQEN44BJEB$D5WE+8D.OEOCC7QD54EM-DE9EMWE5$CM-D$QENPC944.OECECD44B$DXED9445VCZKEZQE1Q5CECRTC QE/3E.OED4F1$CH44SUER.C0/D.OEVQEF$DAWEZEDU1DAWEIECQ44X CKVCK44WEDDZCP9E7ECG/DB$C.UEY3414ESUEX3ES44+8DS44YEDDZCAWE+EDS449EC6$CK446$C.OEAWECEC944R44Z C-3E*TCV44:8DNPCL449EC6$CH44SUE 8D0/D3EFX.CBJEGPCX9E6%EDZCAWEDZCU.C5ECB44 8D VD1$C93D9PEO44E%EKLFDZCB9DG/D.OECECRTCX.CBJECEC$FF1/DV4459DR44NWEC$DTVD.OE1EC0LEZQE944R44KWECEC93DR44KWEZEDU1DZED944K44Y3EE44XEDRZC"
+expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
+
 [[case]]
 decoder = "Base58 Bitcoin"
 size = "medium"

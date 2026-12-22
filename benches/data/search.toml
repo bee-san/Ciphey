@@ -144,6 +144,14 @@ input = "a822v1oz8f1g6201c07e8y94rud6he0289o4d0fxi2pthhv60m2s9nfnu6qul2zwxpn8wdg
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# b45encode from the base45 0.4.4 package on PyPI
+kind = "single"
+name = "base45"
+layers = ["Base45"]
+input = "DZ97$CL44DZCIECS44+8DN44SVDK44SEDA9D59D7%EDZC4EC7WEBJEJ$DFVCSEDA9D9440/DA44*KE3/DS44+8DL44EEC1Q5AWEDZC/PD3EFCECRTCOCCHWEXKEU7D"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 kind = "single"
 name = "base58_bitcoin"
 layers = ["Base58 Bitcoin"]
@@ -849,6 +857,14 @@ kind = "multi"
 name = "base36_base64"
 layers = ["Base36", "Base64"]
 input = "YTgyMnYxb3o4ZjFnNjIwMWMwN2U4eTk0cnVkNmhlMDI4OW80ZDBmeGkycHRoaHY2MG0yczluZm51NnF1bDJ6d3hwbjh3ZGd6ZmViYmI3cm1sNnRiMGhsMnplOGt5ZTVwMTM1NXZmejhuaDlvdG5ydmtxZG1rZWNkOHM2cmF0ZGc2bQ=="
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# base64.b64encode(b45encode(plaintext)), base45 0.4.4 from PyPI
+kind = "multi"
+name = "base45_base64"
+layers = ["Base45", "Base64"]
+input = "RFo5NyRDTDQ0RFpDSUVDUzQ0KzhETjQ0U1ZESzQ0U0VEQTlENTlENyVFRFpDNEVDN1dFQkpFSiRERlZDU0VEQTlEOTQ0MC9EQTQ0KktFMy9EUzQ0KzhETDQ0RUVDMVE1QVdFRFpDL1BEM0VGQ0VDUlRDT0NDSFdFWEtFVTdE"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
