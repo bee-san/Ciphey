@@ -76,6 +76,7 @@ use crate::decoders::punycode_decoder::PunycodeDecoder;
 use crate::decoders::quoted_printable_decoder::QuotedPrintableDecoder;
 use crate::decoders::railfence_decoder::RailfenceDecoder;
 use crate::decoders::raw_deflate_decoder::RawDeflateDecoder;
+use crate::decoders::redefence_decoder::RedefenceDecoder;
 use crate::decoders::reverse_decoder::ReverseDecoder;
 use crate::decoders::rot18_decoder::Rot18Decoder;
 use crate::decoders::rot47_decoder::ROT47Decoder;
@@ -932,6 +933,19 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "The quick brown fox jumps over the lazy dog");
     /// ```
     raw_deflate: RawDeflateDecoder, aliases ["raw_inflate", "deflate"], key None;
+
+    /// Cracks Redefence, the rail fence cipher whose rails are read off in the order a key
+    /// gives. Ciphey tries every order and offset for 3 to 7 rails, ranks them by English
+    /// letter statistics and checks the best few. Ordinary rail fences give no candidates:
+    /// [`railfence`] cracks those.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::redefence("AIVDENWECRLTEERDSOEEFEAOC");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "WEAREDISCOVEREDFLEEATONCE");
+    /// assert_eq!(plaintext.key.as_deref(), Some("rails=3, order=3-1-2, offset=0"));
+    /// ```
+    redefence: RedefenceDecoder, aliases ["keyed_railfence"], key None;
 
     /// Reverses the text.
     ///
