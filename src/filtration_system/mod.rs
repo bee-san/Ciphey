@@ -20,6 +20,8 @@ use crate::decoders::baudot_decoder::BaudotDecoder;
 use crate::decoders::beaufort_decoder::BeaufortDecoder;
 use crate::decoders::big_integer_decoder::BigIntegerDecoder;
 use crate::decoders::binary_decoder::BinaryDecoder;
+use crate::decoders::bitwise_rotate_decoder::BitwiseRotateDecoder;
+use crate::decoders::bubble_babble_decoder::BubbleBabbleDecoder;
 use crate::decoders::bzip2_decoder::Bzip2Decoder;
 use crate::decoders::decimal_decoder::DecimalDecoder;
 use crate::decoders::dna_codon_decoder::DnaCodonDecoder;
@@ -43,6 +45,7 @@ use crate::decoders::aaencode_decoder::AAEncodeDecoder;
 use crate::decoders::affine_decoder::AffineDecoder;
 use crate::decoders::base100_decoder::Base100Decoder;
 use crate::decoders::base2048_decoder::Base2048Decoder;
+use crate::decoders::base32768_decoder::Base32768Decoder;
 use crate::decoders::base64_alt_decoder::Base64AltDecoder;
 use crate::decoders::base64_decoder::Base64Decoder;
 use crate::decoders::base65536_decoder::Base65536Decoder;
@@ -65,6 +68,7 @@ use crate::decoders::jwt_decoder::JwtDecoder;
 use crate::decoders::keyboard_layout_decoder::KeyboardLayoutDecoder;
 use crate::decoders::keyboard_shift_decoder::KeyboardShiftDecoder;
 use crate::decoders::leetspeak_decoder::LeetspeakDecoder;
+use crate::decoders::manchester_decoder::ManchesterDecoder;
 use crate::decoders::mime_encoded_word_decoder::MimeEncodedWordDecoder;
 use crate::decoders::monoalphabetic_substitution_decoder::MonoalphabeticSubstitutionDecoder;
 use crate::decoders::morse_code::MorseCodeDecoder;
@@ -80,6 +84,7 @@ use crate::decoders::reverse_decoder::ReverseDecoder;
 use crate::decoders::rot18_decoder::Rot18Decoder;
 use crate::decoders::rot47_decoder::ROT47Decoder;
 use crate::decoders::route_transposition_decoder::RouteTranspositionDecoder;
+use crate::decoders::runic_decoder::RunicDecoder;
 use crate::decoders::standard_galactic_alphabet_decoder::StandardGalacticAlphabetDecoder;
 use crate::decoders::substitution_generic_decoder::SubstitutionGenericDecoder;
 use crate::decoders::t9_decoder::T9Decoder;
@@ -91,14 +96,17 @@ use crate::decoders::utf16_decoder::Utf16Decoder;
 use crate::decoders::uuencode_decoder::UuencodeDecoder;
 use crate::decoders::vigenere_autokey_decoder::VigenereAutokeyDecoder;
 use crate::decoders::vigenere_decoder::VigenereDecoder;
+use crate::decoders::whitespace_decoder::WhitespaceDecoder;
 use crate::decoders::xor_repeating_key_decoder::XorRepeatingKeyDecoder;
 use crate::decoders::xor_single_byte_decoder::XorSingleByteDecoder;
 use crate::decoders::xz_decoder::XzDecoder;
+use crate::decoders::yenc_decoder::YencDecoder;
 use crate::decoders::yunying_decoder::YunyingDecoder;
 use crate::decoders::z85_decoder::Z85Decoder;
 use crate::decoders::zero_width_decoder::ZeroWidthDecoder;
 use crate::decoders::zlib_decoder::ZlibDecoder;
 
+use crate::decoders::brainfuck_dialects_decoder::BrainfuckDialectsDecoder;
 use crate::decoders::brainfuck_interpreter::BrainfuckInterpreter;
 
 use crate::parallel::*;
@@ -313,6 +321,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let rot18 = Decoder::<Rot18Decoder>::new();
     let vigenere = Decoder::<VigenereDecoder>::new();
     let xor_repeating_key = Decoder::<XorRepeatingKeyDecoder>::new();
+    let manchester = Decoder::<ManchesterDecoder>::new();
     let binary = Decoder::<BinaryDecoder>::new();
     let decimal = Decoder::<DecimalDecoder>::new();
     let base_n = Decoder::<BaseNDecoder>::new();
@@ -339,6 +348,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let base92 = Decoder::<Base92Decoder>::new();
     let core_socialist_values = Decoder::<CoreSocialistValuesDecoder>::new();
     let base2048 = Decoder::<Base2048Decoder>::new();
+    let base32768 = Decoder::<Base32768Decoder>::new();
     let base65536 = Decoder::<Base65536Decoder>::new();
     let base100 = Decoder::<Base100Decoder>::new();
     let citrix_ctx1 = Decoder::<CitrixCTX1Decoder>::new();
@@ -355,6 +365,8 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let base36 = Decoder::<Base36Decoder>::new();
     let base45 = Decoder::<Base45Decoder>::new();
     let uuencode = Decoder::<UuencodeDecoder>::new();
+    let yenc = Decoder::<YencDecoder>::new();
+    let bubble_babble = Decoder::<BubbleBabbleDecoder>::new();
     let reversedecoder = Decoder::<ReverseDecoder>::new();
     let morsecodedecoder = Decoder::<MorseCodeDecoder>::new();
     let tap_code = Decoder::<TapCodeDecoder>::new();
@@ -375,6 +387,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let yunying = Decoder::<YunyingDecoder>::new();
     let brailledecoder = Decoder::<BrailleDecoder>::new();
     let standard_galactic_alphabet = Decoder::<StandardGalacticAlphabetDecoder>::new();
+    let runic = Decoder::<RunicDecoder>::new();
     let substitution_generic = Decoder::<SubstitutionGenericDecoder>::new();
     let zlib = Decoder::<ZlibDecoder>::new();
     let raw_deflate = Decoder::<RawDeflateDecoder>::new();
@@ -383,7 +396,10 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let xz = Decoder::<XzDecoder>::new();
 
     let brainfuck = Decoder::<BrainfuckInterpreter>::new();
+    let brainfuck_dialects = Decoder::<BrainfuckDialectsDecoder>::new();
+    let whitespace = Decoder::<WhitespaceDecoder>::new();
     let aaencode = Decoder::<AAEncodeDecoder>::new();
+    let bitwise_rotate = Decoder::<BitwiseRotateDecoder>::new();
     let xor_single_byte = Decoder::<XorSingleByteDecoder>::new();
     let monoalphabetic_substitution = Decoder::<MonoalphabeticSubstitutionDecoder>::new();
     let keyboard_layout = Decoder::<KeyboardLayoutDecoder>::new();
@@ -413,6 +429,9 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // text the English checker accepts, in the same step as this runs it: on a tie
             // the first in this list is reported.
             Box::new(ook),
+            // Before simplesubstitution, which reads a program's three characters as Morse code
+            // and can get text the checkers accept, in the same step as this runs it.
+            Box::new(whitespace),
             // Before the classical ciphers: when two decoders find plaintext in the same
             // step, the search reports the one listed first. Its first check rejects text
             // that isn't JSFuck at the first byte, so running early costs nothing.
@@ -483,10 +502,13 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // step, the search reports the one listed first.
             Box::new(core_socialist_values),
             Box::new(base2048),
+            Box::new(base32768),
             Box::new(base65536),
             // Before rot47, which reads each emoji as its low byte and so turns Base100 of
             // printable ASCII back into the ASCII with a shift of 9
             Box::new(base100),
+            // Before Binary, which reads Manchester code as character codes of up to 24 bits
+            Box::new(manchester),
             Box::new(binary),
             // Before Hexadecimal, which skips the `=` in `=48=65` and decodes it too: when
             // two decoders find the same plaintext the search reports the first one.
@@ -506,6 +528,8 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             Box::new(base36),
             Box::new(base45),
             Box::new(uuencode),
+            Box::new(yenc),
+            Box::new(bubble_babble),
             // Before rot47: when two decoders find plaintext in the same step the search
             // reports the one listed first, and LemmeKnow takes rot47 of `104,101,108,...`
             // for a Bitcoin Cash address.
@@ -530,6 +554,9 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // railfence turns T9's `43556 96753` into `4936575563 `, which LemmeKnow takes
             // for a phone number.
             Box::new(t9),
+            // Before Single-byte XOR, whose key 0xff is NOT: both find it in the same step, and
+            // the first in this list is reported.
+            Box::new(bitwise_rotate),
             // Before the classical ciphers: when several decoders find plaintext in one
             // search batch, the first in this list wins a tie, and rot47 turns Base64
             // into strings LemmeKnow takes for URLs.
@@ -582,10 +609,12 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             Box::new(a1z26decoder),
             Box::new(brailledecoder),
             Box::new(standard_galactic_alphabet),
+            Box::new(runic),
             Box::new(substitution_generic),
             Box::new(gzip),
             Box::new(bzip2),
             Box::new(brainfuck),
+            Box::new(brainfuck_dialects),
             Box::new(aaencode),
             Box::new(zlib),
             Box::new(raw_deflate),

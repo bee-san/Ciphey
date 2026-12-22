@@ -75,6 +75,11 @@ await shot("home-result-dark", "", DESKTOP, "dark", async (p) => {
   await check(p, ...ALL);
   await selectAnswer(p);
 });
+await shot("home-details", "", DESKTOP, "light", async (p) => {
+  await check(p, ...ALL);
+  await p.click("#details-open");
+  await p.waitForSelector('#details .details__body[aria-busy="false"]');
+});
 await shot("home-result-mobile", "", PHONE, "dark", (p) => check(p, "ctf-flag"));
 await shot("home-hash", "", DESKTOP, "light", (p) => check(p, "md5"));
 await shot("home-settings", "", DESKTOP, "light", async (p) => {

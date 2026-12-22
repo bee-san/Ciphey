@@ -24,6 +24,19 @@ export function append(parent: Element, ...children: Child[]): void {
   }
 }
 
+/**
+ * Shows `blocks` in `box` instead of what it has. With `keep`, the first ones that say the same
+ * as the blocks already there stay as they are, with their focus and a press on their buttons.
+ */
+export function showBlocks(box: Element, blocks: readonly Element[], keep: boolean): void {
+  const old = [...box.children];
+  let kept = 0;
+  while (keep && kept < blocks.length && old[kept]?.isEqualNode(blocks[kept] as Element)) kept++;
+  // (moving an element takes its focus away, so the ones that stay aren't touched)
+  for (const block of old.slice(kept)) block.remove();
+  box.append(...blocks.slice(kept));
+}
+
 /** The element with `id`, or an error naming it (the HTML and the code disagree). */
 export function byId<T extends HTMLElement = HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -36,6 +49,9 @@ export function byId<T extends HTMLElement = HTMLElement>(id: string): T {
  * colour, whatever size they are shown at.
  */
 const ICONS = {
+  // A page with lines, and a pair of braces
+  details: '<path d="M3.5 2.5h9v11h-9zM5.5 5.5h5M5.5 8h5M5.5 10.5h3"/>',
+  json: '<path d="M6.5 2.5h-1a1 1 0 0 0-1 1v3L3 8l1.5 1.5v3a1 1 0 0 0 1 1h1M9.5 2.5h1a1 1 0 0 1 1 1v3L13 8l-1.5 1.5v3a1 1 0 0 1-1 1h-1"/>',
   copy: '<path d="M5.5 5.5h8v8h-8z"/><path d="M10.5 5.5v-3h-8v8h3"/>',
   check: '<path d="m3 8.5 3.5 3.5L13 4.5"/>',
   link: '<path d="M6.5 9.5a2.8 2.8 0 0 0 4 0l2-2a2.8 2.8 0 0 0-4-4l-.7.7"/><path d="M9.5 6.5a2.8 2.8 0 0 0-4 0l-2 2a2.8 2.8 0 0 0 4 4l.7-.7"/>',
@@ -51,6 +67,7 @@ const ICONS = {
   search: '<circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/>',
   add: '<path d="M8 3v10M3 8h10"/>',
   open: '<path d="M2.5 12.5v-9h4l1.5 2h5.5v7z"/>',
+  download: '<path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M2.5 13.5h11"/>',
   settings: '<path d="M2 4.5h7M12 4.5h2M2 11.5h2M7 11.5h7"/><circle cx="10.5" cy="4.5" r="1.5"/><circle cx="5.5" cy="11.5" r="1.5"/>',
   run: '<path d="M4.5 3l8 5-8 5z"/>',
   stop: '<path d="M4.5 4.5h7v7h-7z"/>',
@@ -87,14 +104,17 @@ export function button(label: string, name: IconName, attrs: Attrs = {}, tone?: 
   return h("button", { type: "button", class: "button", ...attrs }, icon(name, tone), label);
 }
 
+/** The dialog in front, if one is open. What is behind it can't be focused, pressed or heard. */
+const openDialog = (): Element | undefined => [...document.querySelectorAll("dialog[open]")].at(-1);
+
 /**
- * Says `message` through the page's polite live region. Repeating the same message still
+ * Says `message` through the page's polite live region, or the one of the dialog in front. Repeating the same message still
  * announces it: the region is emptied first.
  */
 let pending = 0;
 
 export function announce(message: string): void {
-  const region = document.getElementById("announcer");
+  const region = openDialog()?.querySelector("[role=status]") ?? document.getElementById("announcer");
   if (!region) return;
   // A newer message replaces one still waiting to be said
   window.clearTimeout(pending);
@@ -124,7 +144,7 @@ export function notify(message: string, undo?: () => void): void {
   undoLast = act;
   const toast = h(
     "div",
-    { class: "toast", id: "toast", role: "group", "aria-label": "Notification" },
+    { class: "toast", id: "toast", role: "region", "aria-label": "Notification" },
     h("p", {}, message),
     act ? button("Undo", "undo", { id: "undo", onclick: act, "aria-keyshortcuts": "Control+Z Meta+Z" }) : null,
     h("button", { type: "button", class: "icon-button", "aria-label": "Close", "data-tip": "Close", "data-tip-at": "left", onclick: closeToast }, icon("x")),
@@ -133,7 +153,7 @@ export function notify(message: string, undo?: () => void): void {
     window.clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => (toast.matches(":hover, :focus-within") ? wait() : closeToast()), TOAST_MS);
   };
-  document.body.append(toast);
+  (openDialog() ?? document.body).append(toast);
   wait();
   announce(act ? `${message} Press Control+Z to undo.` : message);
 }
@@ -143,9 +163,9 @@ function closeToast(): void {
   undoLast = null;
   const toast = document.getElementById("toast");
   if (!toast) return;
-  const hadFocus = toast.contains(document.activeElement);
+  const next = toast.contains(document.activeElement) && (toast.closest("dialog")?.querySelector<HTMLElement>("h2") ?? document.getElementById("main"));
   toast.remove();
-  if (hadFocus) document.getElementById("main")?.focus({ preventScroll: true });
+  if (next) next.focus({ preventScroll: true });
 }
 
 // (the unit tests load this file without a page)
@@ -165,7 +185,7 @@ export async function copyText(text: string): Promise<boolean> {
   } catch {
     const area = h("textarea", { class: "visually-hidden", "aria-hidden": "true", tabindex: -1 });
     area.value = text;
-    document.body.append(area);
+    (openDialog() ?? document.body).append(area);
     area.select();
     let ok = false;
     try {
@@ -192,19 +212,24 @@ export function responsiveLabel(long: string, short?: string): HTMLElement {
  * what a screen reader hears after a copy ("Plaintext copied"); `short` a label for narrow
  * screens.
  */
-export function copyButton(label: string, get: () => string, options: { spoken?: string; short?: string } = {}): HTMLButtonElement {
+export function copyButton(label: string, get: () => string, options: { spoken?: string; short?: string; icon?: IconName } = {}): HTMLButtonElement {
   const text = responsiveLabel(label, options.short);
-  const el = h("button", { type: "button", class: "button", "aria-label": options.short ? label : null }, icon("copy"), text);
+  const el = h("button", { type: "button", class: "button", "aria-label": options.short ? label : null }, icon(options.icon ?? "copy"), text);
+  const saved = [...text.childNodes];
   let timer = 0;
   el.addEventListener("click", async () => {
     const ok = await copyText(get());
-    const saved = [...text.childNodes];
     text.replaceChildren(ok ? "Copied" : "Couldn’t copy");
     announce(ok ? (options.spoken ?? `${label}: copied`) : "Couldn’t copy to the clipboard");
     window.clearTimeout(timer);
     timer = window.setTimeout(() => text.replaceChildren(...saved), 2000);
   });
   return el;
+}
+
+/** Whether what was read as UTF-8 isn't text: it has a NUL, or many bytes that aren't UTF-8. */
+export function looksBinary(text: string): boolean {
+  return text.includes("\u0000") || (text.match(/\uFFFD/g)?.length ?? 0) > text.length / 20;
 }
 
 /**
@@ -214,7 +239,6 @@ export function copyButton(label: string, get: () => string, options: { spoken?:
 export async function readTextFile(file: File, maxChars: number): Promise<{ text: string } | { error: string }> {
   const tooLong = (n: string) =>
     `${file.name} has ${n} characters: files up to ${maxChars.toLocaleString("en")} characters can be read here. Open a smaller file, or paste part of it.`;
-  const looksBinary = (t: string) => t.includes("\u0000") || (t.match(/\uFFFD/g)?.length ?? 0) > t.length / 20;
   const notText = { error: `${file.name} doesn’t look like text. Open a text file, such as a .txt file.` };
   // A photo is refused as not text, whatever its size: look at its start first
   const decoder = new TextDecoder("utf-8", { fatal: false });

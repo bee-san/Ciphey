@@ -15,6 +15,7 @@ use crate::decoders::backslash_escape_decoder::BackslashEscapeDecoder;
 use crate::decoders::baconian_decoder::BaconianDecoder;
 use crate::decoders::base100_decoder::Base100Decoder;
 use crate::decoders::base2048_decoder::Base2048Decoder;
+use crate::decoders::base32768_decoder::Base32768Decoder;
 use crate::decoders::base32_decoder::Base32Decoder;
 use crate::decoders::base32_variants_decoder::Base32VariantsDecoder;
 use crate::decoders::base36_decoder::Base36Decoder;
@@ -35,8 +36,11 @@ use crate::decoders::baudot_decoder::BaudotDecoder;
 use crate::decoders::beaufort_decoder::BeaufortDecoder;
 use crate::decoders::big_integer_decoder::BigIntegerDecoder;
 use crate::decoders::binary_decoder::BinaryDecoder;
+use crate::decoders::bitwise_rotate_decoder::BitwiseRotateDecoder;
 use crate::decoders::braille_decoder::BrailleDecoder;
+use crate::decoders::brainfuck_dialects_decoder::BrainfuckDialectsDecoder;
 use crate::decoders::brainfuck_interpreter::BrainfuckInterpreter;
+use crate::decoders::bubble_babble_decoder::BubbleBabbleDecoder;
 use crate::decoders::bzip2_decoder::Bzip2Decoder;
 use crate::decoders::caesar_decoder::CaesarDecoder;
 use crate::decoders::chuck_norris_decoder::ChuckNorrisDecoder;
@@ -56,6 +60,7 @@ use crate::decoders::jwt_decoder::JwtDecoder;
 use crate::decoders::keyboard_layout_decoder::KeyboardLayoutDecoder;
 use crate::decoders::keyboard_shift_decoder::KeyboardShiftDecoder;
 use crate::decoders::leetspeak_decoder::LeetspeakDecoder;
+use crate::decoders::manchester_decoder::ManchesterDecoder;
 use crate::decoders::mime_encoded_word_decoder::MimeEncodedWordDecoder;
 use crate::decoders::monoalphabetic_substitution_decoder::MonoalphabeticSubstitutionDecoder;
 use crate::decoders::morse_code::MorseCodeDecoder;
@@ -76,6 +81,7 @@ use crate::decoders::reverse_decoder::ReverseDecoder;
 use crate::decoders::rot18_decoder::Rot18Decoder;
 use crate::decoders::rot47_decoder::ROT47Decoder;
 use crate::decoders::route_transposition_decoder::RouteTranspositionDecoder;
+use crate::decoders::runic_decoder::RunicDecoder;
 use crate::decoders::standard_galactic_alphabet_decoder::StandardGalacticAlphabetDecoder;
 use crate::decoders::substitution_generic_decoder::SubstitutionGenericDecoder;
 use crate::decoders::t9_decoder::T9Decoder;
@@ -87,9 +93,11 @@ use crate::decoders::utf16_decoder::Utf16Decoder;
 use crate::decoders::uuencode_decoder::UuencodeDecoder;
 use crate::decoders::vigenere_autokey_decoder::VigenereAutokeyDecoder;
 use crate::decoders::vigenere_decoder::VigenereDecoder;
+use crate::decoders::whitespace_decoder::WhitespaceDecoder;
 use crate::decoders::xor_repeating_key_decoder::XorRepeatingKeyDecoder;
 use crate::decoders::xor_single_byte_decoder::XorSingleByteDecoder;
 use crate::decoders::xz_decoder::XzDecoder;
+use crate::decoders::yenc_decoder::YencDecoder;
 use crate::decoders::yunying_decoder::YunyingDecoder;
 use crate::decoders::z85_decoder::Z85Decoder;
 use crate::decoders::zero_width_decoder::ZeroWidthDecoder;
@@ -252,6 +260,14 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "hello world");
     /// ```
     base32: Base32Decoder, aliases ["b32"], key None;
+
+    /// Decodes Base32768, which writes 15 bits as one Unicode character.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::base32768("媒腻㐤┖ꈳ埳");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    /// ```
+    base32768: Base32768Decoder, aliases [], key None;
 
     /// Decodes Base32 written with base32hex, Crockford's or the z-base-32 alphabet, trying
     /// each one. The key names the alphabet. Standard Base32 is [`base32`](fn@base32).
@@ -447,6 +463,21 @@ decoder_functions! {
     /// ```
     binary: BinaryDecoder, aliases ["bin"], key None;
 
+    /// Cracks bytes that all had their bits rotated, inverted (NOT) or reversed, given as
+    /// hex, Base64 or raw bytes. The key is what was done to the plaintext: `ROL 1` to
+    /// `ROL 7` (`ROL 5` is also `ROR 3`), `NOT` or `bit reverse`. Swapped nibbles are
+    /// `ROL 4 (nibble swap)`.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::bitwise_rotate("432b63637b01bb7b936323");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "hello world");
+    /// assert_eq!(plaintext.key.as_deref(), Some("ROL 3"));
+    /// ```
+    bitwise_rotate: BitwiseRotateDecoder,
+        aliases ["rol", "ror", "bitwise_not", "nibble_swap", "bit_reverse"],
+        key None;
+
     /// Decodes Braille.
     ///
     /// ```
@@ -465,6 +496,28 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "Hello, World!");
     /// ```
     brainfuck: BrainfuckInterpreter, aliases ["bf"], key None;
+
+    /// Runs a program in Alphuck, Pikalang, ReverseFuck, Blub!, Binaryfuck or Spoon, which
+    /// are Brainfuck with other symbols, and returns what it prints. The key is the dialect.
+    /// Programs that run too long are stopped.
+    ///
+    /// ```
+    /// // `++++++++[>+++++++++++++<-]>.+.` in Alphuck
+    /// let decoded = ciphey::decoders::brainfuck_dialects("eeeeeeeepaeeeeeeeeeeeeecisajej");
+    /// assert_eq!(decoded.candidates[0].text, "hi");
+    /// assert_eq!(decoded.candidates[0].key.as_deref(), Some("Alphuck"));
+    /// ```
+    brainfuck_dialects: BrainfuckDialectsDecoder,
+        aliases ["alphuck", "pikalang", "reversefuck", "blub", "binaryfuck", "spoon"], key None;
+
+    /// Decodes Bubble Babble, bytes written as words that can be pronounced, as in the SSH
+    /// key fingerprints of `ssh-keygen -B`. The checksum has to be right.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::bubble_babble("xipak-herek-serid-batak-zusuk-sunex");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    /// ```
+    bubble_babble: BubbleBabbleDecoder, aliases [], key None;
 
     /// Decompresses bzip2 written as Base64 (`QlpoOTFBWSZTW…`), as hex (`425a68…`) or as
     /// raw bytes, including files with several streams.
@@ -678,6 +731,20 @@ decoder_functions! {
     /// assert_eq!(decoded.plaintext().unwrap().text, "leet speak is elite");
     /// ```
     leetspeak: LeetspeakDecoder, aliases ["leet", "1337"], key None;
+
+    /// Decodes Manchester code (phase encoding), which writes each bit as `01` or `10`, in
+    /// the IEEE 802.3 or the G. E. Thomas convention. The key names the convention and the
+    /// character length. Bits that aren't text are returned as `0`s and `1`s.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::manchester(
+    ///     "10010110011010101001011010011001100101100101101010010110010110101001011001010101101001101010101010010101100101011001011001010101100101011010011010010110010110101001011010011010",
+    /// );
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "hello world");
+    /// assert_eq!(plaintext.key.as_deref(), Some("IEEE 802.3, 8-bit"));
+    /// ```
+    manchester: ManchesterDecoder, aliases ["phase_encoding"], key None;
 
     /// Decodes MIME encoded-words (RFC 2047), the `=?charset?B?...?=` and
     /// `=?charset?Q?...?=` of email headers.
@@ -927,6 +994,16 @@ decoder_functions! {
     route_transposition: RouteTranspositionDecoder,
         aliases ["scytale", "caesar_box", "route_cipher"], key None;
 
+    /// Decodes text written in runes: the Elder Futhark, and the other letters of the
+    /// Unicode Runic block. A rune with several readings, such as `ᚲ` for c and k, gets the
+    /// one that makes an English word.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::runic("ᚺᛖᛚᛚᛟ ᚹᛟᚱᛚᛞ");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    /// ```
+    runic: RunicDecoder, aliases ["futhark", "elder_futhark", "runes"], key None;
+
     /// Decodes the Standard Galactic Alphabet (Commander Keen, Minecraft's enchanting
     /// table) written with look-alike Unicode symbols, as LingoJam's translator and
     /// Python Ciphey write it. Capitals, digits and punctuation are kept.
@@ -1060,6 +1137,17 @@ decoder_functions! {
         aliases ["vigenère_autokey", "autokey", "autoclave"],
         key Some(keys::VIGENERE_AUTOKEY);
 
+    /// Runs a program in Whitespace, the language made of spaces, tabs and line feeds, and
+    /// returns what it prints. Also reads programs written with the letters `S`, `T` and `L`
+    /// (or `N`), and ones hidden at the ends of another text's lines. Programs that run too
+    /// long are stopped.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::whitespace("   \t\t \t   \n\t\n     \t\t \t  \t\n\t\n  \n\n\n");
+    /// assert_eq!(decoded.candidates[0].text, "hi");
+    /// ```
+    whitespace: WhitespaceDecoder, aliases [], key None;
+
     /// Cracks XOR with a repeating key of 2 to 40 bytes, given as hex, Base64 or raw bytes.
     /// To decrypt with a known key, use
     /// [`xor_repeating_key_with_key`](super::xor_repeating_key_with_key).
@@ -1103,6 +1191,20 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "The quick brown fox jumps over the lazy dog");
     /// ```
     xz: XzDecoder, aliases ["lzma"], key None;
+
+    /// Decodes yEnc, the 8-bit encoding of binary files on Usenet: messages with their
+    /// `=ybegin` and `=yend` lines, the Base64 of one, or only the encoded lines. The
+    /// characters U+0000 to U+00FF stand for the encoded bytes.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::yenc(
+    ///     "=ybegin line=128 size=11 name=hello.txt\r\n\
+    ///      \u{92}\u{8F}\u{96}\u{96}\u{99}J\u{A1}\u{99}\u{9C}\u{96}\u{8E}\r\n\
+    ///      =yend size=11 crc32=0d4a1185\r\n",
+    /// );
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    /// ```
+    yenc: YencDecoder, aliases ["yencode"], key None;
 
     /// Decodes the 01248 (Yunying, 云影) cipher: each letter is digits 1, 2, 4 and 8 that add
     /// up to its place in the alphabet, and `0` separates the letters. The output is

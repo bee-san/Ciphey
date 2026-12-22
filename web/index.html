@@ -112,6 +112,17 @@
         </div>
         <p class="field__hint" id="words-hint">A search stops when the whole decoded text matches a line of a list. Use lists for names, passwords, or answers that aren’t ordinary English.</p>
       </div>
+      <label class="form__label" for="github-link">From GitHub:</label>
+      <div class="form__control">
+        <div class="lists" id="common-lists" role="group" aria-label="Common word lists from SecLists"></div>
+        <form class="github" id="github-form" novalidate>
+          <input type="text" id="github-link" inputmode="url" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste a GitHub link to a wordlist…" aria-describedby="github-hint github-error">
+          <button type="submit" class="button" id="github-import"></button>
+        </form>
+        <p class="field__error" id="github-error" hidden></p>
+        <button type="button" class="button" id="github-part" hidden></button>
+        <p class="field__hint" id="github-hint">Common lists from <a href="https://github.com/danielmiessler/SecLists">SecLists</a>, or a link to any public text file. The browser fetches the file from GitHub and keeps it on this device.</p>
+      </div>
 
       <h2>Search</h2>
       <label class="form__label" for="timeout">Time limit:</label>
@@ -173,6 +184,8 @@
 </main>
 <aside id="panel" class="inspector" tabindex="-1" aria-labelledby="panel-title" hidden></aside>
 </div>
+
+<dialog id="details" class="details" aria-labelledby="details-title" aria-describedby="details-where"></dialog>
 
 <dialog id="share-dialog" aria-labelledby="share-title" aria-describedby="share-warning">
   <h2 id="share-title">Share</h2>

@@ -2,9 +2,11 @@
 
 import { checkCrib, checkTimeout, CRIB_INVALID } from "./words";
 import type { Bench, Identifier } from "./engines";
-import { plural } from "../lib/format";
+import { COMMON_LISTS } from "./common-lists";
+import { fetchWords, fitting, type GithubFile, githubFile, listName, MAX_READ_CHARS } from "./github";
+import { bytes, count, plural } from "../lib/format";
 import { SENSITIVITIES } from "../lib/protocol";
-import { addWords, DEFAULTS, listChars, loadLists, loadSettings, MAX_LIST_CHARS, parseTags, saveLists, saveSettings, type Settings, type WordList, wordsOf } from "../lib/settings";
+import { addWords, DEFAULTS, listChars, loadLists, loadSettings, MAX_LIST_CHARS, parseTags, roomFor, saveLists, saveSettings, type Settings, type WordList, wordChars, wordsOf } from "../lib/settings";
 import { announce, byId, h, icon, notify, readTextFile, wireFileInput } from "../shell/dom";
 import { chosenTheme, setTheme, systemTheme, THEMES } from "../shell/theme";
 
@@ -31,6 +33,13 @@ export class SettingsView {
   private readonly keep = byId<HTMLInputElement>("keep-history");
   private readonly words = byId<HTMLTextAreaElement>("words");
   private readonly wordsError = byId("words-error");
+  private readonly link = byId<HTMLInputElement>("github-link");
+  private readonly importLink = byId<HTMLButtonElement>("github-import");
+  private readonly githubError = byId("github-error");
+  private readonly importPart = byId<HTMLButtonElement>("github-part");
+  private readonly common = COMMON_LISTS.map((list) => ({ ...list, button: h("button", { type: "button", class: "icon-button", "data-tip-at": "left" }) }));
+  /** The buttons whose file is on its way. */
+  private readonly loading = new Set<HTMLButtonElement>();
   private readonly clear = byId<HTMLButtonElement>("clear-history");
 
   constructor(private readonly host: SettingsHost) {
@@ -69,6 +78,19 @@ export class SettingsView {
       if ("error" in read) this.listError(read.error);
       else this.add(wordsOf(read.text), file.name, `${file.name} has no words in it.`);
     });
+
+    byId("github-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      void this.importTyped();
+    });
+    byId("common-lists").replaceChildren(
+      ...this.common.map(({ label, words, bytes: size, file, button }) => {
+        button.addEventListener("click", () => {
+          if (!this.lists.some((l) => l.from === file.from)) void this.importFile(file, button);
+        });
+        return h("div", { class: "lists__row" }, h("span", { class: "lists__name" }, label, " ", h("span", { class: "muted" }, `(${plural(words, "word")}, ${bytes(size)})`)), button);
+      }),
+    );
   }
 
   /** Puts the saved values in the fields. */
@@ -144,18 +166,98 @@ export class SettingsView {
     return true;
   }
 
-  private setLists(lists: WordList[]): boolean {
+  private setLists(lists: WordList[], fail = (message: string) => this.listError(message)): boolean {
     if (listChars(lists) > MAX_LIST_CHARS || !saveLists(lists)) {
-      this.listError(FULL);
+      fail(FULL);
       return false;
     }
     this.listError(null);
+    this.importError(null);
     this.lists = lists;
     this.drawLists();
     return true;
   }
 
+  /** What went wrong with an import; `part` is what to import instead, if some of the list fits. */
+  private importError(message: string | null, part?: { words: string[]; add: () => void }): void {
+    this.githubError.textContent = message ?? "";
+    this.githubError.hidden = message === null;
+    this.link.removeAttribute("aria-invalid");
+    this.importPart.hidden = !part;
+    this.importPart.replaceChildren(...(part ? [icon("arrow"), `Import First ${count(part.words.length)} Words`] : []));
+    this.importPart.onclick = part?.add ?? null;
+    if (message) announce(message);
+  }
+
+  private async importTyped(): Promise<void> {
+    if (this.loading.has(this.importLink)) return;
+    const typed = this.link.value;
+    const found = githubFile(typed);
+    if ("error" in found) {
+      this.importError(found.error);
+      this.link.setAttribute("aria-invalid", "true");
+    } else if ((await this.importFile(found.file, this.importLink)) && this.link.value === typed) this.link.value = "";
+  }
+
+  /** Fetches a file and adds its words as a list; `button` shows it's on its way, and does nothing until then. */
+  private async importFile(file: GithubFile, button: HTMLButtonElement): Promise<boolean> {
+    if (this.loading.has(button)) return false;
+    this.importError(null);
+    this.loading.add(button);
+    this.drawImports();
+    announce("Importing…");
+    const got = await fetchWords(file);
+    this.loading.delete(button);
+    this.drawImports();
+    if ("error" in got) {
+      this.importError(got.error);
+      return false;
+    }
+    const name = listName(file, this.lists);
+    const room = roomFor(this.lists, name);
+    const words = fitting(got.words, room);
+    if (got.whole && words.length === got.words.length) return this.addImported(words, name, file);
+    const size = got.whole ? count(wordChars(got.words)) : `over ${count(MAX_READ_CHARS)}`;
+    const tooBig = `${name} is too big: it has ${size} characters, and there is room for ${count(room)}.`;
+    const add = () => {
+      if (this.addImported(words, name, file)) this.link.focus();
+    };
+    this.importError(tooBig, words.length ? { words, add } : undefined);
+    return false;
+  }
+
+  private addImported(words: string[], name: string, file: GithubFile): boolean {
+    const old = this.lists.find((l) => l.from === file.from);
+    const top = this.link.getBoundingClientRect().top;
+    if (!this.setLists(addWords(this.lists, words, name, file.from), (message) => this.importError(message))) return false;
+    // The saved lists above got longer: scroll along, so the next press lands where it's aimed
+    window.scrollBy(0, this.link.getBoundingClientRect().top - top);
+    // Only this list is undone: others may have changed since
+    notify(`${name} added, with ${plural(words.length, "word")}.`, () => this.setLists(this.lists.flatMap((l) => (l.from !== file.from ? [l] : old ? [old] : []))));
+    return true;
+  }
+
+  /** The import buttons: ready, waiting for their file, or done. */
+  private drawImports(): void {
+    const draw = (button: HTMLButtonElement, done: boolean, ...content: (Node | string)[]) => {
+      const busy = this.loading.has(button);
+      button.setAttribute("aria-disabled", String(busy || done));
+      button.setAttribute("aria-busy", String(busy));
+      button.replaceChildren(...(busy ? [h("span", { class: "spinner", "aria-hidden": "true" })] : []), ...content);
+    };
+    const busy = this.loading.has(this.importLink);
+    draw(this.importLink, false, ...(busy ? ["Importing…"] : [icon("download"), "Import"]));
+    for (const { label, file, button } of this.common) {
+      const added = this.lists.some((l) => l.from === file.from);
+      const loading = this.loading.has(button);
+      draw(button, added, ...(loading ? [] : [added ? icon("check", "good") : icon("add")]));
+      button.setAttribute("aria-label", loading ? `Importing ${label}` : added ? `${label}: added` : `Add ${label}`);
+      button.dataset.tip = loading ? "Importing…" : added ? "Added" : "Add";
+    }
+  }
+
   private drawLists(): void {
+    this.drawImports();
     byId("lists").replaceChildren(
       ...this.lists.map((list, i) => {
         const on = h("input", { type: "checkbox", role: "switch", class: "switch", id: `list-${i}`, checked: list.on });

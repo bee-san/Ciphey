@@ -7,24 +7,29 @@
 //
 // Home: every example is identified or decoded; the tree grows while a search runs; a search
 // can be stopped, and one with no plaintext ends with advice; a selected box says how it was
-// made and can be decoded further; the history, the word lists and the themes are kept; a bad
+// made and can be decoded further; the answer's card opens everything known about it, to copy
+// or share; the history, the word lists and the themes are kept; a bad
 // crib is reported at the crib; a share link opens and runs its search. Identify: a few strings are
 // identified and highlighted, and the filters and sorting work. Is it language?: a sentence
 // is language, a keyboard mash isn't. On every page: axe-core finds no WCAG 2.2 A/AA or
 // best-practice violations, in both themes, at desktop and phone widths; keyboard focus is
-// visible; nothing is requested from another origin; no CSP violations or console errors.
+// visible; nothing is requested from another origin, but for the word lists a test imports from
+// GitHub (which this test answers itself); no CSP violations or console errors.
 // Prints PASS/FAIL per check; exits 1 if any failed.
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import puppeteer from "puppeteer-core";
+import { COMMON_LISTS } from "../../src/decode/common-lists.ts";
 import { EXAMPLES } from "../../src/decode/examples.ts";
 import { serve } from "../../scripts/serve.mjs";
 // The policy, written out: a test that imported it from scripts/shell.ts would follow a
-// weakened one
-const CSP =
-  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'";
+// weakened one. Only the home page may fetch from another site: word lists, from GitHub
+const RAW_GITHUB = "https://raw.githubusercontent.com";
+const policy = (connect) =>
+  `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src ${connect}; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'`;
+const CSP = { "": policy(`'self' ${RAW_GITHUB}`), "identify/": policy("'self'"), "language/": policy("'self'") };
 
 const require = createRequire(import.meta.url);
 const AXE = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
@@ -90,8 +95,12 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-/** A fresh page (own cache and storage), recording requests, console errors and CSP violations. */
-async function open(path, { width = 1280, height = 900, theme = "light", reducedMotion = false, deviceMemory, userAgent, on = browser } = {}) {
+/**
+ * A fresh page (own cache and storage), recording requests, console errors and CSP violations.
+ * `github` answers the page's requests to GitHub: raw URLs and what to respond, or a function
+ * that returns it. A request to any other URL there counts as one that left the site.
+ */
+async function open(path, { width = 1280, height = 900, theme = "light", reducedMotion = false, deviceMemory, userAgent, on = browser, github } = {}) {
   const context = await on.createBrowserContext();
   const page = await context.newPage();
   if (userAgent) await page.setUserAgent(userAgent);
@@ -106,8 +115,18 @@ async function open(path, { width = 1280, height = 900, theme = "light", reduced
   ]);
   page.on("request", (r) => {
     const u = r.url();
-    if (!u.startsWith("data:") && !u.startsWith("blob:") && new URL(u).origin !== origin) problems.foreign.add(u);
+    if (!u.startsWith("data:") && !u.startsWith("blob:") && new URL(u).origin !== origin && !(github && u in github)) problems.foreign.add(u);
   });
+  if (github) {
+    await page.setRequestInterception(true);
+    page.on("request", async (r) => {
+      const reply = github[r.url()];
+      if (reply === undefined) return r.continue();
+      const { status = 200, body = "", fail = false } = typeof reply === "function" ? await reply() : reply;
+      if (fail) return r.abort("failed");
+      return r.respond({ status, contentType: "text/plain; charset=utf-8", headers: { "access-control-allow-origin": "*" }, body });
+    });
+  }
   // WebSockets aren't requests to puppeteer: watch for them in the page and in every worker
   const watchSockets = async (session) => {
     await session.send("Network.enable").catch(() => {});
@@ -191,6 +210,9 @@ async function decodeResult(page, timeout = 40_000) {
     path: [...document.querySelectorAll("#graph .box--path .box__name")].map((el) => el.textContent).join(" > "),
   }));
 }
+
+/** Waits for the details dialog to have everything. */
+const detailsReady = (page) => page.waitForSelector('#details[open] .details__body[aria-busy="false"]', { timeout: 30_000 });
 
 /** Changes settings through the Settings view, and goes back to the box. */
 async function settings(page, { timeout, crib, every, keep }) {
@@ -341,6 +363,101 @@ await check("home: a selected box says how it was made, and its × closes the pa
   const after = await decode.evaluate(() => [document.getElementById("panel").hidden, document.activeElement.classList.contains("box--answer")]);
   assert(after[0] && after[1], `closed, focus back on the box: ${after}`);
   return "explained, closed";
+});
+
+await check("home: the answer’s card opens everything known about it, to copy and share", async () => {
+  const page = await open("");
+  try {
+    await page.browserContext().overridePermissions(origin, ["clipboard-read", "clipboard-sanitized-write"]);
+    await page.bringToFront();
+    await engineReady(page);
+    const { input, plaintext } = EXAMPLES.find((e) => e.id === "morse");
+    await submit(page, input);
+    await decodeResult(page);
+    const steps = () => page.$eval("#graph", (el) => JSON.stringify([el.getBoundingClientRect(), el.scrollLeft, el.scrollTop, window.scrollY]));
+    const state = () => page.evaluate(() => [document.getElementById("details").open, document.activeElement.id, document.querySelectorAll('#graph .box[aria-pressed="true"]').length].join());
+    const before = await steps();
+
+    await page.click("#answer .answer__title");
+    await detailsReady(page);
+    assert((await steps()) === before, "the steps moved");
+    assert((await page.$eval('#graph .box[aria-pressed="true"]', (el) => el.textContent)).includes("Morse Code"), "the answer’s box isn’t the selected one");
+    const said = await page.$eval("#details", (el) => el.innerText);
+    const want = ["Details: Morse Code", "Step 1. Decoded: English words", "Answer", plaintext, "How It Was Made", "Each group of dots and dashes is one letter", "-.-. → C", input, "What It Is", "No known format.", "Hash", "Not a hash.", "Steps", "Other texts tried at this step:", "Search", "Sensitivity:", "Time limit:", "Required text:", "Word lists:", "Rarity range of formats:", "Raw Data"];
+    for (const part of want) assert(said.includes(part), `the details don’t say ${part}`);
+
+    // A copy, once its button says so
+    const copied = async (label) => {
+      const [button] = await page.$$(`xpath/.//dialog[@id='details']//button[normalize-space()='${label}']`);
+      await button.click();
+      await page.waitForFunction((el) => el.textContent === "Copied", { timeout: 5_000 }, button);
+      await page.waitForFunction(() => /copied/.test(document.querySelector("#details [role=status]").textContent), { timeout: 5_000 });
+      return page.evaluate(() => navigator.clipboard.readText());
+    };
+    const md = await copied("Copy Details");
+    assert(md.startsWith("# Ciphey web result\n"), `Markdown starts ${md.slice(0, 40)}`);
+    const labels = await texts(page, "#details dt");
+    for (const part of ["```text\n" + input + "\n```", "```text\n" + plaintext + "\n```", ...labels.map((l) => `**${l}**`)]) assert(md.includes(part), `the Markdown has no ${part}`);
+    const json = await copied("Copy JSON");
+    const data = JSON.parse(json);
+    assert(json === (await text(page, "#details pre")) && data.input === input && data.answer.value === plaintext && data.search.sensitivity === "medium", "the JSON isn’t the raw data");
+    assert((await copied("Copy Text")) === plaintext, "Copy Text copied something else");
+
+    // Sharing opens over it, and Escape closes one at a time
+    await page.evaluate(() => [...document.querySelectorAll("#details button")].find((b) => b.textContent === "Share…").click());
+    const url = await page.$eval("#share-url", (el) => el.value);
+    assert(url.includes(`#${new URLSearchParams({ input })}`), `link ${url}`);
+    await page.click("#share-copy");
+    await page.waitForSelector("#details > #toast", { timeout: 5_000 });
+    assert((await page.evaluate(() => navigator.clipboard.readText())) === url, "the link wasn’t copied");
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => document.activeElement.id === "details-open", { timeout: 5_000 });
+    assert((await state()) === "false,details-open,0" && (await steps()) === before, `after Escape: ${await state()}`);
+
+    // The keyboard does the same, and the card shows where the focus is
+    const ring = await page.$eval(".answer__card", (el) => [getComputedStyle(el).outlineStyle, parseFloat(getComputedStyle(el).outlineWidth)]);
+    assert(ring[0] === "solid" && ring[1] >= 2, `the card’s focus ring: ${ring}`);
+    await page.keyboard.press("Enter");
+    await detailsReady(page);
+    await page.click('#details button[aria-label="Close"]');
+    await page.waitForFunction(() => document.activeElement.id === "details-open", { timeout: 5_000 });
+
+    // A drag selects some of the text instead
+    const { x, y, height } = await (await page.$("#plaintext")).boundingBox();
+    await page.mouse.move(x + 2, y + height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x + 60, y + height / 2, { steps: 4 });
+    await page.mouse.up();
+    const dragged = await page.evaluate(() => [String(getSelection()), document.getElementById("details").open]);
+    assert(dragged[0] !== "" && plaintext.startsWith(dragged[0]) && !dragged[1], `after a drag: ${dragged}`);
+    return `${labels.length} fields, ${md.length} characters of Markdown, ${json.length} of JSON`;
+  } finally {
+    await page.closeAll();
+  }
+});
+
+await check("home: any box has its details, with every format found and its regular expression", async () => {
+  const page = await open("");
+  try {
+    await engineReady(page);
+    const input = "Server log: 10.0.0.7 sent mail to sam@example.com yesterday evening";
+    await submit(page, input);
+    await decodeResult(page);
+    await page.click("#graph .box");
+    await page.click("#panel-details");
+    await detailsReady(page);
+    const said = await page.$eval("#details", (el) => el.innerText);
+    for (const part of ["Details: Input", "The original text", "Email Address", "Internet Protocol (IP) Address Version 4", "https://www.shodan.io/host/10.0.0.7", "25[0-5]"]) assert(said.includes(part), `the details don’t say ${part}`);
+    // The home page promises that no text leaves it: a lookup link is there to read, not to press
+    assert((await page.$$eval("#details a", (els) => els.length)) === 0, "a link in the details");
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => document.activeElement.id === "panel-details", { timeout: 5_000 });
+    const after = await page.evaluate(() => [document.getElementById("panel").hidden, document.querySelectorAll('#graph .box[aria-pressed="true"]').length]);
+    assert(!after[0] && after[1] === 1, `the panel closed too: ${after}`);
+    return `${(said.match(/Regular expression:/g) ?? []).length} formats`;
+  } finally {
+    await page.closeAll();
+  }
 });
 
 await check("home: a box can be decoded by hand, run from, and its branch removed", async () => {
@@ -545,6 +662,157 @@ await check("settings: a word list makes its words plaintext, and is kept", asyn
   return r.title;
 });
 
+await check("settings: a word list from GitHub is imported once, used, and kept", async () => {
+  const url = `${RAW_GITHUB}/someone/lists/main/deep/top%201000.txt`;
+  let asked = 0;
+  let send;
+  const sent = new Promise((r) => (send = r));
+  const github = {
+    [url]: async () => {
+      asked++;
+      await sent;
+      return { body: "zxqvkjwp\r\n\n another \nzxqvkjwp\n" };
+    },
+  };
+  const page = await open("", { github });
+  try {
+    await engineReady(page);
+    await page.click("#open-settings");
+    assert(asked === 0, "a request before anything was imported");
+    await setValue(page, "#github-link", "https://github.com/someone/lists/blob/main/deep/top%201000.txt");
+    await page.click("#github-import", { count: 2 });
+    await page.focus("#github-link");
+    await page.keyboard.press("Enter");
+    const waiting = await page.$eval("#github-import", (el) => [el.textContent, el.getAttribute("aria-disabled"), el.querySelectorAll(".spinner").length]);
+    assert(String(waiting) === "Importing…,true,1", `while it loads the button says ${waiting}`);
+    await axe(page, "importing");
+    axeRuns++;
+    send();
+    await page.waitForSelector("#lists .lists__row");
+    const rows = await texts(page, "#lists .lists__row label");
+    assert(rows.length === 1 && rows[0] === "lists/top 1000.txt (2 words)", `the lists show ${rows}`);
+    assert(asked === 1, `${asked} requests`);
+    const after = await page.evaluate(() => [document.getElementById("github-link").value, document.getElementById("github-import").textContent, document.querySelector("#toast p").textContent]);
+    assert(String(after) === ",Import,lists/top 1000.txt added, with 2 words.", `afterwards: ${after}`);
+
+    await submit(page, b64("zxqvkjwp"));
+    const r = await decodeResult(page);
+    assert(r.plaintext === "zxqvkjwp" && /word lists/.test(r.title), `got ${r.title}: ${r.plaintext}`);
+    // Off, its words are only letters again
+    await page.click("#open-settings");
+    await page.click("#lists .switch");
+    await submit(page, b64("zxqvkjwp"));
+    assert((await decodeResult(page)).plaintext !== "zxqvkjwp", "used although it’s off");
+    await page.reload({ waitUntil: "load" });
+    await page.click("#open-settings");
+    const kept = await page.$$eval("#lists .switch", (els) => els.map((el) => el.checked));
+    assert(String(kept) === "false", `after a reload: ${kept}`);
+    await page.click("#lists .lists__row button");
+    assert((await page.$$eval("#lists .lists__row", (els) => els.length)) === 0, "Remove didn’t remove it");
+    return r.title;
+  } finally {
+    await page.closeAll();
+  }
+});
+
+await check("settings: a common list is one click, and shows it’s added until it’s removed", async () => {
+  const github = { [COMMON_LISTS[0].file.url]: { body: "123456\nadmin\n" } };
+  const page = await open("", { github });
+  try {
+    await engineReady(page);
+    await page.click("#open-settings");
+    const offered = await texts(page, "#common-lists .lists__name");
+    assert(offered.length === COMMON_LISTS.length && offered[1] === "Top 1,000 passwords (999 words, 7 KB)", `offered: ${offered.join("; ")}`);
+    const button = "#common-lists .lists__row:first-child button";
+    const label = () => page.$eval(button, (el) => [el.getAttribute("aria-label"), el.getAttribute("aria-disabled"), document.activeElement === el]);
+    await page.click(button);
+    await page.waitForSelector("#lists .lists__row");
+    const added = await label();
+    assert(String(added) === "Most used passwords of 2025: added,true,true", `once added: ${added}`);
+    await axe(page, "a common list added");
+    axeRuns++;
+    await page.click("#undo");
+    const undone = await label();
+    assert(undone[0] === "Add Most used passwords of 2025" && undone[1] === "false", `after Undo: ${undone}`);
+    assert((await page.$$eval("#lists .lists__row", (els) => els.length)) === 0, "Undo didn’t remove it");
+    return offered.join("; ");
+  } finally {
+    await page.closeAll();
+  }
+});
+
+await check("settings: the common lists stay under the pointer while the lists above them grow", async () => {
+  const github = Object.fromEntries(COMMON_LISTS.map((l) => [l.file.url, { body: "123456\nadmin\n" }]));
+  const moved = [];
+  // With the saved lists in view, and scrolled past them (where the browser may hold the page itself)
+  for (const above of [300, 5]) {
+    const page = await open("", { github, height: 700 });
+    try {
+      await engineReady(page);
+      await page.click("#open-settings");
+      await page.$eval("#common-lists", (el, y) => window.scrollBy(0, el.getBoundingClientRect().top - y), above);
+      const top = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(document.getElementById("common-lists").getBoundingClientRect().top)))));
+      for (let i = 0; i < 3; i++) {
+        const before = await top();
+        await page.$eval(`#common-lists .lists__row:nth-child(${i + 1}) button`, (el) => el.click());
+        await page.waitForFunction((n) => document.querySelectorAll("#lists .lists__row").length === n, {}, i + 1);
+        moved.push(Math.round((await top()) - before));
+      }
+    } finally {
+      await page.closeAll();
+    }
+  }
+  assert(moved.every((d) => Math.abs(d) <= 1), `moved by ${moved.join(", ")} px`);
+  return `${moved.length} lists added`;
+});
+
+await check("settings: an import that can’t work says why, and a list too big offers the part that fits", async () => {
+  const at = (name) => `${RAW_GITHUB}/o/r/main/${name}`;
+  const line = (i) => String(i).padStart(9, "w");
+  const github = {
+    [at("gone.txt")]: { status: 404, body: "404: Not Found" },
+    [at("offline.txt")]: { fail: true },
+    [at("big.txt")]: { body: Array.from({ length: 200_000 }, (_, i) => line(i)).join("\n") },
+  };
+  const page = await open("", { github });
+  const seen = problems.console.length;
+  try {
+    await engineReady(page);
+    await page.click("#open-settings");
+    const attempt = async (link) => {
+      await setValue(page, "#github-link", link);
+      await page.click("#github-import");
+      await page.waitForFunction(() => !document.getElementById("github-error").hidden && document.getElementById("github-import").textContent === "Import");
+      const message = await text(page, "#github-error");
+      await page.waitForFunction((m) => document.getElementById("announcer").textContent === m, { timeout: 5000 }, message);
+      return message;
+    };
+    const wrong = await attempt("https://example.com/names.txt");
+    assert(/starts with https:\/\/github\.com\//.test(wrong), `not GitHub: ${wrong}`);
+    assert((await page.$eval("#github-link", (el) => el.getAttribute("aria-invalid"))) === "true", "the link isn’t marked invalid");
+    const gone = await attempt(at("gone.txt"));
+    assert(/no file called gone\.txt/.test(gone), `404: ${gone}`);
+    const offline = await attempt(at("offline.txt"));
+    assert(/couldn’t be reached/.test(offline), `offline: ${offline}`);
+    const big = await attempt(at("big.txt"));
+    assert(big === "r/big.txt is too big: it has 2,000,000 characters, and there is room for 1,500,000.", `too big: ${big}`);
+    assert((await page.$$eval("#lists .lists__row", (els) => els.length)) === 0, "something was added");
+    assert((await text(page, "#github-part")) === "Import First 150,000 Words", `offered: ${await text(page, "#github-part")}`);
+    await axe(page, "a list too big");
+    axeRuns++;
+    await page.click("#github-part");
+    assert((await text(page, "#lists .lists__row label")) === "r/big.txt (150,000 words)", "the part wasn’t added");
+    const left = await page.evaluate(() => [document.getElementById("github-error").hidden, document.getElementById("github-part").hidden, document.activeElement.id]);
+    assert(String(left) === "true,true,github-link", `afterwards: ${left}`);
+    return big;
+  } finally {
+    // Chrome logs the 404 and the failed request themselves; anything else is a problem
+    const logged = problems.console.splice(seen);
+    problems.console.push(...logged.filter((m) => !/Failed to load resource/.test(m)));
+    await page.closeAll();
+  }
+});
+
 await check("settings: a crib that isn’t a valid regex is explained at the crib, and isn’t used", async () => {
   await decode.click("#open-settings");
   await setValue(decode, "#regex", "flag{");
@@ -613,6 +881,75 @@ await check("history: a long plaintext is whole again when it’s opened", async
   await decode.click(".history__open");
   await decode.waitForFunction((n) => document.querySelector("#answer .answer__text")?.textContent.length === n, { timeout: 30_000 }, long.length);
   return `${stored} characters kept, ${long.length} shown`;
+});
+
+/** A page that decoded the flag and then the Morse code: the history lists the Morse code first. */
+async function twoTexts() {
+  const page = await open("");
+  await engineReady(page);
+  for (const id of ["ctf-flag", "morse"]) {
+    await page.click("#new");
+    await page.click(`#examples [data-example="${id}"]`);
+    await decodeResult(page);
+  }
+  const [flag, morse] = ["ctf-flag", "morse"].map((id) => EXAMPLES.find((e) => e.id === id).plaintext);
+  const openText = (n) => page.evaluate((i) => document.querySelectorAll(".history__open")[i].click(), n);
+  const answers = async () => (await texts(page, "#answer .answer__text")).join(" + ");
+  return { page, flag, morse, openText, answers };
+}
+
+await check("history: opening another text leaves nothing of the last one on the page", async () => {
+  const { page, flag, morse, openText, answers } = await twoTexts();
+  try {
+    assert((await answers()) === morse, `after a second text: ${await answers()}`);
+    // Decode the Morse code's input by hand, and remove that again
+    await page.click("#graph .box");
+    const reverse = await page.waitForSelector('.ways__list > div[data-name~="reverse"] .way', { timeout: 30_000 });
+    await reverse.evaluate((el) => el.click());
+    await page.waitForFunction(() => /added by hand/.test(document.getElementById("panel").textContent));
+    await page.evaluate(() => [...document.querySelectorAll("#panel button")].find((b) => b.textContent === "Remove Branch").click());
+    assert(!(await page.$eval("#panel", (el) => el.hidden)), "no box is selected");
+    await openText(1);
+    assert((await answers()) === flag, `the flag opened: ${await answers()}`);
+    // Its buttons would decode the Morse code into the flag's tree
+    assert(await page.$eval("#panel", (el) => el.hidden), "the panel still shows the last text’s box");
+    await openText(0);
+    assert((await answers()) === morse, `the Morse code opened again: ${await answers()}`);
+    const path = () => page.$$eval("#graph .box--path", (els) => els.length);
+    const before = await path();
+    await page.click("#undo");
+    assert((await path()) === before + 1, `Undo after coming back: ${await path()} boxes on the path, ${before} before`);
+    return "one answer, no panel, and Undo still works";
+  } finally {
+    await page.closeAll();
+  }
+});
+
+await check("history: a text left while it’s identified goes on, and is there when it’s opened again", async () => {
+  const { page, flag, openText, answers } = await twoTexts();
+  try {
+    // Hold pyWhat's answer back, as a slow machine does
+    await page.evaluate(() => {
+      const post = Worker.prototype.postMessage;
+      Worker.prototype.postMessage = function (message, ...rest) {
+        if (message?.type === "identify") setTimeout(() => post.call(this, message, ...rest), 1500);
+        else post.call(this, message, ...rest);
+      };
+    });
+    await submit(page, "aGVsbG8gdGhlcmUgZ2VuZXJhbA==");
+    const progress = () => page.$eval("#progress", (el) => (el.hidden ? "" : el.querySelector("#progress-text").textContent));
+    const blocks = () => page.$eval("#answer", (el) => el.childElementCount);
+    assert((await blocks()) === 0 && (await progress()) === "Identifying…", `${await blocks()} blocks of the last text while identifying`);
+    await openText(2);
+    assert((await answers()) === flag && (await progress()) === "", `the flag opened: ${await answers()}, ${await progress()}`);
+    await openText(0);
+    assert((await blocks()) === 0 && (await progress()) === "Identifying…", `opened again: ${await text(page, "#answer")}, ${await progress()}`);
+    const r = await decodeResult(page);
+    assert(r.plaintext === "hello there general", `then ${r.plaintext ?? r.title}`);
+    return r.path;
+  } finally {
+    await page.closeAll();
+  }
 });
 
 await check("history: off means nothing is stored, and Clear History can be undone", async () => {
@@ -1247,7 +1584,7 @@ for (const path of ["", "identify/", "language/"]) {
     const head = html.slice(0, html.indexOf("</head>"));
     const tags = [...head.matchAll(/<(meta|script|link|style|title|base)\b[^>]*>/gi)].map((m) => m[0]);
     assert(/^<meta charset=/i.test(tags[0] ?? ""), `first tag ${tags[0]}`);
-    assert(tags[1] === `<meta http-equiv="Content-Security-Policy" content="${CSP}">`, `second tag ${tags[1]}`);
+    assert(tags[1] === `<meta http-equiv="Content-Security-Policy" content="${CSP[path]}">`, `second tag ${tags[1]}`);
     assert(!/<script(?![^>]*\bsrc=)[^>]*>/i.test(html), "an inline script");
     assert(!/<style\b|\sstyle=|\son[a-z]+=/i.test(html), "an inline style or handler");
     assert((html.match(/Content-Security-Policy/g) ?? []).length === 1, "more than one policy");
@@ -1281,6 +1618,13 @@ await axeEverywhere("home (result, box selected)", "", async (page) => {
   await page.click("#graph .box--answer");
   await page.waitForFunction(() => /can’t read this text/.test(document.getElementById("panel").textContent), { timeout: 30_000 });
 });
+await axeEverywhere("home (details)", "", async (page) => {
+  await engineReady(page);
+  await submit(page, "sam@example.com");
+  await decodeResult(page);
+  await page.click("#details-open");
+  await detailsReady(page);
+});
 await axeEverywhere("home (searching)", "", async (page) => {
   await engineReady(page);
   await settings(page, { crib: "^no$" });
@@ -1298,6 +1642,8 @@ await axeEverywhere("home (settings)", "", async (page) => {
   await page.click("#open-settings");
   await setValue(page, "#words", "one\ntwo");
   await page.click("#add-words");
+  await setValue(page, "#github-link", "https://example.com/names.txt");
+  await page.click("#github-import");
   await setValue(page, "#regex", "flag{");
   await page.waitForFunction(() => !document.getElementById("regex-error").hidden, { timeout: 20_000 });
 });
@@ -1309,7 +1655,7 @@ await axeEverywhere("home (share dialog)", "", async (page) => {
   await page.waitForSelector("#share-dialog[open]");
 });
 for (const theme of ["capptucin", "darcula", "girly"]) {
-  await check(`axe home ${theme}: the box, a result with a box selected, and the settings`, async () => {
+  await check(`axe home ${theme}: the box, a result with a box selected, its details, and the settings`, async () => {
     const page = await open("");
     try {
       await engineReady(page);
@@ -1322,9 +1668,13 @@ for (const theme of ["capptucin", "darcula", "girly"]) {
       await page.click("#graph .box--answer");
       await page.waitForFunction(() => /can’t read this text/.test(document.getElementById("panel").textContent), { timeout: 30_000 });
       await axe(page, `${theme} result`);
+      await page.click("#panel-details");
+      await detailsReady(page);
+      await axe(page, `${theme} details`);
+      await page.keyboard.press("Escape");
       await page.click("#open-settings");
       await axe(page, `${theme} settings`);
-      axeRuns += 3;
+      axeRuns += 4;
       return "0 violations";
     } finally {
       await page.closeAll();
@@ -1356,6 +1706,11 @@ await check("narrow screens: no page scrolls sideways at 320 px", async () => {
       await decodeResult(p);
       await p.click("#graph .box--answer");
       await p.waitForSelector(".way", { timeout: 30_000 });
+      await p.click("#panel-details");
+      await detailsReady(p);
+      const wide = await p.$eval("#details", (el) => el.scrollWidth - el.clientWidth);
+      assert(wide <= 0, `the details scroll sideways by ${wide} px`);
+      await p.keyboard.press("Escape");
       await p.click("#open-settings");
       const { overflow, out } = await sideways(p);
       assert(overflow <= 0, `settings scroll sideways by ${overflow} px (${out})`);
@@ -1397,7 +1752,7 @@ await check("every page’s footer states the privacy promise and its one except
 });
 
 if (!only) {
-  report("privacy: no request left the site’s origin", problems.foreign.size === 0, [...problems.foreign].slice(0, 5).join(", "));
+  report("privacy: no request left the site’s origin, but for the word lists imported", problems.foreign.size === 0, [...problems.foreign].slice(0, 5).join(", "));
   report("no CSP violations", problems.csp.length === 0, problems.csp.slice(0, 5).join("; "));
   report("no console errors", problems.console.length === 0, problems.console.slice(0, 5).join("; "));
 }

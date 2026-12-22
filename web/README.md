@@ -10,11 +10,12 @@ pages go deeper into one tool each:
 | Identify | `/Ciphey/identify/` | [pyWhat](https://github.com/bee-san/pyWhat)'s `wasm` feature |
 | Is it language? | `/Ciphey/language/` | [gibberish-or-not](https://github.com/bee-san/gibberish-or-not)'s `wasm` feature |
 
-Everything runs in the browser. There's no server, no analytics, no cookies, and no request
-to any other site: fonts are the system's, icons are inline SVG, and the pages' Content
-Security Policy only allows the site's own files. The one way out is a link you open: some
-of pyWhat's formats come with a lookup link (Shodan for an IP address, a block explorer for
-a wallet), which sends that match to the site it names.
+Everything runs in the browser. There's no server, no analytics and no cookies: fonts are the
+system's, icons are inline SVG, and the pages' Content Security Policy only allows the site's
+own files, and word lists from GitHub. There are two ways out, and both have to be pressed.
+Importing a word list in Settings asks GitHub for that file, and sends it nothing else. And
+some of pyWhat's formats come with a lookup link (Shodan for an IP address, a block explorer
+for a wallet), which sends that match to the site it names.
 
 ## The home page
 
@@ -47,8 +48,39 @@ decoder, each shown with what it makes of the text. `src/lib/session.ts` keeps o
 text checked, which searches and hand-made steps both add to; the sidebar's history is the
 list of those.
 
+Pressing the answer's card (or its Details button, or the one in a box's panel) opens a dialog
+with everything known about that box: its whole text, how it was made, every format found in it
+with the format's entry in pyWhat, the hashes it could be, the steps to it, and the search's
+settings and time. It's the one place on the page where the names of the checkers show.
+`src/lib/details.ts` makes one object of all that. The dialog and Copy Details are both written
+from it by `sections()`, so a new field goes there; Copy JSON copies the object as it is, which
+the dialog also shows as Raw Data. Copy Details is Markdown that makes sense on its own, to paste
+into a chat with a language model: texts are in code blocks with a longer fence than any they
+contain. The history doesn't keep a search's settings, its time or its checkers, so for a text
+from before the page was loaded, the details say that those are unknown.
+
 Settings has the themes (the command line's Capptucin, Darcula and Girly Pop as well as light
 and dark), word lists, the search's options, and what pyWhat should leave out.
+
+### Word lists
+
+A search stops when a whole decoded text is a line of a word list that's switched on. Words
+can be typed, read from a file, or imported from GitHub (`src/decode/github.ts`):
+
+- **A link** to a text file in a public repository: its page
+  (`github.com/<owner>/<repo>/blob/<ref>/<path>`), its Raw button's link (`/raw/`), or the raw
+  file (`raw.githubusercontent.com/<owner>/<repo>/<ref>/<path>`). The browser fetches the raw
+  file itself, with no server between.
+- **Common lists** from [SecLists](https://github.com/danielmiessler/SecLists), one click each
+  (`src/decode/common-lists.ts`), pinned to a SecLists release so the paths and word counts
+  stay right.
+
+Lines are trimmed, and empty or repeated ones dropped. All the lists together hold 1,500,000
+characters (`MAX_LIST_CHARS`; a line break counts as one), since they're kept in
+`localStorage`. A file from GitHub that's bigger than the room left isn't added: the page says
+how big it is, and offers the first words that fit. At most 5,000,000 characters of a file are
+read. A list from GitHub is called `<repo>/<file>`, and importing the same file again replaces
+it.
 
 ## Design
 
@@ -204,9 +236,11 @@ tests/unit/, tests/e2e/                                  the tests
 - The production pages carry this policy (in a `<meta>` tag: GitHub Pages can't send
   headers):
   `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'`.
-  There are no inline scripts or styles (`public/theme.js`, which applies the saved theme
-  before the first paint, is a file for this reason), and the pages can't send anything
-  anywhere but the site itself, which only serves static files. A `<meta>` policy doesn't
+  On the home page, `connect-src` also has `https://raw.githubusercontent.com`, for importing
+  word lists. There are no inline scripts or styles (`public/theme.js`, which applies the saved
+  theme before the first paint, is a file for this reason), and the pages can't send anything
+  anywhere but the site itself, which only serves static files, and that one host, which gets
+  the address of the file asked for, without cookies or a referrer. A `<meta>` policy doesn't
   reach into the workers, which do the WebAssembly work: their own code is what keeps them on
   the site (they fetch only their `.wasm` file), and the end-to-end test checks it.
 - Everything the engines return is data: the pages insert it with `textContent`, never as
@@ -218,9 +252,10 @@ tests/unit/, tests/e2e/                                  the tests
   hand-off between tools. The history holds the texts checked, their plaintexts and the start
   of the other texts tried, for the newest 100 texts or 2 million characters. Each can be
   removed on its own, Settings clears them all, and "Keep a history in this browser" turns it
-  off. Whatever is read back is checked field by field (`parseHistory`, `parseSettings`).
+  off. A word list from GitHub is kept with the repository and path it came from. Whatever is read back is checked field by field (`parseHistory`, `parseSettings`).
 - Identify's lookup links say which site they open and that the match goes there, and
-  formats tagged as credentials, tokens or keys get none.
+  formats tagged as credentials, tokens or keys get none. The home page's details show the same
+  links as text only, since that page promises that no text leaves it.
 - The site shares its origin, `https://bee-san.github.io`, with bee-san's other Pages sites:
   they can read this site's storage, the history included. A meta policy
   can't set `frame-ancestors` and Pages sends no framing headers, so any site can frame these
@@ -231,7 +266,8 @@ tests/unit/, tests/e2e/                                  the tests
   [data sources](https://github.com/bee-san/pyWhat/blob/main/docs/data-sources.md) and
   gibberish-or-not's NOTICE have the rest.
 - The end-to-end test fails if any request (WebSockets included, from the pages or the
-  workers) leaves the site's origin, if a built page's policy isn't exactly this one and its
+  workers) leaves the site's origin, but for the word lists it imports (it answers those
+  itself, so it never asks GitHub), if a built page's policy isn't exactly this one and its
   first element, if the policy blocks anything, if hostile input becomes markup, or if the
   console shows an error.
 
@@ -245,7 +281,11 @@ The target is WCAG 2.2 AA.
   its way.
 - Keyboard: a skip link, a visible focus ring on everything (2 px), Ctrl+Enter (⌘+Enter) to identify, and Escape to stop a search or close the
   panel, and Ctrl+Z (⌘+Z) to undo a removal. The tree is one Tab stop: arrow keys move between its boxes, and closing the panel
-  puts focus back on the box. The share dialog is a native `<dialog>`.
+  puts focus back on the box. The details and the share dialog are native `<dialog>`s: Escape
+  closes the one in front, and the focus goes back to the button that opened it. What is
+  announced while the details are open is said by a live region inside them, since the page
+  behind a dialog can't be heard. A press anywhere on the answer's card opens its details, but
+  the keyboard has one stop for it, the Details button, and the card has a focus ring with it.
 - Colour: the tokens are in `src/styles/base.css`. Text is at least 4.5:1 on every surface
   it's used on, and the frames of controls and focus rings at least 3:1, in every theme.
   Colour is never the only sign: a plaintext has a tick, what removes something a red ×:
@@ -267,7 +307,7 @@ The target is WCAG 2.2 AA.
 - `prefers-reduced-motion` turns animation off, and the layout works from 320 px wide.
 - The end-to-end test runs axe-core with the WCAG 2.0 to 2.2 A and AA rules and the best
   practices, on every page and state it reaches (first visit, searching, results with the
-  panel open, nothing found, settings, the share dialog, the filters), in light and dark, at 1280 and 390 px wide, and fails on any
+  panel open, the details, nothing found, settings, the share dialog, the filters), in light and dark, at 1280 and 390 px wide, and fails on any
   violation; the other three themes get the home page's main states. It also tabs through the pages and checks each stop has a visible focus.
 
 ## The end-to-end test
@@ -279,9 +319,16 @@ The target is WCAG 2.2 AA.
   and the path shows each layer in one row;
 - a selected box explains its step, can be decoded by hand and searched from, and its branch
   can be removed; zoom, Fit, Show Path Only and the arrow keys work;
-- the history survives a reload, can be searched, opened, removed and turned off, and a long
-  text it kept in part is whole again when opened; word lists, themes and settings are kept,
+- the answer's card opens its details with the mouse and the keyboard, without moving the steps;
+  the Markdown has every field, the JSON is the raw data, the link can be shared from there, and
+  a drag over the answer still selects it; any other box has its details too;
+- the history survives a reload, can be searched, opened, removed and turned off, opening a
+  text leaves nothing of the last one on the page, and a long text it kept in part is whole
+  again when opened; word lists, themes and settings are kept,
   and a crib that isn't a valid regex is explained and not used;
+- a word list from GitHub is imported once however often Import is pressed, used by the next
+  search, switched off and removed; a missing file, a lost connection and a list too big say
+  so, and the part that fits can be imported;
 - the memory budget: a search on a small device stops on memory, keeps what it found and gets
   a fresh worker; a phone without `deviceMemory` gets the small budget; and when the browser
   refuses memory below the budget (V8's `--wasm-max-mem-pages`), the page says Ciphey ran out

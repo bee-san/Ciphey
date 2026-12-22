@@ -80,6 +80,9 @@
 /* Inline messages: the answer in the colour of success, the rest plain */
 .answer__card, .answer__none { border: 1px solid var(--success); border-radius: var(--radius); background: var(--success-soft); padding: var(--large); display: flex; flex-wrap: wrap; gap: var(--large); align-items: flex-start; }
 .answer__none { border-color: var(--border-strong); background: var(--surface); }
+/* All of an answer's card opens its details, as its Details button does, so both show it */
+.answer__card:hover { border-color: var(--accent-border); }
+.answer__card:has(#details-open:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
 .answer__icon { margin-top: 2px; width: var(--icon-flat); height: var(--icon-flat); }
 .answer__main { flex: 1 1 280px; min-width: 0; display: grid; gap: var(--small); }
 .answer__main p { max-width: 85ch; }
@@ -135,9 +138,9 @@
 .box--answer { background: var(--success-soft); border-color: var(--success); }
 .box--answer .box__tag { color: var(--success); font-weight: 700; }
 /* The selected box, like a selected list item: tinted, its name in bold */
-.box[aria-current="true"] { background: var(--accent-soft); border-color: var(--accent-border); }
-.box[aria-current="true"] .box__name { font-weight: 700; }
-.box[aria-current="true"] .box__text, .box[aria-current="true"] .box__tag { color: var(--text); }
+.box[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-border); }
+.box[aria-pressed="true"] .box__name { font-weight: 700; }
+.box[aria-pressed="true"] .box__text, .box[aria-pressed="true"] .box__tag { color: var(--text); }
 .graph--far .box__text, .graph--far .box__tag { display: none; }
 .graph--far .box__head { font-size: 1.35rem; }
 
@@ -158,7 +161,7 @@
 .pairs > div { display: flex; gap: var(--medium); min-width: 0; white-space: pre; }
 .facts { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--small) var(--large); font-size: 0.8125rem; }
 .facts dt { color: var(--text-muted); text-align: right; }
-.facts dd { margin: 0; overflow-wrap: anywhere; }
+.facts dd { grid-column: 2; margin: 0; overflow-wrap: anywhere; }
 .ways { display: grid; gap: var(--small); }
 .ways__list { display: grid; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .ways__list:empty { display: none; }
@@ -174,6 +177,31 @@ summary.way { list-style: none; }
 summary.way::-webkit-details-marker { display: none; }
 .ways__rest { font-size: 0.8125rem; }
 .ways__rest > summary { min-height: 24px; }
+
+/* --- Details: everything known about a box, over the page, so that the steps stay in place --- */
+
+.details { width: min(calc(50 * var(--grid)), calc(100vw - 2 * var(--grid))); max-height: calc(100vh - 2 * var(--grid)); max-height: calc(100dvh - 2 * var(--grid)); padding: 0; overflow-y: auto; overscroll-behavior: contain; }
+.details > * { margin: var(--large) var(--grid) 0; }
+.details > .toast { margin: 0; }
+.details .details__head { position: sticky; top: 0; z-index: 1; margin: 0; padding: var(--large) var(--large) var(--large) var(--grid); display: flex; align-items: center; justify-content: space-between; gap: var(--large); background: var(--bg); border-bottom: 1px solid var(--border); }
+.details h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.details h2:focus { outline: none; }
+.details h4 { font-size: 0.9375rem; font-weight: 700; margin-bottom: var(--small); overflow-wrap: anywhere; }
+.details p { max-width: 85ch; }
+.details__actions { display: flex; flex-wrap: wrap; gap: var(--medium); }
+.details__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--grid); padding-bottom: var(--grid); }
+.details__body section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--large); padding-top: var(--large); border-top: 1px solid var(--border); }
+.details .facts { grid-template-columns: minmax(0, calc(11 * var(--grid))) minmax(0, 1fr); font-size: 0.875rem; }
+.details .facts code { white-space: pre-wrap; unicode-bidi: isolate; }
+.details .sample { max-height: calc(14 * var(--grid)); margin: 0; }
+/* The whole window of a phone */
+@media (max-width: 600px) {
+  .details { width: 100%; max-width: 100%; height: 100vh; height: 100dvh; max-height: 100vh; max-height: 100dvh; border: 0; border-radius: 0; }
+  .details .facts { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .details .facts dt { text-align: left; }
+  .details .facts dd { grid-column: 1; }
+  .details .facts dd + dt { margin-top: var(--medium); }
+}
 
 /* --- Settings: a form, each label in front of its control --- */
 
@@ -216,6 +244,10 @@ summary.way::-webkit-details-marker { display: none; }
 .lists__row + .lists__row { border-top: 1px solid var(--border); }
 .lists__row label { flex: 1; min-width: 0; min-height: var(--control); display: flex; align-items: center; gap: var(--large); overflow-wrap: anywhere; }
 .lists__row label input { margin: 0; }
+.lists__row .muted { white-space: nowrap; }
+.lists__name { flex: 1; min-width: 0; padding: var(--small) 0; overflow-wrap: anywhere; }
+.github { display: flex; gap: var(--medium); width: 100%; }
+.github input { flex: 1; min-width: 0; }
 
 /* --- Footer --- */
 

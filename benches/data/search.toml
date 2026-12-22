@@ -167,6 +167,14 @@ input = "ϼșѹΕฦ৩षऩԽΩϐ໔ഴŁఒȧӜଝƞဆɲ৩वඪӄৰƚช�
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# encode from npm base32768 5.0.1
+kind = "single"
+name = "base32768"
+layers = ["Base32768"]
+input = "䳲羽ᖍ粲ᒋ盡輰讀帖㽈⻍㲶樃䟽酆讀圓䍙咤⍶熃怅田骀圗㽈⬎䳖香ሑ眪䚭團⤈㓍ᴒᓛ㰤朢铄㙰湽㐮䱶柗"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 # encodebytes from the pybase62 1.0.0 package on PyPI
 kind = "single"
 name = "base62"
@@ -205,10 +213,26 @@ input = "Mᒷᒷℸ ̣  ᒲᒷ ᔑℸ ̣  ℸ ̣ ⍑ᒷ 𝙹ꖎ↸ ꖎ╎⊣⍑�
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# dCode's Elder Futhark table: th is `ᚦ`, ng is `ᛝ`, c and k are both `ᚲ`
+kind = "single"
+name = "runic"
+layers = ["Runic"]
+input = "ᛗᛖᛖᛏ ᛗᛖ ᚨᛏ ᚦᛖ ᛟᛚᛞ ᛚᛁᚷᚺᚦᛟᚢᛋᛖ ᚨᚠᛏᛖᚱ ᛗᛁᛞᚾᛁᚷᚺᛏ ᚨᚾᛞ ᛒᚱᛁᛝ ᚦᛖ ᛗᚨᛈ, ᚦᛖ ᚲᛖᛃ ᚨᚾᛞ ᚨ ᛏᛟᚱᚲᚺ."
+expected = "meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 kind = "single"
 name = "binary"
 layers = ["Binary"]
 input = "01001101 01100101 01100101 01110100 00100000 01101101 01100101 00100000 01100001 01110100 00100000 01110100 01101000 01100101 00100000 01101111 01101100 01100100 00100000 01101100 01101001 01100111 01101000 01110100 01101000 01101111 01110101 01110011 01100101 00100000 01100001 01100110 01110100 01100101 01110010 00100000 01101101 01101001 01100100 01101110 01101001 01100111 01101000 01110100 00100000 01100001 01101110 01100100 00100000 01100010 01110010 01101001 01101110 01100111 00100000 01110100 01101000 01100101 00100000 01101101 01100001 01110000 00101100 00100000 01110100 01101000 01100101 00100000 01101011 01100101 01111001 00100000 01100001 01101110 01100100 00100000 01100001 00100000 01110100 01101111 01110010 01100011 01101000 00101110"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# decoders.toml's medium input
+kind = "single"
+name = "manchester"
+layers = ["Manchester code"]
+input = "100110100101100110010110100110011001011010011001100101011001101010100110101010101001011001011001100101101001100110100110101010101001011010101001100101011001101010100110101010101001010110011010100101100110101010010110100110011010011010101010100101100101010110010110010110101001011010011010101001101010101010010110010110101001011001101001100101101001010110010110011010101001010110011010100101100110101010010110010101011001010110011001100101011010010110010110100110011010011010101010100101101010100110010110100101101001010110011010100101101001100110010101101001101010011010101010100101100101100110010110011010011001011010011010100101100101011010010110011010011001011010010101100101100110101010010101100110101010011010101010100101101010100110010110010101101001011010011010101001101010101010010110101001101001010110100110100101100110100110010110010101101001011010010101101001101010101010010101100110101001011001101010100101101001100110100110101010101001011001011001100101101010100110010101101010101010011001011010101001101010101010010101100110101001011001101010100101101001100110100110101010101001011001100101100101101001100110010101011010011010011010101010100101101010100110010110010101101001011010011010101001101010101010010110101010011010011010101010100101011001101010010110010101011001010110100110100101101010010110010110011010101010011001010110"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
@@ -479,6 +503,22 @@ input = "HYrREYAwCMVWeQN4buIQaLFwltZD/HB7lb9ckoU5YAwKhDBGK2haJWTc12f3YIdp6b8D9YL
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# encode from npm bubble_babble 0.2.0
+kind = "single"
+name = "bubble_babble"
+layers = ["Bubble Babble"]
+input = "xifek-hunal-gumik-tanod-bomal-gemol-gupak-humik-zirok-gomik-sapik-lapul-gapik-zetyl-fynid-bumak-kytek-husad-baryk-nanak-vipik-lupel-gemuk-coruk-gumak-desyk-nuryk-lamel-gypek-homik-temol-byrod-batok-manud-bopek-hovid-bimuk-vonod-bymed-batek-zesok-fupud-voxex"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# The encoded lines (one here) without =ybegin and =yend, from npm yenc 2.0.0
+kind = "single"
+name = "yenc"
+layers = ["yEnc"]
+input = "w\u008F\u008F\u009EJ\u0097\u008FJ\u008B\u009EJ\u009E\u0092\u008FJ\u0099\u0096\u008EJ\u0096\u0093\u0091\u0092\u009E\u0092\u0099\u009F\u009D\u008FJ\u008B\u0090\u009E\u008F\u009CJ\u0097\u0093\u008E\u0098\u0093\u0091\u0092\u009EJ\u008B\u0098\u008EJ\u008C\u009C\u0093\u0098\u0091J\u009E\u0092\u008FJ\u0097\u008B\u009AVJ\u009E\u0092\u008FJ\u0095\u008F\u00A3J\u008B\u0098\u008EJ\u008BJ\u009E\u0099\u009C\u008D\u0092X"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 # Base64 of Python's lzma.compress(text). XZ reads the Base64 itself, so it is one step.
 kind = "single"
 name = "xz"
@@ -572,6 +612,14 @@ input = "WSRZWSFRAVCAQLFKNVAVYYOEPZRGJQHFLONVFMWPCJLDXDHIKYYVHIQOUWWPFRPJBN"
 expected = "MEETMEATTHEOLDLIGHTHOUSEAFTERMIDNIGHTANDBRINGTHEMAPTHEKEYANDATORCH"
 
 [[case]]
+# decoders.toml's medium input
+kind = "single"
+name = "bitwise_rotate"
+layers = ["Bitwise rotate / NOT", "Hexadecimal"]
+input = "6a2b2ba3016b2b010ba301a3432b017b632301634b3b43a3437bab9b2b010b33a32b93016b4b23734b3b43a3010b73230113934b733b01a3432b016b0b836101a3432b015b2bcb010b7323010b01a37b931b4371"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 kind = "single"
 name = "xor_single_byte"
 layers = ["Single-byte XOR", "Hexadecimal"]
@@ -594,6 +642,22 @@ kind = "single"
 name = "ook"
 layers = ["Ook!"]
 input = "Ook. Ook? Ook? Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook! Ook? Ook. Ook? Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook? Ook. Ook! Ook! Ook? Ook! Ook. Ook? Ook! Ook. Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook! Ook. Ook! Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook! Ook. Ook! Ook? Ook! Ook! Ook? Ook! Ook? Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook! Ook? Ook. Ook? Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook? Ook. Ook! Ook! Ook? Ook! Ook. Ook? Ook! Ook. Ook! Ook? Ook! Ook! Ook? Ook! Ook? Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook! Ook? Ook. Ook? Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook? Ook. Ook! Ook! Ook? Ook! Ook. Ook? Ook! Ook! Ook! Ook. Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook. Ook. Ook. Ook. Ook. Ook. Ook. Ook! Ook. Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook. Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook! Ook."
+expected = "hello world"
+
+[[case]]
+# A Brainfuck program that prints `hello world`, written in Alphuck
+kind = "single"
+name = "alphuck"
+layers = ["Brainfuck dialects"]
+input = "aceeeeeeeepaeeeeeeeeeeeeecisajiiijeeeeeeejjeeejpisceeeepaeeeeeeeecisajpisceeeeeeeeeepaeeeeeeeeeeeecisaijiiiiiiiijeeejiiiiiijiiiiiiiij"
+expected = "hello world"
+
+[[case]]
+# A Whitespace program (https://esolangs.org/wiki/Whitespace) that prints `hello world`
+kind = "single"
+name = "whitespace"
+layers = ["Whitespace"]
+input = "   \t\t \t   \n\t\n     \t\t  \t \t\n\t\n     \t\t \t\t  \n\t\n     \t\t \t\t  \n\t\n     \t\t \t\t\t\t\n\t\n     \t     \n\t\n     \t\t\t \t\t\t\n\t\n     \t\t \t\t\t\t\n\t\n     \t\t\t  \t \n\t\n     \t\t \t\t  \n\t\n     \t\t  \t  \n\t\n  \n\n\n"
 expected = "hello world"
 
 [[case]]
@@ -714,6 +778,14 @@ name = "standard_galactic_alphabet_base64"
 layers = ["Standard Galactic Alphabet", "Base64"]
 input = "TeGSt+GSt+KEuCDMoyAg4ZKy4ZK3IOGUkeKEuCDMoyAg4oS4IMyjIOKNkeGStyDwnZm56paO4oa4IOqWjuKVjuKKo+KNkeKEuCDMoyDijZHwnZm54pqN4ZOt4ZK3IOGUkeKOk+KEuCDMoyDhkrfiiLcg4ZKy4pWO4oa444Oq4pWO4oqj4o2R4oS4IMyjICDhlJHjg6rihrggypbiiLfilY7jg6riiqMg4oS4IMyjIOKNkeGStyDhkrLhlJEhwqEsIOKEuCDMoyDijZHhkrcg6paM4ZK3fHwg4ZSR44Oq4oa4IOGUkSDihLggzKMg8J2ZueKIt+GTteKNkS4="
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# base64.b64encode of the UTF-8 of search/single/runic
+kind = "multi"
+name = "runic_base64"
+layers = ["Runic", "Base64"]
+input = "4ZuX4ZuW4ZuW4ZuPIOGbl+GbliDhmqjhm48g4Zqm4ZuWIOGbn+GbmuGbniDhm5rhm4Hhmrfhmrrhmqbhm5/hmqLhm4vhm5Yg4Zqo4Zqg4ZuP4ZuW4ZqxIOGbl+GbgeGbnuGavuGbgeGat+GauuGbjyDhmqjhmr7hm54g4ZuS4Zqx4ZuB4ZudIOGapuGbliDhm5fhmqjhm4gsIOGapuGbliDhmrLhm5bhm4Mg4Zqo4Zq+4ZueIOGaqCDhm4/hm5/hmrHhmrLhmrou"
+expected = "meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
 kind = "multi"
@@ -868,6 +940,22 @@ input = "NDI1YTY4MzkzMTQxNTkyNjUzNTk2MzAxOTcyODAwMDAwOTE1ODA0MDA1MDAwMjNmZWZkZTI
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# Base64 of search/single/bubble_babble
+kind = "multi"
+name = "bubble_babble_base64"
+layers = ["Bubble Babble", "Base64"]
+input = "eGlmZWstaHVuYWwtZ3VtaWstdGFub2QtYm9tYWwtZ2Vtb2wtZ3VwYWstaHVtaWstemlyb2stZ29taWstc2FwaWstbGFwdWwtZ2FwaWstemV0eWwtZnluaWQtYnVtYWsta3l0ZWstaHVzYWQtYmFyeWstbmFuYWstdmlwaWstbHVwZWwtZ2VtdWstY29ydWstZ3VtYWstZGVzeWstbnVyeWstbGFtZWwtZ3lwZWstaG9taWstdGVtb2wtYnlyb2QtYmF0b2stbWFudWQtYm9wZWstaG92aWQtYmltdWstdm9ub2QtYnltZWQtYmF0ZWstemVzb2stZnVwdWQtdm94ZXg="
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# search/single/yenc in hex
+kind = "multi"
+name = "yenc_hex"
+layers = ["yEnc", "Hexadecimal"]
+input = "778f8f9e4a978f4a8b9e4a9e928f4a99968e4a969391929e92999f9d8f4a8b909e8f9c4a97938e989391929e4a8b988e4a8c9c9398914a9e928f4a978b9a564a9e928f4a958fa34a8b988e4a8b4a9e999c8d9258"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 # base64.b64encode(lzma.compress(text).hex().encode()): Base64 decodes to the hex, which
 # XZ reads itself, so the search path is Base64 -> XZ
 kind = "multi"
@@ -913,6 +1001,14 @@ kind = "multi"
 name = "base2048_base64"
 layers = ["Base2048", "Base64"]
 input = "z7zImdG5zpXguKbgp6ngpLfgpKnUvc6pz5Dgu5TgtLTFgeCwksin05zgrJ3GnuGAhsmy4Kep4KS14Laq04Tgp7DGmuC4is+HyaXgqq7EtMeDxJvgqobOlce5yaXgso7gvZTUvc6pz5DgupXFuMWw4KSX4Kaj04LDmeC5luGBlcOv4LGh4KesxKHHg+CsnuC6p+C0uOCkoOC8jQ=="
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# Buffer.from(encode(plaintext)).toString('base64'), npm base32768 5.0.1
+kind = "multi"
+name = "base32768_base64"
+layers = ["Base32768", "Base64"]
+input = "5LOy57694ZaN57Ky4ZKL55uh6Lyw6K6A5biW472I4ruN47K25qiD5J+96YWG6K6A5ZyT5I2Z5ZKk4o2254aD5oCF55Sw6aqA5ZyX472I4qyO5LOW6aaZ4YiR55yq5Jqt5ZyY4qSI45ON4bSS4ZOb47Ck5pyi6ZOE45mw5rm945Cu5LG25p+X"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]

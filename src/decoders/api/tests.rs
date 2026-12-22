@@ -283,6 +283,11 @@ fn base32_decodes() {
 }
 
 #[test]
+fn base32768_decodes() {
+    assert_plaintext(&base32768("媒腻㐤┖ꈳ埳"), "hello world");
+}
+
+#[test]
 fn base32_variants_decodes() {
     let decoded =
         base32_variants("ktwgkedtqiwsg43ycj3g675qrbug66bypj4s4hdurbzzc3m1rb4go3jyptozw6jyctzsq");
@@ -433,6 +438,14 @@ fn binary_decodes() {
 }
 
 #[test]
+fn bitwise_rotate_cracks() {
+    let decoded = bitwise_rotate("979a939390df88908d939b");
+    assert_plaintext(&decoded, "hello world");
+    assert_eq!(plaintext_key(&decoded), "NOT");
+    assert_eq!(decoder_info("ror").unwrap().name, "Bitwise rotate / NOT");
+}
+
+#[test]
 fn braille_decodes() {
     assert_plaintext(&braille("⠓⠑⠇⠇⠕⠀⠺⠕⠗⠇⠙"), "hello world");
 }
@@ -443,6 +456,26 @@ fn brainfuck_runs() {
         &brainfuck("++++++++[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.>---.+++++++..+++.>>.<-.<.+++.------.--------.>>+.>++."),
         "Hello World!\n",
     );
+}
+
+#[test]
+fn brainfuck_dialects_run() {
+    // dCode's ReverseFuck example
+    let decoded = brainfuck_dialects(
+        "----------]<-<---<-------<---------->>>>+[<<<------------,+++++++++++++,<++++++++++++++,>,<++++,-,>,",
+    );
+    assert_first(&decoded, "REVERSE");
+    assert_eq!(decoded.candidates[0].key.as_deref(), Some("ReverseFuck"));
+    assert!(brainfuck_dialects("hello world").is_empty());
+    assert_eq!(decoder_info("pikalang").unwrap().name, "Brainfuck dialects");
+}
+
+#[test]
+fn bubble_babble_decodes() {
+    // A test vector of the draft
+    assert_plaintext(&bubble_babble("xigak-nyryk-humil-bosek-sonax"), "Pineapple");
+    assert_eq!(decoder_info("BubbleBabble").unwrap().name, "Bubble Babble");
+    assert!(bubble_babble("hello").is_empty());
 }
 
 #[test]
@@ -645,6 +678,18 @@ fn leetspeak_decodes() {
     assert_plaintext(&leetspeak("7|-|3 |<3y 15 |-|3r3"), "the key is here");
     // English with numbers in it isn't leet
     assert!(leetspeak("I have 2 cats and 3 dogs").is_empty());
+}
+
+#[test]
+fn manchester_decodes() {
+    let decoded = manchester("01101001100101010110100101100110011010011010010101101001101001010110100110101010010110010101010101101010011010100110100110101010011010100101100101101001101001010110100101100101");
+    assert_plaintext(&decoded, "hello world");
+    assert_eq!(plaintext_key(&decoded), "G. E. Thomas, 8-bit");
+    assert_first(&manchester("10011010011010101001011001101001"), "Hi");
+    assert_eq!(
+        decoder_info("phase_encoding").unwrap().name,
+        "Manchester code"
+    );
 }
 
 #[test]
@@ -857,6 +902,14 @@ fn route_transposition_cracks() {
 }
 
 #[test]
+fn runic_decodes() {
+    assert_plaintext(&runic("ᚺᛖᛚᛚᛟ ᚹᛟᚱᛚᛞ"), "hello world");
+    let decoded = decode_with("futhark", "ᚲᚨᛏ", &DecodeOptions::default()).unwrap();
+    assert_eq!(decoded.candidates[0].text, "cat");
+    assert!(runic("hello world").is_empty());
+}
+
+#[test]
 fn standard_galactic_alphabet_decodes() {
     assert_plaintext(&standard_galactic_alphabet("⍑ᒷꖎꖎ𝙹 ∴𝙹∷ꖎ↸"), "hello world");
     let decoded = decode_with(
@@ -1005,6 +1058,19 @@ fn xor_repeating_key_cracks() {
 }
 
 #[test]
+fn whitespace_runs() {
+    // Prints `hello world`, in the letters dCode shows
+    let program = "SSSTTSTSSSLTLSSSSSTTSSTSTLTLSSSSSTTSTTSSLTLSSSSSTTSTTSSLTLSSSSSTTSTTTTLTLSSSSSTSSSSSLTLSSSSSTTTSTTTLTLSSSSSTTSTTTTLTLSSSSSTTTSSTSLTLSSSSSTTSTTSSLTLSSSSSTTSSTSSLTLSSLLL";
+    assert_plaintext(&whitespace(program), "hello world");
+    let blanks = program
+        .replace('S', " ")
+        .replace('T', "\t")
+        .replace('L', "\n");
+    assert_plaintext(&whitespace(&blanks), "hello world");
+    assert!(whitespace("hello\n\tworld").is_empty());
+}
+
+#[test]
 fn xor_single_byte_cracks() {
     let decoded = xor_single_byte("Z09PXgpHTwpIUwpeQk8KRUZOCkVLQQpeWE9PCkteCkRFRUQ=");
     assert_plaintext(&decoded, "Meet me by the old oak tree at noon");
@@ -1024,6 +1090,21 @@ fn xz_decompresses() {
     assert_plaintext(&decoded, "Ciphey decompresses lzma files too");
     assert_eq!(plaintext_key(&decoded), "LZMA-alone");
     assert_eq!(decoder_info("lzma").unwrap().name, "XZ");
+}
+
+#[test]
+fn yenc_decodes() {
+    assert_plaintext(
+        &yenc("\u{92}\u{8F}\u{96}\u{96}\u{99}J\u{A1}\u{99}\u{9C}\u{96}\u{8E}"),
+        "hello world",
+    );
+    // Base64 of a message with its header, made with npm yencode
+    assert_plaintext(
+        &yenc("PXliZWdpbiBsaW5lPTEyOCBzaXplPTExIG5hbWU9aGVsbG8udHh0DQqSj5aWmUqhmZyWjg0KPXllbmQgc2l6ZT0xMSBjcmMzMj0wZDRhMTE4NQ=="),
+        "hello world",
+    );
+    assert_eq!(decoder_info("yEncode").unwrap().name, "yEnc");
+    assert!(yenc("hello").is_empty());
 }
 
 #[test]
