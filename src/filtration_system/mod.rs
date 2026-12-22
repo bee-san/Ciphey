@@ -94,11 +94,13 @@ use crate::decoders::vigenere_decoder::VigenereDecoder;
 use crate::decoders::xor_repeating_key_decoder::XorRepeatingKeyDecoder;
 use crate::decoders::xor_single_byte_decoder::XorSingleByteDecoder;
 use crate::decoders::xz_decoder::XzDecoder;
+use crate::decoders::yenc_decoder::YencDecoder;
 use crate::decoders::yunying_decoder::YunyingDecoder;
 use crate::decoders::z85_decoder::Z85Decoder;
 use crate::decoders::zero_width_decoder::ZeroWidthDecoder;
 use crate::decoders::zlib_decoder::ZlibDecoder;
 
+use crate::decoders::brainfuck_dialects_decoder::BrainfuckDialectsDecoder;
 use crate::decoders::brainfuck_interpreter::BrainfuckInterpreter;
 
 use crate::parallel::*;
@@ -355,6 +357,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let base36 = Decoder::<Base36Decoder>::new();
     let base45 = Decoder::<Base45Decoder>::new();
     let uuencode = Decoder::<UuencodeDecoder>::new();
+    let yenc = Decoder::<YencDecoder>::new();
     let reversedecoder = Decoder::<ReverseDecoder>::new();
     let morsecodedecoder = Decoder::<MorseCodeDecoder>::new();
     let tap_code = Decoder::<TapCodeDecoder>::new();
@@ -383,6 +386,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let xz = Decoder::<XzDecoder>::new();
 
     let brainfuck = Decoder::<BrainfuckInterpreter>::new();
+    let brainfuck_dialects = Decoder::<BrainfuckDialectsDecoder>::new();
     let aaencode = Decoder::<AAEncodeDecoder>::new();
     let xor_single_byte = Decoder::<XorSingleByteDecoder>::new();
     let monoalphabetic_substitution = Decoder::<MonoalphabeticSubstitutionDecoder>::new();
@@ -505,6 +509,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             Box::new(base36),
             Box::new(base45),
             Box::new(uuencode),
+            Box::new(yenc),
             // Before rot47: when two decoders find plaintext in the same step the search
             // reports the one listed first, and LemmeKnow takes rot47 of `104,101,108,...`
             // for a Bitcoin Cash address.
@@ -585,6 +590,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             Box::new(gzip),
             Box::new(bzip2),
             Box::new(brainfuck),
+            Box::new(brainfuck_dialects),
             Box::new(aaencode),
             Box::new(zlib),
             Box::new(raw_deflate),

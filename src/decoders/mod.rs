@@ -248,6 +248,9 @@ pub mod standard_galactic_alphabet_decoder;
 /// The substitution_generic_decoder module handles generic substitution ciphers
 pub mod substitution_generic_decoder;
 
+/// The brainfuck_dialects_decoder module runs Alphuck, Pikalang, ReverseFuck, Blub!,
+/// Binaryfuck and Spoon programs (Brainfuck with other symbols)
+pub mod brainfuck_dialects_decoder;
 /// A brainfuck interpreter
 pub mod brainfuck_interpreter;
 
@@ -278,6 +281,8 @@ pub mod monoalphabetic_substitution_decoder;
 
 /// The t9_decoder module decodes T9 predictive text (phone keypad digits)
 pub mod t9_decoder;
+/// The yenc_decoder module decodes yEnc (8-bit Usenet encoding)
+pub mod yenc_decoder;
 /// The yunying_decoder module decodes the 01248 (Yunying) cipher, letters as sums of 1, 2, 4 and 8
 pub mod yunying_decoder;
 
@@ -371,11 +376,13 @@ use vigenere_decoder::VigenereDecoder;
 use xor_repeating_key_decoder::XorRepeatingKeyDecoder;
 use xor_single_byte_decoder::XorSingleByteDecoder;
 use xz_decoder::XzDecoder;
+use yenc_decoder::YencDecoder;
 use yunying_decoder::YunyingDecoder;
 use z85_decoder::Z85Decoder;
 use zero_width_decoder::ZeroWidthDecoder;
 use zlib_decoder::ZlibDecoder;
 
+use brainfuck_dialects_decoder::BrainfuckDialectsDecoder;
 use brainfuck_interpreter::BrainfuckInterpreter;
 
 use once_cell::sync::Lazy;
@@ -504,6 +511,8 @@ pub enum DecoderType {
     MimeEncodedWordDecoder(mime_encoded_word_decoder::MimeEncodedWordDecoder),
     /// UTF-16 decoder
     Utf16Decoder(utf16_decoder::Utf16Decoder),
+    /// yEnc decoder
+    YencDecoder(yenc_decoder::YencDecoder),
     /// uuencode decoder
     UuencodeDecoder(uuencode_decoder::UuencodeDecoder),
     /// reverse decoder
@@ -542,6 +551,8 @@ pub enum DecoderType {
     SubstitutionGenericDecoder(substitution_generic_decoder::SubstitutionGenericDecoder),
     /// brainfuck interpreter
     BrainfuckInterpreter(brainfuck_interpreter::BrainfuckInterpreter),
+    /// interpreter for Brainfuck with other symbols
+    BrainfuckDialectsDecoder(brainfuck_dialects_decoder::BrainfuckDialectsDecoder),
     /// Ook! interpreter
     OokDecoder(ook_decoder::OokDecoder),
     /// JSFuck decoder
@@ -734,6 +745,7 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         ),
         ("Base36", DecoderBox::new(Decoder::<Base36Decoder>::new())),
         ("Base45", DecoderBox::new(Decoder::<Base45Decoder>::new())),
+        ("yEnc", DecoderBox::new(Decoder::<YencDecoder>::new())),
         (
             "Uuencode",
             DecoderBox::new(Decoder::<UuencodeDecoder>::new()),
@@ -809,6 +821,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "Brainfuck",
             DecoderBox::new(Decoder::<BrainfuckInterpreter>::new()),
+        ),
+        (
+            "Brainfuck dialects",
+            DecoderBox::new(Decoder::<BrainfuckDialectsDecoder>::new()),
         ),
         ("Ook!", DecoderBox::new(Decoder::<OokDecoder>::new())),
         (

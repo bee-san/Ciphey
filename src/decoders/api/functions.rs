@@ -37,6 +37,7 @@ use crate::decoders::beaufort_decoder::BeaufortDecoder;
 use crate::decoders::big_integer_decoder::BigIntegerDecoder;
 use crate::decoders::binary_decoder::BinaryDecoder;
 use crate::decoders::braille_decoder::BrailleDecoder;
+use crate::decoders::brainfuck_dialects_decoder::BrainfuckDialectsDecoder;
 use crate::decoders::brainfuck_interpreter::BrainfuckInterpreter;
 use crate::decoders::bzip2_decoder::Bzip2Decoder;
 use crate::decoders::caesar_decoder::CaesarDecoder;
@@ -90,6 +91,7 @@ use crate::decoders::vigenere_decoder::VigenereDecoder;
 use crate::decoders::xor_repeating_key_decoder::XorRepeatingKeyDecoder;
 use crate::decoders::xor_single_byte_decoder::XorSingleByteDecoder;
 use crate::decoders::xz_decoder::XzDecoder;
+use crate::decoders::yenc_decoder::YencDecoder;
 use crate::decoders::yunying_decoder::YunyingDecoder;
 use crate::decoders::z85_decoder::Z85Decoder;
 use crate::decoders::zero_width_decoder::ZeroWidthDecoder;
@@ -473,6 +475,19 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "Hello, World!");
     /// ```
     brainfuck: BrainfuckInterpreter, aliases ["bf"], key None;
+
+    /// Runs a program in Alphuck, Pikalang, ReverseFuck, Blub!, Binaryfuck or Spoon, which
+    /// are Brainfuck with other symbols, and returns what it prints. The key is the dialect.
+    /// Programs that run too long are stopped.
+    ///
+    /// ```
+    /// // `++++++++[>+++++++++++++<-]>.+.` in Alphuck
+    /// let decoded = ciphey::decoders::brainfuck_dialects("eeeeeeeepaeeeeeeeeeeeeecisajej");
+    /// assert_eq!(decoded.candidates[0].text, "hi");
+    /// assert_eq!(decoded.candidates[0].key.as_deref(), Some("Alphuck"));
+    /// ```
+    brainfuck_dialects: BrainfuckDialectsDecoder,
+        aliases ["alphuck", "pikalang", "reversefuck", "blub", "binaryfuck", "spoon"], key None;
 
     /// Decompresses bzip2 written as Base64 (`QlpoOTFBWSZTW…`), as hex (`425a68…`) or as
     /// raw bytes, including files with several streams.
@@ -1098,6 +1113,20 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "The quick brown fox jumps over the lazy dog");
     /// ```
     xz: XzDecoder, aliases ["lzma"], key None;
+
+    /// Decodes yEnc, the 8-bit encoding of binary files on Usenet: messages with their
+    /// `=ybegin` and `=yend` lines, the Base64 of one, or only the encoded lines. The
+    /// characters U+0000 to U+00FF stand for the encoded bytes.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::yenc(
+    ///     "=ybegin line=128 size=11 name=hello.txt\r\n\
+    ///      \u{92}\u{8F}\u{96}\u{96}\u{99}J\u{A1}\u{99}\u{9C}\u{96}\u{8E}\r\n\
+    ///      =yend size=11 crc32=0d4a1185\r\n",
+    /// );
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    /// ```
+    yenc: YencDecoder, aliases ["yencode"], key None;
 
     /// Decodes the 01248 (Yunying, 云影) cipher: each letter is digits 1, 2, 4 and 8 that add
     /// up to its place in the alphabet, and `0` separates the letters. The output is

@@ -451,6 +451,18 @@ fn brainfuck_runs() {
 }
 
 #[test]
+fn brainfuck_dialects_run() {
+    // dCode's ReverseFuck example
+    let decoded = brainfuck_dialects(
+        "----------]<-<---<-------<---------->>>>+[<<<------------,+++++++++++++,<++++++++++++++,>,<++++,-,>,",
+    );
+    assert_first(&decoded, "REVERSE");
+    assert_eq!(decoded.candidates[0].key.as_deref(), Some("ReverseFuck"));
+    assert!(brainfuck_dialects("hello world").is_empty());
+    assert_eq!(decoder_info("pikalang").unwrap().name, "Brainfuck dialects");
+}
+
+#[test]
 fn bzip2_decompresses() {
     // Python: base64.b64encode(bz2.compress(b"flag{bzip2_block_sorting}"))
     assert_plaintext(
@@ -1019,6 +1031,21 @@ fn xz_decompresses() {
     assert_plaintext(&decoded, "Ciphey decompresses lzma files too");
     assert_eq!(plaintext_key(&decoded), "LZMA-alone");
     assert_eq!(decoder_info("lzma").unwrap().name, "XZ");
+}
+
+#[test]
+fn yenc_decodes() {
+    assert_plaintext(
+        &yenc("\u{92}\u{8F}\u{96}\u{96}\u{99}J\u{A1}\u{99}\u{9C}\u{96}\u{8E}"),
+        "hello world",
+    );
+    // Base64 of a message with its header, made with npm yencode
+    assert_plaintext(
+        &yenc("PXliZWdpbiBsaW5lPTEyOCBzaXplPTExIG5hbWU9aGVsbG8udHh0DQqSj5aWmUqhmZyWjg0KPXllbmQgc2l6ZT0xMSBjcmMzMj0wZDRhMTE4NQ=="),
+        "hello world",
+    );
+    assert_eq!(decoder_info("yEncode").unwrap().name, "yEnc");
+    assert!(yenc("hello").is_empty());
 }
 
 #[test]

@@ -95,6 +95,7 @@ pub fn is_common_sequence(prev_decoder: &str, current_cipher: &str) -> bool {
         "Z85",
         "Ascii85",
         "Uuencode",
+        "yEnc",
         "Hexadecimal",
         "Hexdump",
         "Decimal",
