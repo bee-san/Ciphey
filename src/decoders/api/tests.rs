@@ -1007,6 +1007,19 @@ fn xor_repeating_key_cracks() {
 }
 
 #[test]
+fn whitespace_runs() {
+    // Prints `hello world`, in the letters dCode shows
+    let program = "SSSTTSTSSSLTLSSSSSTTSSTSTLTLSSSSSTTSTTSSLTLSSSSSTTSTTSSLTLSSSSSTTSTTTTLTLSSSSSTSSSSSLTLSSSSSTTTSTTTLTLSSSSSTTSTTTTLTLSSSSSTTTSSTSLTLSSSSSTTSTTSSLTLSSSSSTTSSTSSLTLSSLLL";
+    assert_plaintext(&whitespace(program), "hello world");
+    let blanks = program
+        .replace('S', " ")
+        .replace('T', "\t")
+        .replace('L', "\n");
+    assert_plaintext(&whitespace(&blanks), "hello world");
+    assert!(whitespace("hello\n\tworld").is_empty());
+}
+
+#[test]
 fn xor_single_byte_cracks() {
     let decoded = xor_single_byte("Z09PXgpHTwpIUwpeQk8KRUZOCkVLQQpeWE9PCkteCkRFRUQ=");
     assert_plaintext(&decoded, "Meet me by the old oak tree at noon");
