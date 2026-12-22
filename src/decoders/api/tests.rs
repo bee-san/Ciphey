@@ -767,6 +767,14 @@ fn ook_runs() {
 }
 
 #[test]
+fn periodic_table_decodes() {
+    assert_plaintext(&periodic_table("32 28 92 16"), "GENIUS");
+    let decoded = decode_with("atomic numbers", "TaPoGe", &DecodeOptions::default()).unwrap();
+    assert_eq!(decoded.candidates[0].text, "73 84 32");
+    assert!(periodic_table("119 120 121").is_empty());
+}
+
+#[test]
 fn playfair_cracks() {
     // Wikipedia's example is far too short to crack: its 26 letters give no candidates
     assert!(playfair("BMODZBXDNABEKUDMUIXMMOUVIF").is_empty());
