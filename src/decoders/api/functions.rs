@@ -66,8 +66,10 @@ use crate::decoders::jwt_decoder::JwtDecoder;
 use crate::decoders::keyboard_layout_decoder::KeyboardLayoutDecoder;
 use crate::decoders::keyboard_shift_decoder::KeyboardShiftDecoder;
 use crate::decoders::leetspeak_decoder::LeetspeakDecoder;
+use crate::decoders::malbolge_decoder::MalbolgeDecoder;
 use crate::decoders::manchester_decoder::ManchesterDecoder;
 use crate::decoders::mime_encoded_word_decoder::MimeEncodedWordDecoder;
+use crate::decoders::modhex_decoder::ModhexDecoder;
 use crate::decoders::monoalphabetic_substitution_decoder::MonoalphabeticSubstitutionDecoder;
 use crate::decoders::morse_code::MorseCodeDecoder;
 use crate::decoders::multi_tap_decoder::MultiTapDecoder;
@@ -94,6 +96,7 @@ use crate::decoders::standard_galactic_alphabet_decoder::StandardGalacticAlphabe
 use crate::decoders::substitution_generic_decoder::SubstitutionGenericDecoder;
 use crate::decoders::t9_decoder::T9Decoder;
 use crate::decoders::tap_code_decoder::TapCodeDecoder;
+use crate::decoders::trithemius_decoder::TrithemiusDecoder;
 use crate::decoders::unicode_escape_decoder::UnicodeEscapeDecoder;
 use crate::decoders::unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
 use crate::decoders::url_decoder::URLDecoder;
@@ -818,6 +821,20 @@ decoder_functions! {
     /// ```
     leetspeak: LeetspeakDecoder, aliases ["leet", "1337"], key None;
 
+    /// Runs a program in Malbolge, the language made to be as hard to program in as possible,
+    /// and returns what it prints. Programs that read input or run too long are stopped.
+    ///
+    /// ```
+    /// // From https://en.wikipedia.org/wiki/Malbolge
+    /// let program = concat!(
+    ///     r#"(=<`#9]~6ZY327Uv4-QsqpMn&+Ij"'E%e{Ab~w=_:]Kw"#,
+    ///     r#"%o44Uqp0/Q?xNvL:`H%c#DD2^WV>gY;dts76qKJImZkj"#,
+    /// );
+    /// let decoded = ciphey::decoders::malbolge(program);
+    /// assert_eq!(decoded.plaintext().unwrap().text, "Hello, world.");
+    /// ```
+    malbolge: MalbolgeDecoder, aliases [], key None;
+
     /// Decodes Manchester code (phase encoding), which writes each bit as `01` or `10`, in
     /// the IEEE 802.3 or the G. E. Thomas convention. The key names the convention and the
     /// character length. Bits that aren't text are returned as `0`s and `1`s.
@@ -840,6 +857,18 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "Café olé – résumé");
     /// ```
     mime_encoded_word: MimeEncodedWordDecoder, aliases ["rfc2047", "encoded_word"], key None;
+
+    /// Decodes Modhex, the hexadecimal with the letters `cbdefghijklnrtuv` that YubiKeys
+    /// type. Output that isn't text, such as a one-time password, is hex.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::modhex("hj hg hr hr hv dc ii hv id hr hf");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    ///
+    /// let decoded = ciphey::decoders::modhex("cccjgjgkhcbbirdrfdnlnghhfgrtnnlgedjlftrbdeut");
+    /// assert_eq!(decoded.candidates[0].text, "0008585960117c2c42bab56645cdbba5328a4dc123ed");
+    /// ```
+    modhex: ModhexDecoder, aliases ["yubikey"], key None;
 
     /// Cracks monoalphabetic substitution, where any permutation of the alphabet is the
     /// key (cryptograms, Aristocrats, Patristocrats). It needs at least 60 letters. The key
@@ -1155,6 +1184,18 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "HELLO WORLD");
     /// ```
     tap_code: TapCodeDecoder, aliases ["knock_code", "knock"], key None;
+
+    /// Cracks the Trithemius cipher, or progressive Caesar, which shifts every letter by one
+    /// more than the letter before it. Ciphey tries every start and step, and counts either
+    /// the letters only or every character.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::trithemius("HFNOS BUYTM");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "HELLO WORLD");
+    /// assert_eq!(plaintext.key.as_deref(), Some("start=0, step=+1"));
+    /// ```
+    trithemius: TrithemiusDecoder, aliases ["progressive_caesar"], key None;
 
     /// Decodes Unicode escapes: `\u00e9`, `\u{1F600}`, `%u00E9`, `U+00E9` and similar.
     ///
