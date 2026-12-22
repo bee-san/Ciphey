@@ -118,6 +118,7 @@ use crate::decoders::yunying_decoder::YunyingDecoder;
 use crate::decoders::z85_decoder::Z85Decoder;
 use crate::decoders::zero_width_decoder::ZeroWidthDecoder;
 use crate::decoders::zlib_decoder::ZlibDecoder;
+use crate::decoders::zstandard_decoder::ZstandardDecoder;
 
 use crate::decoders::brainfuck_dialects_decoder::BrainfuckDialectsDecoder;
 use crate::decoders::brainfuck_interpreter::BrainfuckInterpreter;
@@ -418,6 +419,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let gzip = Decoder::<GzipDecoder>::new();
     let bzip2 = Decoder::<Bzip2Decoder>::new();
     let xz = Decoder::<XzDecoder>::new();
+    let zstandard = Decoder::<ZstandardDecoder>::new();
 
     let brainfuck = Decoder::<BrainfuckInterpreter>::new();
     let brainfuck_dialects = Decoder::<BrainfuckDialectsDecoder>::new();
@@ -672,6 +674,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             Box::new(zlib),
             Box::new(raw_deflate),
             Box::new(xz),
+            Box::new(zstandard),
             Box::new(monoalphabetic_substitution),
             Box::new(keyboard_shift),
             Box::new(keyboard_layout),

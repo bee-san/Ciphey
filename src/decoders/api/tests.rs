@@ -1270,6 +1270,16 @@ fn zlib_inflates() {
     );
 }
 
+#[test]
+fn zstandard_decompresses() {
+    assert_plaintext(
+        &zstandard("KLUv/SAmMQEAQ2lwaGV5IGRlY29tcHJlc3NlcyB6c3RkIGZpbGVzIGZvciB5b3U="),
+        "Ciphey decompresses zstd files for you",
+    );
+    assert_eq!(decoder_info("zstd").unwrap().name, "Zstandard");
+    assert!(zstandard("hello").is_empty());
+}
+
 // Keys
 
 #[test]
