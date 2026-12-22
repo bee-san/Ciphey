@@ -13,3 +13,9 @@ list derived from these sources; no text of the sources is included:
   (https://tatoeba.org/en/users/all).
 - Moby Word Lists by Grady Ward (Project Gutenberg ebook 3201): public domain.
 gibberish-or-not's NOTICE has the details.
+
+Name That Hash (https://github.com/bee-san/Name-That-Hash, GPL-3.0-or-later)
+----------------------------------------------------------------------------
+Its hash type database and checks, from the name-that-hash crate. Parts of them are ports
+of hashcat (https://github.com/hashcat/hashcat), Copyright (c) 2015-2026 Jens Steube, MIT
+License. name-that-hash's NOTICE has the details.

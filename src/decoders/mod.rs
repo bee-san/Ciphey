@@ -47,7 +47,9 @@
 //! you get, unmarked, the decodings it would hand on to the search for you to judge: all
 //! 25 Caesar shifts, say, or a Base64 decoding that isn't English. Crackers with many keys
 //! hand on only their best few, or none. Only empty and repeated decodings are dropped.
-//! Text that isn't in the decoder's format gives no candidates.
+//! Text that isn't in the decoder's format gives no candidates. The hash cracker also
+//! lists the hash types the text can be
+//! ([`Decoded::hash_candidates`](crate::decoders::Decoded::hash_candidates)).
 //!
 //! With a key there is nothing to crack: the text is decrypted with it, and the result is
 //! checked and marked if the checks accept it.
@@ -70,6 +72,7 @@
 
 mod api;
 pub use api::*;
+pub use hash_decoder::{identify_hash, HashCandidate};
 
 /// The a1z26_decoder module decodes A1Z26
 pub mod a1z26_decoder;
@@ -113,7 +116,7 @@ pub mod decimal_decoder;
 pub mod dna_codon_decoder;
 /// The dtmf_decoder module decodes DTMF (touch-tone) frequency pairs
 pub mod dtmf_decoder;
-/// The hash_decoder module cracks unsalted MD5/SHA hashes with a wordlist
+/// The hash_decoder module identifies hashes and cracks unsalted MD5/SHA ones with a wordlist
 pub mod hash_decoder;
 /// The hexadecimal_decoder module decodes hexadecimal
 pub mod hexadecimal_decoder;

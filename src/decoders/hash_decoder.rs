@@ -1,13 +1,17 @@
-//! Cracks an unsalted password hash with a wordlist (a dictionary attack).
+//! Identifies hashes, and cracks an unsalted password hash with a wordlist (a dictionary
+//! attack).
 //!
-//! The input is a hex digest. Its length picks the algorithm (MD5, SHA-1, SHA-224,
-//! SHA-256, SHA-384 or SHA-512), and every candidate word is hashed with that algorithm
-//! until one matches. A match is proof, so the word is returned as plaintext without
-//! asking a plaintext checker.
+//! [Name That Hash](https://github.com/bee-san/Name-That-Hash) says which hash types the
+//! input can be ([`identify_hash`]). Of those, the ones Ciphey can compute (MD5, SHA-1,
+//! SHA-224, SHA-256, SHA-384 and SHA-512) are cracked: every candidate word is hashed until
+//! one matches. A match is proof, so the word is returned as plaintext without asking a
+//! plaintext checker. The hash types are reported whether or not a word matches, in
+//! [`CrackResult::hash_candidates`].
 //!
-//! The candidates are a small built-in list of common passwords, followed by the wordlist
-//! the user chose (`--wordlist`, [`Config::wordlist`](crate::config::Config::wordlist)) if
-//! there is one. Only the literal word is tried: no rules, case changes or mangling.
+//! The candidate words are a small built-in list of common passwords, followed by the
+//! wordlist the user chose (`--wordlist`,
+//! [`Config::wordlist`](crate::config::Config::wordlist)) if there is one. Only the literal
+//! word is tried: no rules, case changes or mangling.
 //!
 //! Hashes are unkeyed, so unlike the ciphers there is nothing to recover but the
 //! preimage; a hash whose word isn't in the list can't be cracked here.
@@ -19,8 +23,12 @@ use crate::config::get_config;
 use data_encoding::HEXLOWER;
 use gibberish_or_not::Sensitivity;
 use lemmeknow::Identifier;
-use log::trace;
+use log::{debug, trace};
 use md5::{Digest, Md5};
+use name_that_hash::hash_info::is_popular;
+use name_that_hash::hashes::{HashInfo, Hashcat};
+use name_that_hash::runner::{compute_hashes_for_api, Args};
+use serde::{Deserialize, Serialize};
 use sha1::Sha1;
 use sha2::{Sha224, Sha256, Sha384, Sha512};
 use std::marker::PhantomData;
@@ -46,43 +54,119 @@ static COMMON_PASSWORDS: &str = include_str!("../storage/common_passwords.txt");
 /// assert!(result.success);
 /// assert_eq!(result.unencrypted_text.unwrap()[0], "password");
 /// assert_eq!(result.key.unwrap(), "MD5");
+/// assert_eq!(result.hash_candidates[0].name, "MD5");
 /// ```
 pub struct HashDecoder;
 
-/// A supported hash algorithm, chosen by the length of the hex digest.
+/// A hash type a text can be, from Name That Hash.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct HashCandidate {
+    /// The hash type's name, such as `MD5` or `bcrypt`.
+    pub name: String,
+    /// Its hashcat mode (`hashcat -m`), if hashcat has one.
+    pub hashcat: Option<u32>,
+    /// Its John the Ripper format (`john --format`), if John has one.
+    pub john: Option<String>,
+    /// What the hash is or where it is used, for the types that need explaining.
+    pub description: Option<String>,
+    /// Whether it is one of the hash types people meet most often.
+    pub popular: bool,
+    /// Whether Name That Hash marks it as an extended type: a rarer variant, such as
+    /// `md5(md5(md5($pass)))`.
+    pub extended: bool,
+}
+
+impl From<&HashInfo> for HashCandidate {
+    fn from(info: &HashInfo) -> Self {
+        HashCandidate {
+            name: info.name.to_string(),
+            hashcat: match info.hashcat {
+                Some(Hashcat::Mode(mode)) => Some(mode),
+                // A note that hashcat has no mode for it (yescrypt)
+                Some(Hashcat::Text(_)) | None => None,
+            },
+            john: info.john.map(str::to_string),
+            description: info.description.map(str::to_string),
+            popular: is_popular(info.name),
+            extended: info.extended,
+        }
+    }
+}
+
+/// Every hash type `text` can be, the popular ones first, or none if it doesn't look like a
+/// hash. Nothing is cracked: many types share a format (32 hex digits are an MD5, an NTLM
+/// or 80 other hashes), so these are possibilities to choose from.
+///
+/// ```
+/// // MD5 of "password"
+/// let candidates = ciphey::identify_hash("5f4dcc3b5aa765d61d8327deb882cf99");
+/// assert_eq!(candidates[0].name, "MD5");
+/// assert_eq!(candidates[0].hashcat, Some(0));
+/// assert_eq!(candidates[0].john.as_deref(), Some("raw-md5"));
+/// assert!(candidates[0].popular);
+/// assert!(candidates.iter().any(|candidate| candidate.name == "NTLM"));
+///
+/// assert!(ciphey::identify_hash("not a hash").is_empty());
+/// ```
+pub fn identify_hash(text: &str) -> Vec<HashCandidate> {
+    compute_hashes_for_api([text], Args::default())
+        .iter()
+        .flat_map(|hash| &hash.prototypes)
+        .map(HashCandidate::from)
+        .collect()
+}
+
+/// Whether `text` could be a digest the decoder can crack: hex digits, no more than the
+/// longest digest has. The search asks this first, so it doesn't look up the hash types of
+/// every text it sees.
+pub(crate) fn may_be_crackable(text: &str) -> bool {
+    let text = text.trim();
+    (MD5_HEX_LEN..=SHA512_HEX_LEN).contains(&text.len())
+        && text.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// Hex digits in an MD5 digest, the shortest that can be cracked.
+const MD5_HEX_LEN: usize = 32;
+/// Hex digits in a SHA-512 digest, the longest that can be cracked.
+const SHA512_HEX_LEN: usize = 128;
+
+/// A hash algorithm the decoder can crack.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum HashAlgorithm {
-    /// MD5, 128-bit (32 hex characters)
+    /// MD5
     Md5,
-    /// SHA-1, 160-bit (40 hex characters)
+    /// SHA-1
     Sha1,
-    /// SHA-224, 224-bit (56 hex characters)
+    /// SHA-224
     Sha224,
-    /// SHA-256, 256-bit (64 hex characters)
+    /// SHA-256
     Sha256,
-    /// SHA-384, 384-bit (96 hex characters)
+    /// SHA-384
     Sha384,
-    /// SHA-512, 512-bit (128 hex characters)
+    /// SHA-512
     Sha512,
 }
 
 impl HashAlgorithm {
-    /// The algorithm whose digest is `hex_len` hex characters long, if any is. Several
-    /// algorithms can share a length (MD5 and NTLM are both 32), so this is a best guess;
-    /// only MD5 is tried at 32.
-    fn from_hex_len(hex_len: usize) -> Option<Self> {
-        match hex_len {
-            32 => Some(Self::Md5),
-            40 => Some(Self::Sha1),
-            56 => Some(Self::Sha224),
-            64 => Some(Self::Sha256),
-            96 => Some(Self::Sha384),
-            128 => Some(Self::Sha512),
-            _ => None,
-        }
+    /// Every algorithm the decoder can crack.
+    const ALL: [Self; 6] = [
+        Self::Md5,
+        Self::Sha1,
+        Self::Sha224,
+        Self::Sha256,
+        Self::Sha384,
+        Self::Sha512,
+    ];
+
+    /// The algorithm of the hash type `candidate`, if the decoder can crack it.
+    fn of(candidate: &HashCandidate) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|algorithm| algorithm.name() == candidate.name)
     }
 
-    /// The name reported as the crack's key, e.g. `"MD5"`.
+    /// Name That Hash's name for it, which is also the crack's key, e.g. `"MD5"`.
     fn name(self) -> &'static str {
         match self {
             Self::Md5 => "MD5",
@@ -142,7 +226,7 @@ impl Crack for Decoder<HashDecoder> {
     fn new() -> Decoder<HashDecoder> {
         Decoder {
             name: "Hash",
-            description: "Cracks an unsalted MD5, SHA-1, SHA-224, SHA-256, SHA-384 or SHA-512 hash by hashing each word of a wordlist and comparing. The algorithm is picked from the digest's length. A built-in list of common passwords is tried first, then the wordlist from --wordlist if one is set. The cracked word is the plaintext and the algorithm is the key.",
+            description: "Cracks an unsalted MD5, SHA-1, SHA-224, SHA-256, SHA-384 or SHA-512 hash by hashing each word of a wordlist and comparing. Name That Hash works out which hash types the text can be, and all of them are reported even if no word matches. A built-in list of common passwords is tried first, then the wordlist from --wordlist if one is set. The cracked word is the plaintext and the algorithm is the key.",
             link: "https://en.wikipedia.org/wiki/Dictionary_attack",
             tags: vec!["hash", "cracker", "wordlist", "md5", "sha1", "sha256"],
             popularity: 0.6,
@@ -150,24 +234,28 @@ impl Crack for Decoder<HashDecoder> {
         }
     }
 
-    /// Cracks a hex hash with the wordlist. Text that isn't a hex digest of a supported
-    /// length is rejected at once, so the decoder costs the search next to nothing on
-    /// anything that isn't a hash.
+    /// Lists the hash types the text can be, and cracks it with the wordlist if it is a
+    /// digest of an algorithm the decoder knows.
     fn crack(&self, text: &str, _checker: &CheckerTypes) -> CrackResult {
         trace!("Trying hash cracker with text {:?}", text);
         let mut result = CrackResult::new(self, text.to_string());
-
-        let target = text.trim();
-        let Some(algorithm) = HashAlgorithm::from_hex_len(target.len()) else {
-            return result;
-        };
-        if !target.bytes().all(|b| b.is_ascii_hexdigit()) {
+        result.hash_candidates = identify_hash(text);
+        if !may_be_crackable(text) {
             return result;
         }
-        let target = target.to_ascii_lowercase();
 
-        let Some(word) = algorithm.crack(&target) else {
-            trace!("No wordlist entry matched the {} hash", algorithm.name());
+        let target = text.trim().to_ascii_lowercase();
+        let cracked = result
+            .hash_candidates
+            .iter()
+            .filter_map(HashAlgorithm::of)
+            .find_map(|algorithm| Some((algorithm, algorithm.crack(&target)?)));
+        let Some((algorithm, word)) = cracked else {
+            let names = result.hash_candidates.iter().map(|c| c.name.as_str());
+            debug!(
+                "No word in the wordlist has this hash. It can be: {}",
+                names.collect::<Vec<_>>().join(", ")
+            );
             return result;
         };
 
@@ -254,6 +342,16 @@ mod tests {
                 "SHA-256",
             ),
             (
+                "d63dc919e201d7bc4c825630d2cf25fdc93d4b2f0d46706d29038d01",
+                "password",
+                "SHA-224",
+            ),
+            (
+                "a8b64babd0aca91a59bdbb7761b421d4f2bb38280d3a75ba0f21f2bebc45583d446c598660c94ce680c47d19c30783a7",
+                "password",
+                "SHA-384",
+            ),
+            (
                 "bd2b1aaf7ef4f09be9f52ce2d8d599674d81aa9d6a4421696dc4d93dd0619d682ce56b4d64a9ef097761ced99e0f67265b5f76085e5b0ee7ca4696b2ad6fe2b2",
                 "secret",
                 "SHA-512",
@@ -268,6 +366,7 @@ mod tests {
                 "{digest}"
             );
             assert_eq!(result.key.as_deref(), Some(algorithm), "{digest}");
+            assert_eq!(result.hash_candidates[0].name, algorithm, "{digest}");
         }
     }
 
@@ -279,17 +378,61 @@ mod tests {
     }
 
     #[test]
-    fn non_hashes_are_rejected() {
-        let inputs = [
-            "e2fc714c4727ee9395f324cd2e7f331f", // a real MD5, but of a word in no wordlist
-            "hello world",                      // not hex
-            "deadbeef",                         // hex, but not the length of any digest
-            "",                                 // empty
+    fn hashes_that_do_not_crack_still_list_their_types() {
+        // (hash, a type it can be, its hashcat mode)
+        let cases = [
+            // SHA-256 of "no wordlist has this"
+            (
+                "9bead712463ab613db2d82d8d7cf5c0adea734275c54df0ff14345659407ed9a",
+                "SHA-256",
+                1400,
+            ),
+            // The MD5 of a word in no wordlist, which could be an NTLM hash too
+            ("e2fc714c4727ee9395f324cd2e7f331f", "NTLM", 1000),
+            // Not a hash the decoder can crack: hashcat's bcrypt example
+            (
+                concat!(
+                    "$2a$05$LhayLxezLhK1LhWvKxCyLOj0j1u",
+                    ".Kj0jZ0pEmm134uzrQlFvQJLF6"
+                ),
+                "bcrypt",
+                3200,
+            ),
         ];
-        for input in inputs {
+        for (hash, name, mode) in cases {
+            let result = crack(hash);
+            assert!(!result.success, "{hash}");
+            assert!(result.unencrypted_text.is_none(), "{hash}");
+            let candidate = result.hash_candidates.iter().find(|c| c.name == name);
+            assert_eq!(candidate.unwrap().hashcat, Some(mode), "{hash}");
+        }
+    }
+
+    #[test]
+    fn non_hashes_have_no_types() {
+        for input in ["hello world", "not a hash", ""] {
             let result = crack(input);
             assert!(!result.success, "{input:?}");
             assert!(result.unencrypted_text.is_none(), "{input:?}");
+            assert_eq!(result.hash_candidates, [], "{input:?}");
         }
+    }
+
+    #[test]
+    fn only_digests_may_be_crackable() {
+        assert!(may_be_crackable(" 5F4DCC3B5AA765D61D8327DEB882CF99\n"));
+        assert!(may_be_crackable(&"a".repeat(SHA512_HEX_LEN)));
+        assert!(!may_be_crackable(&"a".repeat(SHA512_HEX_LEN + 1)));
+        assert!(!may_be_crackable("deadbeef"));
+        assert!(!may_be_crackable("5f4dcc3b5aa765d61d8327deb882cf9g"));
+    }
+
+    #[test]
+    fn results_keep_their_hash_types_in_json() {
+        // The cache stores results as JSON
+        let result = crack("5f4dcc3b5aa765d61d8327deb882cf99");
+        let read: CrackResult = serde_json::from_str(&result.get_json().unwrap()).unwrap();
+        assert!(!read.hash_candidates.is_empty());
+        assert_eq!(read.hash_candidates, result.hash_candidates);
     }
 }

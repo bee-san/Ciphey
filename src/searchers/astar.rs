@@ -11,6 +11,7 @@
 
 use crate::cli_pretty_printing::decoded_how_many_times;
 use crate::clock::Deadline;
+use crate::decoders::hash_decoder::may_be_crackable;
 use crate::decoders::interface::Crack;
 use crate::decoders::DECODER_MAP;
 use crate::filtration_system::get_all_decoders;
@@ -261,6 +262,7 @@ fn expand_node(
         .components
         .par_iter()
         .filter(|d| should_try_decoder(d.as_ref(), last_decoder))
+        .filter(|d| d.get_name() != "Hash" || may_be_crackable(text))
         .flat_map_iter(|decoder| {
             let mut children = Vec::new();
             if stop.load(AtomicOrdering::Relaxed) || deadline.has_passed() {

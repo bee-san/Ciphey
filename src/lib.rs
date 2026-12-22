@@ -6,7 +6,7 @@
 //!   decoders, in which order, turn it into plaintext.
 //! * [`decoders`] runs one decoder: a function per decoder such as
 //!   [`decoders::base64`] or [`decoders::caesar`], [`decode_with`] to pick one by name,
-//!   and [`list_decoders`].
+//!   and [`list_decoders`]. [`identify_hash`] lists the hash types a text can be.
 //! * [`detection`] says whether a text is plaintext and what it is:
 //!   [`detect_plaintext`] and [`is_plaintext`].
 //! * [`search`] runs the search a step at a time, with its own options, and reports the
@@ -105,7 +105,8 @@ use crate::{
 
 use self::decoders::crack_results::CrackResult;
 pub use decoders::{
-    decode_with, decoder_info, list_decoders, Candidate, DecodeOptions, Decoded, DecoderInfo,
+    decode_with, decoder_info, identify_hash, list_decoders, Candidate, DecodeOptions, Decoded,
+    DecoderInfo, HashCandidate,
 };
 pub use detection::{detect_plaintext, is_plaintext, DetectOptions, Detection};
 pub use error::CipheyError;

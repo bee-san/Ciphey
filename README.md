@@ -216,6 +216,16 @@ for decoder in list_decoders() {
 
 Nothing is filtered out: you get what the decoder hands on to the search. The candidate Ciphey's plaintext checks accept comes first and carries a `detection`; if they accept none, you get the decodings unmarked, for you to judge (all 25 Caesar shifts, say, though crackers with many keys hand on only their best few).
 
+### Which hash is it?
+
+`identify_hash` lists every hash type a text can be, using [Name That Hash](https://github.com/bee-san/Name-That-Hash), with the hashcat mode, the John the Ripper format and a description where there is one. `decoders::hash`, which cracks unsalted MD5, SHA-1 and SHA-2 hashes with a wordlist, returns the same list in `hash_candidates` whether or not it cracks the hash.
+
+```rust
+for hash in ciphey::identify_hash("5f4dcc3b5aa765d61d8327deb882cf99") {
+    println!("{} (hashcat mode {:?})", hash.name, hash.hashcat); // MD5, MD4, NTLM, ...
+}
+```
+
 ### Is it plaintext?
 
 `detect_plaintext` runs the checks the search uses (a regex crib, a wordlist, LemmeKnow, JSON, common passwords, English and code) and says which one accepted the text and what it took it for:
@@ -264,7 +274,7 @@ It provides four tools:
 - `detect_plaintext` checks whether `text` already is plaintext, without decoding it, and says which checker accepted it, what it took it for and, for LemmeKnow's formats, how sure it is. Optional arguments: `checkers` (any of `lemmeknow`, `json`, `password`, `english` and `code`, by default all five), `sensitivity` of the English checker (`low`, `medium` or `high`) and a `regex` crib.
 - `list_decoders` lists the encodings and ciphers Ciphey supports, with the ids and aliases `decode_with` takes and the key format of each cipher that takes one.
 
-A `decode` result looks like this. `status` is `decoded`, `not_found` or `timed_out`.
+A `decode` result looks like this. `status` is `decoded`, `not_found` or `timed_out`. If the input can be a hash, `hash_candidates` lists the types it can be (`name`, `hashcat`, `john`, `description`, `popular` and `extended`), even when the hash wasn't cracked; the `hash` decoder of `decode_with` returns the same list.
 
 ```json
 {
@@ -370,7 +380,7 @@ Bug reports, ideas and pull requests are welcome in [issues](https://github.com/
 
 ## Credits
 
-- [LemmeKnow](https://github.com/swanandx/lemmeknow) by [@swanandx](https://github.com/swanandx) identifies what Ciphey finds, and [gibberish-or-not](https://github.com/bee-san/gibberish-or-not) decides whether it's English.
+- [LemmeKnow](https://github.com/swanandx/lemmeknow) by [@swanandx](https://github.com/swanandx) identifies what Ciphey finds, and [gibberish-or-not](https://github.com/bee-san/gibberish-or-not) decides whether it's English. [Name That Hash](https://github.com/bee-san/Name-That-Hash) says which hash types a hash can be.
 - [Rayon](https://github.com/rayon-rs/rayon) runs the decoders in parallel.
 - Ciphey started as a Python project; Python Ciphey 5.x is still on [PyPI](https://pypi.org/project/ciphey/). Thank you to everyone who worked on it.
 - The videos are made with [HyperFrames](https://hyperframes.heygen.com/) from real terminal recordings. The source, recordings and build script are in [`media/tui-video`](https://github.com/bee-san/Ciphey/tree/media/readme-videos/media/tui-video) on the `media/readme-videos` branch.
