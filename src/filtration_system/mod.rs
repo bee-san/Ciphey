@@ -66,6 +66,7 @@ use crate::decoders::jwt_decoder::JwtDecoder;
 use crate::decoders::keyboard_layout_decoder::KeyboardLayoutDecoder;
 use crate::decoders::keyboard_shift_decoder::KeyboardShiftDecoder;
 use crate::decoders::leetspeak_decoder::LeetspeakDecoder;
+use crate::decoders::manchester_decoder::ManchesterDecoder;
 use crate::decoders::mime_encoded_word_decoder::MimeEncodedWordDecoder;
 use crate::decoders::monoalphabetic_substitution_decoder::MonoalphabeticSubstitutionDecoder;
 use crate::decoders::morse_code::MorseCodeDecoder;
@@ -314,6 +315,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let rot18 = Decoder::<Rot18Decoder>::new();
     let vigenere = Decoder::<VigenereDecoder>::new();
     let xor_repeating_key = Decoder::<XorRepeatingKeyDecoder>::new();
+    let manchester = Decoder::<ManchesterDecoder>::new();
     let binary = Decoder::<BinaryDecoder>::new();
     let decimal = Decoder::<DecimalDecoder>::new();
     let base_n = Decoder::<BaseNDecoder>::new();
@@ -489,6 +491,8 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // Before rot47, which reads each emoji as its low byte and so turns Base100 of
             // printable ASCII back into the ASCII with a shift of 9
             Box::new(base100),
+            // Before Binary, which reads Manchester code as character codes of up to 24 bits
+            Box::new(manchester),
             Box::new(binary),
             // Before Hexadecimal, which skips the `=` in `=48=65` and decodes it too: when
             // two decoders find the same plaintext the search reports the first one.

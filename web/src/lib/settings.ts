@@ -29,6 +29,8 @@ export interface WordList {
   typed: boolean;
   on: boolean;
   words: string[];
+  /** The file on GitHub it was imported from: `owner/repository/path`. */
+  from?: string;
 }
 
 const SETTINGS_KEY = "ciphey-settings";
@@ -57,7 +59,8 @@ export function parseLists(raw: unknown): WordList[] {
   if (!Array.isArray(raw)) return [];
   return raw.filter(isRecord).flatMap((l) => {
     const words = strings(l.words);
-    return typeof l.name === "string" && words.length ? [{ name: l.name, typed: l.typed === true, on: l.on !== false, words }] : [];
+    if (typeof l.name !== "string" || !words.length) return [];
+    return [{ name: l.name, typed: l.typed === true, on: l.on !== false, words, ...(typeof l.from === "string" && { from: l.from }) }];
   });
 }
 
@@ -71,10 +74,13 @@ export function wordsOf(text: string): string[] {
   return [...new Set(text.split(/\r?\n/).map((w) => w.trim()).filter(Boolean))];
 }
 
-/** `lists` with `words` added: typed ones to the typed list, a file's as a list of its own (replacing one of the same name). */
-export function addWords(lists: readonly WordList[], words: readonly string[], file: string | null): WordList[] {
+/**
+ * `lists` with `words` added: typed ones to the typed list, a file's as a list of its own
+ * (replacing one of the same name). `from` is the file's place on GitHub, if it came from there.
+ */
+export function addWords(lists: readonly WordList[], words: readonly string[], file: string | null, from?: string): WordList[] {
   if (file !== null) {
-    const added: WordList = { name: file, typed: false, on: true, words: [...words] };
+    const added: WordList = { name: file, typed: false, on: true, words: [...words], ...(from !== undefined && { from }) };
     const at = lists.findIndex((l) => !l.typed && l.name === file);
     return at < 0 ? [...lists, added] : lists.map((l, i) => (i === at ? added : l));
   }
@@ -82,7 +88,11 @@ export function addWords(lists: readonly WordList[], words: readonly string[], f
   return lists.map((l) => (l.typed ? { ...l, words: [...new Set([...l.words, ...words])] } : l));
 }
 
-export const listChars = (lists: readonly WordList[]): number => lists.reduce((n, l) => n + l.words.reduce((m, w) => m + w.length + 1, 0), 0);
+/** The characters `words` take up, each with its line break. */
+export const wordChars = (words: readonly string[]): number => words.reduce((n, w) => n + w.length + 1, 0);
+export const listChars = (lists: readonly WordList[]): number => lists.reduce((n, l) => n + wordChars(l.words), 0);
+/** The characters left for a file's list called `name`, which replaces one of the same name. */
+export const roomFor = (lists: readonly WordList[], name: string): number => MAX_LIST_CHARS - listChars(lists.filter((l) => l.typed || l.name !== name));
 
 /** Every word of the lists that are on. */
 export const activeWords = (lists: readonly WordList[]): string[] => [...new Set(lists.filter((l) => l.on).flatMap((l) => l.words))];

@@ -189,7 +189,7 @@ fn should_try_decoder(decoder: &(dyn Crack + Sync), last: Option<&crate::CrackRe
 /// Whether the decoder of `step` is tagged `program`: its output can be a tiny part of its
 /// input by design. A steganography decoder (Zero-width) returns the hidden message
 /// without its cover text, which can be any length, an interpreter prints less than its
-/// program, and Chuck Norris unary takes about 20 characters to write one.
+/// program, and Chuck Norris unary and Manchester code take about 20 characters to write one.
 fn shrinks_by_design(step: &crate::CrackResult) -> bool {
     DECODER_MAP
         .get(step.decoder)
