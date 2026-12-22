@@ -458,6 +458,14 @@ fn brainfuck_dialects_run() {
 }
 
 #[test]
+fn bubble_babble_decodes() {
+    // A test vector of the draft
+    assert_plaintext(&bubble_babble("xigak-nyryk-humil-bosek-sonax"), "Pineapple");
+    assert_eq!(decoder_info("BubbleBabble").unwrap().name, "Bubble Babble");
+    assert!(bubble_babble("hello").is_empty());
+}
+
+#[test]
 fn bzip2_decompresses() {
     // Python: base64.b64encode(bz2.compress(b"flag{bzip2_block_sorting}"))
     assert_plaintext(
