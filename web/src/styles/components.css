@@ -391,5 +391,4 @@ progress::-moz-progress-bar { background: var(--accent); }
 /* Untrusted text can't reorder what's around it */
 .match__matched code { unicode-bidi: isolate; }
 
-/* The logo is drawn for a light background */
-.brand__mark { display: block; border-radius: var(--radius-s); padding: 2px; background: light-dark(transparent, #eff0f1); }
+.brand__mark { display: block; }

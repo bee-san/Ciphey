@@ -60,7 +60,7 @@ export function header(base: string, page: PageId): string {
   return `<a class="skip-link" href="#main">Skip to main content</a>
 <header class="site-header">
   <div class="site-header__inner">
-    <a class="brand" href="${base}"><img class="brand__mark" src="${base}logo.png" alt="" width="28" height="36"><span class="brand__name">Ciphey</span></a>
+    <a class="brand" href="${base}"><img class="brand__mark" src="${base}logo.svg" alt="" width="32" height="32"><span class="brand__name">Ciphey</span></a>
     <nav class="tools-nav" aria-label="Tools"><ul>${links}</ul></nav>
     <div class="site-header__actions">
       <button type="button" class="icon-button" id="theme-toggle" aria-pressed="false" data-tip="Dark Theme">${SUN}${MOON}<span class="visually-hidden">Dark theme</span></button>

@@ -19,8 +19,7 @@
   border-right: 1px solid var(--border);
 }
 .sidebar__logo { align-self: flex-start; border-radius: var(--radius); }
-/* The logo is drawn for a light background */
-.sidebar__logo img { display: block; box-sizing: border-box; width: auto; height: calc(3 * var(--grid)); border-radius: var(--radius); padding: 3px; background: light-dark(transparent, #eff0f1); }
+.sidebar__logo img { display: block; box-sizing: border-box; width: auto; height: calc(3 * var(--grid)); }
 .sidebar .button { justify-content: flex-start; }
 .sidebar__toggle { display: none; }
 .sidebar__settings { flex: none; }
