@@ -359,6 +359,21 @@ success = true
 input = "bamkV6ehqyIhd4GIhUcHqQyl9A4K7YbnIM9FfYlHrmGYG0nEHqC3CVaR6N0nKwWJ69oWk7NkFRXzLCWAwLe7T6RdbOChdwQdvfE3uNY3VggZkJsDDDlRtQUDacgjPvVRMW9fCOMM7tUuMhfH94xF9nuUlrZ5hFjzfEjlcQOKPfJFiDMeNeHeyyFJTRS0AYLZRTY0YZE2UCt7o9fBgjX8gDD443PrtXTPNagDnaSNkg11RekjGhFUkaZMi3f9WYuH1rXWUmciAEfbyj3pD862dDifQHOZbD3pKvW1iSqcMGEo5ubmM7KFuTRg43Qi7Ec08iMDCFYrIdnqMkKfSsUTA7r2qK8Mt3rcqpmjfYfDY1dYqqnJ6aUFjZMNrTGWXblNppFGJh1B67jiIRL191dBgI8eQxxEN9kXhb19f5ZJhNkXxF316PYHw0Yv1cs26mMt45lM5bhooqWR2v3AFNNXkSvKztDhn0ocQG1OYmyrdXGoA3Td5TCbzMZyur8vbXkSV2bXaxDBlhA6iJkgxLS6nh60iQF3eyzAsGxlCjWTSuGvb2IvUBBlJ1aUv6IhPxHhK7iirhiw4Bu2tAqDGd0sLs7tBdV6376VIBhUOOfEQSZwvlgcyrJty86slJjV2EFNzgl6XFQDKk5wvwI0PbbYLjx0oO1IbQZO6N5SaxnAYA69nwjR2z12Kq8C73m8eOqWy19UNvERnQJEQFMLZyOGgPBmHViPQKxr0TRyyCt5qd1PAN9ZMijl1GCHEJsQqYR55lX766"
 expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
 
+# Base69 inputs come from encode in the base69 0.1.0 package on npm
+[[case]]
+decoder = "Base69"
+size = "medium"
+success = true
+input = "mAUBsASBhABAVBgBQAYAuA<ADAMBLBgBQAbAoBBBhABATBkBzAVBOABB>A9AlBuByADBMAWAzAMBFBtBQAbAtAWAjA5ANBiB0AdAEAGALA5ADBgAxAcAIBWAuBcA-AvB0AZAkAGAmBFAbBsAQAdANAGApABARBgB8ADBMAWAuBQA-AcBQAdANAyBTANALBuA"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+decoder = "Base69"
+size = "long"
+success = true
+input = "hAVBuAGA>AVAtBgA0AXBfBGALA4A-AcB6AYBNAxBmBFAjBgByAIAMABBrANAZBfB0AWBHBtBDAMBZBqB2ALA|AFAGB9AlBgAzAVBuAhBpABANBvBQAZAtAhBbAEBtBrB6AZAsA<ADA9AfBgAyAWBHB2A2BRAFBfBQAdAMASB>ALB-AcB3AZAEAGAGBLB-AvB5AaAsASBZABAjBqBQAdAoByBTAsA-AqB6AYBEAHA7AhA<AvBQAdAnBXAZABADBqB3AZAkAHAjA8A-AkB6ALAEAHA7AlAjBjB3AYBuA<ADAgBZBwBQAaAMAXAzAlAXBiBQAdANAtBDAtAXBqB7ADBOABB>AUA-AmByAZBkAGA2BDB-AgB7AZAtAdBDAMBLBgBQAYAoBXADAhAFBtBXAIAJAXAhABAhBgBwAXBHB2A>AVAhBgA6AaAOAmA2BQBJBjBQAbAsAWAuBfB-ArB3AXBpB2AGBJATBgBQAZAMARBbA9ADBkB3AZApByAcBBABBjByATBoB3AZABAFBcBxAVBEAGAbAFAXBfB0AUBMAXAjAUA-AvB3ADBOA2ArAUA-AyB0AZAuABB>AVAfBgA0AYBEAGAeB9AZBmB5ADBNABBGBtAFBgAiAWBHBxBeBlAhBjBQAbApBiADA1A<AvBxAVBMASBZABA<AgA1AWBIByB7A4A-ArBwAYBOABBrAEBXBgA5AYBsA2A*ABA<AuBQAYAtAdBDAVAVBcB0AWBEAGALARADBtByAXBpByAcBBA<ApByAIAOA3AjA9AbBuBQAdAoBGArA4A-AkB6AIAMAhBGB5ADBuBQAcAoBxBmBVAjBjB0AWBHBtBDAMBLBcB6AIAOAmArAFADBuBQAbANAWAWBUA-ArB2AYAtAWAuBMBFBzB6ALA|AEAmB9AhBvBQAbAnBdBDAMBLBgBQAdANAWAmBUA-AvB0AaAuAyADAMB<AmByAXBfBGAeBVAhBuBQAdANAGALA4A-AcBQAcAnBRBbA9AXBfBWAIAOAxB>AlABBjBQAbAsAWAWBVAhBgA0AYBEAGA>AFAXBfB8ADBMAhB2BDB-AeBwAXBOACBrAEBFBgA6AaAMANBDAZATBcBzADBMA2A>AFATBnByAWBHBxBrAHBTBgA4AdAvAnAOBxAFBgA0AdAtAiBjAHB-AcB3AZAEAGAzA9AfBgAwAWBKBWA2B5AFBgA7AVBNAtBDAIBjBwB2ATBIBBBrAHB-AcBxAXBIByBbAHB-AcBQAcApBCBTAFAXBiByADBOA3AjAEBNBpBzADBNAWAsBBA<AgA2AbAnBtBDAZANBnByAGB-AAAAAAAAA5="
+expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
+
 [[case]]
 decoder = "Base64"
 size = "medium"
