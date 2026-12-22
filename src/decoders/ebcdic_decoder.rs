@@ -256,7 +256,7 @@ fn misread_symbols(text: &str) -> usize {
     while let Some((before, after)) = rest.split_once('|') {
         rest = after.trim_start_matches('|');
         let closes = match rest.chars().next() {
-            Some(c) => c.is_whitespace() || rest == after && "\"')]}<.,;:?".contains(c),
+            Some(c) => c.is_whitespace() || rest == after && "\"')]}.,;:?".contains(c),
             None => true,
         };
         if closes && before.ends_with(|c: char| !c.is_whitespace()) {
@@ -397,7 +397,7 @@ mod tests {
 
     #[test]
     fn pipes_stay_pipes() {
-        assert_eq!(misread_symbols("a | b || c, x|y, X||'Y'"), 0);
+        assert_eq!(misread_symbols("a | b || c, x|y, X||'Y', |<3y"), 0);
         for text in [
             "dawn|",
             "dawn| Now",
