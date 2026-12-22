@@ -60,13 +60,11 @@ const KEYBOARD_LAYOUT: &str = "needs keyboard layout swap, Dvorak to QWERTY (#97
 const SHIFTED_DIGITS: &str = "needs !@#$%^&*() read as the digits under them";
 const NATO: &str = "needs NATO phonetic alphabet (#964)";
 const LEET: &str = "needs leetspeak (#969)";
-const PERIODIC: &str = "needs periodic table atomic numbers (#975)";
 const MALBOLGE: &str = "needs Malbolge (#990)";
 const OOK: &str = "needs Ook! (#984)";
 const AUTOKEY: &str = "needs Vigenère Autokey (#1003)";
 const HILL: &str = "needs Hill, key given in the challenge (#1011)";
 const COLUMNAR: &str = "needs columnar transposition (#1014)";
-const DNA: &str = "needs DNA nucleotide 2-bit encoding (#967)";
 const LONG_TO_BYTES: &str = "needs big integer to bytes (#952)";
 const ASCII_SHIFT: &str = "needs ASCII shift (#994)";
 const HEXDUMP: &str = "needs od / hexdump parsing (#946)";
@@ -186,13 +184,11 @@ const KNOWN_FAILURES: &[(&str, &str)] = &[
     ("ctflearn-symbolic-decimals", SHIFTED_DIGITS),
     ("tfcctf-2023-mayday", NATO),
     ("thm-c4ptur3-th3-fl4g-leet", LEET),
-    ("nullcon-hackim-2015-crypto-1", PERIODIC),
     ("breakin-ctf-2016-eighth-circles-of-hell", MALBOLGE),
     ("pragyan-ctf-2016-k", OOK),
     ("utctf-2025-autokey-cipher", AUTOKEY),
     ("jerseyctf-2023-jack-and-jill", HILL),
     ("jerseyctf-2023-roko-cipher-in-the-console", COLUMNAR),
-    ("killerqueen-2021-deoxyencoded-nucleic-acid", DNA),
     ("thm-ctf-collection-vol1-small-bases", LONG_TO_BYTES),
     ("encryptctf-2019-julius", ASCII_SHIFT),
     ("internetwache-ctf-2016-the-hidden-message", HEXDUMP),

@@ -35,6 +35,7 @@ use crate::decoders::base92_decoder::Base92Decoder;
 use crate::decoders::base_n_decoder::BaseNDecoder;
 use crate::decoders::baudot_decoder::BaudotDecoder;
 use crate::decoders::beaufort_decoder::BeaufortDecoder;
+use crate::decoders::bech32_decoder::Bech32Decoder;
 use crate::decoders::big_integer_decoder::BigIntegerDecoder;
 use crate::decoders::binary_decoder::BinaryDecoder;
 use crate::decoders::bitwise_rotate_decoder::BitwiseRotateDecoder;
@@ -50,13 +51,16 @@ use crate::decoders::citrix_ctx1_decoder::CitrixCTX1Decoder;
 use crate::decoders::core_socialist_values_decoder::CoreSocialistValuesDecoder;
 use crate::decoders::decimal_decoder::DecimalDecoder;
 use crate::decoders::dna_codon_decoder::DnaCodonDecoder;
+use crate::decoders::dna_nucleotide_decoder::DnaNucleotideDecoder;
 use crate::decoders::dtmf_decoder::DtmfDecoder;
+use crate::decoders::ebcdic_decoder::EbcdicDecoder;
 use crate::decoders::four_square_decoder::FourSquareDecoder;
 use crate::decoders::gzip_decoder::GzipDecoder;
 use crate::decoders::hexadecimal_decoder::HexadecimalDecoder;
 use crate::decoders::hexdump_decoder::HexdumpDecoder;
 use crate::decoders::hill_decoder::HillDecoder;
 use crate::decoders::html_entity_decoder::HtmlEntityDecoder;
+use crate::decoders::jjencode_decoder::JJEncodeDecoder;
 use crate::decoders::jsfuck_decoder::JsFuckDecoder;
 use crate::decoders::jwt_decoder::JwtDecoder;
 use crate::decoders::keyboard_layout_decoder::KeyboardLayoutDecoder;
@@ -71,6 +75,7 @@ use crate::decoders::nato_phonetic_decoder::NatoPhoneticDecoder;
 use crate::decoders::null_cipher_decoder::NullCipherDecoder;
 use crate::decoders::octal_decoder::OctalDecoder;
 use crate::decoders::ook_decoder::OokDecoder;
+use crate::decoders::periodic_table_decoder::PeriodicTableDecoder;
 use crate::decoders::playfair_decoder::PlayfairDecoder;
 use crate::decoders::pollux_decoder::PolluxDecoder;
 use crate::decoders::polybius_decoder::PolybiusDecoder;
@@ -82,6 +87,7 @@ use crate::decoders::redefence_decoder::RedefenceDecoder;
 use crate::decoders::reverse_decoder::ReverseDecoder;
 use crate::decoders::rot18_decoder::Rot18Decoder;
 use crate::decoders::rot47_decoder::ROT47Decoder;
+use crate::decoders::rot8000_decoder::ROT8000Decoder;
 use crate::decoders::route_transposition_decoder::RouteTranspositionDecoder;
 use crate::decoders::runic_decoder::RunicDecoder;
 use crate::decoders::standard_galactic_alphabet_decoder::StandardGalacticAlphabetDecoder;
@@ -92,6 +98,7 @@ use crate::decoders::unicode_escape_decoder::UnicodeEscapeDecoder;
 use crate::decoders::unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
 use crate::decoders::url_decoder::URLDecoder;
 use crate::decoders::utf16_decoder::Utf16Decoder;
+use crate::decoders::utf7_decoder::Utf7Decoder;
 use crate::decoders::uuencode_decoder::UuencodeDecoder;
 use crate::decoders::vigenere_autokey_decoder::VigenereAutokeyDecoder;
 use crate::decoders::vigenere_decoder::VigenereDecoder;
@@ -452,6 +459,19 @@ decoder_functions! {
     /// ```
     beaufort: BeaufortDecoder, aliases [], key Some(keys::BEAUFORT);
 
+    /// Decodes Bech32 and Bech32m, such as Bitcoin's SegWit addresses (`bc1…`) and Nostr's
+    /// keys (`npub1…`). The checksum has to be right. Output that isn't text is hex; for a
+    /// SegWit address it is the witness program, without the version.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::bech32("ciphey1dpjkcmr0ypmk7unvvs4w4jxq");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    ///
+    /// let decoded = ciphey::decoders::bech32("bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4");
+    /// assert_eq!(decoded.candidates[0].text, "751e76e8199196d454941c45d1b3a323f1433bd6");
+    /// ```
+    bech32: Bech32Decoder, aliases ["bech32m"], key None;
+
     /// Decodes a big integer: the bytes of the text read as one big-endian number and
     /// written in decimal, as PyCryptodome's `long_to_bytes` decodes it. An optional
     /// `name =` prefix (`m = 4149…`) and Python 2's trailing `L` are accepted.
@@ -614,6 +634,17 @@ decoder_functions! {
     /// ```
     dna_codon: DnaCodonDecoder, aliases ["dna", "codon", "codons"], key None;
 
+    /// Decodes bytes written as DNA or RNA nucleotides, two bits each. Every assignment of
+    /// the bases to 00, 01, 10 and 11 is tried, and the key says which one it was.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::dna_nucleotide("CGGACGCCCGTACGTACGTTAGAACTCTCGTTCTAGCGTACGCA");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "hello world");
+    /// assert_eq!(plaintext.key.as_deref(), Some("A=00 C=01 G=10 T=11"));
+    /// ```
+    dna_nucleotide: DnaNucleotideDecoder, aliases ["nucleotide", "nucleotides"], key None;
+
     /// Decodes DTMF (touch-tone) frequency pairs, one low and one high frequency per
     /// telephone key in either order, so `852-1336` is `8`. The output is the keys 0 to 9,
     /// `*`, `#` and A to D.
@@ -623,6 +654,16 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "8675309");
     /// ```
     dtmf: DtmfDecoder, aliases ["touch_tone"], key None;
+
+    /// Decodes EBCDIC, the character encoding of IBM mainframes, given as hex, as Base64 or
+    /// with one character per byte. The key is the code page: `cp037`, `cp1047` or `cp500`.
+    /// Text that is the same in all of them has the key `cp037`.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::ebcdic("888593939640a6969993845a");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world!");
+    /// ```
+    ebcdic: EbcdicDecoder, aliases ["cp037", "cp1047", "cp500"], key None;
 
     /// Cracks the four-square cipher, which encrypts pairs of letters with two keyed 5×5
     /// squares. It tries well-known keywords from 18 letters, dictionary words from 40, and
@@ -695,6 +736,26 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "<b>Tom & Jerry</b>");
     /// ```
     html_entities: HtmlEntityDecoder, aliases ["html", "html_entity"], key None;
+
+    /// Decodes JJEncode, JavaScript written with only symbols and the name of one variable,
+    /// back to its source. A program starts `$=~[];$={___:++$,`. Nothing is run.
+    ///
+    /// ```
+    /// // jjencode("$", "hello world")
+    /// let program = concat!(
+    ///     r#"$=~[];$={___:++$,$$$$:(![]+"")[$],__$:++$,$_$_:(![]+"")[$],_$_:++$,$_$$:({}+"")[$],"#,
+    ///     r#"$$_$:($[$]+"")[$],_$$:++$,$$$_:(!""+"")[$],$__:++$,$_$:++$,$$__:({}+"")[$],"#,
+    ///     r#"$$_:++$,$$$:++$,$___:++$,$__$:++$};$.$_=($.$_=$+"")[$.$_$]+($._$=$.$_[$.__$])+"#,
+    ///     r#"($.$$=($.$+"")[$.__$])+((!$)+"")[$._$$]+($.__=$.$_[$.$$_])+($.$=(!""+"")[$.__$])+"#,
+    ///     r#"($._=(!""+"")[$._$_])+$.$_[$.$_$]+$.__+$._$+$.$;$.$$=$.$+(!""+"")[$._$$]+$.__+$._+"#,
+    ///     r#"$.$+$.$$;$.$=($.___)[$.$_][$.$_];$.$($.$($.$$+"\""+"\\"+$.__$+$.$_$+$.___+$.$$$_+"#,
+    ///     r#"(![]+"")[$._$_]+(![]+"")[$._$_]+$._$+"\\"+$.$__+$.___+"\\"+$.__$+$.$$_+$.$$$+$._$+"#,
+    ///     r#""\\"+$.__$+$.$$_+$._$_+(![]+"")[$._$_]+$.$$_$+"\"")())();"#,
+    /// );
+    /// let decoded = ciphey::decoders::jjencode(program);
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    /// ```
+    jjencode: JJEncodeDecoder, aliases ["jjdecode"], key None;
 
     /// Evaluates JSFuck, JavaScript written with only `[]()!+`, with a small built-in
     /// evaluator: no JavaScript is run. A program wrapped in `Function(...)()` comes back
@@ -870,6 +931,16 @@ decoder_functions! {
     /// ```
     ook: OokDecoder, aliases ["short_ook"], key None;
 
+    /// Decodes atomic numbers to the element symbols that spell the text, in upper case.
+    /// Element symbols that stand for ASCII codes come back as those numbers, which
+    /// [`decimal`] reads.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::periodic_table("32 28 92 16");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "GENIUS");
+    /// ```
+    periodic_table: PeriodicTableDecoder, aliases ["atomic_numbers", "elements"], key None;
+
     /// Cracks the Playfair cipher, which encrypts pairs of letters with a 5×5 key square.
     /// It needs at least 200 letters, and the search for the square can take a second or
     /// so. The plaintext comes back upper case and with the cipher's X fillers, and the key
@@ -1003,6 +1074,15 @@ decoder_functions! {
     /// ```
     rot47: ROT47Decoder, aliases [], key Some(keys::ROT47);
 
+    /// Decodes ROT8000, the ROT13 of Unicode, which turns English text into Chinese
+    /// characters.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::rot8000("籑籮籵籵籸 籠籸类籵籭");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "Hello World");
+    /// ```
+    rot8000: ROT8000Decoder, aliases [], key None;
+
     /// Cracks route transpositions: the scytale, the Caesar box and the route ciphers,
     /// which write the text into a grid of columns and read it off by columns, by
     /// columns alternately down and up, by rows or in a spiral. Ciphey tries 2 to 20
@@ -1115,6 +1195,15 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].key.as_deref(), Some("LE"));
     /// ```
     utf16: Utf16Decoder, aliases [], key None;
+
+    /// Decodes UTF-7, which writes characters outside ASCII as Base64 between `+` and `-`,
+    /// and the variant of IMAP folder names, which starts with `&` (`&U,BTFw-`).
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::utf7("Hi Mom -+Jjo--!");
+    /// assert_eq!(decoded.candidates[0].text, "Hi Mom -☺-!");
+    /// ```
+    utf7: Utf7Decoder, aliases ["imap_utf7"], key None;
 
     /// Decodes Uuencode, with or without its `begin` and `end` lines.
     ///

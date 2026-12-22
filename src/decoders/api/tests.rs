@@ -156,6 +156,7 @@ fn crackers_with_keys_take_keys() {
             "affine",
             "beaufort",
             "caesar",
+            "four_square",
             "hill",
             "monoalphabetic_substitution",
             "playfair",
@@ -421,6 +422,13 @@ fn beaufort_cracks() {
 }
 
 #[test]
+fn bech32_decodes() {
+    // The same text in Bech32m
+    assert_plaintext(&bech32("ciphey1dpjkcmr0ypmk7unvvsqj97rz"), "hello world");
+    assert_eq!(decoder_info("bech32m").unwrap().name, "Bech32");
+}
+
+#[test]
 fn big_integer_decodes() {
     assert_plaintext(
         &big_integer(
@@ -499,6 +507,14 @@ fn bzip2_decompresses() {
     .unwrap();
     assert_plaintext(&decoded, "The quick brown fox jumps over the lazy dog");
     assert!(bzip2("hello").is_empty());
+}
+
+#[test]
+fn jjencode_decodes() {
+    // jjencode("$", "a"), the shortest program
+    let program = r#"$=~[];$={___:++$,$$$$:(![]+"")[$],__$:++$,$_$_:(![]+"")[$],_$_:++$,$_$$:({}+"")[$],$$_$:($[$]+"")[$],_$$:++$,$$$_:(!""+"")[$],$__:++$,$_$:++$,$$__:({}+"")[$],$$_:++$,$$$:++$,$___:++$,$__$:++$};$.$_=($.$_=$+"")[$.$_$]+($._$=$.$_[$.__$])+($.$$=($.$+"")[$.__$])+((!$)+"")[$._$$]+($.__=$.$_[$.$$_])+($.$=(!""+"")[$.__$])+($._=(!""+"")[$._$_])+$.$_[$.$_$]+$.__+$._$+$.$;$.$$=$.$+(!""+"")[$._$$]+$.__+$._+$.$+$.$$;$.$=($.___)[$.$_][$.$_];$.$($.$($.$$+"\""+$.$_$_+"\"")())();"#;
+    assert_first(&jjencode(program), "a");
+    assert_eq!(decoder_info("jjdecode").unwrap().name, "JJEncode");
 }
 
 #[test]
@@ -583,6 +599,20 @@ fn dna_codon_decodes() {
 }
 
 #[test]
+fn dna_nucleotide_decodes() {
+    // bases = "TGCA"
+    let decoded = dna_nucleotide("GCTGGAGTGAGTGCTGGCTAGCCATCTTGCTGGAGTTCTTGCGTGCTGGAGAGCAC");
+    assert_plaintext(&decoded, "attack at dawn");
+    assert_eq!(plaintext_key(&decoded), "A=11 C=10 G=01 T=00");
+    // The issue's example isn't identified, but the usual assignment comes first, and every
+    // reading has its key
+    let decoded = dna_nucleotide("CGGACGGC");
+    assert_first(&decoded, "hi");
+    let key = decoded.candidates[0].key.as_deref();
+    assert_eq!(key, Some("A=00 C=01 G=10 T=11"));
+}
+
+#[test]
 fn dtmf_decodes() {
     // LemmeKnow takes the keys for a phone number
     assert_plaintext(
@@ -594,6 +624,22 @@ fn dtmf_decodes() {
         &dtmf("1633-941/1633-852/1336-941/1633-941/1477-697"),
         "DC0D3",
     );
+}
+
+#[test]
+fn ebcdic_decodes() {
+    let decoded = ebcdic("888593939640a6969993844f");
+    assert_plaintext(&decoded, "hello world!");
+    assert_eq!(plaintext_key(&decoded), "cp500");
+    assert_eq!(decoder_info("cp037").unwrap().name, "EBCDIC");
+}
+
+#[test]
+fn four_square_cracks() {
+    let decoded = four_square("FYGMKYHOBXMFKKKIMD");
+    assert_plaintext(&decoded, "HELPMEOBIWANKENOBI");
+    assert_eq!(plaintext_key(&decoded), "EXAMPLE KEYWORD");
+    assert!(four_square("hello world").is_empty());
 }
 
 #[test]
@@ -793,6 +839,14 @@ fn ook_runs() {
 }
 
 #[test]
+fn periodic_table_decodes() {
+    assert_plaintext(&periodic_table("32 28 92 16"), "GENIUS");
+    let decoded = decode_with("atomic numbers", "TaPoGe", &DecodeOptions::default()).unwrap();
+    assert_eq!(decoded.candidates[0].text, "73 84 32");
+    assert!(periodic_table("119 120 121").is_empty());
+}
+
+#[test]
 fn playfair_cracks() {
     // Wikipedia's example is far too short to crack: its 26 letters give no candidates
     assert!(playfair("BMODZBXDNABEKUDMUIXMMOUVIF").is_empty());
@@ -887,6 +941,12 @@ fn rot18_cracks() {
 #[test]
 fn rot47_cracks() {
     assert_plaintext(&rot47("wt{{~ (~#{s"), "HELLO WORLD");
+}
+
+#[test]
+fn rot8000_decodes() {
+    assert_plaintext(&rot8000("籑籮籵籵籸 籠籸类籵籭"), "Hello World");
+    assert!(rot8000("Hello World").is_empty());
 }
 
 #[test]
@@ -1014,6 +1074,17 @@ fn utf16_decodes() {
     );
     assert_plaintext(&decoded, "The quick brown fox jumps over the lazy dog");
     assert_eq!(plaintext_key(&decoded), "BE");
+}
+
+#[test]
+fn utf7_decodes() {
+    assert_plaintext(
+        &utf7("flag+AHs-utf7+AF8-is+AF8-7bit+AH0-"),
+        "flag{utf7_is_7bit}",
+    );
+    assert_first(&utf7("Entw&APw-rfe"), "Entwürfe");
+    assert_eq!(decoder_info("IMAP-UTF-7").unwrap().name, "UTF-7");
+    assert!(utf7("C++ or C").is_empty());
 }
 
 #[test]
@@ -1459,6 +1530,41 @@ fn playfair_decrypts_with_a_key() {
     for key in ["", "  ", "key1", "café"] {
         assert!(
             key_error("playfair", "BMODZB", key).contains("keyword"),
+            "{key:?}"
+        );
+    }
+}
+
+#[test]
+fn four_square_decrypts_with_a_key() {
+    // Wikipedia's example: J is a letter of the squares, so Q is the missing one
+    let squares = "EXAMPLBCDFGHIJKNORSTUVWYZ KEYWORDABCFGHIJLMNPSTUVXZ";
+    for key in [
+        "example keyword",
+        "EXAMPLE, KEYWORD",
+        "Example/Keyword",
+        squares,
+    ] {
+        let decoded = with_key("four-square", "FY GM KY HO BX MF KK KI MD", key);
+        assert_first(&decoded, "HELPMEOBIWANKENOBI");
+    }
+    // Practical Cryptography's example, whose squares have no J
+    let decoded = four_square_with_key(
+        "tiybfhtizbsy",
+        "zgptfoihmuwdrcnykeqaxvsbl",
+        "mfnbdcrhsaxyogvituewlqzkp",
+    )
+    .unwrap();
+    assert_eq!(decoded.candidates.len(), 1);
+    assert_first(&decoded, "ATTACKATDAWN");
+    // An odd number of letters, or both J and Q, isn't four-square ciphertext
+    for text in ["FYG", "FYGMJQ"] {
+        let decoded = four_square_with_key(text, "example", "keyword").unwrap();
+        assert!(decoded.is_empty(), "{text:?}");
+    }
+    for key in ["", "EXAMPLE", "one two three", "key1 key2", "café keyword"] {
+        assert!(
+            key_error("four_square", "FYGM", key).contains("keyword"),
             "{key:?}"
         );
     }
