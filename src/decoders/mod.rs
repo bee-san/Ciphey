@@ -245,6 +245,9 @@ pub mod braille_decoder;
 /// (Minecraft's enchanting table)
 pub mod standard_galactic_alphabet_decoder;
 
+/// The runic_decoder module decodes text written in runes (Elder Futhark)
+pub mod runic_decoder;
+
 /// The substitution_generic_decoder module handles generic substitution ciphers
 pub mod substitution_generic_decoder;
 
@@ -362,6 +365,7 @@ use reverse_decoder::ReverseDecoder;
 use rot18_decoder::Rot18Decoder;
 use rot47_decoder::ROT47Decoder;
 use route_transposition_decoder::RouteTranspositionDecoder;
+use runic_decoder::RunicDecoder;
 use standard_galactic_alphabet_decoder::StandardGalacticAlphabetDecoder;
 use substitution_generic_decoder::SubstitutionGenericDecoder;
 use t9_decoder::T9Decoder;
@@ -547,6 +551,8 @@ pub enum DecoderType {
     StandardGalacticAlphabetDecoder(
         standard_galactic_alphabet_decoder::StandardGalacticAlphabetDecoder,
     ),
+    /// runic (Elder Futhark) decoder
+    RunicDecoder(runic_decoder::RunicDecoder),
     /// substitution decoder
     SubstitutionGenericDecoder(substitution_generic_decoder::SubstitutionGenericDecoder),
     /// brainfuck interpreter
@@ -814,6 +820,7 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             "Standard Galactic Alphabet",
             DecoderBox::new(Decoder::<StandardGalacticAlphabetDecoder>::new()),
         ),
+        ("Runic", DecoderBox::new(Decoder::<RunicDecoder>::new())),
         (
             "simplesubstitution",
             DecoderBox::new(Decoder::<SubstitutionGenericDecoder>::new()),
