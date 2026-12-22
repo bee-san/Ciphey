@@ -283,6 +283,11 @@ fn base32_decodes() {
 }
 
 #[test]
+fn base32768_decodes() {
+    assert_plaintext(&base32768("媒腻㐤┖ꈳ埳"), "hello world");
+}
+
+#[test]
 fn base32_variants_decodes() {
     let decoded =
         base32_variants("ktwgkedtqiwsg43ycj3g675qrbug66bypj4s4hdurbzzc3m1rb4go3jyptozw6jyctzsq");
@@ -433,6 +438,14 @@ fn binary_decodes() {
 }
 
 #[test]
+fn bitwise_rotate_cracks() {
+    let decoded = bitwise_rotate("979a939390df88908d939b");
+    assert_plaintext(&decoded, "hello world");
+    assert_eq!(plaintext_key(&decoded), "NOT");
+    assert_eq!(decoder_info("ror").unwrap().name, "Bitwise rotate / NOT");
+}
+
+#[test]
 fn braille_decodes() {
     assert_plaintext(&braille("⠓⠑⠇⠇⠕⠀⠺⠕⠗⠇⠙"), "hello world");
 }
@@ -455,6 +468,14 @@ fn brainfuck_dialects_run() {
     assert_eq!(decoded.candidates[0].key.as_deref(), Some("ReverseFuck"));
     assert!(brainfuck_dialects("hello world").is_empty());
     assert_eq!(decoder_info("pikalang").unwrap().name, "Brainfuck dialects");
+}
+
+#[test]
+fn bubble_babble_decodes() {
+    // A test vector of the draft
+    assert_plaintext(&bubble_babble("xigak-nyryk-humil-bosek-sonax"), "Pineapple");
+    assert_eq!(decoder_info("BubbleBabble").unwrap().name, "Bubble Babble");
+    assert!(bubble_babble("hello").is_empty());
 }
 
 #[test]

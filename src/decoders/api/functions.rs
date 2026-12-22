@@ -15,6 +15,7 @@ use crate::decoders::backslash_escape_decoder::BackslashEscapeDecoder;
 use crate::decoders::baconian_decoder::BaconianDecoder;
 use crate::decoders::base100_decoder::Base100Decoder;
 use crate::decoders::base2048_decoder::Base2048Decoder;
+use crate::decoders::base32768_decoder::Base32768Decoder;
 use crate::decoders::base32_decoder::Base32Decoder;
 use crate::decoders::base32_variants_decoder::Base32VariantsDecoder;
 use crate::decoders::base36_decoder::Base36Decoder;
@@ -35,9 +36,11 @@ use crate::decoders::baudot_decoder::BaudotDecoder;
 use crate::decoders::beaufort_decoder::BeaufortDecoder;
 use crate::decoders::big_integer_decoder::BigIntegerDecoder;
 use crate::decoders::binary_decoder::BinaryDecoder;
+use crate::decoders::bitwise_rotate_decoder::BitwiseRotateDecoder;
 use crate::decoders::braille_decoder::BrailleDecoder;
 use crate::decoders::brainfuck_dialects_decoder::BrainfuckDialectsDecoder;
 use crate::decoders::brainfuck_interpreter::BrainfuckInterpreter;
+use crate::decoders::bubble_babble_decoder::BubbleBabbleDecoder;
 use crate::decoders::bzip2_decoder::Bzip2Decoder;
 use crate::decoders::caesar_decoder::CaesarDecoder;
 use crate::decoders::chuck_norris_decoder::ChuckNorrisDecoder;
@@ -257,6 +260,14 @@ decoder_functions! {
     /// ```
     base32: Base32Decoder, aliases ["b32"], key None;
 
+    /// Decodes Base32768, which writes 15 bits as one Unicode character.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::base32768("媒腻㐤┖ꈳ埳");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    /// ```
+    base32768: Base32768Decoder, aliases [], key None;
+
     /// Decodes Base32 written with base32hex, Crockford's or the z-base-32 alphabet, trying
     /// each one. The key names the alphabet. Standard Base32 is [`base32`](fn@base32).
     ///
@@ -451,6 +462,21 @@ decoder_functions! {
     /// ```
     binary: BinaryDecoder, aliases ["bin"], key None;
 
+    /// Cracks bytes that all had their bits rotated, inverted (NOT) or reversed, given as
+    /// hex, Base64 or raw bytes. The key is what was done to the plaintext: `ROL 1` to
+    /// `ROL 7` (`ROL 5` is also `ROR 3`), `NOT` or `bit reverse`. Swapped nibbles are
+    /// `ROL 4 (nibble swap)`.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::bitwise_rotate("432b63637b01bb7b936323");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "hello world");
+    /// assert_eq!(plaintext.key.as_deref(), Some("ROL 3"));
+    /// ```
+    bitwise_rotate: BitwiseRotateDecoder,
+        aliases ["rol", "ror", "bitwise_not", "nibble_swap", "bit_reverse"],
+        key None;
+
     /// Decodes Braille.
     ///
     /// ```
@@ -482,6 +508,15 @@ decoder_functions! {
     /// ```
     brainfuck_dialects: BrainfuckDialectsDecoder,
         aliases ["alphuck", "pikalang", "reversefuck", "blub", "binaryfuck", "spoon"], key None;
+
+    /// Decodes Bubble Babble, bytes written as words that can be pronounced, as in the SSH
+    /// key fingerprints of `ssh-keygen -B`. The checksum has to be right.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::bubble_babble("xipak-herek-serid-batak-zusuk-sunex");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    /// ```
+    bubble_babble: BubbleBabbleDecoder, aliases [], key None;
 
     /// Decompresses bzip2 written as Base64 (`QlpoOTFBWSZTW…`), as hex (`425a68…`) or as
     /// raw bytes, including files with several streams.

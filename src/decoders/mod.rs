@@ -107,6 +107,10 @@ pub mod beaufort_decoder;
 pub mod big_integer_decoder;
 /// The binary_decoder module decodes binary
 pub mod binary_decoder;
+/// The bitwise_rotate_decoder module cracks bytes with rotated, inverted or reversed bits
+pub mod bitwise_rotate_decoder;
+/// The bubble_babble_decoder module decodes Bubble Babble (`ssh-keygen -B` fingerprints)
+pub mod bubble_babble_decoder;
 /// The bzip2_decoder module decompresses bzip2 given as Base64, hex or raw bytes
 pub mod bzip2_decoder;
 /// The decimal_decoder module decodes decimal character codes
@@ -146,6 +150,8 @@ pub mod base62_decoder;
 pub mod base100_decoder;
 /// The base2048_decoder module decodes Base2048 (11 bits per Unicode character)
 pub mod base2048_decoder;
+/// The base32768_decoder module decodes Base32768 (15 bits per Unicode character)
+pub mod base32768_decoder;
 /// The base64_alt_decoder module decodes Base64 written with a non-standard alphabet
 pub mod base64_alt_decoder;
 /// The base64_decoder module decodes base64
@@ -301,6 +307,7 @@ use atbash_decoder::AtbashDecoder;
 use backslash_escape_decoder::BackslashEscapeDecoder;
 use baconian_decoder::BaconianDecoder;
 use base2048_decoder::Base2048Decoder;
+use base32768_decoder::Base32768Decoder;
 use base32_decoder::Base32Decoder;
 use base32_variants_decoder::Base32VariantsDecoder;
 use base36_decoder::Base36Decoder;
@@ -314,6 +321,8 @@ use baudot_decoder::BaudotDecoder;
 use beaufort_decoder::BeaufortDecoder;
 use big_integer_decoder::BigIntegerDecoder;
 use binary_decoder::BinaryDecoder;
+use bitwise_rotate_decoder::BitwiseRotateDecoder;
+use bubble_babble_decoder::BubbleBabbleDecoder;
 use bzip2_decoder::Bzip2Decoder;
 use decimal_decoder::DecimalDecoder;
 use dna_codon_decoder::DnaCodonDecoder;
@@ -439,6 +448,8 @@ pub enum DecoderType {
     BigIntegerDecoder(big_integer_decoder::BigIntegerDecoder),
     /// binary decoder
     BinaryDecoder(binary_decoder::BinaryDecoder),
+    /// Bitwise rotate / NOT cracker
+    BitwiseRotateDecoder(bitwise_rotate_decoder::BitwiseRotateDecoder),
     /// decimal decoder
     DecimalDecoder(decimal_decoder::DecimalDecoder),
     /// DNA codon decoder
@@ -467,6 +478,8 @@ pub enum DecoderType {
     Base100Decoder(base100_decoder::Base100Decoder),
     /// base2048 decoder
     Base2048Decoder(base2048_decoder::Base2048Decoder),
+    /// base32768 decoder
+    Base32768Decoder(base32768_decoder::Base32768Decoder),
     /// base65536 decoder
     Base65536Decoder(base65536_decoder::Base65536Decoder),
     /// base85 (RFC 1924) decoder
@@ -519,6 +532,8 @@ pub enum DecoderType {
     MimeEncodedWordDecoder(mime_encoded_word_decoder::MimeEncodedWordDecoder),
     /// UTF-16 decoder
     Utf16Decoder(utf16_decoder::Utf16Decoder),
+    /// Bubble Babble decoder
+    BubbleBabbleDecoder(bubble_babble_decoder::BubbleBabbleDecoder),
     /// yEnc decoder
     YencDecoder(yenc_decoder::YencDecoder),
     /// uuencode decoder
@@ -638,6 +653,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<XorRepeatingKeyDecoder>::new()),
         ),
         ("Binary", DecoderBox::new(Decoder::<BinaryDecoder>::new())),
+        (
+            "Bitwise rotate / NOT",
+            DecoderBox::new(Decoder::<BitwiseRotateDecoder>::new()),
+        ),
         ("Decimal", DecoderBox::new(Decoder::<DecimalDecoder>::new())),
         ("DTMF", DecoderBox::new(Decoder::<DtmfDecoder>::new())),
         (
@@ -687,6 +706,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "Base2048",
             DecoderBox::new(Decoder::<Base2048Decoder>::new()),
+        ),
+        (
+            "Base32768",
+            DecoderBox::new(Decoder::<Base32768Decoder>::new()),
         ),
         (
             "Base65536",
@@ -757,6 +780,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         ),
         ("Base36", DecoderBox::new(Decoder::<Base36Decoder>::new())),
         ("Base45", DecoderBox::new(Decoder::<Base45Decoder>::new())),
+        (
+            "Bubble Babble",
+            DecoderBox::new(Decoder::<BubbleBabbleDecoder>::new()),
+        ),
         ("yEnc", DecoderBox::new(Decoder::<YencDecoder>::new())),
         (
             "Uuencode",
