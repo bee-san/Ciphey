@@ -506,9 +506,11 @@ impl<'a> Picture<'a> {
             _ => None,
         });
         let title = match end {
-            Some(node) if node.checker.is_none() => "Decoding steps",
-            Some(_) if path.len() == 1 => "The input is plaintext",
-            _ => "How Ciphey decoded this text",
+            Some(node) if node.checker.is_some() => match path.len() {
+                1 => "The input is plaintext",
+                _ => "How Ciphey decoded this text",
+            },
+            _ => "Decoding steps",
         };
         write!(svg, "\n<title>{title}</title>\n<desc>")?;
         for (i, tile) in path.iter().enumerate() {
