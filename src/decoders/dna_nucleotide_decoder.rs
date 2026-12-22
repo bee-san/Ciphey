@@ -2,9 +2,10 @@
 //!
 //! With `A` = 00, `C` = 01, `G` = 10 and `T` = 11, the letter `h` (01 10 10 00) is `CGGA`. That
 //! is the usual assignment, but nothing fixes it, so all 24 are tried: Killer Queen CTF 2021
-//! had `A` = 00, `T` = 01, `G` = 10 and `C` = 11. The one that gave the text is the key. A wrong
-//! one nearly always gives a control character or invalid UTF-8 within a few bytes, and what
-//! is left goes to the checker.
+//! had `A` = 00, `T` = 01, `G` = 10 and `C` = 11. The one that gave the text is the key. Most
+//! wrong ones give a control character or invalid UTF-8 within a few bytes. Having 10 and 11
+//! the wrong way round usually doesn't (`hello world` becomes `|uxxz0fzcxt`), so the checker
+//! picks from what is left.
 //!
 //! The rules for the input are the DNA Codon decoder's:
 //!
