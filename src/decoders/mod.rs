@@ -315,6 +315,8 @@ pub mod yenc_decoder;
 /// The yunying_decoder module decodes the 01248 (Yunying) cipher, letters as sums of 1, 2, 4 and 8
 pub mod yunying_decoder;
 
+/// The morbit_decoder module cracks the Morbit cipher (pairs of Morse symbols as digits)
+pub mod morbit_decoder;
 /// The null_cipher_decoder module finds messages hidden in null ciphers such as acrostics
 pub mod null_cipher_decoder;
 /// The pollux_decoder module cracks the Pollux cipher (Morse encoded with digits)
@@ -381,6 +383,7 @@ use leetspeak_decoder::LeetspeakDecoder;
 use manchester_decoder::ManchesterDecoder;
 use mime_encoded_word_decoder::MimeEncodedWordDecoder;
 use monoalphabetic_substitution_decoder::MonoalphabeticSubstitutionDecoder;
+use morbit_decoder::MorbitDecoder;
 use morse_code::MorseCodeDecoder;
 use multi_tap_decoder::MultiTapDecoder;
 use nato_phonetic_decoder::NatoPhoneticDecoder;
@@ -647,6 +650,8 @@ pub enum DecoderType {
     NullCipherDecoder(null_cipher_decoder::NullCipherDecoder),
     /// Pollux (Morse with digits) decoder
     PolluxDecoder(pollux_decoder::PolluxDecoder),
+    /// Morbit (pairs of Morse symbols as digits) decoder
+    MorbitDecoder(morbit_decoder::MorbitDecoder),
 }
 
 /// Wrapper struct to hold Decoders for DECODER_MAP
@@ -964,5 +969,6 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<NullCipherDecoder>::new()),
         ),
         ("Pollux", DecoderBox::new(Decoder::<PolluxDecoder>::new())),
+        ("Morbit", DecoderBox::new(Decoder::<MorbitDecoder>::new())),
     ])
 });

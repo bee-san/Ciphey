@@ -28,6 +28,53 @@ static QUADGRAM_TABLE: &[u8; QUADGRAMS] = include_bytes!("english_quadgrams.bin"
 /// See `QUADGRAM_SCALE` in `generate.py`.
 const QUADGRAM_SCALE: f64 = 25.0;
 
+/// log10 probabilities of the runs of 0, 1, 2 and 3 letters, summed up from the quadgrams
+/// that start with them. The index of a run is made like a quadgram's.
+static SHORT_RUNS: Lazy<[Vec<f64>; 4]> = Lazy::new(|| {
+    let quadgrams = QUADGRAM_TABLE
+        .iter()
+        .map(|&byte| 10f64.powf(-f64::from(byte) / QUADGRAM_SCALE));
+    let mut sums = [
+        vec![0.0; 1],
+        vec![0.0; 26],
+        vec![0.0; 676],
+        vec![0.0; 17_576],
+    ];
+    for (index, probability) in quadgrams.enumerate() {
+        for (row, starts) in sums.iter_mut().zip([456_976, 17_576, 676, 26]) {
+            row[index / starts] += probability;
+        }
+    }
+    sums.map(|row| row.into_iter().map(f64::log10).collect())
+});
+
+/// The last letters of a text, up to three of them, for the probability of the next one.
+/// Adding up what [`LetterRun::push`] returns gives the log10 probability of the text's
+/// letters, which grows with the length, unlike the mean of [`quadgram_score`].
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct LetterRun {
+    /// How many letters there are, 0 to 3.
+    letters: usize,
+    /// Their index in [`SHORT_RUNS`].
+    index: usize,
+}
+
+impl LetterRun {
+    /// Adds an ASCII letter, and returns the log10 probability that English has it after
+    /// the letters before it.
+    pub(crate) fn push(&mut self, letter: u8) -> f64 {
+        let before = SHORT_RUNS[self.letters][self.index];
+        self.index = self.index * 26 + letter_index(letter);
+        if let Some(row) = SHORT_RUNS.get(self.letters + 1) {
+            self.letters += 1;
+            return row[self.index] - before;
+        }
+        let quadgram = -f64::from(QUADGRAM_TABLE[self.index]) / QUADGRAM_SCALE;
+        self.index %= SHORT_RUNS[3].len();
+        quadgram - before
+    }
+}
+
 /// Common words of one to three characters, one per line, sorted.
 static SHORT_WORDS: &str = include_str!("english_short_words.txt");
 
@@ -165,6 +212,23 @@ mod tests {
             quadgram_score("HELLOWORLD")
         );
         assert_eq!(quadgram_score("a1b2c"), None);
+    }
+
+    #[test]
+    fn letter_run_adds_up_to_the_probability_of_the_letters() {
+        let score = |text: &str| -> f64 {
+            let mut run = LetterRun::default();
+            text.bytes().map(|letter| run.push(letter)).sum()
+        };
+        // Up to four letters, it is how common the run is
+        assert!((score("THAT") - quadgram_score("that").unwrap()).abs() < 1e-9);
+        let after_the: f64 = ('A'..='Z')
+            .map(|letter| 10f64.powf(score(&format!("THE{letter}")) - score("THE")))
+            .sum();
+        assert!((after_the - 1.0).abs() < 1e-9, "{after_the}");
+        // About 1 for each letter of English, and more for others
+        assert!(score("WEAREDISCOVEREDFLEEATONCE") > -30.0);
+        assert!(score("WECRLTEERDSOEEFEAOCAIVDEN") < -40.0);
     }
 
     #[test]

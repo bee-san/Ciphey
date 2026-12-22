@@ -756,6 +756,18 @@ fn monoalphabetic_substitution_cracks() {
 }
 
 #[test]
+fn morbit_cracks() {
+    // The ACA's example, with the keyword WISECRACK
+    let decoded = morbit("27435 88151 28274 65679 378");
+    assert_plaintext(&decoded, "ONCE UPON A TIME");
+    assert_eq!(
+        decoded.plaintext().unwrap().key.as_deref(),
+        Some("..=9 .-=5 .x=8 -.=4 --=2 -x=7 x.=1 x-=3 xx=6")
+    );
+    assert!(morbit("hello world").is_empty());
+}
+
+#[test]
 fn morse_decodes() {
     assert_plaintext(
         &morse(".---- ----. ..--- .-.-.- .---- -.... ---.. .-.-.- ----- .-.-.- .----"),
