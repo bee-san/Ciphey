@@ -1,31 +1,32 @@
-/* Design tokens. Colours use light-dark(): the page follows the system theme, and the
-   theme button pins one by setting data-theme on <html> (public/theme.js applies it before
-   the first paint). Every text colour is at least 4.5:1 on the surfaces it is used on, and
+/* Design tokens. Colours use light-dark(): the page follows the system theme unless
+   data-theme on <html> pins one (public/theme.js applies it before the first paint). The
+   attribute works on any element, which is how Settings draws its samples. Every text colour is at least 4.5:1 on the surfaces it is used on, and
    every control boundary and focus ring at least 3:1 (the numbers are in web/README.md). */
 
-:root {
-  color-scheme: light dark;
+:root, [data-theme] {
 
-  --bg: light-dark(#f7f6f2, #0f1217);
-  --surface: light-dark(#ffffff, #171b22);
-  --surface-sunken: light-dark(#f2f0ea, #0c0e12);
-  --surface-hover: light-dark(#ebe8df, #20252e);
-  --border: light-dark(#dcd8cd, #2b313c);
-  --border-strong: light-dark(#8f8a7c, #67707f);
-  --text: light-dark(#1b1d21, #e7e9ee);
-  --text-muted: light-dark(#575c66, #a1a8b5);
+  --bg: light-dark(#f7f6f2, #1f2125);
+  --surface: light-dark(#fff, #17181b);
+  --surface-sunken: light-dark(#f2f0ea, #25282d);
+  --surface-hover: light-dark(#ebe8df, #30343a);
+  --border: light-dark(#dcd8cd, #3a3e45);
+  --border-strong: light-dark(#8f8a7c, #7d838d);
+  --text: light-dark(#1b1d21, #e9e7e1);
+  --text-muted: light-dark(#575c66, #a9adb5);
   --accent: #ffd400;
   --accent-hover: #ffe14d;
   --accent-border: light-dark(#8a6d00, #ffd400);
   --on-accent: #17181b;
   --accent-text: light-dark(#7a5a00, #ffd84d);
-  --accent-soft: light-dark(#fff4c2, #2e2808);
-  --link: light-dark(#0b6577, #6fd0de);
-  --success: light-dark(#1d6b32, #7ad88e);
-  --success-soft: light-dark(#e3f4e6, #12301b);
-  --danger: light-dark(#b42318, #ff8a80);
-  --danger-soft: light-dark(#fdecea, #3a1714);
-  --info-soft: light-dark(#e6f3f6, #0f2a30);
+  --accent-soft: light-dark(#fff4c2, #443b12);
+  --link: light-dark(#0b6577, #7fd0e0);
+  --success: light-dark(#1d6b32, #7fdc98);
+  --success-soft: light-dark(#e3f4e6, #1c3325);
+  --danger: light-dark(#b42318, #ffb0a6);
+  --danger-soft: light-dark(#fdeae7, #43211d);
+  --edge: light-dark(#bdb8aa, #646a74);
+  --line-strong: light-dark(#17181b, #f6f4ee);
+  --focus-soft: light-dark(#eef4ff, #20293a);
   --focus: light-dark(#0b57d0, #8ab4ff);
   --shadow-1: light-dark(rgb(20 20 10 / 0.06), transparent);
   --shadow-2: light-dark(rgb(20 20 10 / 0.22), transparent);
@@ -57,8 +58,86 @@
   --gutter: clamp(16px, 4vw, 32px);
 }
 
-:root[data-theme="light"] { color-scheme: light; }
-:root[data-theme="dark"] { color-scheme: dark; }
+:root { color-scheme: light dark; }
+[data-theme="light"] { color-scheme: light; }
+[data-theme="dark"], [data-theme="capptucin"], [data-theme="darcula"], [data-theme="girly"] { color-scheme: dark; }
+
+/* The themes of Ciphey's command line, on dark backgrounds of the same family */
+[data-theme="capptucin"] {
+  --surface: #24273a;
+  --bg: #1e2030;
+  --surface-sunken: #303449;
+  --surface-hover: #3b3f57;
+  --border: #464b66;
+  --border-strong: #8c92b3;
+  --text: #cad3f5;
+  --line-strong: #f4dbd6;
+  --text-muted: #adb4d3;
+  --accent: #eed49f;
+  --on-accent: #24273a;
+  --accent-border: #eed49f;
+  --accent-text: #eed49f;
+  --accent-soft: #484342;
+  --success: #a6da95;
+  --success-soft: #304039;
+  --edge: #6e7492;
+  --focus: #cad3f5;
+  --focus-soft: #363a54;
+  --danger: #ed8796;
+  --danger-soft: #47303f;
+  --link: #f4dbd6;
+  --accent-hover: color-mix(in srgb, var(--accent) 82%, white);
+}
+[data-theme="darcula"] {
+  --surface: #282a36;
+  --bg: #21222c;
+  --surface-sunken: #343746;
+  --surface-hover: #414458;
+  --border: #4b4e63;
+  --border-strong: #8f93ad;
+  --text: #f8f8f2;
+  --line-strong: #f8f8f2;
+  --text-muted: #b4b8cf;
+  --accent: #f1fa8c;
+  --on-accent: #282a36;
+  --accent-border: #f1fa8c;
+  --accent-text: #f1fa8c;
+  --accent-soft: #454838;
+  --success: #50fa7b;
+  --success-soft: #264236;
+  --edge: #73778f;
+  --focus: #8be9fd;
+  --focus-soft: #313f4d;
+  --danger: #ff9b9b;
+  --danger-soft: #4c2d36;
+  --link: #8be9fd;
+  --accent-hover: color-mix(in srgb, var(--accent) 82%, white);
+}
+[data-theme="girly"] {
+  --surface: #2b1522;
+  --bg: #221019;
+  --surface-sunken: #3a1e2f;
+  --surface-hover: #4a283d;
+  --border: #5c344c;
+  --border-strong: #b0789a;
+  --text: #f3d6f3;
+  --line-strong: #ffe9f8;
+  --text-muted: #d5a6c6;
+  --accent: #ff80b1;
+  --on-accent: #2b1522;
+  --accent-border: #ff80b1;
+  --accent-text: #ff80b1;
+  --accent-soft: #5a2542;
+  --success: #f3d6f3;
+  --success-soft: #4b2443;
+  --edge: #93587b;
+  --focus: #f1daa5;
+  --focus-soft: #46302f;
+  --danger: #f1daa5;
+  --danger-soft: #4d3530;
+  --link: #ff94db;
+  --accent-hover: color-mix(in srgb, var(--accent) 82%, white);
+}
 
 *, *::before, *::after { box-sizing: border-box; }
 

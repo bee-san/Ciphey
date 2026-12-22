@@ -6,6 +6,9 @@ export const SENSITIVITIES: readonly Sensitivity[] = ["low", "medium", "high"];
 
 // --- Decode (Ciphey) ---------------------------------------------------------------------
 
+/** Characters of each text of the search tree the worker reports. */
+export const PREVIEW_CHARS = 160;
+
 export interface DecodeOptions {
   /** Seconds the search may take. */
   timeout: number;
@@ -15,6 +18,8 @@ export interface DecodeOptions {
   topResults: boolean;
   /** How lenient the English checker is (Low is the strictest). */
   sensitivity: Sensitivity;
+  /** Text that is exactly one of these is plaintext too, unless there is a crib. */
+  wordlist: string[];
 }
 
 /** One decoder of a path. */
@@ -93,12 +98,36 @@ export interface SearchUpdate {
 export interface DecoderInfo {
   name: string;
   tags: string[];
+  /** What it decodes, in a sentence or two, and where to read more. */
+  description: string;
+  link: string;
 }
+
+/** What one decoder made of a text. */
+export interface Decoding {
+  key: string | null;
+  /** The start of the text, and the length of all of it, in characters. */
+  text: string;
+  length: number;
+  /** The checker that accepted it as plaintext, if one did. */
+  checker: string | null;
+  checkerName: string | null;
+  description: string | null;
+}
+
+/** A decoder to run again, and which of its texts to take. */
+export type ReplayStep = Pick<Decoding, "key" | "text" | "length"> & { decoder: string };
 
 export type DecodeRequest =
   /** `memoryLimit`: the bytes of WebAssembly memory the search may use (the page decides, see words.ts). */
   | { type: "decode"; id: number; input: string; options: DecodeOptions; memoryLimit: number }
-  | { type: "cancel"; id: number };
+  | { type: "cancel"; id: number }
+  /** Runs each of `decoders` on `text`, for the list of ways to decode it. A newer one replaces it. */
+  | { type: "try"; id: number; text: string; decoders: string[]; options: DecodeOptions }
+  /** Runs `steps` one after another from `input`, for the whole of a text the page has the start of. */
+  | { type: "replay"; id: number; input: string; steps: ReplayStep[]; options: DecodeOptions }
+  /** Whether Ciphey can read `regex` as a regular expression. */
+  | { type: "check-crib"; id: number; regex: string };
 
 /** Why a search failed: a crib that isn't a regex, a panic in Ciphey, or memory running out. */
 export type DecodeErrorKind = "crib" | "crash" | "memory";
@@ -115,6 +144,10 @@ export type DecodeEvent =
     }
   | { type: "update"; id: number; update: SearchUpdate }
   | { type: "cancelled"; id: number }
+  /** One decoder's answer to a "try"; `decodings` is empty if it can't read the text. */
+  | { type: "tried"; id: number; decoder: string; decodings: Decoding[]; last: boolean }
+  | { type: "replayed"; id: number; text: string | null }
+  | { type: "crib-checked"; id: number; ok: boolean }
   | { type: "error"; id: number | null; message: string; kind?: DecodeErrorKind };
 
 // --- Identify (pyWhat) -------------------------------------------------------------------

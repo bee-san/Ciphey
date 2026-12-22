@@ -24,9 +24,6 @@
   letter-spacing: -0.02em;
   border-radius: var(--radius);
 }
-.brand__tile { fill: var(--accent); }
-.brand__layers { stroke: var(--on-accent); }
-.brand__core { fill: var(--on-accent); }
 
 .tools-nav ul {
   display: flex;
@@ -421,3 +418,13 @@ dialog .actions { margin-top: var(--space-5); justify-content: flex-end; }
   .label-long { display: none; }
   .label-short { display: inline; }
 }
+
+.engine-status { color: var(--text-muted); font-size: 0.875rem; display: inline-flex; align-items: center; gap: var(--space-2); }
+.engine-status .link-button { white-space: nowrap; }
+.panel--input .actions .engine-status { margin-left: auto; }
+
+/* Untrusted text can't reorder what's around it */
+.match__matched code { unicode-bidi: isolate; }
+
+/* The logo is drawn for a light background */
+.brand__mark { display: block; border-radius: 6px; padding: 2px; background: light-dark(transparent, #f7f6f2); }

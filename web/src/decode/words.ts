@@ -1,95 +1,12 @@
-// Words and text for Decode's results, kept apart from the DOM so they can be tested.
+// The limits of a search, and the page's sentences about how one ended, kept apart from the
+// DOM so they can be tested.
 
-import type { DecodeOptions, DecodeResult, Step } from "../lib/protocol";
-
-/**
- * Who accepted a plaintext, as the page says it: from the checker's id ("english",
- * "lemmeknow", ...), else its name ("English Checker").
- */
-export function checkerLabel(id: string | null, name: string | null = null): string | null {
-  const byId: Record<string, string> = {
-    english: "the English checker",
-    lemmeknow: "pyWhat",
-    pywhat: "pyWhat",
-    regex: "your crib",
-    wordlist: "your wordlist",
-    json: "the JSON checker",
-    password: "the password checker",
-    code: "the code checker",
-    jwt_structure: "the JWT checker",
-  };
-  const byName: Record<string, string> = {
-    "English Checker": "the English checker",
-    "LemmeKnow Checker": "pyWhat",
-    "pyWhat Checker": "pyWhat",
-    "Regex Checker": "your crib",
-    "Wordlist Checker": "your wordlist",
-  };
-  if (id && byId[id]) return byId[id] as string;
-  if (name) return byName[name] ?? name.replace(/ Checker$/, " checker");
-  return id;
-}
-
-/**
- * Ciphey names some decoders in lower case (`caesar`, `atbash`) and writes Vigenère without
- * its accent; the page shows them as the README writes them. Other names pass through.
- */
-const NAMES: Readonly<Record<string, string>> = {
-  a1z26: "A1Z26",
-  atbash: "Atbash",
-  caesar: "Caesar",
-  railfence: "Rail fence",
-  rot18: "ROT18",
-  rot47: "ROT47",
-  simplesubstitution: "Simple substitution",
-  Vigenere: "Vigenère",
-  "Vigenere Autokey": "Vigenère autokey",
-};
-
-export function decoderName(name: string): string {
-  return NAMES[name] ?? name;
-}
-
-/** A step as one phrase: `Caesar (key 13)`. */
-export function stepLabel(step: Pick<Step, "decoder" | "key">): string {
-  const name = decoderName(step.decoder);
-  return step.key ? `${name} (key ${step.key})` : name;
-}
-
-/** The path as one line, for copying: `Base64 → Hexadecimal → Caesar (key 13)`. */
-export function pathText(path: readonly Step[]): string {
-  return path.map(stepLabel).join(" → ");
-}
-
-/** The path for a screen reader: `Base64, then Hexadecimal, then Caesar with key 13`. */
-export function pathSpeech(path: readonly Step[]): string {
-  return path.map((s) => (s.key ? `${decoderName(s.decoder)} with key ${s.key}` : decoderName(s.decoder))).join(", then ");
-}
+import { duration } from "../lib/format";
+import type { Ending } from "../lib/session";
 
 /** What the crib field says when Ciphey can't read the crib as a regular expression. */
 export const CRIB_INVALID =
-  "This crib isn't a valid regular expression. To match a symbol such as { ( [ . * + ? as itself, put a backslash before it: flag\\{ matches flag{.";
-
-/** What accepted the plaintext, as a sentence: "pyWhat identified it as Email Address (rarity 0.50)." */
-export function verdictSentence(result: Pick<DecodeResult, "checker" | "checkerName" | "description" | "confidence">): string | null {
-  const who = checkerLabel(result.checker, result.checkerName);
-  const what = result.description;
-  if (!who && !what) return null;
-  const sure = result.confidence !== null && result.confidence !== undefined ? ` (rarity ${result.confidence.toFixed(2)})` : "";
-  if (who === "pyWhat" && what) return `pyWhat identified it as ${what}${sure}.`;
-  if (who === "the English checker" && (!what || what === "Words")) return "The English checker accepted it as English words.";
-  if (who === "your crib") return "It matches your crib.";
-  if (who && what) return `Accepted by ${who} as ${what}${sure}.`;
-  return who ? `Accepted by ${who}.` : `Identified as ${what}${sure}.`;
-}
-
-/** The options as the Options disclosure's summary: `5 s · Medium · crib · every plaintext`. */
-export function optionsSummary(o: DecodeOptions): string {
-  const parts = [`${o.timeout} s`, `${capitalise(o.sensitivity)} sensitivity`];
-  if (o.regex) parts.push("crib");
-  if (o.topResults) parts.push("every plaintext");
-  return parts.join(" · ");
-}
+  "This isn't a valid regular expression. To match a symbol such as { ( [ . * + ? as itself, put a backslash before it: flag\\{ matches flag{.";
 
 /** The most characters Ciphey's search takes here (the MCP server's limit too). */
 export const MAX_INPUT_CHARS = 65_536;
@@ -122,16 +39,42 @@ export function inputLimit(budget: number): number {
 export type InputCheck = { ok: true } | { ok: false; message: string };
 
 export function checkInput(text: string, max = MAX_INPUT_CHARS): InputCheck {
-  if (text.trim() === "") return { ok: false, message: "Paste or type the text to decode first." };
+  if (text.trim() === "") return { ok: false, message: "Paste some text or open a file first." };
   const n = Array.from(text).length;
   if (n > max) {
     const where =
       max < MAX_INPUT_CHARS
-        ? `On this device Ciphey decodes up to ${max.toLocaleString("en")}, to stay within its memory; a computer takes up to ${MAX_INPUT_CHARS.toLocaleString("en")}.`
-        : `Ciphey decodes up to ${max.toLocaleString("en")} here.`;
+        ? `On this device Ciphey takes up to ${max.toLocaleString("en")}, to stay within its memory; a computer takes up to ${MAX_INPUT_CHARS.toLocaleString("en")}.`
+        : `Ciphey takes up to ${max.toLocaleString("en")} here.`;
     return { ok: false, message: `That's ${n.toLocaleString("en")} characters. ${where}` };
   }
   return { ok: true };
+}
+
+/** What a search that found no plaintext says, and what to try next. */
+export function nothingFound(ending: Ending, o: { timeout: number; crib: boolean; elapsedMs: number }): { title: string; tips: string[] } {
+  const tips: string[] = [];
+  let title: string;
+  switch (ending) {
+    case "stopped":
+      return { title: "You stopped the search before it found any plaintext.", tips };
+    case "memory":
+      title = `Ciphey stopped after ${duration(o.elapsedMs)}, before your browser ran out of memory. It had found no plaintext.`;
+      break;
+    case "timed_out":
+      title = `No plaintext found in ${o.timeout} ${o.timeout === 1 ? "second" : "seconds"}.`;
+      if (o.timeout < 60) tips.push("Give it more time in Settings.");
+      break;
+    default:
+      title = "Ciphey tried everything it knows and found no plaintext.";
+  }
+  tips.push(
+    o.crib
+      ? "Only text that matches your crib counts as plaintext. Check it in Settings."
+      : "If you know part of the answer, add it in Settings. That helps most when the answer isn't English.",
+  );
+  tips.push("Or select a box below and choose a decoder yourself.");
+  return { title, tips };
 }
 
 export function checkTimeout(raw: string): { ok: true; value: number } | { ok: false; message: string } {
@@ -146,7 +89,3 @@ export function checkCrib(raw: string): InputCheck {
   return { ok: true };
 }
 
-/** "medium" → "Medium" */
-export function capitalise(word: string): string {
-  return word.charAt(0).toUpperCase() + word.slice(1);
-}
