@@ -51,6 +51,7 @@ use crate::decoders::citrix_ctx1_decoder::CitrixCTX1Decoder;
 use crate::decoders::core_socialist_values_decoder::CoreSocialistValuesDecoder;
 use crate::decoders::decimal_decoder::DecimalDecoder;
 use crate::decoders::dna_codon_decoder::DnaCodonDecoder;
+use crate::decoders::dna_nucleotide_decoder::DnaNucleotideDecoder;
 use crate::decoders::dtmf_decoder::DtmfDecoder;
 use crate::decoders::gzip_decoder::GzipDecoder;
 use crate::decoders::hexadecimal_decoder::HexadecimalDecoder;
@@ -630,6 +631,17 @@ decoder_functions! {
     /// assert_eq!(decoded.plaintext().unwrap().text, "MEET ME AT DAWN");
     /// ```
     dna_codon: DnaCodonDecoder, aliases ["dna", "codon", "codons"], key None;
+
+    /// Decodes bytes written as DNA or RNA nucleotides, two bits each. Every assignment of
+    /// the bases to 00, 01, 10 and 11 is tried, and the key says which one it was.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::dna_nucleotide("CGGACGCCCGTACGTACGTTAGAACTCTCGTTCTAGCGTACGCA");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "hello world");
+    /// assert_eq!(plaintext.key.as_deref(), Some("A=00 C=01 G=10 T=11"));
+    /// ```
+    dna_nucleotide: DnaNucleotideDecoder, aliases ["nucleotide", "nucleotides"], key None;
 
     /// Decodes DTMF (touch-tone) frequency pairs, one low and one high frequency per
     /// telephone key in either order, so `852-1336` is `8`. The output is the keys 0 to 9,
