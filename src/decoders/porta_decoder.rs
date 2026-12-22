@@ -679,7 +679,7 @@ mod tests {
     #[test]
     fn non_ascii_letters_are_kept() {
         assert_cracks(
-            "Vtsl on we fpt ywué mzpi kws gnz xcwyvn we 7:30, ofs xixmo eqn loïat zixhzc",
+            "Vtsl on we fpt ywué mzpi kws gnz xcwyvn we 7:30, ofs xixmo eqn loïat zixhzc", // codespell:ignore fpt
             "Meet me at the café near the old bridge at 7:30, and bring the naïve driver",
             "SECRET",
         );

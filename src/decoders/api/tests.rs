@@ -896,7 +896,7 @@ fn polybius_decodes() {
 #[test]
 fn porta_cracks() {
     // pycipher 0.5.2 Porta('SECRET').encipher(...), case and spaces kept
-    let decoded = porta("Vtsl on we fpt fus svdk apzt lfa");
+    let decoded = porta("Vtsl on we fpt fus svdk apzt lfa"); // codespell:ignore fpt
     assert_plaintext(&decoded, "Meet me at the old east wall now");
     assert_eq!(plaintext_key(&decoded), "SECRET");
     assert_eq!(decoder_info("della porta").unwrap().name, "Porta");
