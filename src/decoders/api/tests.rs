@@ -473,6 +473,14 @@ fn caesar_cracks() {
 }
 
 #[test]
+fn chuck_norris_decodes() {
+    let encoded = "0 00 00 0 0 0 00 000 0 00 00 00 0 0 00 0 0 000 00 0 0 00 00 00 0 00 00 0 0 00 00 00 0 00 00 0 0 0000 00 0 0 0 00 00000 0 000 00 0 0 00000 00 0 0 0000000 00 00 0 0 00 0 0 00 00 0 0 00 00 00 0 00 00 00 0 0 00 00";
+    assert_plaintext(&chuck_norris(encoded), "hello world");
+    assert_first(&chuck_norris("0 0 00 0000 0 00"), "C");
+    assert_eq!(decoder_info("unary").unwrap().name, "Chuck Norris unary");
+}
+
+#[test]
 fn cisco_type7_decodes() {
     assert_plaintext(&cisco_type7("02050D480809"), "cisco");
     // The example of https://github.com/bee-san/Ciphey/issues/949, a password the checks
