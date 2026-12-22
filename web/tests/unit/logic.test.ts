@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { printable } from "../../src/decode/tree-view";
-import { checkCrib, checkerLabel, checkInput, checkTimeout, decoderName, inputLimit, memoryBudget, optionsSummary, pathSpeech, pathText, verdictSentence } from "../../src/decode/words";
+import { checkCrib, checkInput, checkTimeout, inputLimit, memoryBudget, nothingFound } from "../../src/decode/words";
 import { bytes, count, duration, plural, preview } from "../../src/lib/format";
 import { isLanguageAt, languageName, listNames, THRESHOLDS } from "../../src/lib/language";
-import type { IdentifyMatch, Step } from "../../src/lib/protocol";
+import type { IdentifyMatch } from "../../src/lib/protocol";
 import { flattenMatches, formatColours, groupMatches, identifyOptionsJson, lookupHref, sortMatches } from "../../src/lib/pywhat";
-import { SearchTree } from "../../src/lib/tree";
+import { printable } from "../../src/shell/dom";
 import { LatestRequest } from "../../src/shell/engine";
 
 describe("identifyOptionsJson", () => {
@@ -113,64 +112,16 @@ describe("groupMatches", () => {
   });
 });
 
-describe("SearchTree", () => {
-  const node = (id: number, parent: number | null, decoder: string | null = "Base64") => ({ id, parent, depth: parent === null ? 0 : 1, decoder, key: null, text: `t${id}`, length: 2 });
-  it("keeps children in arrival order and finds the path to a node", () => {
-    const tree = new SearchTree();
-    expect(tree.add([node(0, null), node(5, 0), node(9, 0), node(12, 9)])).toHaveLength(4);
-    expect(tree.add([node(5, 0)])).toHaveLength(0);
-    expect(tree.get(0)?.children).toEqual([5, 9]);
-    expect(tree.pathTo(12).map((n) => n.id)).toEqual([0, 9, 12]);
-    expect(tree.pathTo(77)).toEqual([]);
-    expect(tree.roots().map((n) => n.id)).toEqual([0]);
-  });
-  it("draws the first nodes, plus the path to a pinned one", () => {
-    const tree = new SearchTree();
-    tree.add([node(0, null), node(1, 0), node(2, 0), node(3, 2), node(4, 3)]);
-    expect([...tree.visible(2)].sort()).toEqual([0, 1]);
-    expect([...tree.visible(2, [4])].sort()).toEqual([0, 1, 2, 3, 4]);
-    expect(tree.hiddenChildren(0, tree.visible(2))).toBe(1);
-  });
-});
-
-describe("Decode's words", () => {
-  const path: Step[] = [
-    { decoder: "Base64", key: null, text: "x", checker: null, checkerName: null, description: null, confidence: null },
-    { decoder: "caesar", key: "13", text: "y", checker: "english", checkerName: "English Checker", description: "Words", confidence: null },
-  ];
-  it("writes paths for copying and for screen readers", () => {
-    expect(pathText(path)).toBe("Base64 → Caesar (key 13)");
-    expect(pathSpeech(path)).toBe("Base64, then Caesar with key 13");
-    expect(decoderName("Vigenere")).toBe("Vigenère");
-    expect(decoderName("railfence")).toBe("Rail fence");
-    expect(decoderName("Base64")).toBe("Base64");
-  });
-  it("names checkers by id, falling back to the name", () => {
-    expect(checkerLabel("english")).toBe("the English checker");
-    expect(checkerLabel("lemmeknow")).toBe("pyWhat");
-    expect(checkerLabel("pywhat")).toBe("pyWhat");
-    expect(checkerLabel(null, "Regex Checker")).toBe("your crib");
-    expect(checkerLabel("new_one", "Shiny Checker")).toBe("Shiny checker");
-    expect(checkerLabel(null, null)).toBeNull();
-  });
-  it("says what accepted the plaintext", () => {
-    expect(verdictSentence({ checker: "english", checkerName: "English Checker", description: "Words", confidence: null })).toBe(
-      "The English checker accepted it as English words.",
-    );
-    expect(verdictSentence({ checker: "json", checkerName: "JSON Checker", description: "JSON object", confidence: null })).toBe(
-      "Accepted by the JSON checker as JSON object.",
-    );
-    expect(verdictSentence({ checker: "lemmeknow", checkerName: "LemmeKnow Checker", description: "Email Address", confidence: 0.5 })).toBe(
-      "pyWhat identified it as Email Address (rarity 0.50).",
-    );
-    expect(verdictSentence({ checker: "regex", checkerName: "Regex Checker", description: "Regex matched: flag", confidence: null })).toBe(
-      "It matches your crib.",
-    );
-    expect(verdictSentence({ checker: null, checkerName: null, description: null, confidence: null })).toBeNull();
-  });
-  it("summarises the options", () => {
-    expect(optionsSummary({ timeout: 5, regex: "", topResults: false, sensitivity: "medium" })).toBe("5 s · Medium sensitivity");
-    expect(optionsSummary({ timeout: 30, regex: "flag", topResults: true, sensitivity: "low" })).toBe("30 s · Low sensitivity · crib · every plaintext");
+describe("the home page's words", () => {
+  it("say how a search without a plaintext ended, and what to try", () => {
+    const o = { timeout: 5, crib: false, elapsedMs: 5000 };
+    expect(nothingFound("timed_out", o).title).toBe("No plaintext found in 5 seconds.");
+    expect(nothingFound("timed_out", { ...o, timeout: 1 }).title).toBe("No plaintext found in 1 second.");
+    expect(nothingFound("timed_out", o).tips[0]).toMatch(/more time/);
+    expect(nothingFound("timed_out", { ...o, timeout: 60 }).tips[0]).not.toMatch(/more time/);
+    expect(nothingFound("nothing", { ...o, crib: true }).tips.join(" ")).toMatch(/your crib/);
+    expect(nothingFound("stopped", o).tips).toEqual([]);
+    expect(nothingFound("memory", o).title).toMatch(/before your browser ran out of memory/);
   });
   it("checks the input and the options", () => {
     expect(checkInput("   ").ok).toBe(false);
@@ -206,7 +157,7 @@ describe("memory budget", () => {
     expect(inputLimit(GiB)).toBe(16_000);
     const small = checkInput("a".repeat(16_001), inputLimit(GiB / 2));
     expect(small.ok).toBe(false);
-    expect(small.ok ? "" : small.message).toMatch(/On this device Ciphey decodes up to 16,000/);
+    expect(small.ok ? "" : small.message).toMatch(/On this device Ciphey takes up to 16,000/);
     expect(checkInput("a".repeat(16_001), inputLimit(2 * GiB)).ok).toBe(true);
   });
 });

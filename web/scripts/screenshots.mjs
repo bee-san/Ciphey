@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// The screenshots in web/screenshots/, for the pull request and the README: each page in
-// both themes, at desktop and phone sizes, the live tree mid-search, Identify's highlights
-// and the language panel. Viewport shots, at most 1280 px on each side.
+// The screenshots in web/screenshots/, for the pull request and the README: the home
+// page's first visit, results, settings and themes, Identify's highlights and the language
+// panel, at desktop and phone sizes. Viewport shots, at most 1280 px on each side.
 //
 //   CHROME=/path/to/chrome node scripts/screenshots.mjs        # needs a build in dist/
 import { mkdirSync, statSync } from "node:fs";
@@ -25,7 +25,7 @@ async function shot(name, path, viewport, theme, prepare) {
   await page.setViewport(viewport);
   await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: theme }]);
   await page.goto(base + path, { waitUntil: "load" });
-  await page.waitForFunction(() => /is ready/.test(document.getElementById("engine-status")?.textContent ?? ""), { timeout: 60_000 });
+  await page.waitForFunction(() => performance.getEntriesByName("ciphey-ready").length > 0 || /is ready/.test(document.getElementById("engine-status")?.textContent ?? ""), { timeout: 60_000 });
   await prepare(page);
   // Settle: animations, the tree's last frame
   await new Promise((r) => setTimeout(r, 400));
@@ -45,40 +45,51 @@ const setValue = (page, selector, value) =>
     value,
   );
 
-const decoded = async (page, example = "rot13-base64") => {
-  await page.click(`#examples [data-example="${example}"]`);
-  await page.waitForSelector("#result:not([hidden]) .plaintext", { timeout: 30_000 });
+/** Checks `ids`' examples one after another, so the history has them, and stays at the last. */
+const check = async (page, ...ids) => {
+  for (const id of ids) {
+    await page.click("#new");
+    await page.click(`#examples [data-example="${id}"]`);
+    await page.click("#identify");
+    await page.waitForFunction(() => document.getElementById("progress").hidden && document.querySelector("#answer .answer__text"), { timeout: 30_000 });
+  }
+};
+const ALL = ["aws", "jwt", "morse", "ctf-flag", "base64x3"];
+/** Selects the plaintext's box and waits for the panel to fill. */
+const selectAnswer = async (page) => {
+  await page.click("#graph .box--answer");
+  await page.waitForFunction(() => /can't read this text/.test(document.getElementById("panel").textContent), { timeout: 30_000 });
+};
+const pickTheme = async (page, name) => {
+  await page.click("#open-settings");
+  await page.evaluate((n) => [...document.querySelectorAll("#themes .theme")].find((b) => b.textContent === n).click(), name);
+  await page.click("#settings-done");
 };
 
-const scrollTo = (page, selector) => page.$eval(selector, (el) => el.scrollIntoView({ block: "start" }));
-
-for (const theme of ["dark", "light"]) {
-  await shot(`decode-${theme}-desktop`, "", DESKTOP, theme, (p) => decoded(p));
-  await shot(`decode-${theme}-mobile`, "", PHONE, theme, async (p) => {
-    await decoded(p, "base64x3");
-    await scrollTo(p, "#output");
+await shot("home-first-visit", "", DESKTOP, "light", async () => {});
+await shot("home-first-visit-mobile", "", PHONE, "light", async () => {});
+await shot("home-result", "", DESKTOP, "light", async (p) => {
+  await check(p, ...ALL);
+  await selectAnswer(p);
+});
+await shot("home-result-dark", "", DESKTOP, "dark", async (p) => {
+  await check(p, ...ALL);
+  await selectAnswer(p);
+});
+await shot("home-result-mobile", "", PHONE, "dark", (p) => check(p, "ctf-flag"));
+await shot("home-hash", "", DESKTOP, "light", (p) => check(p, "md5"));
+await shot("home-settings", "", DESKTOP, "light", async (p) => {
+  await check(p, "ctf-flag");
+  await p.click("#open-settings");
+  await setValue(p, "#words", "correct horse\nbattery staple");
+  await p.click("#add-words");
+});
+for (const [id, name] of [["capptucin", "Capptucin"], ["darcula", "Darcula"], ["girly", "Girly Pop"]]) {
+  await shot(`home-theme-${id}`, "", DESKTOP, "dark", async (p) => {
+    await check(p, "base64x3");
+    await pickTheme(p, name);
   });
 }
-await shot("decode-empty-light-desktop", "", DESKTOP, "light", async () => {});
-await shot("decode-live-tree-dark", "", DESKTOP, "dark", async (p) => {
-  await p.click("#options summary");
-  await setValue(p, "#timeout", "20");
-  await setValue(p, "#regex", "^no-such-plaintext$");
-  await setValue(p, "#input", "SGVsbG8gZnJvbSB0aGUgb3RoZXIgc2lkZSBvZiB0aGUgd29ybGQ=XqZ7");
-  await p.click("#options summary");
-  await p.click("#decode");
-  await new Promise((r) => setTimeout(r, 2500));
-  await scrollTo(p, "#output");
-});
-await shot("decode-nothing-found-light", "", DESKTOP, "light", async (p) => {
-  await p.click("#options summary");
-  await setValue(p, "#timeout", "2");
-  await setValue(p, "#input", "kq8vZ2mXw!9tLr#");
-  await p.click("#options summary");
-  await p.click("#decode");
-  await p.waitForSelector("#result:not([hidden]) .notice", { timeout: 30_000 });
-  await scrollTo(p, "#output");
-});
 for (const theme of ["light", "dark"]) {
   await shot(`identify-${theme}-desktop`, "identify/", DESKTOP, theme, async (p) => {
     await p.click("#examples .chip");

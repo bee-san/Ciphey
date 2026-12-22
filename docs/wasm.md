@@ -92,6 +92,7 @@ link all three.
 | `search.step(budgetMs)` | Searches for about `budgetMs` ms and returns a `SearchProgress`. `Infinity` runs it to its end |
 | `search.status` | `"running"`, `"decoded"`, `"not_found"` (nothing left to try) or `"timed_out"` |
 | `search.results()` | Every `SearchResult` so far |
+| `search.runDecoder(name, text)` | Runs one decoder on `text`, checked with the search's options, without changing the search. Returns `[{text, key, checker, checkerName, description, confidence}]`: every decoding, or the accepted one alone. Throws if there's no such decoder |
 | `search.free()` | Frees the search's memory in the module |
 | `decode(input, options?)` | The whole search at once: the first `SearchResult`, or `null`. Blocks up to the timeout |
 | `listDecoders()` | `[{name, id, aliases, tags, description, link, keyFormat}]` |
@@ -102,6 +103,8 @@ The options of `new Search` and `decode`, all optional:
 
 - `timeout` (seconds) or `timeoutMs`, default 5 s;
 - `regex`: a crib, in Rust's regex syntax; only text it matches is plaintext;
+- `wordlist`: an array of strings; text that is exactly one of them is plaintext too,
+  checked before the other checkers. A crib turns it off;
 - `topResults`: keep searching after the first plaintext, until the timeout or the end;
 - `sensitivity`: `"low"`, `"medium"` or `"high"` for the English checker, where `"low"` is
   the strictest;

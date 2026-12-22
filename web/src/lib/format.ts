@@ -42,3 +42,8 @@ export function preview(text: string, max = 120): string {
   const shown = (cut ? chars.slice(0, max) : chars).join("").replace(/\r\n|\r|\n/g, "↵").replace(/\t/g, "→");
   return cut ? `${shown}…` : shown;
 }
+
+/** "medium" → "Medium" */
+export function capitalise(word: string): string {
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
