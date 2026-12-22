@@ -583,6 +583,20 @@ fn dna_codon_decodes() {
 }
 
 #[test]
+fn dna_nucleotide_decodes() {
+    // bases = "TGCA"
+    let decoded = dna_nucleotide("GCTGGAGTGAGTGCTGGCTAGCCATCTTGCTGGAGTTCTTGCGTGCTGGAGAGCAC");
+    assert_plaintext(&decoded, "attack at dawn");
+    assert_eq!(plaintext_key(&decoded), "A=11 C=10 G=01 T=00");
+    // The issue's example isn't identified, but the usual assignment comes first, and every
+    // reading has its key
+    let decoded = dna_nucleotide("CGGACGGC");
+    assert_first(&decoded, "hi");
+    let key = decoded.candidates[0].key.as_deref();
+    assert_eq!(key, Some("A=00 C=01 G=10 T=11"));
+}
+
+#[test]
 fn dtmf_decodes() {
     // LemmeKnow takes the keys for a phone number
     assert_plaintext(
