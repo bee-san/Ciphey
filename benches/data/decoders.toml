@@ -1283,6 +1283,21 @@ success = true
 input = "r:A96J :D 2? 2FE@>2E65 564@5:?8 E@@=] *@F 8:G6 :E 6?4CJAE65 @C 6?4@565 E6IE 2?5 :E EC:6D E@ H@C< @FE H92E H2D 5@?6 E@ :E[ H:E9@FE J@F 92G:?8 E@ <?@H E96 <6J @C 6G6? E96 4:A96C] xE D62C496D E9C@F89 >2?J A@DD:3=6 564@5:?8D[ 4964<D 6249 42?5:52E6 E@ D66 H96E96C :E =@@<D =:<6 t?8=:D9 @C >2E496D 2 <?@H? A2EE6C? DF49 2D 2? 6>2:= 255C6DD[ 2?5 DE@AD H96? :E 7:?5D D@>6E9:?8 E92E C625D =:<6 A=2:?E6IE] |@DE @7 E96 E:>6 E9:D E2<6D =6DD E92? 2 D64@?5[ H9:49 >2<6D :E 92?5J 7@C 42AEFC6 E96 7=28 492==6?86D[ AFKK=6 9F?ED 2?5 7@C 2?J@?6 H9@ DEF>3=6D 24C@DD 2 DEC2?86 DEC:?8 :? 2 =@8 7:=6]"
 expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
 
+# ROT8000 inputs come from the original's rot8000.js (https://github.com/rottytooth/rot8000).
+[[case]]
+decoder = "ROT8000"
+size = "medium"
+success = true
+input = "籖籮籮籽 籶籮 籪籽 籽籱籮 籸籵籭 籵籲籰籱籽籱籸籾籼籮 籪籯籽籮类 籶籲籭籷籲籰籱籽 籪籷籭 籫类籲籷籰 籽籱籮 籶籪籹簵 籽籱籮 籴籮粂 籪籷籭 籪 籽籸类籬籱簷"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+decoder = "ROT8000"
+size = "long"
+success = true
+input = "籌籲籹籱籮粂 籲籼 籪籷 籪籾籽籸籶籪籽籮籭 籭籮籬籸籭籲籷籰 籽籸籸籵簷 籢籸籾 籰籲籿籮 籲籽 籮籷籬类粂籹籽籮籭 籸类 籮籷籬籸籭籮籭 籽籮粁籽 籪籷籭 籲籽 籽类籲籮籼 籽籸 粀籸类籴 籸籾籽 粀籱籪籽 粀籪籼 籭籸籷籮 籽籸 籲籽簵 粀籲籽籱籸籾籽 粂籸籾 籱籪籿籲籷籰 籽籸 籴籷籸粀 籽籱籮 籴籮粂 籸类 籮籿籮籷 籽籱籮 籬籲籹籱籮类簷 籒籽 籼籮籪类籬籱籮籼 籽籱类籸籾籰籱 籶籪籷粂 籹籸籼籼籲籫籵籮 籭籮籬籸籭籲籷籰籼簵 籬籱籮籬籴籼 籮籪籬籱 籬籪籷籭籲籭籪籽籮 籽籸 籼籮籮 粀籱籮籽籱籮类 籲籽 籵籸籸籴籼 籵籲籴籮 籎籷籰籵籲籼籱 籸类 籶籪籽籬籱籮籼 籪 籴籷籸粀籷 籹籪籽籽籮类籷 籼籾籬籱 籪籼 籪籷 籮籶籪籲籵 籪籭籭类籮籼籼簵 籪籷籭 籼籽籸籹籼 粀籱籮籷 籲籽 籯籲籷籭籼 籼籸籶籮籽籱籲籷籰 籽籱籪籽 类籮籪籭籼 籵籲籴籮 籹籵籪籲籷籽籮粁籽簷 籖籸籼籽 籸籯 籽籱籮 籽籲籶籮 籽籱籲籼 籽籪籴籮籼 籵籮籼籼 籽籱籪籷 籪 籼籮籬籸籷籭簵 粀籱籲籬籱 籶籪籴籮籼 籲籽 籱籪籷籭粂 籯籸类 籬籪籹籽籾类籮 籽籱籮 籯籵籪籰 籬籱籪籵籵籮籷籰籮籼簵 籹籾粃粃籵籮 籱籾籷籽籼 籪籷籭 籯籸类 籪籷粂籸籷籮 粀籱籸 籼籽籾籶籫籵籮籼 籪籬类籸籼籼 籪 籼籽类籪籷籰籮 籼籽类籲籷籰 籲籷 籪 籵籸籰 籯籲籵籮簷"
+expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
+
 # Route Transposition inputs write the plaintext row by row, spaces and punctuation
 # included, into 7 (medium) or 9 (long) columns and read the columns top to bottom: the
 # scytale. Made with the issue's (#997) Python prototype; the medium one decodes back with

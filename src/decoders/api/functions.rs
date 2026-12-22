@@ -82,6 +82,7 @@ use crate::decoders::redefence_decoder::RedefenceDecoder;
 use crate::decoders::reverse_decoder::ReverseDecoder;
 use crate::decoders::rot18_decoder::Rot18Decoder;
 use crate::decoders::rot47_decoder::ROT47Decoder;
+use crate::decoders::rot8000_decoder::ROT8000Decoder;
 use crate::decoders::route_transposition_decoder::RouteTranspositionDecoder;
 use crate::decoders::runic_decoder::RunicDecoder;
 use crate::decoders::standard_galactic_alphabet_decoder::StandardGalacticAlphabetDecoder;
@@ -1007,6 +1008,15 @@ decoder_functions! {
     /// assert_eq!(decoded.plaintext().unwrap().text, "HELLO WORLD");
     /// ```
     rot47: ROT47Decoder, aliases [], key Some(keys::ROT47);
+
+    /// Decodes ROT8000, the ROT13 of Unicode, which turns English text into Chinese
+    /// characters.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::rot8000("籑籮籵籵籸 籠籸类籵籭");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "Hello World");
+    /// ```
+    rot8000: ROT8000Decoder, aliases [], key None;
 
     /// Cracks route transpositions: the scytale, the Caesar box and the route ciphers,
     /// which write the text into a grid of columns and read it off by columns, by
