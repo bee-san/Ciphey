@@ -50,7 +50,6 @@ const XOR_SHORT: &str = "XOR: too little text to rank the right key first";
 const XOR_PRINTABLE: &str = "single-byte XOR isn't tried on text that is already printable";
 const FLAG_WRAPPER: &str = "only the text inside the flag braces is enciphered";
 const FLAG_BRACES: &str = "flag braces inside Morse code / A1Z26 numbers";
-const TRITHEMIUS: &str = "needs Trithemius / progressive Caesar (#995)";
 const POLYBIUS: &str = "needs Polybius square (#963)";
 const PLAYFAIR: &str = "needs Playfair (#1006)";
 const SCYTALE: &str = "needs Scytale (#997)";
@@ -166,8 +165,6 @@ const KNOWN_FAILURES: &[(&str, &str)] = &[
     ("picoctf-2019-caesar", FLAG_WRAPPER),
     ("picoctf-2019-tapping", FLAG_BRACES),
     ("picoctf-2019-the-numbers", FLAG_BRACES),
-    ("downunderctf-2020-rot-i", TRITHEMIUS),
-    ("htb-cyber-apocalypse-2024-dynastic", TRITHEMIUS),
     ("easyctf-2015-i-love-sleeping", POLYBIUS),
     ("ctflearn-5x5-crypto", POLYBIUS),
     ("pragyan-ctf-2015-crack-this", PLAYFAIR),
