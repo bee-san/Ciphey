@@ -551,11 +551,12 @@ mod tests {
 
     #[test]
     fn noise_can_be_random_or_a_pattern() {
-        let per_digit = |digits: &[u8]| noise_score(digits) / digits.len() as f64;
-        let message: Vec<u8> = ISSUE.bytes().map(|b| b - b'0').collect();
-        assert!((per_digit(&message) + 9f64.log10()).abs() < 1e-9);
-        let pattern: Vec<u8> = message.iter().copied().cycle().take(220).collect();
-        assert!(per_digit(&pattern) > -0.2);
+        let per_digit = |text: &str| {
+            let digits: Vec<u8> = text.bytes().map(|b| b - b'0').collect();
+            noise_score(&digits) / digits.len() as f64
+        };
+        assert!((per_digit(ISSUE) + 9f64.log10()).abs() < 1e-9);
+        assert!(per_digit(&"4662817395".repeat(20)) > -0.15);
     }
 
     #[test]

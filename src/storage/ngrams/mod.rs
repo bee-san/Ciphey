@@ -220,8 +220,9 @@ mod tests {
             let mut run = LetterRun::default();
             text.bytes().map(|letter| run.push(letter)).sum()
         };
-        // Up to four letters, it is how common the run is
-        assert!((score("THAT") - quadgram_score("that").unwrap()).abs() < 1e-9);
+        // Up to four letters, it is how common the run is. The table is rounded, so its
+        // probabilities don't add up to exactly 1.
+        assert!((score("THAT") - quadgram_score("that").unwrap()).abs() < 0.001);
         let after_the: f64 = ('A'..='Z')
             .map(|letter| 10f64.powf(score(&format!("THE{letter}")) - score("THE")))
             .sum();
