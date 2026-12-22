@@ -362,6 +362,14 @@ input = "+AE0AZQBlAHQAIABtAGUAIABhAHQAIAB0AGgAZQAgAG8AbABkACAAbABpAGcAaAB0AGgAbw
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# decoders.toml's medium input
+kind = "single"
+name = "ebcdic"
+layers = ["EBCDIC", "Hexadecimal"]
+input = "d48585a34094854081a340a38885409693844093898788a38896a4a285408186a385994094898495898788a34081958440829989958740a38885409481976b40a38885409285a840819584408140a3969983884b"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 kind = "single"
 name = "mime_encoded_word"
 layers = ["MIME Encoded-Word"]
@@ -969,6 +977,14 @@ kind = "multi"
 name = "utf7_base64"
 layers = ["UTF-7", "Base64"]
 input = "K0FFMEFaUUJsQUhRQUlBQnRBR1VBSUFCaEFIUUFJQUIwQUdnQVpRQWdBRzhBYkFCa0FDQUFiQUJwQUdjQWFBQjBBR2dBYndCMUFITUFaUUFnQUdFQVpnQjBBR1VBY2dBZ0FHMEFhUUJrQUc0QWFRQm5BR2dBZEFBZ0FHRUFiZ0JrQUNBQVlnQnlBR2tBYmdCbkFDQUFkQUJvQUdVQUlBQnRBR0VBY0FBc0FDQUFkQUJvQUdVQUlBQnJBR1VBZVFBZ0FHRUFiZ0JrQUNBQVlRQWdBSFFBYndCeUFHTUFhQUF1LQ=="
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# Base64 of search/single/ebcdic
+kind = "multi"
+name = "ebcdic_base64"
+layers = ["EBCDIC", "Hexadecimal", "Base64"]
+input = "ZDQ4NTg1YTM0MDk0ODU0MDgxYTM0MGEzODg4NTQwOTY5Mzg0NDA5Mzg5ODc4OGEzODg5NmE0YTI4NTQwODE4NmEzODU5OTQwOTQ4OTg0OTU4OTg3ODhhMzQwODE5NTg0NDA4Mjk5ODk5NTg3NDBhMzg4ODU0MDk0ODE5NzZiNDBhMzg4ODU0MDkyODVhODQwODE5NTg0NDA4MTQwYTM5Njk5ODM4ODRi"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
