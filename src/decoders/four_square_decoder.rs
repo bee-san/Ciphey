@@ -32,7 +32,8 @@
 //! 3. From 40 letters, pairs of the 11,800 words of `src/storage/ngrams/english_words.txt`.
 //!    That is 140 million pairs, but one square on its own gives the rows of half of the
 //!    plaintext letters and the columns of the other half. Each word is ranked by how English
-//!    those are, and only the best 1,000 for each square are paired.
+//!    those are, and only the best 1,000 for each square are paired. Then each keyword of the
+//!    best pair is tried with the whole dictionary, in case the ranking missed the other.
 //! 4. From 200 letters, any two squares, by simulated annealing over swaps of two letters in
 //!    either of them.
 //!
@@ -90,8 +91,8 @@ const COMMON_KEYWORDS: &str = "\
     SUNSHINE TEST TIGER TREASURE TURING UNICORN UNIVERSITY UNKNOWN VICTORY VIGENERE WASHINGTON \
     WATSON WHEATSTONE WHITE WIZARD WORLD ZEBRA ZEBRAS";
 
-/// How many keywords for each square the dictionary search pairs. With 1,000 it finds nine in
-/// ten keys of 40-letter texts and almost all from 60 letters on, in about 15 ms.
+/// How many keywords for each square the dictionary search pairs. With 1,000 it finds more
+/// than eight in ten keys of 40-letter texts and almost all from 60 letters on, in about 15 ms.
 const RANKED_KEYWORDS: usize = 1_000;
 
 /// The fewest letters for a second look at the dictionary. The first drops a pair of keywords
@@ -99,8 +100,8 @@ const RANKED_KEYWORDS: usize = 1_000;
 /// starts in the middle.
 const SECOND_LOOK_MIN_LETTERS: usize = 80;
 
-/// How many keywords for each square the second look pairs. At its lengths the right ones
-/// are among them for 24 in 25 texts, and it takes about 1 ms.
+/// How many keywords for each square the second look pairs. Its texts are long enough to rank
+/// the right ones higher, and it takes about 1 ms.
 const SECOND_LOOK_KEYWORDS: usize = 300;
 
 /// The keyword search scores this many letters. More don't change which pair is best.
@@ -399,6 +400,13 @@ impl Solution {
             key,
         }
     }
+
+    /// The decryption of `pairs` with the squares of two keywords, the top right one first.
+    fn of_keywords(pairs: &[[u8; 2]], missing: Missing, [right, left]: [Key; 2]) -> Self {
+        let key = format!("{} {}", right.word, left.word);
+        let plain = Plain::new(missing);
+        Solution::new(pairs, &plain, &right.cells, &left.cells, key)
+    }
 }
 
 /// Decrypts `letters`, a ciphertext that passed [`parse`], if it finds the key.
@@ -454,42 +462,61 @@ fn solve_with_keywords(pairs: &[[u8; 2]], options: &[Missing]) -> Option<Solutio
     if letters < COMMON_MIN_LETTERS {
         return best(TEXTBOOK_FITNESS, &|missing| {
             let keys = Key::list(TEXTBOOK_KEYWORDS.into_iter(), missing);
-            best_keywords(pairs, &[0], missing, &keys, &keys)
+            let found = best_keywords(pairs, &[0], missing, &keys, &keys)?;
+            Some(Solution::of_keywords(pairs, missing, found))
         });
     }
-    let middle = letters.min(KEYWORD_SEARCH_LETTERS) / 4;
     let common = best(COMMON_FITNESS, &|missing| {
         let keys = Key::list(common_keywords(), missing);
-        best_keywords(pairs, &[0, middle], missing, &keys, &keys)
+        let found = best_keywords(pairs, &[0, middle(pairs)], missing, &keys, &keys)?;
+        Some(Solution::of_keywords(pairs, missing, found))
     });
     if common.is_some() || letters < DICTIONARY_MIN_LETTERS {
         return common;
     }
     best(DICTIONARY_FITNESS, &|missing| {
-        let [rights, lefts] = Dictionary::get(missing).rank(pairs);
-        let found = best_keywords(pairs, &[0], missing, &rights, &lefts);
-        if letters < SECOND_LOOK_MIN_LETTERS
-            || found
-                .as_ref()
-                .is_some_and(|solution| solution.fitness >= DICTIONARY_FITNESS)
-        {
-            return found;
-        }
-        let [rights, lefts] = [&rights, &lefts].map(|keys| &keys[..SECOND_LOOK_KEYWORDS]);
-        best_keywords(pairs, &[middle], missing, rights, lefts)
+        solve_with_dictionary(pairs, missing)
     })
 }
 
-/// The decryption of `pairs` that reads most like English, of those with a top right square
-/// from `rights` and a bottom left one from `lefts`. A few letters from one of `starts`, which
-/// count pairs of letters, must be likely enough for the rest to be looked at.
+/// Looks for two words of the dictionary that decrypt `pairs`.
+fn solve_with_dictionary(pairs: &[[u8; 2]], missing: Missing) -> Option<Solution> {
+    let dictionary = Dictionary::get(missing);
+    let [rights, lefts] = dictionary.rank(pairs);
+    let search = |start: usize, rights: &[Key], lefts: &[Key]| {
+        let find =
+            |rights: &[Key], lefts: &[Key]| best_keywords(pairs, &[start], missing, rights, lefts);
+        // When the ranking misses one of the keywords, the best pair still has the other, so
+        // each is tried with the whole dictionary
+        let [right, _] = find(rights, lefts)?;
+        let [_, left] = find(&[right], &dictionary.keys)?;
+        let found = find(&dictionary.keys, &[left])?;
+        let solution = Solution::of_keywords(pairs, missing, found);
+        (solution.fitness >= DICTIONARY_FITNESS).then_some(solution)
+    };
+    search(0, &rights, &lefts).or_else(|| {
+        let [rights, lefts] = [&rights, &lefts].map(|keys| &keys[..SECOND_LOOK_KEYWORDS]);
+        (2 * pairs.len() >= SECOND_LOOK_MIN_LETTERS)
+            .then(|| search(middle(pairs), rights, lefts))
+            .flatten()
+    })
+}
+
+/// The middle of the pairs that the keyword search scores.
+fn middle(pairs: &[[u8; 2]]) -> usize {
+    pairs.len().min(KEYWORD_SEARCH_LETTERS / 2) / 2
+}
+
+/// The keywords, one of `rights` for the top right square and one of `lefts` for the bottom
+/// left one, whose decryption of `pairs` reads most like English. A few letters from one of
+/// `starts`, which count pairs of letters, must be likely enough for the rest to be looked at.
 fn best_keywords(
     pairs: &[[u8; 2]],
     starts: &[usize],
     missing: Missing,
     rights: &[Key],
     lefts: &[Key],
-) -> Option<Solution> {
+) -> Option<[Key; 2]> {
     /// The most 2 to 5 pairs of letters may cost. English costs about 100 for each pair after
     /// the first, and almost all wrong keys are dropped here, after a few lookups.
     const MAX_COSTS: [u32; 4] = [255, 350, 480, 600];
@@ -524,10 +551,7 @@ fn best_keywords(
             }
         }
     }
-    best.map(|(_, right, left)| {
-        let key = format!("{} {}", right.word, left.word);
-        Solution::new(pairs, &plain, &right.cells, &left.cells, key)
-    })
+    best.map(|(_, right, left)| [*right, *left])
 }
 
 /// Every keyword, with what it takes to rank them for one square at a time.
