@@ -188,8 +188,8 @@ fn should_try_decoder(decoder: &(dyn Crack + Sync), last: Option<&crate::CrackRe
 
 /// Whether the decoder of `step` is tagged `program`: its output can be a tiny part of its
 /// input by design. A steganography decoder (Zero-width) returns the hidden message
-/// without its cover text, which can be any length, and an interpreter prints less than
-/// its program.
+/// without its cover text, which can be any length, an interpreter prints less than its
+/// program, and Chuck Norris unary takes about 20 characters to write one.
 fn shrinks_by_design(step: &crate::CrackResult) -> bool {
     DECODER_MAP
         .get(step.decoder)
@@ -1096,6 +1096,15 @@ mod tests {
             1405,
             false
         ));
+    }
+
+    #[test]
+    fn sanity_lets_chuck_norris_unary_shrink_text() {
+        // `HELLO WORLD` is 223 zeros and spaces: 11 * 20 < 223
+        for (decoder, passes) in [("Chuck Norris unary", true), ("Base64", false)] {
+            let node = result_node("HELLO WORLD", decoder, "English Checker");
+            assert_eq!(result_passes_sanity(&node, 223, false), passes);
+        }
     }
 
     #[test]
