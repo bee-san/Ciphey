@@ -279,8 +279,9 @@ The target is WCAG 2.2 AA.
   and the path shows each layer in one row;
 - a selected box explains its step, can be decoded by hand and searched from, and its branch
   can be removed; zoom, Fit, Show Path Only and the arrow keys work;
-- the history survives a reload, can be searched, opened, removed and turned off, and a long
-  text it kept in part is whole again when opened; word lists, themes and settings are kept,
+- the history survives a reload, can be searched, opened, removed and turned off, opening a
+  text leaves nothing of the last one on the page, and a long text it kept in part is whole
+  again when opened; word lists, themes and settings are kept,
   and a crib that isn't a valid regex is explained and not used;
 - the memory budget: a search on a small device stops on memory, keeps what it found and gets
   a fresh worker; a phone without `deviceMemory` gets the small budget; and when the browser

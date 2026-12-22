@@ -24,6 +24,19 @@ export function append(parent: Element, ...children: Child[]): void {
   }
 }
 
+/**
+ * Shows `blocks` in `box` instead of what it has. With `keep`, the first ones that say the same
+ * as the blocks already there stay as they are, with their focus and a press on their buttons.
+ */
+export function showBlocks(box: Element, blocks: readonly Element[], keep: boolean): void {
+  const old = [...box.children];
+  let kept = 0;
+  while (keep && kept < blocks.length && old[kept]?.isEqualNode(blocks[kept] as Element)) kept++;
+  // (moving an element takes its focus away, so the ones that stay aren't touched)
+  for (const block of old.slice(kept)) block.remove();
+  box.append(...blocks.slice(kept));
+}
+
 /** The element with `id`, or an error naming it (the HTML and the code disagree). */
 export function byId<T extends HTMLElement = HTMLElement>(id: string): T {
   const el = document.getElementById(id);

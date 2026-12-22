@@ -615,6 +615,75 @@ await check("history: a long plaintext is whole again when it’s opened", async
   return `${stored} characters kept, ${long.length} shown`;
 });
 
+/** A page that decoded the flag and then the Morse code: the history lists the Morse code first. */
+async function twoTexts() {
+  const page = await open("");
+  await engineReady(page);
+  for (const id of ["ctf-flag", "morse"]) {
+    await page.click("#new");
+    await page.click(`#examples [data-example="${id}"]`);
+    await decodeResult(page);
+  }
+  const [flag, morse] = ["ctf-flag", "morse"].map((id) => EXAMPLES.find((e) => e.id === id).plaintext);
+  const openText = (n) => page.evaluate((i) => document.querySelectorAll(".history__open")[i].click(), n);
+  const answers = async () => (await texts(page, "#answer .answer__text")).join(" + ");
+  return { page, flag, morse, openText, answers };
+}
+
+await check("history: opening another text leaves nothing of the last one on the page", async () => {
+  const { page, flag, morse, openText, answers } = await twoTexts();
+  try {
+    assert((await answers()) === morse, `after a second text: ${await answers()}`);
+    // Decode the Morse code's input by hand, and remove that again
+    await page.click("#graph .box");
+    const reverse = await page.waitForSelector('.ways__list > div[data-name~="reverse"] .way', { timeout: 30_000 });
+    await reverse.evaluate((el) => el.click());
+    await page.waitForFunction(() => /added by hand/.test(document.getElementById("panel").textContent));
+    await page.evaluate(() => [...document.querySelectorAll("#panel button")].find((b) => b.textContent === "Remove Branch").click());
+    assert(!(await page.$eval("#panel", (el) => el.hidden)), "no box is selected");
+    await openText(1);
+    assert((await answers()) === flag, `the flag opened: ${await answers()}`);
+    // Its buttons would decode the Morse code into the flag's tree
+    assert(await page.$eval("#panel", (el) => el.hidden), "the panel still shows the last text’s box");
+    await openText(0);
+    assert((await answers()) === morse, `the Morse code opened again: ${await answers()}`);
+    const path = () => page.$$eval("#graph .box--path", (els) => els.length);
+    const before = await path();
+    await page.click("#undo");
+    assert((await path()) === before + 1, `Undo after coming back: ${await path()} boxes on the path, ${before} before`);
+    return "one answer, no panel, and Undo still works";
+  } finally {
+    await page.closeAll();
+  }
+});
+
+await check("history: a text left while it’s identified goes on, and is there when it’s opened again", async () => {
+  const { page, flag, openText, answers } = await twoTexts();
+  try {
+    // Hold pyWhat's answer back, as a slow machine does
+    await page.evaluate(() => {
+      const post = Worker.prototype.postMessage;
+      Worker.prototype.postMessage = function (message, ...rest) {
+        if (message?.type === "identify") setTimeout(() => post.call(this, message, ...rest), 1500);
+        else post.call(this, message, ...rest);
+      };
+    });
+    await submit(page, "aGVsbG8gdGhlcmUgZ2VuZXJhbA==");
+    const progress = () => page.$eval("#progress", (el) => (el.hidden ? "" : el.querySelector("#progress-text").textContent));
+    const blocks = () => page.$eval("#answer", (el) => el.childElementCount);
+    assert((await blocks()) === 0 && (await progress()) === "Identifying…", `${await blocks()} blocks of the last text while identifying`);
+    await openText(2);
+    assert((await answers()) === flag && (await progress()) === "", `the flag opened: ${await answers()}, ${await progress()}`);
+    await openText(0);
+    assert((await blocks()) === 0 && (await progress()) === "Identifying…", `opened again: ${await text(page, "#answer")}, ${await progress()}`);
+    const r = await decodeResult(page);
+    assert(r.plaintext === "hello there general", `then ${r.plaintext ?? r.title}`);
+    return r.path;
+  } finally {
+    await page.closeAll();
+  }
+});
+
 await check("history: off means nothing is stored, and Clear History can be undone", async () => {
   await decode.click("#open-settings");
   const had = await decode.$$eval(".history__open", (els) => els.length);
