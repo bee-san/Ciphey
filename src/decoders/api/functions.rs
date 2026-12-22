@@ -22,6 +22,7 @@ use crate::decoders::base58_bitcoin_decoder::Base58BitcoinDecoder;
 use crate::decoders::base58_flickr_decoder::Base58FlickrDecoder;
 use crate::decoders::base58_monero_decoder::Base58MoneroDecoder;
 use crate::decoders::base58_ripple_decoder::Base58RippleDecoder;
+use crate::decoders::base62_decoder::Base62Decoder;
 use crate::decoders::base64_alt_decoder::Base64AltDecoder;
 use crate::decoders::base64_decoder::Base64Decoder;
 use crate::decoders::base65536_decoder::Base65536Decoder;
@@ -300,6 +301,17 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "hello world");
     /// ```
     base58_ripple: Base58RippleDecoder, aliases [], key None;
+
+    /// Decodes Base62, text written as one number in base 62. Both orders of the letters are
+    /// tried, and the key names the one that worked: `0-9A-Za-z` or `0-9a-zA-Z`.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::base62("AAwf93rvy4aWQVw");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "hello world");
+    /// assert_eq!(plaintext.key.as_deref(), Some("0-9A-Za-z"));
+    /// ```
+    base62: Base62Decoder, aliases ["b62"], key None;
 
     /// Decodes Base64, standard or URL-safe.
     ///

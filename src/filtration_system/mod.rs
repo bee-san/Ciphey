@@ -36,6 +36,7 @@ use crate::DecoderResult;
 
 use crate::decoders::base58_flickr_decoder::Base58FlickrDecoder;
 use crate::decoders::base58_ripple_decoder::Base58RippleDecoder;
+use crate::decoders::base62_decoder::Base62Decoder;
 
 use crate::decoders::a1z26_decoder::A1Z26Decoder;
 use crate::decoders::aaencode_decoder::AAEncodeDecoder;
@@ -325,6 +326,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let base58_monero = Decoder::<Base58MoneroDecoder>::new();
     let base58_ripple = Decoder::<Base58RippleDecoder>::new();
     let base58_flickr = Decoder::<Base58FlickrDecoder>::new();
+    let base62 = Decoder::<Base62Decoder>::new();
     let base64 = Decoder::<Base64Decoder>::new();
     let base64_alt = Decoder::<Base64AltDecoder>::new();
     let base85 = Decoder::<Base85Decoder>::new();
@@ -464,6 +466,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             Box::new(base58_monero),
             Box::new(base58_ripple),
             Box::new(base58_flickr),
+            Box::new(base62),
             Box::new(base91),
             Box::new(base92),
             Box::new(base85),
