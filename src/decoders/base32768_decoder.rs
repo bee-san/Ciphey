@@ -337,8 +337,8 @@ mod tests {
             ISSUE.replacen(&ISSUE[3..6], "😀", 1),
             // One character missing at the start, so every bit is in the wrong place
             ISSUE[3..].to_string(),
-            // Two characters: "Hel"
-            encode_base32768(b"Hel"),
+            // Two characters
+            encode_base32768(b"Hey"),
         ] {
             assert_rejected(&text);
         }
