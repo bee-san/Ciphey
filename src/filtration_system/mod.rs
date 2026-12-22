@@ -45,6 +45,7 @@ use crate::decoders::base62_decoder::Base62Decoder;
 
 use crate::decoders::a1z26_decoder::A1Z26Decoder;
 use crate::decoders::aaencode_decoder::AAEncodeDecoder;
+use crate::decoders::adfgx_decoder::AdfgxDecoder;
 use crate::decoders::affine_decoder::AffineDecoder;
 use crate::decoders::base100_decoder::Base100Decoder;
 use crate::decoders::base2048_decoder::Base2048Decoder;
@@ -326,6 +327,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let redefence = Decoder::<RedefenceDecoder>::new();
     let playfair = Decoder::<PlayfairDecoder>::new();
     let trithemius = Decoder::<TrithemiusDecoder>::new();
+    let adfgx = Decoder::<AdfgxDecoder>::new();
     let vigenere_autokey = Decoder::<VigenereAutokeyDecoder>::new();
     let beaufort = Decoder::<BeaufortDecoder>::new();
     let rot18 = Decoder::<Rot18Decoder>::new();
@@ -487,6 +489,10 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // is `ABC...XYZ`): when two decoders find the same plaintext in the same step, the
             // search reports the one listed first.
             Box::new(trithemius),
+            // Before the Vigenere family for the same reason: a Vigenere key can turn ADFGX
+            // ciphertext into English-looking junk, and ADFGX only answers text made of its
+            // coordinate letters.
+            Box::new(adfgx),
             // Before Vigenere: on unspaced text both can return an English hit from the
             // same step, which ties on checker class and cost and keeps this order, and
             // Vigenere keys can turn an autokey ciphertext into text the English checker

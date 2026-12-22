@@ -423,6 +423,22 @@ input = "Mfgw qj ga bqo zxq zxwylaipob yetft pmitpoqd lzq pgyey mbz ixn, shf mhc
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# pycipher's ADFGX example: its default square, key GERMAN
+kind = "single"
+name = "adfgx"
+layers = ["ADFGX / ADFGVX"]
+input = "FFDGDFADDFAGAGGDAGAFDXDXDFDGDAXDDAGGDGDFAGDADDGDDADXDXGX"
+expected = "DEFENDTHEEASTWALLOFTHECASTLE"
+
+[[case]]
+# base64.b64encode of search/single/adfgx
+kind = "multi"
+name = "adfgx_base64"
+layers = ["ADFGX / ADFGVX", "Base64"]
+input = "RkZER0RGQURERkFHQUdHREFHQUZEWERYREZER0RBWEREQUdHREdERkFHREFEREdEREFEWERYR1g="
+expected = "DEFENDTHEEASTWALLOFTHECASTLE"
+
+[[case]]
 # ROT18: ROT13 on the letters and ROT5 on the digits, so 1230 and 404 are 6785 and 959
 kind = "single"
 name = "rot18"

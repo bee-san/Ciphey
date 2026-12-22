@@ -7,6 +7,7 @@ use super::keys;
 use super::{about, crack, Decoded, Entry};
 use crate::decoders::a1z26_decoder::A1Z26Decoder;
 use crate::decoders::aaencode_decoder::AAEncodeDecoder;
+use crate::decoders::adfgx_decoder::AdfgxDecoder;
 use crate::decoders::affine_decoder::AffineDecoder;
 use crate::decoders::ascii85_decoder::Ascii85Decoder;
 use crate::decoders::ascii_shift_decoder::AsciiShiftDecoder;
@@ -179,6 +180,24 @@ decoder_functions! {
     /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
     /// ```
     aaencode: AAEncodeDecoder, aliases ["aadecode"], key None;
+
+    /// Cracks the ADFGX and ADFGVX ciphers: each character is written as a pair of the
+    /// letters `ADFGX` (5×5 square) or `ADFGVX` (6×6 square), then the pairs are transposed
+    /// with a columnar key. The key is reported as `square=<square>; key=<keyword>`.
+    ///
+    /// ```
+    /// // pycipher's ADFGX example: its default square, key GERMAN
+    /// let decoded = ciphey::decoders::adfgx(
+    ///     "FFDGDFADDFAGAGGDAGAFDXDXDFDGDAXDDAGGDGDFAGDADDGDDADXDXGX",
+    /// );
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "DEFENDTHEEASTWALLOFTHECASTLE");
+    /// assert_eq!(
+    ///     plaintext.key.as_deref(),
+    ///     Some("square=PHQGMEAYLNOFDXKRCVSZWBUTI; key=CBFDAE")
+    /// );
+    /// ```
+    adfgx: AdfgxDecoder, aliases ["adfgvx"], key None;
 
     /// Cracks the Affine cipher, E(x) = (a·x + b) mod 26. Ciphey ranks the keys by how
     /// English their letter pairs look and checks the best few. To decrypt with a known

@@ -694,6 +694,23 @@ success = true
 input = "Fnwqpl zl xm dzaxxnivw addripwr ifhg. Zrz ptit bo dofwfyers hm doftkno ivqo zog pc ggzxn sp bvav dlm tgbw djd sfgz sp na, jxkajrs btb snkzgb sp puxh iyx hdz ty pite oed fnwqpe. Bo rfdwjqpf kamlthk tjyl ghnphcoj mppdubidr, honnxh xvzg ffumtqpkx qn vjl hutkazo jw sxzxh edhd Hsnutfw hm lbwhond p dilvo uhcerge nrbi fz la vfvfk dikapfh, vkc vyvyd lyxi hu kpwof jhhbsilsn eupk mbzev srvr gevfmuhca. Zdjm le wml evbv oeht yhtpf cxnp ukfu l hvvjkc, bornu dtfbr ly qlasp alq ffwcfet mcb gofn nupcezkffv, yfmocx etowx jyq whm zobtun jwf nqtneqlb nrihnp b xaalavv nqqjql ry p ejd glql."
 expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
 
+# ADFGX: the medium plaintext's letters enciphered with the standard 5x5 square and the
+# key GERMAN; the long plaintext's letters with the square of the keyword LIGHTHOUSE and
+# the key PRIVACY. Made with Python.
+[[case]]
+decoder = "ADFGX / ADFGVX"
+size = "medium"
+success = true
+input = "AAGFFDFAGFFDFGDAFAXAFDDGAFAGGXAXGGGGGGDGXAADFGADFDGGAADDGADGFGDAAGXDGXGDFFADGDADFFAFXFGFXXGGAFGXGDFFFDDXXXGGGFAFGAADDGDGADAAFDADAFGA"
+expected = "MEETMEATTHEOLDLIGHTHOUSEAFTERMIDNIGHTANDBRINGTHEMAPTHEKEYANDATORCH"
+
+[[case]]
+decoder = "ADFGX / ADFGVX"
+size = "long"
+success = true
+input = "GGGXAFFFADDGXGDAAXAXAADGDADDDGDDFDFADGGXDDAAGGDAFDFDDDAXDDADDAXFAAAXXXGDDGAFDFGGADGGAXFDADAFAXAFDGAXDDAXADDXGGDGDGXGADGGXFFFDXDGADDDFADDXDFAAAGGGFGFXDDAXGDDXGAAADXAXAXGGDFAGAXDAGFDDGDFXDDDFAGAAAFAGDGFDAXFFGAGFDFDXFAAXGFFAAXAXAXAGDGDAAGDXFAGXDXDGDXAXFXDDAADADXDDGAAAGDDDFDDDAXXGXGDFFFXDDDDXFAXAXADDADGXXAGDXDXADDADFDGDGFXDGAXDFDDDXFFDFDFDDAFDDDDADDXAXDAGDXAFGDDFAADFFFXAXFDDXADAFDAGXDDDAGGGFGFGFAGFGDXGGFDDGADFFDDDGGXDAFXAFDDADDAADAGDDFGAXDGAXDDFAAGDDGFAGDGAXFGAAAGGDADAXDXDXAFGGDGGGDFDXDADGGGDFDXDDAADGXXAGFFADGXDFFXGGDAFFADADDFDDDFDAFDGADDADAAFGXDAGXXXXFGAXADAXDGXGADDXGGGFGAFFFFDFADDXDGGADXGDGXDDGXDGGXFGGXXDAFADDGAGAGDADAAXAFGGFDDFDGFXAGFAAFADDGGDDDDDDXAXAXFGDXXAXFAAADADXDXDFAFGFDAADDXXGXGGAXGDAADGFFFDGXFAGAFFGFFAAXXAAAGAFGDDADGDXDDFFFAADGAAFAXAFGFDGAGDXDXDDXDFDGGDDAAAADDDDGAXGDADXDXDXAAAADDADGAXXFADGFGFDXADDXAXDDADDAXFGXDXGGADDGADDFAGDDAXFXFGDGDXFDDADXDXGXGDDADXDFDGFFDDAXDXDXGXADAXDFDFGGGGAFGFDGAXGFXGDFDAAXAXDFGFGDAA"
+expected = "CIPHEYISANAUTOMATEDDECODINGTOOLYOUGIVEITENCRYPTEDORENCODEDTEXTANDITTRIESTOWORKOUTWHATWASDONETOITWITHOUTYOUHAVINGTOKNOWTHEKEYOREVENTHECIPHERITSEARCHESTHROUGHMANYPOSSIBLEDECODINGSCHECKSEACHCANDIDATETOSEEWHETHERITLOOKSLIKEXENGLISHORMATCHESAKNOWNPATTERNSUCHASANEMAILADDRESSANDSTOPSWHENITFINDSOMETHINGTHATREADSLIKEPLAINTEXTMOSTOFTHETIMETHISTAKESLESSTHANASECONDWHICHMAKESITHANDYFORCAPTURETHEFLAGCHALLENGESPUZZLEHUNTSANDFORANYONEWHOSTUMBLESACROSSASTRANGESTRINGINALOGFILE"
+
 # Base-N character codes: base 3 for medium and base 7 for long, from Python, checked with
 # int(code, base).
 [[case]]
