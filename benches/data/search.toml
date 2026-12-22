@@ -206,10 +206,26 @@ input = "=5^dl?57>ogS$p[GEU&taJ'bhnke,79eK=H4OSb$:es:+Z<HHn1kZu'b*&iH*]UkHms3ld3
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# bech32_encode from the bech32 1.2.0 package on PyPI
+kind = "single"
+name = "bech32"
+layers = ["Bech32"]
+input = "ciphey1f4jk2apqd4jjqct5yp6xsefqdakxggrvd9nksargda6hxefqv9n8getjypkkjerwd9nksapqv9hxggrzwf5kueeqw35x2grdv9czcgr5dpjjq6m90ysxzmnyypsjqar0wf3ksts4gcsfl"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 kind = "single"
 name = "base100"
 layers = ["Base100"]
 input = "👄👜👜👫🐗👤👜🐗👘👫🐗👫👟👜🐗👦👣👛🐗👣👠👞👟👫👟👦👬👪👜🐗👘👝👫👜👩🐗👤👠👛👥👠👞👟👫🐗👘👥👛🐗👙👩👠👥👞🐗👫👟👜🐗👤👘👧🐣🐗👫👟👜🐗👢👜👰🐗👘👥👛🐗👘🐗👫👦👩👚👟🐥"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# rot8000.js from https://github.com/rottytooth/rot8000
+kind = "single"
+name = "rot8000"
+layers = ["ROT8000"]
+input = "籖籮籮籽 籶籮 籪籽 籽籱籮 籸籵籭 籵籲籰籱籽籱籸籾籼籮 籪籯籽籮类 籶籲籭籷籲籰籱籽 籪籷籭 籫类籲籷籰 籽籱籮 籶籪籹簵 籽籱籮 籴籮粂 籪籷籭 籪 籽籸类籬籱簷"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
@@ -227,6 +243,14 @@ name = "runic"
 layers = ["Runic"]
 input = "ᛗᛖᛖᛏ ᛗᛖ ᚨᛏ ᚦᛖ ᛟᛚᛞ ᛚᛁᚷᚺᚦᛟᚢᛋᛖ ᚨᚠᛏᛖᚱ ᛗᛁᛞᚾᛁᚷᚺᛏ ᚨᚾᛞ ᛒᚱᛁᛝ ᚦᛖ ᛗᚨᛈ, ᚦᛖ ᚲᛖᛃ ᚨᚾᛞ ᚨ ᛏᛟᚱᚲᚺ."
 expected = "meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# Hyphens between the atomic numbers of a word, spaces between words
+kind = "single"
+name = "periodic_table"
+layers = ["Periodic table"]
+input = "2 53-16 56-6-19 49 1-53-16 8-9-9-53-58 4-20-92-34 102 8-10 19-102-74-16 90-53-16 6-53-15-1-68"
+expected = "HE IS BACK IN HIS OFFICE BECAUSE NO ONE KNOWS THIS CIPHER"
 
 [[case]]
 kind = "single"
@@ -330,10 +354,34 @@ input = "Meet=20me=20at=20the=20old=20lighthouse=20after=20midnight=20and=20brin
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# All of the text in one Base64 run
+kind = "single"
+name = "utf7"
+layers = ["UTF-7"]
+input = "+AE0AZQBlAHQAIABtAGUAIABhAHQAIAB0AGgAZQAgAG8AbABkACAAbABpAGcAaAB0AGgAbwB1AHMAZQAgAGEAZgB0AGUAcgAgAG0AaQBkAG4AaQBnAGgAdAAgAGEAbgBkACAAYgByAGkAbgBnACAAdABoAGUAIABtAGEAcAAsACAAdABoAGUAIABrAGUAeQAgAGEAbgBkACAAYQAgAHQAbwByAGMAaAAu-"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# decoders.toml's medium input
+kind = "single"
+name = "ebcdic"
+layers = ["EBCDIC", "Hexadecimal"]
+input = "d48585a34094854081a340a38885409693844093898788a38896a4a285408186a385994094898495898788a34081958440829989958740a38885409481976b40a38885409285a840819584408140a3969983884b"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 kind = "single"
 name = "mime_encoded_word"
 layers = ["MIME Encoded-Word"]
 input = "=?utf-8?Q?Meet_me_at_the_old_lighthouse_after_midnight_and_bring_the_map,_the_key_and_a_torch.?="
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# decoders.toml's medium input
+kind = "single"
+name = "modhex"
+layers = ["Modhex"]
+input = "fthghgifdchthgdchbifdcifhjhgdchvhrhfdchrhkhihjifhjhvigiehgdchbhhifhgiddchthkhfhuhkhihjifdchbhuhfdchdidhkhuhidcifhjhgdchthbicdrdcifhjhgdchnhgikdchbhuhfdchbdcifhvidhehjdu"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
@@ -372,6 +420,14 @@ kind = "single"
 name = "rot13"
 layers = ["caesar"]
 input = "Zrrg zr ng gur byq yvtugubhfr nsgre zvqavtug naq oevat gur znc, gur xrl naq n gbepu."
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# The n-th letter shifted by n
+kind = "single"
+name = "trithemius"
+layers = ["Trithemius"]
+input = "Mfgw qj ga bqo zxq zxwylaipob yetft pmitpoqd lzq pgyey mbz ixn, shf mhc ftk i cycou."
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
@@ -437,6 +493,14 @@ name = "dna_codon"
 layers = ["DNA Codon"]
 input = "ACA CAC ATA AGC TAA ATA AGC TAA GCA TAA AGC GAA TGC AGA GAA ACA TAA ATG GAA AGC AGC GCA GGA GAA"
 expected = "THIS IS A SECRET MESSAGE"
+
+[[case]]
+# Two bits per nucleotide, A=00 C=01 G=10 T=11 (Python 3)
+kind = "single"
+name = "dna_nucleotide"
+layers = ["DNA Nucleotide"]
+input = "CATCCGCCCGCCCTCAAGAACGTCCGCCAGAACGACCTCAAGAACTCACGGACGCCAGAACGTTCGTACGCAAGAACGTACGGCCGCTCGGACTCACGGACGTTCTCCCTATCGCCAGAACGACCGCGCTCACGCCCTAGAGAACGTCCGGCCGCACGTGCGGCCGCTCGGACTCAAGAACGACCGTGCGCAAGAACGAGCTAGCGGCCGTGCGCTAGAACTCACGGACGCCAGAACGTCCGACCTAAAGTAAGAACTCACGGACGCCAGAACGGTCGCCCTGCAGAACGACCGTGCGCAAGAACGACAGAACTCACGTTCTAGCGATCGGAAGTG"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
 # CONGRATULATIONS in 01248: each letter's position as digits 1, 2, 4 and 8 adding up to
@@ -557,6 +621,22 @@ name = "aaencode"
 layers = ["AAEncode"]
 input = '''ﾟωﾟﾉ= /｀ｍ´）ﾉ ~┻━┻   //*´∇｀*/ ["_"]; o=(ﾟｰﾟ)  =_=3; c=(ﾟΘﾟ) =(ﾟｰﾟ)-(ﾟｰﾟ); (ﾟДﾟ) =(ﾟΘﾟ)= (o^_^o)/ (o^_^o);(ﾟДﾟ)={ﾟΘﾟ: "_" ,ﾟωﾟﾉ : ((ﾟωﾟﾉ==3) +"_") [ﾟΘﾟ] ,ﾟｰﾟﾉ :(ﾟωﾟﾉ+ "_")[o^_^o -(ﾟΘﾟ)] ,ﾟДﾟﾉ:((ﾟｰﾟ==3) +"_")[ﾟｰﾟ] }; (ﾟДﾟ) [ﾟΘﾟ] =((ﾟωﾟﾉ==3) +"_") [c^_^o];(ﾟДﾟ) ["c"] = ((ﾟДﾟ)+"_") [ (ﾟｰﾟ)+(ﾟｰﾟ)-(ﾟΘﾟ) ];(ﾟДﾟ) ["o"] = ((ﾟДﾟ)+"_") [ﾟΘﾟ];(ﾟoﾟ)=(ﾟДﾟ) ["c"]+(ﾟДﾟ) ["o"]+(ﾟωﾟﾉ +"_")[ﾟΘﾟ]+ ((ﾟωﾟﾉ==3) +"_") [ﾟｰﾟ] + ((ﾟДﾟ) +"_") [(ﾟｰﾟ)+(ﾟｰﾟ)]+ ((ﾟｰﾟ==3) +"_") [ﾟΘﾟ]+((ﾟｰﾟ==3) +"_") [(ﾟｰﾟ) - (ﾟΘﾟ)]+(ﾟДﾟ) ["c"]+((ﾟДﾟ)+"_") [(ﾟｰﾟ)+(ﾟｰﾟ)]+ (ﾟДﾟ) ["o"]+((ﾟｰﾟ==3) +"_") [ﾟΘﾟ];(ﾟДﾟ) ["_"] =(o^_^o) [ﾟoﾟ] [ﾟoﾟ];(ﾟεﾟ)=((ﾟｰﾟ==3) +"_") [ﾟΘﾟ]+ (ﾟДﾟ) .ﾟДﾟﾉ+((ﾟДﾟ)+"_") [(ﾟｰﾟ) + (ﾟｰﾟ)]+((ﾟｰﾟ==3) +"_") [o^_^o -ﾟΘﾟ]+((ﾟｰﾟ==3) +"_") [ﾟΘﾟ]+ (ﾟωﾟﾉ +"_") [ﾟΘﾟ]; (ﾟｰﾟ)+=(ﾟΘﾟ); (ﾟДﾟ)[ﾟεﾟ]="\\"; (ﾟДﾟ).ﾟΘﾟﾉ=(ﾟДﾟ+ ﾟｰﾟ)[o^_^o -(ﾟΘﾟ)];(oﾟｰﾟo)=(ﾟωﾟﾉ +"_")[c^_^o];(ﾟДﾟ) [ﾟoﾟ]="\'";(ﾟДﾟ) ["_"] ( (ﾟДﾟ) ["_"] (ﾟεﾟ+(ﾟДﾟ)[ﾟoﾟ]+ (ﾟДﾟ)[ﾟεﾟ]+(ﾟΘﾟ)+ ((ﾟｰﾟ) + (ﾟΘﾟ))+ (c^_^o)+ (ﾟДﾟ)[ﾟεﾟ]+(ﾟΘﾟ)+ (ﾟｰﾟ)+ ((ﾟｰﾟ) + (ﾟΘﾟ))+ (ﾟДﾟ)[ﾟεﾟ]+(ﾟΘﾟ)+ ((ﾟｰﾟ) + (ﾟΘﾟ))+ (ﾟｰﾟ)+ (ﾟДﾟ)[ﾟεﾟ]+(ﾟΘﾟ)+ ((ﾟｰﾟ) + (ﾟΘﾟ))+ (ﾟｰﾟ)+ (ﾟДﾟ)[ﾟεﾟ]+(ﾟΘﾟ)+ ((ﾟｰﾟ) + (ﾟΘﾟ))+ ((ﾟｰﾟ) + (o^_^o))+ (ﾟДﾟ)[ﾟεﾟ]+(ﾟｰﾟ)+ (c^_^o)+ (ﾟДﾟ)[ﾟεﾟ]+(ﾟΘﾟ)+ ((o^_^o) +(o^_^o))+ ((ﾟｰﾟ) + (o^_^o))+ (ﾟДﾟ)[ﾟεﾟ]+(ﾟΘﾟ)+ ((ﾟｰﾟ) + (ﾟΘﾟ))+ ((ﾟｰﾟ) + (o^_^o))+ (ﾟДﾟ)[ﾟεﾟ]+(ﾟΘﾟ)+ ((o^_^o) +(o^_^o))+ ((o^_^o) - (ﾟΘﾟ))+ (ﾟДﾟ)[ﾟεﾟ]+(ﾟΘﾟ)+ ((ﾟｰﾟ) + (ﾟΘﾟ))+ (ﾟｰﾟ)+ (ﾟДﾟ)[ﾟεﾟ]+(ﾟΘﾟ)+ (ﾟｰﾟ)+ (ﾟｰﾟ)+ (ﾟДﾟ)[ﾟoﾟ]) (ﾟΘﾟ)) ("_");'''
 expected = "hello world"
+
+[[case]]
+# jjencode("$", "hello world") from https://utf-8.jp/public/jjencode.html, 619 characters
+kind = "single"
+name = "jjencode"
+layers = ["JJEncode"]
+input = '$=~[];$={___:++$,$$$$:(![]+"")[$],__$:++$,$_$_:(![]+"")[$],_$_:++$,$_$$:({}+"")[$],$$_$:($[$]+"")[$],_$$:++$,$$$_:(!""+"")[$],$__:++$,$_$:++$,$$__:({}+"")[$],$$_:++$,$$$:++$,$___:++$,$__$:++$};$.$_=($.$_=$+"")[$.$_$]+($._$=$.$_[$.__$])+($.$$=($.$+"")[$.__$])+((!$)+"")[$._$$]+($.__=$.$_[$.$$_])+($.$=(!""+"")[$.__$])+($._=(!""+"")[$._$_])+$.$_[$.$_$]+$.__+$._$+$.$;$.$$=$.$+(!""+"")[$._$$]+$.__+$._+$.$+$.$$;$.$=($.___)[$.$_][$.$_];$.$($.$($.$$+"\""+"\\"+$.__$+$.$_$+$.___+$.$$$_+(![]+"")[$._$_]+(![]+"")[$._$_]+$._$+"\\"+$.$__+$.___+"\\"+$.__$+$.$$_+$.$$$+$._$+"\\"+$.__$+$.$$_+$._$_+(![]+"")[$._$_]+$.$$_$+"\"")())();'
+expected = "hello world"
+
+[[case]]
+# The program on https://en.wikipedia.org/wiki/Malbolge
+kind = "single"
+name = "malbolge"
+layers = ["Malbolge"]
+input = "(=<`#9]~6ZY327Uv4-QsqpMn&+Ij\"'E%e{Ab~w=_:]Kw%o44Uqp0/Q?xNvL:`H%c#DD2^WV>gY;dts76qKJImZkj"
+expected = "Hello, world."
 
 [[case]]
 # npm jsfuck@0.4.0 (4,103 characters)
@@ -699,6 +779,14 @@ input = "WnJyZyB6ciBuZyBndXIgYnlxIHl2dHVndWJoZnIgbnNncmUgenZxYXZ0dWcgbmFxIG9ldmF
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# base64.b64encode of search/single/trithemius
+kind = "multi"
+name = "trithemius_base64"
+layers = ["Trithemius", "Base64"]
+input = "TWZndyBxaiBnYSBicW8genhxIHp4d3lsYWlwb2IgeWV0ZnQgcG1pdHBvcWQgbHpxIHBneWV5IG1ieiBpeG4sIHNoZiBtaGMgZnRrIGkgY3ljb3Uu"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 # Python 3 base64.b64encode() of search/single/rot18
 kind = "multi"
 name = "rot18_base64"
@@ -788,6 +876,14 @@ input = "8J+RhPCfkZzwn5Gc8J+Rq/CfkJfwn5Gk8J+RnPCfkJfwn5GY8J+Rq/CfkJfwn5Gr8J+Rn/C
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# base64.b64encode of the UTF-8 of search/single/rot8000
+kind = "multi"
+name = "rot8000_base64"
+layers = ["ROT8000", "Base64"]
+input = "57GW57Gu57Gu57G9IOextuexriDnsarnsb0g57G957Gx57GuIOexuOexteexrSDnsbXnsbLnsbDnsbHnsb3nsbHnsbjnsb7nsbznsa4g57Gq57Gv57G957Gu57G7IOextuexsuexreext+exsuexsOexseexvSDnsarnsbfnsa0g57Gr57G757Gy57G357GwIOexveexseexriDnsbbnsarnsbnnsLUg57G957Gx57GuIOextOexrueygiDnsarnsbfnsa0g57GqIOexveexuOexu+exrOexseewtw=="
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 # base64.b64encode of the UTF-8 of search/single/standard_galactic_alphabet
 kind = "multi"
 name = "standard_galactic_alphabet_base64"
@@ -802,6 +898,14 @@ name = "runic_base64"
 layers = ["Runic", "Base64"]
 input = "4ZuX4ZuW4ZuW4ZuPIOGbl+GbliDhmqjhm48g4Zqm4ZuWIOGbn+GbmuGbniDhm5rhm4Hhmrfhmrrhmqbhm5/hmqLhm4vhm5Yg4Zqo4Zqg4ZuP4ZuW4ZqxIOGbl+GbgeGbnuGavuGbgeGat+GauuGbjyDhmqjhmr7hm54g4ZuS4Zqx4ZuB4ZudIOGapuGbliDhm5fhmqjhm4gsIOGapuGbliDhmrLhm5bhm4Mg4Zqo4Zq+4ZueIOGaqCDhm4/hm5/hmrHhmrLhmrou"
 expected = "meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# base64.b64encode of search/single/periodic_table
+kind = "multi"
+name = "periodic_table_base64"
+layers = ["Periodic table", "Base64"]
+input = "MiA1My0xNiA1Ni02LTE5IDQ5IDEtNTMtMTYgOC05LTktNTMtNTggNC0yMC05Mi0zNCAxMDIgOC0xMCAxOS0xMDItNzQtMTYgOTAtNTMtMTYgNi01My0xNS0xLTY4"
+expected = "HE IS BACK IN HIS OFFICE BECAUSE NO ONE KNOWS THIS CIPHER"
 
 [[case]]
 kind = "multi"
@@ -924,12 +1028,36 @@ input = "TQBlAGUAdAAgAG0AZQAgAGEAdAAgAHQAaABlACAAbwBsAGQAIABsAGkAZwBoAHQAaABvAHU
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# Base64 of search/single/utf7
+kind = "multi"
+name = "utf7_base64"
+layers = ["UTF-7", "Base64"]
+input = "K0FFMEFaUUJsQUhRQUlBQnRBR1VBSUFCaEFIUUFJQUIwQUdnQVpRQWdBRzhBYkFCa0FDQUFiQUJwQUdjQWFBQjBBR2dBYndCMUFITUFaUUFnQUdFQVpnQjBBR1VBY2dBZ0FHMEFhUUJrQUc0QWFRQm5BR2dBZEFBZ0FHRUFiZ0JrQUNBQVlnQnlBR2tBYmdCbkFDQUFkQUJvQUdVQUlBQnRBR0VBY0FBc0FDQUFkQUJvQUdVQUlBQnJBR1VBZVFBZ0FHRUFiZ0JrQUNBQVlRQWdBSFFBYndCeUFHTUFhQUF1LQ=="
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# Base64 of search/single/ebcdic
+kind = "multi"
+name = "ebcdic_base64"
+layers = ["EBCDIC", "Hexadecimal", "Base64"]
+input = "ZDQ4NTg1YTM0MDk0ODU0MDgxYTM0MGEzODg4NTQwOTY5Mzg0NDA5Mzg5ODc4OGEzODg5NmE0YTI4NTQwODE4NmEzODU5OTQwOTQ4OTg0OTU4OTg3ODhhMzQwODE5NTg0NDA4Mjk5ODk5NTg3NDBhMzg4ODU0MDk0ODE5NzZiNDBhMzg4ODU0MDkyODVhODQwODE5NTg0NDA4MTQwYTM5Njk5ODM4ODRi"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 # Base64 of =?utf-8?Q?The_quick_brown_fox_jumps_over_the_lazy_dog?=
 kind = "multi"
 name = "mime_encoded_word_base64"
 layers = ["MIME Encoded-Word", "Base64"]
 input = "PT91dGYtOD9RP1RoZV9xdWlja19icm93bl9mb3hfanVtcHNfb3Zlcl90aGVfbGF6eV9kb2c/PQ=="
 expected = "The quick brown fox jumps over the lazy dog"
+
+[[case]]
+# Base64 of search/single/modhex
+kind = "multi"
+name = "modhex_base64"
+layers = ["Modhex", "Base64"]
+input = "ZnRoZ2hnaWZkY2h0aGdkY2hiaWZkY2lmaGpoZ2RjaHZocmhmZGNocmhraGloamlmaGpodmlnaWVoZ2RjaGJoaGlmaGdpZGRjaHRoa2hmaHVoa2hpaGppZmRjaGJodWhmZGNoZGlkaGtodWhpZGNpZmhqaGdkY2h0aGJpY2RyZGNpZmhqaGdkY2huaGdpa2RjaGJodWhmZGNoYmRjaWZodmlkaGVoamR1"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
 kind = "multi"
@@ -1053,11 +1181,27 @@ input = "bUFVQnNBU0JoQUJBVkJnQlFBWUF1QTxBREFNQkxCZ0JRQWJBb0JCQmhBQkFUQmtCekFWQk9
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# base64.b64encode() of the nucleotides, two bits each, A=00 C=01 G=10 T=11 (Python 3)
+kind = "multi"
+name = "dna_nucleotide_base64"
+layers = ["DNA Nucleotide", "Base64"]
+input = "Q0FUQ0NHQ0NDR0NDQ1RDQUFHQUFDR1RDQ0dDQ0FHQUFDR0FDQ1RDQUFHQUFDVENBQ0dHQUNHQ0NBR0FBQ0dUVENHVEFDR0NBQUdBQUNHVEFDR0dDQ0dDVENHR0FDVENBQ0dHQUNHVFRDVENDQ1RBVENHQ0NBR0FBQ0dBQ0NHQ0dDVENBQ0dDQ0NUQUdBR0FBQ0dUQ0NHR0NDR0NBQ0dUR0NHR0NDR0NUQ0dHQUNUQ0FBR0FBQ0dBQ0NHVEdDR0NBQUdBQUNHQUdDVEFHQ0dHQ0NHVEdDR0NUQUdBQUNUQ0FDR0dBQ0dDQ0FHQUFDR1RDQ0dBQ0NUQUFBR1RBQUdBQUNUQ0FDR0dBQ0dDQ0FHQUFDR0dUQ0dDQ0NUR0NBR0FBQ0dBQ0NHVEdDR0NBQUdBQUNHQUNBR0FBQ1RDQUNHVFRDVEFHQ0dBVENHR0FBR1RH"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 # base64.b64encode(base92.encode(plaintext)), base92 2.0.0 from PyPI
 kind = "multi"
 name = "base92_base64"
 layers = ["Base92", "Base64"]
 input = "PTVeZGw/NTc+b2dTJHBbR0VVJnRhSidiaG5rZSw3OWVLPUg0T1NiJDplczorWjxISG4xa1p1J2IqJmlIKl1Va0htczNsZDNqJEZnUiVzIztGY1thXyVlPiQucFwkcCUxSnh2a1NsKio="
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# Base64 of search/single/bech32
+kind = "multi"
+name = "bech32_base64"
+layers = ["Bech32", "Base64"]
+input = "Y2lwaGV5MWY0amsyYXBxZDRqanFjdDV5cDZ4c2VmcWRha3hnZ3J2ZDlua3NhcmdkYTZoeGVmcXY5bjhnZXRqeXBra2plcndkOW5rc2FwcXY5aHhnZ3J6d2Y1a3VlZXF3MzV4MmdyZHY5Y3pjZ3I1ZHBqanE2bTkweXN4em1ueXlwc2pxYXIwd2Yza3N0czRnY3NmbA=="
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
@@ -1085,6 +1229,22 @@ kind = "multi"
 name = "base64_aaencode"
 layers = ["Base64", "AAEncode"]
 input = '''ﾟωﾟﾉ= /｀ｍ´）ﾉ ~┻━┻   //*´∇｀*/ ["_"]; o=(ﾟｰﾟ)  =_=3; c=(ﾟΘﾟ) =(ﾟｰﾟ)-(ﾟｰﾟ); (ﾟДﾟ) =(ﾟΘﾟ)= (o^_^o)/ (o^_^o);(ﾟДﾟ)={ﾟΘﾟ: "_" ,ﾟωﾟﾉ : ((ﾟωﾟﾉ==3) +"_") [ﾟΘﾟ] ,ﾟｰﾟﾉ :(ﾟωﾟﾉ+ "_")[o^_^o -(ﾟΘﾟ)] ,ﾟДﾟﾉ:((ﾟｰﾟ==3) +"_")[ﾟｰﾟ] }; (ﾟДﾟ) [ﾟΘﾟ] =((ﾟωﾟﾉ==3) +"_") [c^_^o];(ﾟДﾟ) ["c"] = ((ﾟДﾟ)+"_") [ (ﾟｰﾟ)+(ﾟｰﾟ)-(ﾟΘﾟ) ];(ﾟДﾟ) ["o"] = ((ﾟДﾟ)+"_") [ﾟΘﾟ];(ﾟoﾟ)=(ﾟДﾟ) ["c"]+(ﾟДﾟ) ["o"]+(ﾟωﾟﾉ +"_")[ﾟΘﾟ]+ ((ﾟωﾟﾉ==3) +"_") [ﾟｰﾟ] + ((ﾟДﾟ) +"_") [(ﾟｰﾟ)+(ﾟｰﾟ)]+ ((ﾟｰﾟ==3) +"_") [ﾟΘﾟ]+((ﾟｰﾟ==3) +"_") [(ﾟｰﾟ) - (ﾟΘﾟ)]+(ﾟДﾟ) ["c"]+((ﾟДﾟ)+"_") [(ﾟｰﾟ)+(ﾟｰﾟ)]+ (ﾟДﾟ) ["o"]+((ﾟｰﾟ==3) +"_") [ﾟΘﾟ];(ﾟДﾟ) ["_"] =(o^_^o) [ﾟoﾟ] [ﾟoﾟ];(ﾟεﾟ)=((ﾟｰﾟ==3) +"_") [ﾟΘﾟ]+ (ﾟДﾟ) .ﾟДﾟﾉ+((ﾟДﾟ)+"_") [(ﾟｰﾟ) + (ﾟｰﾟ)]+((ﾟｰﾟ==3) +"_") [o^_^o -ﾟΘﾟ]+((ﾟｰﾟ==3) +"_") [ﾟΘﾟ]+ (ﾟωﾟﾉ +"_") [ﾟΘﾟ]; (ﾟｰﾟ)+=(ﾟΘﾟ); (ﾟДﾟ)[ﾟεﾟ]="\\"; (ﾟДﾟ).ﾟΘﾟﾉ=(ﾟДﾟ+ ﾟｰﾟ)[o^_^o -(ﾟΘﾟ)];(oﾟｰﾟo)=(ﾟωﾟﾉ +"_")[c^_^o];(ﾟДﾟ) [ﾟoﾟ]="\'";(ﾟДﾟ) ["_"] ( (ﾟДﾟ) ["_"] (ﾟεﾟ+(ﾟДﾟ)[ﾟoﾟ]+ (ﾟДﾟ)[ﾟεﾟ]+(ﾟΘﾟ)+ (ﾟｰﾟ)+ (ﾟΘﾟ)+ (ﾟДﾟ)[ﾟεﾟ]+(ﾟΘﾟ)+ (c^_^o)+ ((ﾟｰﾟ) + (o^_^o))+ (ﾟДﾟ)[ﾟεﾟ]+(ﾟΘﾟ)+ ((o^_^o) - (ﾟΘﾟ))+ ((o^_^o) +(o^_^o))+ (ﾟДﾟ)[ﾟεﾟ]+(ﾟΘﾟ)+ ((o^_^o) +(o^_^o))+ (o^_^o)+ (ﾟДﾟ)[ﾟεﾟ]+(ﾟΘﾟ)+ (ﾟｰﾟ)+ ((o^_^o) - (ﾟΘﾟ))+ (ﾟДﾟ)[ﾟεﾟ]+(ﾟΘﾟ)+ (c^_^o)+ ((ﾟｰﾟ) + (o^_^o))+ (ﾟДﾟ)[ﾟεﾟ]+((ﾟｰﾟ) + (o^_^o))+ (c^_^o)+ (ﾟДﾟ)[ﾟεﾟ]+(ﾟΘﾟ)+ (ﾟｰﾟ)+ ((ﾟｰﾟ) + (o^_^o))+ (ﾟДﾟ)[ﾟεﾟ]+(ﾟΘﾟ)+ (ﾟｰﾟ)+ (ﾟｰﾟ)+ (ﾟДﾟ)[ﾟεﾟ]+((o^_^o) +(o^_^o))+ ((o^_^o) - (ﾟΘﾟ))+ (ﾟДﾟ)[ﾟεﾟ]+((ﾟｰﾟ) + (o^_^o))+ (ﾟΘﾟ)+ (ﾟДﾟ)[ﾟεﾟ]+(ﾟΘﾟ)+ ((ﾟｰﾟ) + (o^_^o))+ (ﾟΘﾟ)+ (ﾟДﾟ)[ﾟεﾟ]+(ﾟΘﾟ)+ (ﾟｰﾟ)+ ((o^_^o) - (ﾟΘﾟ))+ (ﾟДﾟ)[ﾟεﾟ]+(ﾟΘﾟ)+ (c^_^o)+ ((ﾟｰﾟ) + (o^_^o))+ (ﾟДﾟ)[ﾟεﾟ]+(ﾟΘﾟ)+ ((o^_^o) - (ﾟΘﾟ))+ (ﾟΘﾟ)+ (ﾟДﾟ)[ﾟεﾟ]+((ﾟｰﾟ) + (o^_^o))+ ((ﾟｰﾟ) + (ﾟΘﾟ))+ (ﾟДﾟ)[ﾟoﾟ]) (ﾟΘﾟ)) ("_");'''
+expected = "hello world"
+
+[[case]]
+# Base64 of the program in search/single/jjencode
+kind = "multi"
+name = "jjencode_base64"
+layers = ["JJEncode", "Base64"]
+input = "JD1+W107JD17X19fOisrJCwkJCQkOighW10rIiIpWyRdLF9fJDorKyQsJF8kXzooIVtdKyIiKVskXSxfJF86KyskLCRfJCQ6KHt9KyIiKVskXSwkJF8kOigkWyRdKyIiKVskXSxfJCQ6KyskLCQkJF86KCEiIisiIilbJF0sJF9fOisrJCwkXyQ6KyskLCQkX186KHt9KyIiKVskXSwkJF86KyskLCQkJDorKyQsJF9fXzorKyQsJF9fJDorKyR9OyQuJF89KCQuJF89JCsiIilbJC4kXyRdKygkLl8kPSQuJF9bJC5fXyRdKSsoJC4kJD0oJC4kKyIiKVskLl9fJF0pKygoISQpKyIiKVskLl8kJF0rKCQuX189JC4kX1skLiQkX10pKygkLiQ9KCEiIisiIilbJC5fXyRdKSsoJC5fPSghIiIrIiIpWyQuXyRfXSkrJC4kX1skLiRfJF0rJC5fXyskLl8kKyQuJDskLiQkPSQuJCsoISIiKyIiKVskLl8kJF0rJC5fXyskLl8rJC4kKyQuJCQ7JC4kPSgkLl9fXylbJC4kX11bJC4kX107JC4kKCQuJCgkLiQkKyJcIiIrIlxcIiskLl9fJCskLiRfJCskLl9fXyskLiQkJF8rKCFbXSsiIilbJC5fJF9dKyghW10rIiIpWyQuXyRfXSskLl8kKyJcXCIrJC4kX18rJC5fX18rIlxcIiskLl9fJCskLiQkXyskLiQkJCskLl8kKyJcXCIrJC5fXyQrJC4kJF8rJC5fJF8rKCFbXSsiIilbJC5fJF9dKyQuJCRfJCsiXCIiKSgpKSgpOw=="
+expected = "hello world"
+
+[[case]]
+# Base64 of a 222-character program that jumps to address 99, like the ones in decoders.toml
+kind = "multi"
+name = "malbolge_base64"
+layers = ["Malbolge", "Base64"]
+input = "YkNCQUA/Pj08Ozo5ODc2NTQzMjEwLy4tLCsqKSgnJiUkIyIhfn18e3p5eHd2dXRzcnFwb25tbGtqaWhnZmVkY2JhYF9eXVxbWllYV1ZVVFNSUVBPTk1MS0pJSEdGRURDQkFAPyE9PDs6M1c3NnY0LVExMCkoJywlSUgoIX5EJCMiIX59fHt6eXh3dnV0c3JxcG9ubWxOamliZ2ZfZGNcYWBfWHxcW1pZWFdWVVRNUlFKT05NTEVpSUgqRkU+Qzw7Oj8+N1s7OjkyNzY1LlJzMTAvKEwsKyopIiF+fUMw"
 expected = "hello world"
 
 [[case]]
