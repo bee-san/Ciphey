@@ -1038,6 +1038,17 @@ fn utf16_decodes() {
 }
 
 #[test]
+fn utf7_decodes() {
+    assert_plaintext(
+        &utf7("flag+AHs-utf7+AF8-is+AF8-7bit+AH0-"),
+        "flag{utf7_is_7bit}",
+    );
+    assert_first(&utf7("Entw&APw-rfe"), "Entwürfe");
+    assert_eq!(decoder_info("IMAP-UTF-7").unwrap().name, "UTF-7");
+    assert!(utf7("C++ or C").is_empty());
+}
+
+#[test]
 fn uuencode_decodes() {
     assert_plaintext(&uuencode("+:&5L;&\\@=V]R;&0"), "hello world");
 }

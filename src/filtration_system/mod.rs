@@ -97,6 +97,7 @@ use crate::decoders::unicode_escape_decoder::UnicodeEscapeDecoder;
 use crate::decoders::unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
 use crate::decoders::url_decoder::URLDecoder;
 use crate::decoders::utf16_decoder::Utf16Decoder;
+use crate::decoders::utf7_decoder::Utf7Decoder;
 use crate::decoders::uuencode_decoder::UuencodeDecoder;
 use crate::decoders::vigenere_autokey_decoder::VigenereAutokeyDecoder;
 use crate::decoders::vigenere_decoder::VigenereDecoder;
@@ -366,6 +367,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let quoted_printable = Decoder::<QuotedPrintableDecoder>::new();
     let mime_encoded_word = Decoder::<MimeEncodedWordDecoder>::new();
     let utf16 = Decoder::<Utf16Decoder>::new();
+    let utf7 = Decoder::<Utf7Decoder>::new();
     let base32 = Decoder::<Base32Decoder>::new();
     let base32_variants = Decoder::<Base32VariantsDecoder>::new();
     let base36 = Decoder::<Base36Decoder>::new();
@@ -601,6 +603,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             Box::new(unicode_escape),
             Box::new(backslash_escape),
             Box::new(utf16),
+            Box::new(utf7),
             // Before rot47: when two decoders find plaintext in the same step the search
             // reports the one listed first, and rot47 can shift 01248 digits into strings
             // LemmeKnow takes for Litecoin addresses (the issue example `88421…` becomes
