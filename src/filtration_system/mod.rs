@@ -25,6 +25,7 @@ use crate::decoders::bubble_babble_decoder::BubbleBabbleDecoder;
 use crate::decoders::bzip2_decoder::Bzip2Decoder;
 use crate::decoders::decimal_decoder::DecimalDecoder;
 use crate::decoders::dna_codon_decoder::DnaCodonDecoder;
+use crate::decoders::dna_nucleotide_decoder::DnaNucleotideDecoder;
 use crate::decoders::dtmf_decoder::DtmfDecoder;
 use crate::decoders::ebcdic_decoder::EbcdicDecoder;
 use crate::decoders::hexadecimal_decoder::HexadecimalDecoder;
@@ -337,6 +338,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let big_integer = Decoder::<BigIntegerDecoder>::new();
     let dtmf = Decoder::<DtmfDecoder>::new();
     let dna_codon = Decoder::<DnaCodonDecoder>::new();
+    let dna_nucleotide = Decoder::<DnaNucleotideDecoder>::new();
     let t9 = Decoder::<T9Decoder>::new();
     let cisco_type7 = Decoder::<CiscoType7Decoder>::new();
     let hexadecimal = Decoder::<HexadecimalDecoder>::new();
@@ -430,6 +432,8 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // (Vigenere, Reverse, the classical ciphers, simplesubstitution): when two find
             // plaintext in the same step, the search reports the one listed first.
             Box::new(zero_width),
+            // Before DNA Codon and Vigenere, which read the same letters.
+            Box::new(dna_nucleotide),
             // Before Vigenere, which turns codon inputs into English-looking junk (`AOT HBR
             // JKR ...`). The search ranks the codon plaintext first anyway, since it passes
             // the strict English check and the junk doesn't; this order only settles a tie.
