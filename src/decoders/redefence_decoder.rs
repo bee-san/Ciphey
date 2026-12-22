@@ -553,11 +553,10 @@ mod tests {
             "LHLOOLERWD",
             // Every reading is the text itself
             "EEEEEEEEEEEEEEEEEEEEEEEE",
-            // Hexadecimal, Base64, ROT13 and Vigenère
+            // Hexadecimal, Base64 and ROT13
             "4d656574206d6520617420746865206f6c64206c69676874686f757365",
             "TWVldCBtZSBhdCB0aGUgb2xkIGxpZ2h0aG91c2UgYWZ0ZXIgbWlkbmlnaHQ=",
-            "Zrrg zr ng gur byq yvtugubhfr nsgre zvqavtug naq oevat gur znc, gur xrl naq n gbepu.",
-            "Wicd qc kx rri mvh jskfdlmewc kjrov kshlskfd eln fpsre dlc wen, dlc uiw krb k xmbgf.",
+            "JREWNERQVFPBIRERQSYRRNGBAPR",
             // The scytale, 7 columns
             "M  ge hbh y eaoh mtret tetltai i haot dhfdanmenr t otnnga dcmhlueid pk heeisrg t,ea.",
         ] {
@@ -571,10 +570,18 @@ mod tests {
     #[test]
     fn cheap_checks_turn_away_other_ciphers() {
         assert!(ciphertext("AIVDENWECRLTEERDSOEEFEAOC").is_some());
-        // Letters only, but not as many of each as English has
-        assert!(ciphertext("JREWNERQVFPBIRERQSYRRNGBAPR").is_none());
-        assert!(ciphertext("WEAREDISCOVEREDFLEEATONCE").is_none());
-        assert!(ciphertext("57 45 41 52 45 44 49 53 43 4f 56 45").is_none());
+        for text in [
+            // English already
+            "WEAREDISCOVEREDFLEEATONCE",
+            LIGHTHOUSE,
+            // ROT13 and Vigenère: not as many of each letter as English has
+            "Zrrg zr ng gur byq yvtugubhfr nsgre zvqavtug naq oevat gur znc, gur xrl naq n gbepu.",
+            "Wicd qc kx rri mvh jskfdlmewc kjrov kshlskfd eln fpsre dlc wen, dlc uiw krb k xmbgf.",
+            // Few letters
+            "57 45 41 52 45 44 49 53 43 4f 56 45",
+        ] {
+            assert!(ciphertext(text).is_none(), "{text:?}");
+        }
     }
 
     #[test]
