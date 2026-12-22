@@ -86,34 +86,33 @@ fn other_bench_inputs_get_no_candidate() {
     assert!(checked > 250, "only {checked} inputs");
 }
 
-/// Lists of random codes that are printable in some base. These are the only texts that reach
-/// the checker, and short ones can spell a word by chance.
+/// Random lists of two-digit numbers, like lottery numbers, ages or scores. Many of them are
+/// printable in some base, and a short one can spell a word by chance.
 #[test]
-fn random_codes_are_rarely_taken_for_plaintext() {
+fn random_numbers_are_rarely_taken_for_plaintext() {
     const LISTS: usize = 5_000;
     let decoder = Decoder::<BaseNDecoder>::new();
     let checker = CheckerTypes::CheckAthena(Checker::<Athena>::new());
     // A linear congruential generator with a fixed seed (Knuth's MMIX constants)
     let mut state = 953_u64;
-    let mut below = |n: u64| {
+    let mut two_digits = || {
         state = state
             .wrapping_mul(6_364_136_223_846_793_005)
             .wrapping_add(1_442_695_040_888_963_407);
-        (state >> 33) % n
+        (10 + (state >> 33) % 90).to_string()
     };
-    for (codes, most_accepted) in [(3, LISTS), (5, LISTS), (8, LISTS), (12, LISTS), (20, LISTS)] {
+    let mut total_accepted = 0;
+    for length in [3, 5, 8, 12, 20] {
         let (mut candidates, mut accepted) = (0, 0);
         for _ in 0..LISTS {
-            // Two decimal digits, like lottery numbers, ages or scores
-            let list: Vec<String> = (0..codes).map(|_| (10 + below(90)).to_string()).collect();
+            let list: Vec<String> = (0..length).map(|_| two_digits()).collect();
             let result = decoder.crack(&list.join(" "), &checker);
             candidates += usize::from(result.unencrypted_text.is_some());
             accepted += usize::from(result.success);
-            if result.success {
-                eprintln!("  {list:?} {:?} {:?}", result.unencrypted_text, result.key);
-            }
         }
-        eprintln!("{codes} codes: {candidates} candidates, {accepted} accepted of {LISTS}");
-        assert!(accepted <= most_accepted, "{codes} codes: {accepted}");
+        eprintln!("{length} numbers: {candidates} candidates, {accepted} accepted of {LISTS}");
+        total_accepted += accepted;
     }
+    // 2 of the 25,000 when this was written: `flIp=` and `ZIBA `
+    assert!(total_accepted <= 5, "{total_accepted} accepted");
 }

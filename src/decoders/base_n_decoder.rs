@@ -360,7 +360,7 @@ mod tests {
         assert_rejected("10212 10202");
         assert_rejected("1021210202110001100011010");
         // Only spaces, and only symbols
-        assert_rejected("1012 1012 1012");
+        assert_rejected("w w w");
         assert_rejected("x y z");
     }
 
