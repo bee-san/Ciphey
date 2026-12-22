@@ -1,0 +1,29 @@
+# Two of the site's three WebAssembly modules, one per tool, so each page loads only its own:
+#   identify  pyWhat's `wasm` feature
+#   language  gibberish-or-not's `wasm` feature
+# The third, Decode's, is Ciphey's own browser API: the ciphey-wasm crate in ../../wasm.
+# Built by ../scripts/build-wasm.sh (wasm-bindgen --target web, then wasm-opt -Oz).
+# A workspace of its own, apart from Ciphey's: Ciphey's builds and `cargo publish` never
+# see it.
+[workspace]
+members = ["identify", "language"]
+resolver = "2"
+
+[workspace.package]
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT"
+
+[workspace.dependencies]
+wasm-bindgen = "=0.2.130"
+pywhat = { version = "=6.0.0-alpha.2", default-features = false, features = ["wasm"] }
+gibberish-or-not = { version = "6.0.0", features = ["wasm"] }
+
+# Small and fast to load: size over speed, one codegen unit, no unwinding, no debug info.
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "debuginfo"
