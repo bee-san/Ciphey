@@ -32,6 +32,7 @@ use crate::decoders::hexdump_decoder::HexdumpDecoder;
 use crate::decoders::html_entity_decoder::HtmlEntityDecoder;
 use crate::decoders::octal_decoder::OctalDecoder;
 use crate::decoders::ook_decoder::OokDecoder;
+use crate::decoders::periodic_table_decoder::PeriodicTableDecoder;
 use crate::decoders::playfair_decoder::PlayfairDecoder;
 use crate::decoders::pollux_decoder::PolluxDecoder;
 use crate::decoders::polybius_decoder::PolybiusDecoder;
@@ -55,6 +56,7 @@ use crate::decoders::base85_decoder::Base85Decoder;
 use crate::decoders::base91_decoder::Base91Decoder;
 use crate::decoders::base92_decoder::Base92Decoder;
 use crate::decoders::base_n_decoder::BaseNDecoder;
+use crate::decoders::bech32_decoder::Bech32Decoder;
 use crate::decoders::braille_decoder::BrailleDecoder;
 use crate::decoders::caesar_decoder::CaesarDecoder;
 use crate::decoders::chuck_norris_decoder::ChuckNorrisDecoder;
@@ -96,6 +98,7 @@ use crate::decoders::unicode_escape_decoder::UnicodeEscapeDecoder;
 use crate::decoders::unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
 use crate::decoders::url_decoder::URLDecoder;
 use crate::decoders::utf16_decoder::Utf16Decoder;
+use crate::decoders::utf7_decoder::Utf7Decoder;
 use crate::decoders::uuencode_decoder::UuencodeDecoder;
 use crate::decoders::vigenere_autokey_decoder::VigenereAutokeyDecoder;
 use crate::decoders::vigenere_decoder::VigenereDecoder;
@@ -351,6 +354,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let base85 = Decoder::<Base85Decoder>::new();
     let base91 = Decoder::<Base91Decoder>::new();
     let base92 = Decoder::<Base92Decoder>::new();
+    let bech32 = Decoder::<Bech32Decoder>::new();
     let core_socialist_values = Decoder::<CoreSocialistValuesDecoder>::new();
     let base2048 = Decoder::<Base2048Decoder>::new();
     let base32768 = Decoder::<Base32768Decoder>::new();
@@ -365,6 +369,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let quoted_printable = Decoder::<QuotedPrintableDecoder>::new();
     let mime_encoded_word = Decoder::<MimeEncodedWordDecoder>::new();
     let utf16 = Decoder::<Utf16Decoder>::new();
+    let utf7 = Decoder::<Utf7Decoder>::new();
     let base32 = Decoder::<Base32Decoder>::new();
     let base32_variants = Decoder::<Base32VariantsDecoder>::new();
     let base36 = Decoder::<Base36Decoder>::new();
@@ -394,6 +399,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let brailledecoder = Decoder::<BrailleDecoder>::new();
     let standard_galactic_alphabet = Decoder::<StandardGalacticAlphabetDecoder>::new();
     let runic = Decoder::<RunicDecoder>::new();
+    let periodic_table = Decoder::<PeriodicTableDecoder>::new();
     let substitution_generic = Decoder::<SubstitutionGenericDecoder>::new();
     let zlib = Decoder::<ZlibDecoder>::new();
     let raw_deflate = Decoder::<RawDeflateDecoder>::new();
@@ -505,6 +511,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             Box::new(base69),
             Box::new(base91),
             Box::new(base92),
+            Box::new(bech32),
             Box::new(base85),
             // Before Base65536, whose alphabet has some of the same Han characters and which
             // decodes this encoding to junk: when two decoders find plaintext in the same
@@ -600,6 +607,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             Box::new(unicode_escape),
             Box::new(backslash_escape),
             Box::new(utf16),
+            Box::new(utf7),
             // Before rot47: when two decoders find plaintext in the same step the search
             // reports the one listed first, and rot47 can shift 01248 digits into strings
             // LemmeKnow takes for Litecoin addresses (the issue example `88421…` becomes
@@ -622,6 +630,8 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             Box::new(brailledecoder),
             Box::new(standard_galactic_alphabet),
             Box::new(runic),
+            // After Decimal, Polybius and A1Z26, whose numbers are atomic numbers too
+            Box::new(periodic_table),
             Box::new(substitution_generic),
             Box::new(gzip),
             Box::new(bzip2),

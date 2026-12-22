@@ -421,6 +421,13 @@ fn beaufort_cracks() {
 }
 
 #[test]
+fn bech32_decodes() {
+    // The same text in Bech32m
+    assert_plaintext(&bech32("ciphey1dpjkcmr0ypmk7unvvsqj97rz"), "hello world");
+    assert_eq!(decoder_info("bech32m").unwrap().name, "Bech32");
+}
+
+#[test]
 fn big_integer_decodes() {
     assert_plaintext(
         &big_integer(
@@ -807,6 +814,14 @@ fn ook_runs() {
 }
 
 #[test]
+fn periodic_table_decodes() {
+    assert_plaintext(&periodic_table("32 28 92 16"), "GENIUS");
+    let decoded = decode_with("atomic numbers", "TaPoGe", &DecodeOptions::default()).unwrap();
+    assert_eq!(decoded.candidates[0].text, "73 84 32");
+    assert!(periodic_table("119 120 121").is_empty());
+}
+
+#[test]
 fn playfair_cracks() {
     // Wikipedia's example is far too short to crack: its 26 letters give no candidates
     assert!(playfair("BMODZBXDNABEKUDMUIXMMOUVIF").is_empty());
@@ -1034,6 +1049,17 @@ fn utf16_decodes() {
     );
     assert_plaintext(&decoded, "The quick brown fox jumps over the lazy dog");
     assert_eq!(plaintext_key(&decoded), "BE");
+}
+
+#[test]
+fn utf7_decodes() {
+    assert_plaintext(
+        &utf7("flag+AHs-utf7+AF8-is+AF8-7bit+AH0-"),
+        "flag{utf7_is_7bit}",
+    );
+    assert_first(&utf7("Entw&APw-rfe"), "Entwürfe");
+    assert_eq!(decoder_info("IMAP-UTF-7").unwrap().name, "UTF-7");
+    assert!(utf7("C++ or C").is_empty());
 }
 
 #[test]
