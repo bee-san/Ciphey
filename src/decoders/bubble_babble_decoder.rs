@@ -121,32 +121,28 @@ fn decode_bubble_babble(text: &str) -> Option<Vec<u8>> {
     let [b'x' | b'X', body @ .., b'x' | b'X'] = text.as_bytes() else {
         return None;
     };
-    if body.len() % 6 != 3 {
+    let (pairs, &[last_a, last_b, last_c]) = body.as_chunks::<6>() else {
         return None;
-    }
-    let (pairs, last) = body.split_at(body.len() - 3);
+    };
 
     let mut bytes = Vec::new();
     let mut checksum = 1;
-    for pair in pairs.chunks_exact(6) {
-        let &[a, b, c, d, b'-', e] = pair else {
+    for &[a, b, c, d, hyphen, e] in pairs {
+        if hyphen != b'-' {
             return None;
-        };
+        }
         let first = checked_byte([a, b, c], checksum)?;
         let second = data_consonant(d)? << 4 | data_consonant(e)?;
         bytes.extend([first, second]);
         checksum = (checksum * 5 + u32::from(first) * 7 + u32::from(second)) % 36;
     }
 
-    let &[a, b, c] = last else {
-        return None;
-    };
-    if b.eq_ignore_ascii_case(&b'x') {
+    if last_b.eq_ignore_ascii_case(&b'x') {
         // An even number of bytes: the vowels are only the checksum
         let expected = [checksum % 6, checksum / 6];
-        ([vowel(a)?, vowel(c)?] == expected).then_some(bytes)
+        ([vowel(last_a)?, vowel(last_c)?] == expected).then_some(bytes)
     } else {
-        bytes.push(checked_byte([a, b, c], checksum)?);
+        bytes.push(checked_byte([last_a, last_b, last_c], checksum)?);
         Some(bytes)
     }
 }
@@ -230,7 +226,7 @@ mod tests {
     fn encode(bytes: &[u8]) -> String {
         let mut text = vec![b'x'];
         let mut checksum = 1;
-        let mut pairs = bytes.chunks_exact(2);
+        let (pairs, last) = bytes.as_chunks::<2>();
         let vowels_and_consonant = |byte: usize, checksum: usize| {
             [
                 VOWELS[((byte >> 6) + checksum) % 6],
@@ -238,13 +234,13 @@ mod tests {
                 VOWELS[((byte & 3) + checksum / 6) % 6],
             ]
         };
-        for pair in &mut pairs {
-            let (first, second) = (usize::from(pair[0]), usize::from(pair[1]));
+        for pair in pairs {
+            let [first, second] = pair.map(usize::from);
             text.extend(vowels_and_consonant(first, checksum));
             text.extend([CONSONANTS[second >> 4], b'-', CONSONANTS[second & 15]]);
             checksum = (checksum * 5 + first * 7 + second) % 36;
         }
-        match pairs.remainder() {
+        match last {
             [last] => text.extend(vowels_and_consonant(usize::from(*last), checksum)),
             _ => text.extend([VOWELS[checksum % 6], b'x', VOWELS[checksum / 6]]),
         }
