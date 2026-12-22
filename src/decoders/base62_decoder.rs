@@ -320,17 +320,14 @@ mod tests {
     fn round_trips_every_length() {
         let bytes: Vec<u8> = (1..=255).rev().chain(1..=255).collect();
         for alphabet in &ALPHABETS {
+            // The characters in the order of their values
+            let mut symbols: Vec<u8> = (b'0'..=b'z').filter(u8::is_ascii_alphanumeric).collect();
+            symbols.sort_by_key(|&byte| decode_base62(&[byte], alphabet));
             for length in 1..=bytes.len() {
                 let encoded: Vec<u8> = BigUint::from_bytes_be(&bytes[..length])
                     .to_radix_be(62)
                     .into_iter()
-                    .map(|value| {
-                        // Every character has one value, so exactly one encodes `value`
-                        (b'0'..=b'z')
-                            .filter(u8::is_ascii_alphanumeric)
-                            .find(|&byte| decode_base62(&[byte], alphabet) == [value])
-                            .unwrap()
-                    })
+                    .map(|value| symbols[usize::from(value)])
                     .collect();
                 assert_eq!(decode_base62(&encoded, alphabet), &bytes[..length]);
             }
