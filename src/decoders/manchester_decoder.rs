@@ -307,7 +307,7 @@ mod tests {
 
     #[test]
     fn decodes_utf8() {
-        assert_candidates(&ieee("café"), &["café"]);
+        assert_plaintext(&ieee("café"), "café", "IEEE 802.3, 8-bit");
     }
 
     #[test]
@@ -321,7 +321,9 @@ mod tests {
     fn completes_bits_that_were_cut() {
         assert_candidates(&ISSUE_IEEE[1..], &["Hi"]);
         assert_candidates(&ISSUE_IEEE[..31], &["Hi"]);
-        assert_candidates(&ISSUE_THOMAS[1..31], &["Hi"]);
+        // At both ends
+        let text = "hello world";
+        assert_plaintext(&ieee(text)[1..175], text, "IEEE 802.3, 8-bit");
     }
 
     #[test]
