@@ -21,13 +21,20 @@
 //!   wrapping it.
 //! * The length and the checksum have to be there, but aren't compared with the script. A script
 //!   that was changed or damaged later still decodes, as far as it can be.
+//! * A script with a word such as `CreateObject` in it is accepted as source code. The checkers
+//!   know little VBScript, and too few of its words are English.
 //!
 //! References: `MicrosoftScriptDecoder` in CyberChef
 //! (<https://github.com/gchq/CyberChef/blob/master/src/core/operations/MicrosoftScriptDecoder.mjs>)
 //! and MrBrownstone's `scrdec`, which box-js uses
 //! (<https://github.com/CapacitorSet/box-js/blob/master/decoder.c>).
 
+use crate::checkers::checker_result::CheckResult;
+use crate::checkers::checker_type::{Check, Checker};
+use crate::checkers::code_checker::CodeChecker;
+use crate::checkers::human_checker::human_checker;
 use crate::checkers::CheckerTypes;
+use crate::config::get_config;
 
 use super::crack_results::CrackResult;
 use super::interface::Crack;
@@ -61,6 +68,20 @@ const ALPHABETS: [&[u8; 97]; 3] = [
 
 /// Which alphabet each character uses. It starts again after 64 characters.
 const PATTERN: &[u8; 64] = b"0120121221210212021200122102122100212120200120210212001220012021";
+
+/// Decoded text with one of these in it, in any case, is a script and not one more encoding.
+const SCRIPT_WORDS: [&str; 10] = [
+    "activexobject",
+    "createobject",
+    "dim ",
+    "document.",
+    "end if",
+    "end sub",
+    "function",
+    "msgbox",
+    "var ",
+    "wscript",
+];
 
 /// The Microsoft Script Encoder decoder, call:
 /// `let microsoft_script_decoder = Decoder::<MicrosoftScriptDecoder>::new()` to create a new
@@ -102,7 +123,8 @@ impl Crack for Decoder<MicrosoftScriptDecoder> {
         let mut results = CrackResult::new(self, text.to_string());
 
         results.unencrypted_text = decode_scripts(text).map(|script| {
-            results.update_checker(&checker.check(&script));
+            let crib = get_config().regex.is_some();
+            results.update_checker(&check_script(&script, checker, crib));
             vec![script]
         });
         if results.unencrypted_text.is_none() {
@@ -131,6 +153,20 @@ impl Crack for Decoder<MicrosoftScriptDecoder> {
     fn get_link(&self) -> &str {
         self.link
     }
+}
+
+/// Checks decoded text. With one of [`SCRIPT_WORDS`] in it, it is source code, and only the human
+/// checker is asked. Without one, and with a regex crib (`crib`), `checker` decides.
+fn check_script(script: &str, checker: &CheckerTypes, crib: bool) -> CheckResult {
+    let lower = script.to_ascii_lowercase();
+    if crib || !SCRIPT_WORDS.iter().any(|word| lower.contains(word)) {
+        return checker.check(script);
+    }
+    let mut result = CheckResult::new(&Checker::<CodeChecker>::new());
+    result.text = script.to_string();
+    result.description = "Source code or shell command".to_string();
+    result.is_identified = human_checker(&result);
+    result
 }
 
 /// `text` with every block replaced by its script, or `None` if it has no block or nothing is left.
@@ -217,10 +253,7 @@ fn decode_script(encoded: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::checkers::{
-        athena::Athena,
-        checker_type::{Check, Checker},
-    };
+    use crate::checkers::athena::Athena;
     use crate::decoders::DECODER_MAP;
     use crate::filtration_system::get_decoder_by_name;
     use base64::{engine::general_purpose::STANDARD, Engine};
@@ -233,12 +266,15 @@ mod tests {
     const HELLO: &str = "#@~^HgAAAA==\tUm.bwDR21tK~J_+sVKPAGMVNr@#@&MAkAAA==^#~@";
     const HELLO_SCRIPT: &str = "WScript.Echo \"Hello world\"\r\n";
 
-    fn crack(text: &str) -> CrackResult {
-        let checker = CheckerTypes::CheckAthena(Checker::<Athena>::new());
-        Decoder::<MicrosoftScriptDecoder>::new().crack(text, &checker)
+    fn athena() -> CheckerTypes {
+        CheckerTypes::CheckAthena(Checker::<Athena>::new())
     }
 
-    /// Asserts that `text` decodes to `script`, and that Athena accepts it
+    fn crack(text: &str) -> CrackResult {
+        Decoder::<MicrosoftScriptDecoder>::new().crack(text, &athena())
+    }
+
+    /// Asserts that `text` decodes to `script`, and that it is accepted
     #[track_caller]
     fn assert_cracked(text: &str, script: &str) {
         let result = crack(text);
@@ -295,6 +331,27 @@ mod tests {
             "#@~^UgAAAA==v,Zj;MPKtb/|r/|Y4+|0sCT{XKN@#@&H/T$G6,J;?/M,P_qj{g6K|I3)d{sJ)VTE~,#~rF}x^X~,JgGw\x7FJexkAAA==^#~@",
             "' CSCG{This_is_the_flag_yo}\r\nMsgBox \"CSCG[THIS_NOT_REAL_FLAG]\", VBOKOnly, \"Nope\"",
         );
+    }
+
+    #[test]
+    fn vbscript_is_accepted_as_code() {
+        // From lifeinhex.com's samples
+        let script = "Set objShell = CreateObject(\"Wscript.Shell\")\r\nobjShell.Run(\"http://lifeinhex.com\")";
+        assert!(!athena().check(script).is_identified);
+        let result = crack(&encode(script));
+        assert!(result.success);
+        assert_eq!(result.checker_name, "Code Checker");
+        // With a crib only text that matches it may end the search
+        assert!(!check_script(script, &athena(), true).is_identified);
+    }
+
+    #[test]
+    fn other_encodings_are_not_accepted_as_code() {
+        for script in ["aGVsbG8gd29ybGQ=", "uryyb jbeyq", HELLO] {
+            let result = crack(&encode(script));
+            assert_eq!(result.unencrypted_text, Some(vec![script.to_string()]));
+            assert!(!result.success, "{script:?}");
+        }
     }
 
     #[test]
