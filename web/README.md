@@ -10,11 +10,12 @@ pages go deeper into one tool each:
 | Identify | `/Ciphey/identify/` | [pyWhat](https://github.com/bee-san/pyWhat)'s `wasm` feature |
 | Is it language? | `/Ciphey/language/` | [gibberish-or-not](https://github.com/bee-san/gibberish-or-not)'s `wasm` feature |
 
-Everything runs in the browser. There's no server, no analytics, no cookies, and no request
-to any other site: fonts are the system's, icons are inline SVG, and the pages' Content
-Security Policy only allows the site's own files. The one way out is a link you open: some
-of pyWhat's formats come with a lookup link (Shodan for an IP address, a block explorer for
-a wallet), which sends that match to the site it names.
+Everything runs in the browser. There's no server, no analytics and no cookies: fonts are the
+system's, icons are inline SVG, and the pages' Content Security Policy only allows the site's
+own files, and word lists from GitHub. There are two ways out, and both have to be pressed.
+Importing a word list in Settings asks GitHub for that file, and sends it nothing else. And
+some of pyWhat's formats come with a lookup link (Shodan for an IP address, a block explorer
+for a wallet), which sends that match to the site it names.
 
 ## The home page
 
@@ -49,6 +50,26 @@ list of those.
 
 Settings has the themes (the command line's Capptucin, Darcula and Girly Pop as well as light
 and dark), word lists, the search's options, and what pyWhat should leave out.
+
+### Word lists
+
+A search stops when a whole decoded text is a line of a word list that's switched on. Words
+can be typed, read from a file, or imported from GitHub (`src/decode/github.ts`):
+
+- **A link** to a text file in a public repository: its page
+  (`github.com/<owner>/<repo>/blob/<ref>/<path>`), its Raw button's link (`/raw/`), or the raw
+  file (`raw.githubusercontent.com/<owner>/<repo>/<ref>/<path>`). The browser fetches the raw
+  file itself, with no server between.
+- **Common lists** from [SecLists](https://github.com/danielmiessler/SecLists), one click each
+  (`src/decode/common-lists.ts`), pinned to a SecLists release so the paths and word counts
+  stay right.
+
+Lines are trimmed, and empty or repeated ones dropped. All the lists together hold 1,500,000
+characters (`MAX_LIST_CHARS`; a line break counts as one), since they're kept in
+`localStorage`. A file from GitHub that's bigger than the room left isn't added: the page says
+how big it is, and offers the first words that fit. At most 5,000,000 characters of a file are
+read. A list from GitHub is called `<repo>/<file>`, and importing the same file again replaces
+it.
 
 ## Design
 
@@ -204,9 +225,11 @@ tests/unit/, tests/e2e/                                  the tests
 - The production pages carry this policy (in a `<meta>` tag: GitHub Pages can't send
   headers):
   `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'`.
-  There are no inline scripts or styles (`public/theme.js`, which applies the saved theme
-  before the first paint, is a file for this reason), and the pages can't send anything
-  anywhere but the site itself, which only serves static files. A `<meta>` policy doesn't
+  On the home page, `connect-src` also has `https://raw.githubusercontent.com`, for importing
+  word lists. There are no inline scripts or styles (`public/theme.js`, which applies the saved
+  theme before the first paint, is a file for this reason), and the pages can't send anything
+  anywhere but the site itself, which only serves static files, and that one host, which gets
+  the address of the file asked for, without cookies or a referrer. A `<meta>` policy doesn't
   reach into the workers, which do the WebAssembly work: their own code is what keeps them on
   the site (they fetch only their `.wasm` file), and the end-to-end test checks it.
 - Everything the engines return is data: the pages insert it with `textContent`, never as
@@ -218,7 +241,7 @@ tests/unit/, tests/e2e/                                  the tests
   hand-off between tools. The history holds the texts checked, their plaintexts and the start
   of the other texts tried, for the newest 100 texts or 2 million characters. Each can be
   removed on its own, Settings clears them all, and "Keep a history in this browser" turns it
-  off. Whatever is read back is checked field by field (`parseHistory`, `parseSettings`).
+  off. A word list from GitHub is kept with the repository and path it came from. Whatever is read back is checked field by field (`parseHistory`, `parseSettings`).
 - Identify's lookup links say which site they open and that the match goes there, and
   formats tagged as credentials, tokens or keys get none.
 - The site shares its origin, `https://bee-san.github.io`, with bee-san's other Pages sites:
@@ -231,7 +254,8 @@ tests/unit/, tests/e2e/                                  the tests
   [data sources](https://github.com/bee-san/pyWhat/blob/main/docs/data-sources.md) and
   gibberish-or-not's NOTICE have the rest.
 - The end-to-end test fails if any request (WebSockets included, from the pages or the
-  workers) leaves the site's origin, if a built page's policy isn't exactly this one and its
+  workers) leaves the site's origin, but for the word lists it imports (it answers those
+  itself, so it never asks GitHub), if a built page's policy isn't exactly this one and its
   first element, if the policy blocks anything, if hostile input becomes markup, or if the
   console shows an error.
 
@@ -282,6 +306,9 @@ The target is WCAG 2.2 AA.
 - the history survives a reload, can be searched, opened, removed and turned off, and a long
   text it kept in part is whole again when opened; word lists, themes and settings are kept,
   and a crib that isn't a valid regex is explained and not used;
+- a word list from GitHub is imported once however often Import is pressed, used by the next
+  search, switched off and removed; a missing file, a lost connection and a list too big say
+  so, and the part that fits can be imported;
 - the memory budget: a search on a small device stops on memory, keeps what it found and gets
   a fresh worker; a phone without `deviceMemory` gets the small budget; and when the browser
   refuses memory below the budget (V8's `--wasm-max-mem-pages`), the page says Ciphey ran out
