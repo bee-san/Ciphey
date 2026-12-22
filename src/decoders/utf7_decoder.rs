@@ -289,7 +289,7 @@ mod tests {
 
     #[test]
     fn decodes_an_xss_payload() {
-        assert_decodes(
+        assert_cracked(
             "+ADw-script+AD4-alert('XSS')+ADw-/script+AD4-",
             "<script>alert('XSS')</script>",
         );

@@ -1,8 +1,6 @@
 //! End-to-end tests for the UTF-7 decoder (<https://github.com/bee-san/Ciphey/issues/942>):
 //! the whole search, as the CLI runs it, has to find the plaintext through UTF-7.
-//!
-//! Text that is English apart from a few runs is accepted as plaintext before any decoder
-//! runs, so the tests for it are in `tests/utf7_decoder_crib.rs`.
+//! The issue's examples need a crib and are in `tests/utf7_decoder_crib.rs`.
 
 mod common;
 
@@ -10,6 +8,16 @@ use common::assert_cracked;
 use serial_test::serial;
 
 const FOX: &str = "The quick brown fox jumps over the lazy dog";
+
+#[test]
+#[serial]
+fn xss_payload_is_cracked() {
+    assert_cracked(
+        "+ADw-script+AD4-alert('XSS')+ADw-/script+AD4-",
+        "<script>alert('XSS')</script>",
+        &["UTF-7"],
+    );
+}
 
 #[test]
 #[serial]
@@ -49,8 +57,8 @@ fn base64_inside_utf7_is_cracked() {
 #[serial]
 fn utf7_inside_a_url_is_cracked() {
     assert_cracked(
-        "flag%2BAHs-utf7%2BAF8-is%2BAF8-7bit%2BAH0-",
-        "flag{utf7_is_7bit}",
+        "%2BADw-script%2BAD4-alert(1)%2BADw-/script%2BAD4-",
+        "<script>alert(1)</script>",
         &["URL", "UTF-7"],
     );
 }

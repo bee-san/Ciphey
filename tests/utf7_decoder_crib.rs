@@ -1,9 +1,9 @@
 //! End-to-end tests for the UTF-7 decoder (<https://github.com/bee-san/Ciphey/issues/942>)
 //! with a crib, as `ciphey -r '☺'` runs it.
 //!
-//! Without a crib, English with a few UTF-7 runs in it is accepted as plaintext before any
-//! decoder runs. The config is global to the process, so these tests are apart from the ones
-//! in `tests/utf7_decoder.rs`.
+//! Athena doesn't accept what the first three texts decode to, and takes the last one for
+//! plaintext before any decoder runs. The config is global to the process, so this test is
+//! apart from the ones in `tests/utf7_decoder.rs`.
 
 use ciphey::config::Config;
 use ciphey::perform_cracking;
@@ -16,16 +16,17 @@ fn utf7_is_cracked_with_a_crib() {
     for (text, plaintext) in [
         ("Hi Mom -+Jjo--!", "Hi Mom -☺-!"),
         ("+AKM-1 for +ZeVnLIqe-", "£1 for 日本語"),
-        (
-            "+ADw-script+AD4-alert('XSS')+ADw-/script+AD4-",
-            "<script>alert('XSS')</script>",
-        ),
         // The IMAP variant, from RFC 3501
         ("~peter/mail/&U,BTFw-/&ZeVnLIqe-", "~peter/mail/台北/日本語"),
+        // enc.utf7.1 in benches/data/e2e/corpus-v1.tsv
+        (
+            "+AMU-ngstr+APY-m units measure tiny distances, +ALE-0.1 +AMU.",
+            "Ångström units measure tiny distances, ±0.1 Å.",
+        ),
     ] {
         let config = Config {
             timeout: 30,
-            regex: Some("☺|£|<script>|日本語".to_string()),
+            regex: Some("☺|£|日本語|Ångström".to_string()),
             ..Config::default()
         };
         let result = perform_cracking(text, config).unwrap().unwrap();
