@@ -668,6 +668,18 @@ fn leetspeak_decodes() {
 }
 
 #[test]
+fn manchester_decodes() {
+    let decoded = manchester("01101001100101010110100101100110011010011010010101101001101001010110100110101010010110010101010101101010011010100110100110101010011010100101100101101001101001010110100101100101");
+    assert_plaintext(&decoded, "hello world");
+    assert_eq!(plaintext_key(&decoded), "G. E. Thomas, 8-bit");
+    assert_first(&manchester("10011010011010101001011001101001"), "Hi");
+    assert_eq!(
+        decoder_info("phase_encoding").unwrap().name,
+        "Manchester code"
+    );
+}
+
+#[test]
 fn mime_encoded_word_decodes() {
     assert_first(
         &mime_encoded_word("=?utf-8?b?Q2Fmw6kgb2zDqSDigJMgcsOpc3Vtw6k=?="),
@@ -1034,6 +1046,21 @@ fn xz_decompresses() {
     assert_plaintext(&decoded, "Ciphey decompresses lzma files too");
     assert_eq!(plaintext_key(&decoded), "LZMA-alone");
     assert_eq!(decoder_info("lzma").unwrap().name, "XZ");
+}
+
+#[test]
+fn yenc_decodes() {
+    assert_plaintext(
+        &yenc("\u{92}\u{8F}\u{96}\u{96}\u{99}J\u{A1}\u{99}\u{9C}\u{96}\u{8E}"),
+        "hello world",
+    );
+    // Base64 of a message with its header, made with npm yencode
+    assert_plaintext(
+        &yenc("PXliZWdpbiBsaW5lPTEyOCBzaXplPTExIG5hbWU9aGVsbG8udHh0DQqSj5aWmUqhmZyWjg0KPXllbmQgc2l6ZT0xMSBjcmMzMj0wZDRhMTE4NQ=="),
+        "hello world",
+    );
+    assert_eq!(decoder_info("yEncode").unwrap().name, "yEnc");
+    assert!(yenc("hello").is_empty());
 }
 
 #[test]

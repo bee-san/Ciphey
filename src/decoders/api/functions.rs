@@ -58,6 +58,7 @@ use crate::decoders::jwt_decoder::JwtDecoder;
 use crate::decoders::keyboard_layout_decoder::KeyboardLayoutDecoder;
 use crate::decoders::keyboard_shift_decoder::KeyboardShiftDecoder;
 use crate::decoders::leetspeak_decoder::LeetspeakDecoder;
+use crate::decoders::manchester_decoder::ManchesterDecoder;
 use crate::decoders::mime_encoded_word_decoder::MimeEncodedWordDecoder;
 use crate::decoders::monoalphabetic_substitution_decoder::MonoalphabeticSubstitutionDecoder;
 use crate::decoders::morse_code::MorseCodeDecoder;
@@ -91,6 +92,7 @@ use crate::decoders::vigenere_decoder::VigenereDecoder;
 use crate::decoders::xor_repeating_key_decoder::XorRepeatingKeyDecoder;
 use crate::decoders::xor_single_byte_decoder::XorSingleByteDecoder;
 use crate::decoders::xz_decoder::XzDecoder;
+use crate::decoders::yenc_decoder::YencDecoder;
 use crate::decoders::yunying_decoder::YunyingDecoder;
 use crate::decoders::z85_decoder::Z85Decoder;
 use crate::decoders::zero_width_decoder::ZeroWidthDecoder;
@@ -708,6 +710,20 @@ decoder_functions! {
     /// ```
     leetspeak: LeetspeakDecoder, aliases ["leet", "1337"], key None;
 
+    /// Decodes Manchester code (phase encoding), which writes each bit as `01` or `10`, in
+    /// the IEEE 802.3 or the G. E. Thomas convention. The key names the convention and the
+    /// character length. Bits that aren't text are returned as `0`s and `1`s.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::manchester(
+    ///     "10010110011010101001011010011001100101100101101010010110010110101001011001010101101001101010101010010101100101011001011001010101100101011010011010010110010110101001011010011010",
+    /// );
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "hello world");
+    /// assert_eq!(plaintext.key.as_deref(), Some("IEEE 802.3, 8-bit"));
+    /// ```
+    manchester: ManchesterDecoder, aliases ["phase_encoding"], key None;
+
     /// Decodes MIME encoded-words (RFC 2047), the `=?charset?B?...?=` and
     /// `=?charset?Q?...?=` of email headers.
     ///
@@ -1119,6 +1135,20 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "The quick brown fox jumps over the lazy dog");
     /// ```
     xz: XzDecoder, aliases ["lzma"], key None;
+
+    /// Decodes yEnc, the 8-bit encoding of binary files on Usenet: messages with their
+    /// `=ybegin` and `=yend` lines, the Base64 of one, or only the encoded lines. The
+    /// characters U+0000 to U+00FF stand for the encoded bytes.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::yenc(
+    ///     "=ybegin line=128 size=11 name=hello.txt\r\n\
+    ///      \u{92}\u{8F}\u{96}\u{96}\u{99}J\u{A1}\u{99}\u{9C}\u{96}\u{8E}\r\n\
+    ///      =yend size=11 crc32=0d4a1185\r\n",
+    /// );
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    /// ```
+    yenc: YencDecoder, aliases ["yencode"], key None;
 
     /// Decodes the 01248 (Yunying, 云影) cipher: each letter is digits 1, 2, 4 and 8 that add
     /// up to its place in the alphabet, and `0` separates the letters. The output is
