@@ -89,6 +89,7 @@ use crate::decoders::utf16_decoder::Utf16Decoder;
 use crate::decoders::uuencode_decoder::UuencodeDecoder;
 use crate::decoders::vigenere_autokey_decoder::VigenereAutokeyDecoder;
 use crate::decoders::vigenere_decoder::VigenereDecoder;
+use crate::decoders::whitespace_decoder::WhitespaceDecoder;
 use crate::decoders::xor_repeating_key_decoder::XorRepeatingKeyDecoder;
 use crate::decoders::xor_single_byte_decoder::XorSingleByteDecoder;
 use crate::decoders::xz_decoder::XzDecoder;
@@ -1086,6 +1087,17 @@ decoder_functions! {
     vigenere_autokey: VigenereAutokeyDecoder,
         aliases ["vigenère_autokey", "autokey", "autoclave"],
         key Some(keys::VIGENERE_AUTOKEY);
+
+    /// Runs a program in Whitespace, the language made of spaces, tabs and line feeds, and
+    /// returns what it prints. Also reads programs written with the letters `S`, `T` and `L`
+    /// (or `N`), and ones hidden at the ends of another text's lines. Programs that run too
+    /// long are stopped.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::whitespace("   \t\t \t   \n\t\n     \t\t \t  \t\n\t\n  \n\n\n");
+    /// assert_eq!(decoded.candidates[0].text, "hi");
+    /// ```
+    whitespace: WhitespaceDecoder, aliases [], key None;
 
     /// Cracks XOR with a repeating key of 2 to 40 bytes, given as hex, Base64 or raw bytes.
     /// To decrypt with a known key, use
