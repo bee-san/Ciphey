@@ -38,6 +38,7 @@ use crate::decoders::binary_decoder::BinaryDecoder;
 use crate::decoders::braille_decoder::BrailleDecoder;
 use crate::decoders::brainfuck_dialects_decoder::BrainfuckDialectsDecoder;
 use crate::decoders::brainfuck_interpreter::BrainfuckInterpreter;
+use crate::decoders::bubble_babble_decoder::BubbleBabbleDecoder;
 use crate::decoders::bzip2_decoder::Bzip2Decoder;
 use crate::decoders::caesar_decoder::CaesarDecoder;
 use crate::decoders::chuck_norris_decoder::ChuckNorrisDecoder;
@@ -482,6 +483,15 @@ decoder_functions! {
     /// ```
     brainfuck_dialects: BrainfuckDialectsDecoder,
         aliases ["alphuck", "pikalang", "reversefuck", "blub", "binaryfuck", "spoon"], key None;
+
+    /// Decodes Bubble Babble, bytes written as words that can be pronounced, as in the SSH
+    /// key fingerprints of `ssh-keygen -B`. The checksum has to be right.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::bubble_babble("xipak-herek-serid-batak-zusuk-sunex");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    /// ```
+    bubble_babble: BubbleBabbleDecoder, aliases [], key None;
 
     /// Decompresses bzip2 written as Base64 (`QlpoOTFBWSZTW…`), as hex (`425a68…`) or as
     /// raw bytes, including files with several streams.
