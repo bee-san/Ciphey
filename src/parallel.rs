@@ -46,7 +46,9 @@ mod sequential {
         }
     }
 
-    impl<T> IntoParallelIterator for Vec<T> {
+    // `T: Send` as in rayon. Without it `into_par_iter()` on a `Vec` behind a reference would
+    // try to move the `Vec` if its items aren't `Send`, where rayon borrows it.
+    impl<T: Send> IntoParallelIterator for Vec<T> {
         type Iter = std::vec::IntoIter<T>;
         fn into_par_iter(self) -> Self::Iter {
             self.into_iter()
@@ -100,6 +102,10 @@ mod tests {
             items.par_iter().flat_map_iter(|&n| [n, n * 10]).collect()
         }
 
+        pub(super) fn into_par_iter(items: Vec<u32>) -> Vec<u32> {
+            items.into_par_iter().map(|n| n + 1).collect()
+        }
+
         pub(super) fn find_map_first(items: &[u32]) -> Option<(usize, u32)> {
             items
                 .par_iter()
@@ -132,6 +138,10 @@ mod tests {
             items.par_iter().flat_map_iter(|&n| [n, n * 10]).collect()
         }
 
+        pub(super) fn into_par_iter(items: Vec<u32>) -> Vec<u32> {
+            items.into_par_iter().map(|n| n + 1).collect()
+        }
+
         pub(super) fn find_map_first(items: &[u32]) -> Option<(usize, u32)> {
             items
                 .par_iter()
@@ -148,6 +158,10 @@ mod tests {
             rayon::flat_map_iter(&items)
         );
         assert_eq!(sequential::flat_map_iter(&items)[..4], [1, 10, 2, 20]);
+        assert_eq!(
+            sequential::into_par_iter(items.clone()),
+            rayon::into_par_iter(items.clone())
+        );
         // The first match in order, not just any match
         assert_eq!(sequential::find_map_first(&items), Some((2, 3)));
         assert_eq!(
