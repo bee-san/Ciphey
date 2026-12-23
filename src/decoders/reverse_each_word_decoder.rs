@@ -67,9 +67,9 @@ impl Crack for Decoder<ReverseEachWordDecoder> {
             description: "Reverses the letters of each word and keeps the order of the words, so that olleh dlrow is hello world.",
             link: "https://www.dcode.fr/reverse-writing",
             tags: vec!["reverse", "words", "decoder", "reciprocal"],
-            // The same as Reverse: the search then tries what follows either of them in the same
-            // step, and can compare the orders of the words
-            popularity: 0.7,
+            // Just under Reverse: the search then tries what follows either of them in the same step,
+            // so it can compare the orders of the words, and picks Reverse when that settles nothing
+            popularity: 0.65,
             phantom: std::marker::PhantomData,
         }
     }
