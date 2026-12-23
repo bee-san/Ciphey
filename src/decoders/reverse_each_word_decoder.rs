@@ -157,8 +157,8 @@ fn marks_stayed(text: &str) -> bool {
     let (mut stayed, mut moved) = (0usize, 0usize);
     for word in text.split_whitespace() {
         let word = word.trim_matches(is_quote);
-        let ending = word.rsplit_once(is_quote).map(|(_, ending)| ending);
-        if word.ends_with(is_closing) || ending.is_some_and(|e| ENDINGS.contains(&e)) {
+        let ending = word.rsplit_once(is_apostrophe).map(|(_, ending)| ending);
+        if word.ends_with(is_closing) || ending.is_some_and(is_ending) {
             stayed += 1;
         }
         if word.starts_with(is_closing) {
@@ -173,9 +173,9 @@ fn word_len(text: &str, is_separator: fn(char) -> bool) -> usize {
     let len = |text: &str| text.find(is_separator).unwrap_or(text.len());
     let first = len(text);
     let (word, rest) = text.split_at(first);
-    match rest.strip_prefix(is_quote) {
+    match rest.strip_prefix(is_apostrophe) {
         // `t'nod` and `kcolc'o` are one word
-        Some(next) if ENDINGS.contains(&word) || matches!(&next[..len(next)], "o" | "O") => {
+        Some(next) if is_ending(word) || first > 0 && matches!(&next[..len(next)], "o" | "O") => {
             text.len() - next.len() + len(next)
         }
         _ => first,
@@ -187,8 +187,8 @@ fn word_len(text: &str, is_separator: fn(char) -> bool) -> usize {
 fn push_reversed(text: &mut String, word: &str) {
     let mut letters = word.chars();
     let is_capitalised = letters.next().is_some_and(char::is_uppercase)
-        && letters.clone().any(char::is_lowercase)
-        && !letters.any(char::is_uppercase);
+        && letters.clone().next().is_some()
+        && letters.all(|c| c.is_lowercase() || is_apostrophe(c));
     if !is_capitalised {
         text.extend(word.chars().rev());
         return;
@@ -215,6 +215,13 @@ fn word_order_evidence(text: &str, opposite: &str) -> f64 {
     score(text) - score(opposite)
 }
 
+/// Whether `text` is one of the [`ENDINGS`]
+fn is_ending(text: &str) -> bool {
+    ENDINGS
+        .iter()
+        .any(|ending| ending.eq_ignore_ascii_case(text))
+}
+
 /// Whether `c` belongs at the end of a word
 fn is_closing(c: char) -> bool {
     matches!(c, '.' | ',' | ';' | ':' | '!' | '?' | ')' | ']' | '}')
@@ -222,7 +229,12 @@ fn is_closing(c: char) -> bool {
 
 /// Whether `c` is a quotation mark or an apostrophe
 fn is_quote(c: char) -> bool {
-    matches!(c, '\'' | '"' | '‘' | '’' | '“' | '”')
+    is_apostrophe(c) || matches!(c, '"' | '‘' | '“' | '”')
+}
+
+/// Whether `c` is an apostrophe, straight or curly
+fn is_apostrophe(c: char) -> bool {
+    matches!(c, '\'' | '’')
 }
 
 #[cfg(test)]
@@ -310,7 +322,8 @@ mod tests {
             // With the apostrophe a mark, and part of the word
             ("I'll og, nod't tiaw.", "I'll go, don't wait."),
             ("ll'I og, t'nod tiaw.", "I'll go, don't wait."),
-            ("ruof kcolc’o, s’ti etal!", "four o’clock, it’s late!"),
+            ("ruof kcolc’o, S’TI etal!", "four o’clock, IT’S late!"),
+            ("“O ym!” ehs dias.", "“O my!” she said."),
         ]);
     }
 
@@ -318,9 +331,10 @@ mod tests {
     fn keeps_capitals_at_the_start() {
         assert_reversed(&[
             ("Olleh Dlrow", "Hello World"),
-            ("Llet Em, nhoJ!", "Tell Me, John!"),
-            // One letter, or all of them
+            ("Llet Em, nhoJ! T'nod!", "Tell Me, John! Don't!"),
+            // One letter, all of them, or a word of its own
             ("I ma EREH", "I am HERE"),
+            ("I--ti dna", "it--I and"),
             ("Égétorp àlioV", "Protégé Voilà"),
         ]);
     }
