@@ -75,8 +75,9 @@ decoder junk matches them. Ignored:
   Ripple and Dogecoin wallets, and two characters followed by a character class: the Google
   ReCaptcha key (`6L` and 38), the Facebook Access Token (`EA` and 190+) and the AWS
   Organization ID (`o-` and 10 to 32); and JSON Web Tokens, which the JWT decoder decodes;
-- IPv6 addresses that are eight bytes with colons between them, in hex or in decimal
-  (`68:65:6c:6c:6f:20:6d:65` is `hello me`);
+- IPv6 addresses that don't start with a block in use (`IPV6_PREFIXES`): character codes
+  with colons between them look like one (`68:65:6c:6c:6f:20:6d:65` is `hello me`);
+- SQL Server connection strings without a `Server` or `Data Source`: any `a=1;b=2;c=3` matches;
 - URLs without `://` or a leading `www.`;
 - EC2 instance IDs that aren't `i-` and 8 or 17 lower-case hex digits (the pattern is
   case-insensitive alphanumeric);

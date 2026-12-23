@@ -373,7 +373,8 @@ fn is_trusted_match(entry: &RegexEntry, text: &str) -> bool {
         EC2_INSTANCE_ID => is_ec2_instance_id(text),
         ARN => is_arn(text),
         EMAIL => has_known_tld(text),
-        IPV6 => !is_colon_separated_bytes(text),
+        IPV6 => is_ipv6_in_use(text),
+        SQL_SERVER => names_a_sql_server(text),
         _ => true,
     }
 }
@@ -389,17 +390,37 @@ fn is_ec2_instance_id(text: &str) -> bool {
     })
 }
 
-/// pyWhat's name for IPv6 addresses. A full one is eight groups of up to four hex digits, so
-/// eight characters in hex with colons between them, as `xxd` and OpenSSL print bytes, look
-/// like one: `68:65:6c:6c:6f:20:6d:65` is `hello me`.
+/// pyWhat's name for IPv6 addresses. Its pattern takes any groups of hex digits with colons
+/// between them: character codes (`68:65:6c:6c:6f:20:6d:65` is `hello me`), and what a wrong
+/// railfence key makes of them (`911:09:0114::2031:1510`).
 const IPV6: &str = "Internet Protocol (IP) Address Version 6";
 
-/// Whether `text` is numbers of one byte each with colons between them, all of two hex
-/// digits or all decimal: see [`IPV6`].
-fn is_colon_separated_bytes(text: &str) -> bool {
-    let all = |is_byte: fn(&str) -> bool| text.trim().split(':').all(is_byte);
-    all(|group| group.len() == 2 && u8::from_str_radix(group, 16).is_ok())
-        || all(|group| group.parse::<u8>().is_ok())
+/// How the IPv6 addresses in use start: the blocks that IANA has given to the regional
+/// registries, and the ones for documentation, link-local, private and multicast addresses.
+const IPV6_PREFIXES: [&str; 18] = [
+    "2001", "2002", "2003", "240", "241", "260", "261", "262", "263", "280", "2a0", "2a1", "2c0",
+    "3fff", "fe80", "fc", "fd", "ff0",
+];
+
+/// Whether the address `text`, which may have brackets and a port, starts with one of
+/// [`IPV6_PREFIXES`], or is the loopback address or an IPv4 address in IPv6's format.
+fn is_ipv6_in_use(text: &str) -> bool {
+    let text = text.trim().trim_start_matches('[').to_ascii_lowercase();
+    let first_group = text.split(':').next().unwrap_or_default();
+    (first_group.len() == 4 && IPV6_PREFIXES.iter().any(|p| first_group.starts_with(p)))
+        || text == "::1"
+        || text.starts_with("::1]")
+        || text.starts_with("::ffff:")
+}
+
+/// pyWhat's name for SQL Server connection strings. Its pattern takes any three `key=value`
+/// pairs with semicolons between them, so also a Caesar shift or ROT47 of a connection string.
+const SQL_SERVER: &str = "SQL Server Connection String";
+
+/// Whether the connection string `text` has a server: see [`SQL_SERVER`].
+fn names_a_sql_server(text: &str) -> bool {
+    let text = text.to_ascii_lowercase();
+    text.contains("server=") || text.contains("data source=")
 }
 
 /// pyWhat's name for ARNs. Its pattern is case-insensitive and allows anything between
@@ -589,9 +610,10 @@ mod tests {
     #[test]
     fn pywhat_has_every_name_and_tag_used_here() {
         // A pattern that pyWhat renames would no longer be left out, or checked further
-        for label in EXCLUDED
-            .iter()
-            .chain(&[URL, CTF_FLAG, EC2_INSTANCE_ID, ARN, EMAIL, IPV6])
+        for label in
+            EXCLUDED
+                .iter()
+                .chain(&[URL, CTF_FLAG, EC2_INSTANCE_ID, ARN, EMAIL, IPV6, SQL_SERVER])
         {
             assert!(
                 pywhat::regexes()
@@ -607,11 +629,15 @@ mod tests {
         for encoded in [
             // 64 bytes in Base64: "Azure Cosmos DB Key"
             "MTAyMTIgMTAyMDIgMTEwMDAgMTEwMDAgMTEwMTAgMTAxMiAxMTEwMiAxMTAxMCAxMTAyMCAxMTAwMCAxMDIwMQ==",
-            // `hello me` in hex and in decimal, with colons: IPv6 addresses
+            // `hello me` in hex and in decimal with colons, and `hi mom` in decimal after a
+            // wrong railfence key: IPv6 addresses
             "68:65:6c:6c:6f:20:6d:65",
             "104:101:108:108:111:32:109:101",
+            "911:09:0114::2031:1510",
             // ROT13 of a UUID: "Anypoint Platform Client ID"
             "550r8400-r29o-41q4-n716-446655440000",
+            // ROT13 of a connection string
+            "Freire=qo1;Qngnonfr=ybtva;Hfre Vq=orr",
         ] {
             assert_eq!(identify(encoded), None, "{encoded}");
         }
@@ -619,9 +645,15 @@ mod tests {
             identify("550e8400-e29b-41d4-a716-446655440000").as_deref(),
             Some("UUID")
         );
+        assert_eq!(
+            identify("Server=db1;Database=login;User Id=bee").as_deref(),
+            Some(SQL_SERVER)
+        );
         for address in [
             "2001:db8::ff00:42:8329",
-            "2001:db8:0:0:0:ff00:42:8329",
+            "[2001:db8::1]:8080",
+            "FE80::1ff:fe23:4567:890a",
+            "::ffff:192.168.0.1",
             "::1",
         ] {
             assert_eq!(identify(address).as_deref(), Some(IPV6), "{address}");
