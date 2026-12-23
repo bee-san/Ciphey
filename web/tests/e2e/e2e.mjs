@@ -9,7 +9,8 @@
 // can be stopped, and one with no plaintext ends with advice; a selected box says how it was
 // made and can be decoded further; the answer's card opens everything known about it, to copy
 // or share; the steps can be saved as an SVG; the history, the word lists and the themes are kept; a bad
-// crib is reported at the crib; a share link opens and runs its search. Identify: a few strings are
+// crib is reported at the crib; Share makes a link with a preview, and the link that one leads
+// to opens and runs its search. Identify: a few strings are
 // identified and highlighted, and the filters and sorting work. Is it language?: a sentence
 // is language, a keyboard mash isn't. The AI page: a scripted model steers the real decoders to
 // a plaintext, and what can go wrong with a service is explained. On every page: axe-core finds no WCAG 2.2 A/AA or
@@ -41,6 +42,10 @@ const CSP = {
   "ai/": policy("'self' https: http://localhost:* http://127.0.0.1:*"),
   "privacy.html": policy("'self'"),
 };
+
+// A shared link, written out too: the server that makes its preview reads just this
+const base64url = (text) => Buffer.from(text).toString("base64url");
+const previewUrl = (text, plain) => `https://ciphey.characterdictionary.tokyo/s?i=${base64url(text)}${plain ? `&p=${base64url(plain)}` : ""}`;
 
 const require = createRequire(import.meta.url);
 const AXE = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
@@ -426,7 +431,7 @@ await check("home: the answer’s card opens everything known about it, to copy 
     // Sharing opens over it, and Escape closes one at a time
     await page.evaluate(() => [...document.querySelectorAll("#details button")].find((b) => b.textContent === "Share…").click());
     const url = await page.$eval("#share-url", (el) => el.value);
-    assert(url.includes(`#${new URLSearchParams({ input })}`), `link ${url}`);
+    assert(url === previewUrl(input, plaintext), `link ${url}`);
     await page.click("#share-copy");
     await page.waitForSelector("#details > #toast", { timeout: 5_000 });
     assert((await page.evaluate(() => navigator.clipboard.readText())) === url, "the link wasn’t copied");
@@ -1169,14 +1174,23 @@ await check("home: Ctrl+Enter identifies, and the share dialog warns and links",
   await decode.click("#share");
   await decode.waitForSelector("#share-dialog[open]");
   const url = await decode.$eval("#share-url", (el) => el.value);
-  assert(url.includes("#input=aGVsbG8gdGhlcmUgZ2VuZXJhbA%3D%3D"), `link ${url}`);
+  assert(url === previewUrl("aGVsbG8gdGhlcmUgZ2VuZXJhbA==", "hello there general"), `link ${url}`);
   const warning = await text(decode, "#share-warning");
   assert(/secrets/.test(warning), "no warning about secrets");
+  assert(/sent to Ciphey’s preview server/.test(warning), "it doesn’t say that the text is sent to a server");
   const display = await decode.$eval("#share-warning", (el) => getComputedStyle(el).display);
   assert(display === "block", `the warning is laid out as ${display} (one paragraph is block)`);
   await decode.keyboard.press("Escape");
   await decode.waitForFunction(() => !document.getElementById("share-dialog").open);
-  return url.slice(url.indexOf("#"));
+  // Text that is its own answer has no plaintext to show
+  await submit(decode, "The weather in Edinburgh is lovely at this time of year.");
+  await decodeResult(decode);
+  await decode.click("#share");
+  const own = await decode.$eval("#share-url", (el) => el.value);
+  assert(own === previewUrl("The weather in Edinburgh is lovely at this time of year."), `link to plaintext ${own}`);
+  await decode.keyboard.press("Escape");
+  await decode.waitForFunction(() => !document.getElementById("share-dialog").open);
+  return url;
 });
 
 await check("home: See every match hands the text over through sessionStorage, not the URL", async () => {
@@ -1211,6 +1225,11 @@ await check("home: a share link opens, runs its search, and leaves the address b
     const r = await decodeResult(page, 60_000);
     assert(r.plaintext === example.plaintext, `got ${r.plaintext ?? r.title}`);
     assert(/the required text/.test(r.title), `its crib wasn’t used: ${r.title}`);
+    // Shared again, the link has the same options
+    await page.click("#share");
+    const url = await page.$eval("#share-url", (el) => el.value);
+    assert(url === `${previewUrl(example.input, example.plaintext)}&timeout=7&c=${base64url("flag\\{")}`, `link ${url}`);
+    await page.click("#share-close");
     // Its options are its own: they don't become this browser's settings
     const mine = await page.evaluate(() => localStorage.getItem("ciphey-settings"));
     assert(mine === null, `settings saved: ${mine}`);
@@ -2369,7 +2388,7 @@ await check("preview: the card is on the site, 1200 x 630 px", async () => {
 // --- What the pages asked for ---------------------------------------------------------------
 
 await check("every page’s footer states the privacy promise and its one exception", async () => {
-  assert(/Everything runs in the browser\. Text and files are never sent to a server\./.test(await sourceHtml("")), "home: the promise");
+  assert(/Everything runs in the browser\. Text and files are never sent to a server, unless they’re shared with a link\./.test(await sourceHtml("")), "home: the promise");
   const promise = /Pasted text stays on this page, except that opening one of Identify’s lookup links/;
   for (const path of Object.keys(CSP)) {
     const html = await sourceHtml(path);

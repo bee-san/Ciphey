@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <title>Privacy Policy — Ciphey</title>
-<meta name="description" content="Ciphey’s MCP server and command-line program run on the computer they are installed on, and this website runs in the browser. Its authors never receive the text.">
+<meta name="description" content="Ciphey’s MCP server and command-line program run on the computer they are installed on, and this website runs in the browser. Its authors only receive a text through a link made with Share.">
 <!--shell:social-->
 <link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
@@ -18,7 +18,7 @@
 <main id="main" class="page" tabindex="-1">
   <div class="page-intro">
     <h1>Privacy Policy</h1>
-    <p class="lede">Ciphey collects no data. It decodes text on the device it runs on, and its authors never receive that text or anything else about the people who use it.</p>
+    <p class="lede">Ciphey decodes text on the device it runs on, and its authors never receive that text or anything else about the people who use it. The one exception is a link made with Share on this website, described below.</p>
   </div>
 
   <div class="prose">
@@ -37,11 +37,20 @@
 
     <h2>This Website</h2>
     <ul>
-      <li>Texts and files are decoded in the browser and are never uploaded, except on the trial page described below. There are no analytics and no cookies.</li>
+      <li>Texts and files are decoded in the browser and are never uploaded, except through a link made with Share and on the trial page, both described below. There are no analytics and no cookies.</li>
       <li>The theme, the settings, the word lists and the history of checked texts are stored in the browser, on this device only. Settings can turn the history off and clear it. Deleting the site’s data in the browser removes everything.</li>
       <li>Two more things contact another site, and only when pressed. Importing a word list from GitHub asks GitHub for that file. A lookup link on the Identify page opens the site it names, with the match in the address.</li>
-      <li>A link made with Share holds the text, so anyone who has the link can read it. Browsers don’t send that part of a link to the server.</li>
       <li>GitHub hosts the site and, like any web host, sees the IP addresses of its visitors: see <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub’s privacy statement</a>.</li>
+    </ul>
+
+    <h3>Sharing a Link</h3>
+    <p>Share makes a link, and sends nothing by itself. So that chat apps can show a preview of the text, the link leads to <code>ciphey.characterdictionary.tokyo</code>, a server run by Ciphey’s author, which sends people on to this website.</p>
+    <ul>
+      <li>The link holds the text, the start of its answer, and any search settings that were changed, including the required text. Anyone who has the link can read them.</li>
+      <li>When someone opens the link, or a chat app fetches its preview, the server receives all of that. It makes the preview from it and stores none of it.</li>
+      <li>The server’s log has the time, the IP address and the browser of each request, with the texts taken out. It’s there to find faults and block attacks, and the oldest entries are deleted as it fills up.</li>
+      <li>Chat apps may keep a copy of the preview. Their own privacy policies apply to that.</li>
+      <li>On this website, the text is in the part of the address after <code>#</code>, which browsers don’t send to a server.</li>
     </ul>
 
     <h3>Decoding With an AI</h3>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseMarkup, plainText, safeHref } from "../../src/lib/markup";
 import { pieces } from "../../src/lib/pieces";
-import { choiceField, decodeHash, encodeHash, intField, shareUrl } from "../../src/lib/share";
+import { choiceField, decodeHash, intField, MAX_SHARE_CHARS, shareUrl } from "../../src/lib/share";
 import { assignRanges, findAll, locate, segment } from "../../src/lib/spans";
 
 describe("findAll", () => {
@@ -143,19 +143,40 @@ describe("parseMarkup", () => {
 });
 
 describe("share links", () => {
-  it("round-trips any input through the fragment", () => {
-    const input = "a&b=c #d %e\n🙂 \u0000 +";
-    const url = shareUrl("https://bee-san.github.io/Ciphey/#old", { input, timeout: 10, crib: null, all: true, off: false });
-    expect(url.startsWith("https://bee-san.github.io/Ciphey/#input=")).toBe(true);
-    const fields = decodeHash(new URL(url).hash);
-    expect(fields.get("input")).toBe(input);
-    expect(fields.get("timeout")).toBe("10");
-    expect(fields.get("all")).toBe("1");
-    expect(fields.has("crib")).toBe(false);
-    expect(fields.has("off")).toBe(false);
+  const fieldsOf = (url: string) => Object.fromEntries(new URL(url).searchParams);
+  const read = (field: string | undefined) => Buffer.from(field ?? "", "base64url").toString("utf8");
+
+  it("lead to the previews’ server, with the text and its plaintext", () => {
+    // A link that the server is known to make a preview of
+    expect(shareUrl("ZmxhZ3tjMXBoM3lfcnVuc18xbl95MHVyX2JyMHdzM3J9", "flag{c1ph3y_runs_1n_y0ur_br0ws3r}")).toBe(
+      "https://ciphey.characterdictionary.tokyo/s?i=Wm14aFozdGpNWEJvTTNsZmNuVnVjMTh4Ymw5NU1IVnlYMkp5TUhkek0zSjk&p=ZmxhZ3tjMXBoM3lfcnVuc18xbl95MHVyX2JyMHdzM3J9",
+    );
   });
-  it("writes nothing for no fields", () => {
-    expect(encodeHash({ a: "", b: null, c: undefined, d: false })).toBe("");
+  it("hold any text, in characters that need no escaping", () => {
+    for (const text of ["a&b=c #d %e\n🙂 \u0000 +", " \t\n", "é 日本 ~?>", "ÿþ~~~???"]) {
+      const url = shareUrl(text, text, { crib: text });
+      expect(url).toMatch(/^https:\/\/ciphey\.characterdictionary\.tokyo\/s\?i=[\w-]+&p=[\w-]+&c=[\w-]+$/);
+      const { i, p, c } = fieldsOf(url);
+      expect([read(i), read(p), read(c)]).toEqual([text, text, text]);
+    }
+  });
+  it("leave out a plaintext that isn’t known, and the usual options", () => {
+    for (const plain of [null, ""]) expect(Object.keys(fieldsOf(shareUrl("text", plain, { timeout: null, sensitivity: null, all: false, crib: "" })))).toEqual(["i"]);
+  });
+  it("carry the options that aren’t the usual ones", () => {
+    const { c, ...rest } = fieldsOf(shareUrl("text", null, { timeout: 20, sensitivity: "high", all: true, crib: "flag\\{" }));
+    expect(rest).toEqual({ i: "dGV4dA", timeout: "20", sensitivity: "high", all: "1" });
+    expect(read(c)).toBe("flag\\{");
+  });
+  it("have all of the longest text, but only the start of a long plaintext", () => {
+    const { i, p } = fieldsOf(shareUrl("🙂".repeat(MAX_SHARE_CHARS), "🙂".repeat(5_000)));
+    expect(read(i)).toBe("🙂".repeat(MAX_SHARE_CHARS));
+    // Cut between two characters, not inside one
+    expect(read(p)).toBe("🙂".repeat(300));
+  });
+  it("read back what the server passes on in the fragment", () => {
+    const fields = decodeHash("#input=a%2Bb%20%26c%3D%0A%F0%9F%99%82&timeout=20&crib=flag%5C%7B");
+    expect([...fields]).toEqual([["input", "a+b &c=\n🙂"], ["timeout", "20"], ["crib", "flag\\{"]]);
   });
   it("only accepts numbers and choices in range", () => {
     const fields = decodeHash("#t=30&big=99&neg=-1&f=1.5&s=high&bad=extreme");
