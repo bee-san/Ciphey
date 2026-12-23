@@ -312,7 +312,7 @@ mod tests {
         assert_eq!(decompress(&repeated_a(100)).unwrap(), "a".repeat(5050));
         // The letters a, b and c, one more code and the end
         let with = |code| {
-            let [a, b, c] = [b'a', b'b', b'c'].map(|letter| (usize::from(letter), 8));
+            let [a, b, c] = b"abc".map(|letter| (usize::from(letter), 8));
             decompress(&compressed(&[
                 (0, 2),
                 a,
