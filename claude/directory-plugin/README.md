@@ -32,6 +32,8 @@ They only read the text they are given.
 - `verify` replays a decoding, step by step, and says whether it gives the claimed plaintext.
 - `list_decoders` lists the encodings and ciphers.
 
+The plugin also has a skill, `ciphey`, that tells Claude when to use these tools and how to read their answers.
+
 ## If it doesn't work
 
 - **The server fails to start, or `ciphey-mcp` isn't found:** the program isn't on the `PATH` that Claude sees. Move it to a folder that is, such as `/usr/local/bin`, and restart Claude.

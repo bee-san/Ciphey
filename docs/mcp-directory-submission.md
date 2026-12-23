@@ -6,9 +6,7 @@ What gets submitted is the plugin in [`claude/directory-plugin`](../claude/direc
 
 ## Before submitting
 
-1. **Release Ciphey with `ciphey-mcp`.** The plugin's README sends people to the latest release for it. 0.13.0 is the first release that has it, so this is done.
-2. **Look at the release's files.** `ciphey.mcpb` and five `ciphey-mcp-*` archives must be there. If they aren't, run the [Release Builds](https://github.com/bee-san/Ciphey/actions/workflows/release-builds.yml) workflow with the release's tag.
-3. **Try it in Claude Desktop**, on macOS or Windows: open `ciphey.mcpb`, then ask the first example below.
+Nothing is left to do here. 0.13.0 is the first release with `ciphey-mcp`, which the plugin's README tells people to download, and `ciphey.mcpb` and the five `ciphey-mcp-*` archives are in it.
 
 ## In the portal
 
@@ -19,7 +17,7 @@ This needs a paid Claude plan (on Team and Enterprise, an owner).
 3. **Listing details**: these come from `plugin.json` and the README. Compare them with the listing below.
 4. **Data handling**: the answers are below.
 5. **Compliance**: check the contact email and the four acknowledgements.
-6. **Review and submit**: select **Submit for review**.
+6. **Review and submit**: under **How new versions reach the directory**, choose **Scheduled check only** (the other choice needs a webhook in the repository). Select **Submit for review**.
 7. When the version has passed, select **Publish** on the plugin's page.
 
 A finding marked **Policy hold** doesn't stop the submission: a person at Anthropic looks at it. **MCP server command wasn't read** is a likely one, because the server isn't in the plugin. A finding marked **Blocking** has to be fixed on `master` first, then **Re-validate**.
@@ -72,9 +70,13 @@ Long description:
 
 There is no sign-in, so there is no test account to give.
 
+## Skill
+
+The plugin has one skill, `ciphey`: a text file that tells Claude when to use the tools and how to read their answers. It runs no commands and asks for no permissions.
+
 ## Example prompts
 
-The results are from `ciphey-mcp` 0.12.1, built from `master` on 23 December 2026. `decode` and `decode_with` also return a picture of the steps.
+The results are from the released `ciphey-mcp` 0.13.0. `decode` and `decode_with` also return a picture of the steps.
 
 1. **Layers of encodings**
 
@@ -108,7 +110,10 @@ The results are from `ciphey-mcp` 0.12.1, built from `master` on 23 December 202
 
 ## What was checked
 
-- `claude plugin validate claude/directory-plugin --strict --profile directory` (Claude Code 2.1.356) passes. The portal checks more than that.
-- Claude Code loaded the plugin, connected to `ciphey-mcp` and answered all five examples with its tools.
-- `ciphey-mcp` was traced while all four tools ran: no network calls, and no files opened for writing.
+With the released `ciphey-mcp` 0.13.0 and Claude Code 2.1.357, on 23 December 2026:
+
+- `claude plugin validate claude/directory-plugin --strict --profile directory` passes. The portal checks more than that.
+- Claude Code loaded the plugin and its skill, connected to `ciphey-mcp` and answered all five examples with its tools.
+- `ciphey-mcp` was traced while all nine tools ran: no network calls, and no files opened for writing.
+- The repository is 9 MB as an archive and has 700 files (the portal's limits are 50 MiB and 10,000).
 - Not checked: Claude Desktop, Cowork and the portal, which need an account and a Mac or a Windows computer.
