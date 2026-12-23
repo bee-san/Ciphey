@@ -203,6 +203,8 @@ pub mod core_socialist_values_decoder;
 /// The crack_results module defines the CrackResult
 /// Each and every decoder return same CrackResult
 pub mod crack_results;
+/// The double_transposition_decoder module cracks the double transposition
+pub mod double_transposition_decoder;
 /// The gzip_decoder module decompresses gzip given as Base64 or hex
 pub mod gzip_decoder;
 /// The hill_decoder module cracks the Hill cipher (2×2 and 3×3 key matrices)
@@ -438,6 +440,7 @@ use cisco_type7_decoder::CiscoType7Decoder;
 use citrix_ctx1_decoder::CitrixCTX1Decoder;
 use columnar_transposition_decoder::ColumnarTranspositionDecoder;
 use core_socialist_values_decoder::CoreSocialistValuesDecoder;
+use double_transposition_decoder::DoubleTranspositionDecoder;
 use four_square_decoder::FourSquareDecoder;
 use gzip_decoder::GzipDecoder;
 use hash_decoder::HashDecoder;
@@ -725,6 +728,8 @@ pub enum DecoderType {
     RouteTranspositionDecoder(route_transposition_decoder::RouteTranspositionDecoder),
     /// columnar transposition cracker
     ColumnarTranspositionDecoder(columnar_transposition_decoder::ColumnarTranspositionDecoder),
+    /// double transposition cracker
+    DoubleTranspositionDecoder(double_transposition_decoder::DoubleTranspositionDecoder),
     /// skip cipher (decimation) cracker
     SkipDecoder(skip_decoder::SkipDecoder),
     /// ASCII shift cracker
@@ -1088,6 +1093,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "Columnar Transposition",
             DecoderBox::new(Decoder::<ColumnarTranspositionDecoder>::new()),
+        ),
+        (
+            "Double Transposition",
+            DecoderBox::new(Decoder::<DoubleTranspositionDecoder>::new()),
         ),
         ("Skip", DecoderBox::new(Decoder::<SkipDecoder>::new())),
         (

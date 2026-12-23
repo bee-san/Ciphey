@@ -618,6 +618,25 @@ fn columnar_transposition_cracks() {
 }
 
 #[test]
+fn double_transposition_cracks() {
+    // The issue's example: ZEBRAS and then STRIPE
+    let decoded = double_transposition(
+        "TFANWSLEIESEHTIFTDESTOWATWFARAIHTDESETNTGIAAIIEGTATNTOGWCHOHIESOETSTEOHLEHSFAEIELSSSEIOMWHUATOOYOHABSKFOWOTWHOTHANCISTSPHBTSOWFEAREWMCIFREESSSAFESEIISTOSESIDPTNWTLHEIFSOIMOTF",
+    );
+    assert_plaintext(
+        &decoded,
+        "ITWASTHEBESTOFTIMESITWASTHEWORSTOFTIMESITWASTHEAGEOFWISDOMITWASTHEAGEOFFOOLISHNESSITWASTHEEPOCHOFBELIEFITWASTHEEPOCHOFINCREDULITYITWASTHESEASONOFLIGHTITWASTHESEASONOFDARKNESS",
+    );
+    assert_eq!(
+        plaintext_key(&decoded),
+        "columns=6, order=6-3-2-4-1-5; columns=6, order=5-6-4-2-3-1"
+    );
+    assert_eq!(decoder_info("double").unwrap().name, "Double Transposition");
+    // Already English
+    assert!(double_transposition("defendtheeastwallofthecastle").is_empty());
+}
+
+#[test]
 fn core_socialist_values_decodes() {
     assert_plaintext(
         &core_socialist_values("公正爱国公正平等公正友善公正公正友善公正公正诚信平等文明富强法治法治公正诚信平等法治文明公正诚信文明公正自由"),

@@ -181,7 +181,7 @@ impl Crack for Decoder<ColumnarTranspositionDecoder> {
 
 /// The order in which the columns were read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-struct Key {
+pub(super) struct Key {
     /// How many columns there are.
     columns: usize,
     /// For each column of the plaintext, how many columns were read before it. Only the
@@ -191,7 +191,7 @@ struct Key {
 
 impl Key {
     /// The key with this order.
-    fn new(order: &[u8]) -> Key {
+    pub(super) fn new(order: &[u8]) -> Key {
         let mut key = Key {
             columns: order.len(),
             order: [0; MAX_COLUMNS],
@@ -201,12 +201,12 @@ impl Key {
     }
 
     /// For each column of the plaintext, how many columns were read before it.
-    fn order(&self) -> &[u8] {
+    pub(super) fn order(&self) -> &[u8] {
         &self.order[..self.columns]
     }
 
     /// Undoes the transposition of `chars`.
-    fn decrypt(&self, chars: &[char]) -> String {
+    pub(super) fn decrypt(&self, chars: &[char]) -> String {
         let (rows, longer) = (chars.len() / self.columns, chars.len() % self.columns);
         let mut column_read = [0; MAX_COLUMNS];
         for (column, &rank) in self.order().iter().enumerate() {
@@ -285,7 +285,7 @@ fn best_reading(chars: &[char]) -> Option<Reading> {
 /// than with those of English, as a power of ten. X, Z and other rare letters count little,
 /// since they are the usual padding. Of pieces of books and of Ciphey's docs, 1.2% are above
 /// the limit.
-fn has_english_letters(letters: &[usize]) -> bool {
+pub(super) fn has_english_letters(letters: &[usize]) -> bool {
     let mut counts = [0.0; 26];
     for &letter in letters.iter().filter(|&&letter| letter != NOT_A_LETTER) {
         counts[letter] += 1.0;
@@ -325,7 +325,7 @@ fn only_flag(text: &str) -> Option<Reading> {
 }
 
 /// The index of each character in [`PAIRS`].
-fn pair_indexes(chars: &[char]) -> Vec<usize> {
+pub(super) fn pair_indexes(chars: &[char]) -> Vec<usize> {
     chars
         .iter()
         .map(|c| match c.to_ascii_uppercase() {
@@ -395,7 +395,7 @@ fn evidence(plaintext: &str, columns: usize, most_padding: usize) -> (f64, usize
 ///
 /// Some keys give the plaintext with its last letter at the front or its first at the end
 /// (`NIHAVEKNOWNHIMTOOLONG`), which has almost the same evidence.
-fn spelling_cost(plaintext: &str) -> u32 {
+pub(super) fn spelling_cost(plaintext: &str) -> u32 {
     let mut letters: Vec<u8> = Vec::with_capacity(plaintext.len());
     // Whether a word can't go on from the letter before this one
     let mut starts_word: Vec<bool> = Vec::with_capacity(plaintext.len());
@@ -531,9 +531,14 @@ impl PairSums<'_> {
 /// The orders of up to [`MAX_EXHAUSTIVE`] columns with the best letter pairs, see
 /// [`SHORTLIST`].
 fn best_orders(letters: &[usize], columns: usize) -> Vec<Key> {
-    let mut sums = PairSums::new(letters, columns);
     let (most, fewest) = SHORTLIST;
     let wanted = (SHORTLIST_CHARS / letters.len()).clamp(fewest, most);
+    best_orders_of(letters, columns, wanted)
+}
+
+/// The `wanted` orders of up to [`MAX_EXHAUSTIVE`] columns with the best letter pairs.
+pub(super) fn best_orders_of(letters: &[usize], columns: usize, wanted: usize) -> Vec<Key> {
+    let mut sums = PairSums::new(letters, columns);
     let mut search = Search {
         columns,
         last_row: sums.last_row,
@@ -718,7 +723,7 @@ fn hill_climb(chars: &[char], letters: &[usize]) -> Option<Reading> {
 
 /// Swaps neighbouring blocks of columns, and single columns, until that doesn't raise the
 /// `score` any more.
-fn improve(order: &mut [u8], mut score: impl FnMut(&[u8]) -> f64) {
+pub(super) fn improve(order: &mut [u8], mut score: impl FnMut(&[u8]) -> f64) {
     let mut best = score(order);
     let mut improved = true;
     while improved {
