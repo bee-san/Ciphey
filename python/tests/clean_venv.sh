@@ -7,7 +7,7 @@ tests=$(cd "$(dirname "$0")" && pwd)
 venv=$(mktemp -d)/venv
 python -m venv "$venv"
 bin=$venv/bin
-[ -d "$bin" ] || bin=$venv/Scripts
+[[ -d $bin ]] || bin=$venv/Scripts
 "$bin/python" --version
 "$bin/python" -m pip install --quiet --disable-pip-version-check "$dist"/ciphey-*
 "$bin/python" -m pip list --disable-pip-version-check

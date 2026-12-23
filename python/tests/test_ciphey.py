@@ -109,7 +109,7 @@ class Decode(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid regex"):
             ciphey.decode(HELLO, regex="(unclosed")
         with self.assertRaises(TypeError):
-            ciphey.decode(HELLO.encode())
+            ciphey.decode(b"aGVsbG8=")
         with self.assertRaises(OverflowError):
             ciphey.decode(HELLO, timeout_secs=-1)
 
@@ -261,10 +261,11 @@ class Process(unittest.TestCase):
         self.assertGreater(ticks, 10)
 
     def test_ctrl_c_ends_a_search(self):
+        text = endless(3)
         started = time.monotonic()
         threading.Timer(0.5, _thread.interrupt_main).start()
         with self.assertRaises(KeyboardInterrupt):
-            ciphey.decode(endless(3), timeout_secs=100, regex="no such plaintext")
+            ciphey.decode(text, timeout_secs=100, regex="no such plaintext")
         self.assertLess(time.monotonic() - started, 60)
         self.assertEqual(ciphey.decode(HELLO)["status"], "decoded")
 

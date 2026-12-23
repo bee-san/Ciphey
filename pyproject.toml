@@ -9,7 +9,7 @@ build-backend = "maturin"
 name = "ciphey"
 # The version in python/Cargo.toml
 dynamic = ["version"]
-description = "Decode or decrypt text without knowing how it was encoded: Base64, hex, Caesar, Vigenère and 130 more, several layers deep"
+description = "Decode or decrypt text without knowing how it was encoded: Base64, hex, Caesar, Vigenère and about 130 more, several layers deep"
 authors = [{ name = "Bee", email = "github@skerritt.blog" }]
 # Ciphey is MIT; name-that-hash, which is compiled in, is GPL-3.0-or-later (NOTICE)
 license = "MIT AND GPL-3.0-or-later"
