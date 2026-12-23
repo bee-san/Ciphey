@@ -326,6 +326,8 @@ pub mod xor_single_byte_decoder;
 /// The xor_repeating_key_decoder module cracks XOR with a repeating multi-byte key
 pub mod xor_repeating_key_decoder;
 
+/// The zalgo_text_decoder module removes the combining marks of Zalgo text
+pub mod zalgo_text_decoder;
 /// The zero_width_decoder module reads messages hidden as zero-width Unicode characters
 pub mod zero_width_decoder;
 
@@ -461,6 +463,7 @@ use xz_decoder::XzDecoder;
 use yenc_decoder::YencDecoder;
 use yunying_decoder::YunyingDecoder;
 use z85_decoder::Z85Decoder;
+use zalgo_text_decoder::ZalgoTextDecoder;
 use zero_width_decoder::ZeroWidthDecoder;
 use zlib_decoder::ZlibDecoder;
 use zstandard_decoder::ZstandardDecoder;
@@ -604,6 +607,8 @@ pub enum DecoderType {
     UnicodeEscapeDecoder(unicode_escape_decoder::UnicodeEscapeDecoder),
     /// unicode fancy text decoder
     UnicodeFancyTextDecoder(unicode_fancy_text_decoder::UnicodeFancyTextDecoder),
+    /// Zalgo text decoder
+    ZalgoTextDecoder(zalgo_text_decoder::ZalgoTextDecoder),
     /// upside-down text decoder
     UpsideDownTextDecoder(upside_down_text_decoder::UpsideDownTextDecoder),
     /// backslash escape decoder
@@ -879,6 +884,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "Unicode Fancy Text",
             DecoderBox::new(Decoder::<UnicodeFancyTextDecoder>::new()),
+        ),
+        (
+            "Zalgo Text",
+            DecoderBox::new(Decoder::<ZalgoTextDecoder>::new()),
         ),
         (
             "Upside-down Text",
