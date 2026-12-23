@@ -1,0 +1,17 @@
+{
+  "name": "ciphey",
+  "owner": {
+    "name": "bee-san",
+    "url": "https://github.com/bee-san"
+  },
+  "metadata": {
+    "description": "Ciphey for Claude Code"
+  },
+  "plugins": [
+    {
+      "name": "ciphey",
+      "source": "./claude/plugin",
+      "description": "Decode text without knowing how it was encoded: Base64, hex, Morse code, Caesar, Vigenère and many more, also in layers. Runs on your computer."
+    }
+  ]
+}
