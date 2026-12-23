@@ -562,6 +562,32 @@ fn decode_with_cracks_decodes_and_decrypts() {
 }
 
 #[test]
+fn uncracked_hashes_come_back_with_their_types() {
+    let mut client = initialized_client();
+
+    // SHA-256 of a text in no wordlist
+    let hash = "9bead712463ab613db2d82d8d7cf5c0adea734275c54df0ff14345659407ed9a";
+    let sha256 = |output: &Value| {
+        let types = output["hash_candidates"].as_array().unwrap().clone();
+        types.into_iter().find(|hash| hash["name"] == "SHA-256")
+    };
+    let output = decode_with(&mut client, json!({ "decoder": "hash", "text": hash }));
+    assert_eq!(output["status"], "no_candidates", "{output}");
+    assert_eq!(sha256(&output).unwrap()["hashcat"], 1400, "{output}");
+
+    // The crib keeps the search from settling on junk
+    let output = successful_call(
+        &mut client,
+        "decode",
+        json!({ "text": hash, "timeout_secs": 1, "regex": "^no such plaintext$" }),
+    );
+    assert_ne!(output["status"], "decoded", "{output}");
+    assert_eq!(sha256(&output).unwrap()["john"], "raw-sha256", "{output}");
+
+    assert_eq!(client.shut_down().code(), Some(0));
+}
+
+#[test]
 fn decode_with_says_whether_each_candidate_is_plaintext() {
     let mut client = initialized_client();
 

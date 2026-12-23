@@ -66,6 +66,7 @@ use crate::checkers::password::PasswordChecker;
 use crate::checkers::regex_checker::RegexChecker;
 use crate::checkers::wordlist::WordlistChecker;
 use crate::config::get_config;
+use crate::decoders::hash_decoder::hash_match_checker;
 use crate::decoders::jwt_decoder::{jwt_structure_checker, structure_result};
 use crate::CipheyError;
 
@@ -112,6 +113,10 @@ pub enum CheckerKind {
     /// [`detect_plaintext`] never reports it.
     #[serde(rename = "jwt_structure")]
     JwtStructure,
+    /// Only in decoder results: a wordlist entry whose hash equals the input, which the
+    /// hash cracker accepts as the preimage. [`detect_plaintext`] never reports it.
+    #[serde(rename = "hash_match")]
+    HashMatch,
 }
 
 impl CheckerKind {
@@ -126,6 +131,7 @@ impl CheckerKind {
         CheckerKind::English,
         CheckerKind::Code,
         CheckerKind::JwtStructure,
+        CheckerKind::HashMatch,
     ];
 
     /// The checker's name as Ciphey reports it, e.g. `English Checker`.
@@ -150,6 +156,7 @@ impl CheckerKind {
             CheckerKind::English => "english",
             CheckerKind::Code => "code",
             CheckerKind::JwtStructure => "jwt_structure",
+            CheckerKind::HashMatch => "hash_match",
         }
     }
 
@@ -168,6 +175,7 @@ impl CheckerKind {
             CheckerKind::English => of(&Checker::<EnglishChecker>::new()),
             CheckerKind::Code => of(&Checker::<CodeChecker>::new()),
             CheckerKind::JwtStructure => of(&jwt_structure_checker()),
+            CheckerKind::HashMatch => of(&hash_match_checker()),
         }
     }
 
@@ -362,7 +370,7 @@ impl DetectOptions {
     /// of [`CheckerKind::ALL`]. [`CheckerKind::Regex`] needs a pattern from
     /// [`DetectOptions::regex`] and [`CheckerKind::Wordlist`] a
     /// [`wordlist`](DetectOptions::wordlist), otherwise they don't run.
-    /// [`CheckerKind::JwtStructure`] never does.
+    /// [`CheckerKind::JwtStructure`] and [`CheckerKind::HashMatch`] never do.
     pub fn checkers(mut self, checkers: impl IntoIterator<Item = CheckerKind>) -> Self {
         self.checkers = checkers.into_iter().collect();
         self
@@ -402,7 +410,7 @@ impl DetectOptions {
                 && match kind {
                     CheckerKind::Regex => self.regex.is_some(),
                     CheckerKind::Wordlist => self.wordlist.is_some(),
-                    CheckerKind::JwtStructure => false,
+                    CheckerKind::JwtStructure | CheckerKind::HashMatch => false,
                     _ => true,
                 }
         })
@@ -450,6 +458,7 @@ pub fn detect_plaintext(text: &str, options: &DetectOptions) -> Option<Detection
                 .with_sensitivity(sensitivity)
                 .check(text),
             CheckerKind::JwtStructure => return None,
+            CheckerKind::HashMatch => return None,
         };
         result
             .is_identified
@@ -514,6 +523,9 @@ pub(crate) fn for_accepted_decoding(
         CheckerKind::English => Some(Checker::<EnglishChecker>::new().check(text)),
         CheckerKind::Code => Some(Checker::<CodeChecker>::new().check(text)),
         CheckerKind::JwtStructure => Some(structure_result(text)),
+        // The hash is not kept, so the match can't be re-run; the checker's own
+        // description is used (the `_` arm below).
+        CheckerKind::HashMatch => None,
     };
     Some(match again {
         Some(result) if !result.description.is_empty() => {
@@ -708,7 +720,8 @@ mod tests {
             ]
         );
 
-        // Regex and Wordlist only run with a pattern and a wordlist, JwtStructure never
+        // Regex and Wordlist only run with a pattern and a wordlist, JwtStructure and
+        // HashMatch never
         let unusable = DetectOptions::new().checkers(CheckerKind::ALL.iter().copied());
         assert_eq!(
             unusable.enabled_checkers().collect::<Vec<_>>(),
