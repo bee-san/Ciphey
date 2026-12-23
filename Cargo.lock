@@ -303,7 +303,7 @@ dependencies = [
 
 [[package]]
 name = "ciphey"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "base64",
  "base65536",
@@ -367,7 +367,7 @@ dependencies = [
 
 [[package]]
 name = "ciphey-wasm"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "ciphey",
  "js-sys",

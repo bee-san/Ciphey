@@ -258,7 +258,7 @@ let crib = DetectOptions::new().regex(r"^flag\{")?;
 
 `cargo run --example decode` tours all of this, and `cargo run --example decode -- list` lists the decoders.
 
-- `perform_cracking` returns `Result<Option<DecoderResult>, CipheyError>` on `master` ([#915](https://github.com/bee-san/Ciphey/pull/915)), and the single-decoder and detection functions are only on `master` so far. The last release on crates.io (0.12.0) still returns `Option<DecoderResult>`, so until the next release use the git version: `ciphey = { git = "https://github.com/bee-san/Ciphey" }`.
+- New in 0.13.0: the single-decoder and detection functions, and `perform_cracking` returns `Result<Option<DecoderResult>, CipheyError>` ([#915](https://github.com/bee-san/Ciphey/pull/915)). In 0.12 it returned `Option<DecoderResult>`.
 - The config is global to the process. The first call's `Config` is used for every later call, and the single decoders follow it too (a `regex` crib, a wordlist). They never prompt.
 - The API is documented on [docs.rs](https://docs.rs/ciphey).
 
@@ -269,8 +269,6 @@ let crib = DetectOptions::new().regex(r"^flag\{")?;
 <sub>▶ <a href="https://cdn.jsdelivr.net/gh/bee-san/Ciphey@5aa9760b2912611755d037c01b9d2ed14fd3bf81/media/mcp-video/out/ciphey-mcp.mp4">Watch the video</a> (29.5 s). The chat replays a real Kiro CLI session with ciphey-mcp.</sub>
 
 `ciphey-mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server, so AI assistants such as Claude and Codex can decode text with Ciphey. It runs on your computer.
-
-> The downloads below come with the next release: 0.12.1 doesn't have them yet. Until then, [build `ciphey-mcp` from git](#install-ciphey-mcp) and add it to your assistant by hand.
 
 ### Claude Desktop
 
@@ -348,8 +346,6 @@ Download it for your system from the [latest release](https://github.com/bee-san
 
 ```sh
 cargo install ciphey --features mcp --bin ciphey-mcp
-# until the next release, which is the first with this feature:
-cargo install --git https://github.com/bee-san/Ciphey ciphey --features mcp --bin ciphey-mcp
 ```
 
 ### Tools

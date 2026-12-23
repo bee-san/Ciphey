@@ -1,7 +1,7 @@
 [package]
 name = "ciphey"
 repository = "https://github.com/bee-san/ciphey"
-version = "0.12.1"
+version = "0.13.0"
 edition = "2021"
 description = "Automated decoding tool, Ciphey but in Rust"
 license = "MIT"
@@ -157,10 +157,6 @@ inherits = "release"
 opt-level = "z"
 strip = "none"
 
-# The profile that 'cargo dist' will build with
-[profile.dist]
-inherits = "release"
-
 [[test]]
 name = "mcp_stdio"
 path = "tests/mcp_stdio.rs"
@@ -196,14 +192,3 @@ harness = false
 [workspace]
 # The browser API: JavaScript bindings for WebAssembly (docs/wasm.md)
 members = ["wasm"]
-
-# Config for 'cargo dist'
-[workspace.metadata.dist]
-# The preferred cargo-dist version to use in CI (Cargo.toml SemVer syntax)
-cargo-dist-version = "0.1.0"
-# CI backends to support (see 'cargo dist generate-ci')
-ci = ["github"]
-# The installers to generate for each app
-installers = []
-# Target platforms to build apps for (Rust target-triple syntax)
-targets = ["x86_64-unknown-linux-gnu", "x86_64-apple-darwin", "x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc", "aarch64-apple-darwin"]
