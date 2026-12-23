@@ -468,16 +468,17 @@ pub fn bifid_with_key(
 ///
 /// `keyword` is the keyword the cube was made from, such as `CIPHEY`, or the cube itself, its 27
 /// symbols layer by layer. A keyword's cube starts with its letters, each once, and goes on with
-/// the rest of the alphabet and the 27th symbol. That is the one symbol in `keyword` that isn't
-/// a letter, or else one of `+#_*&@$%.` that the text has, or a full stop. `period` is the length
-/// of the blocks, or `None` if the whole message is one.
+/// the rest of the alphabet and the 27th symbol. That is one of `+#_*&@$%.` that the text has, or a
+/// full stop. If `keyword` has a symbol that isn't a letter, it is that one, and it stays where it
+/// is among the letters. `period` is the length of the blocks, or `None` if the whole message is
+/// one.
 ///
 /// Everything but the letters and the 27th symbol stays where it is. Spaces that only split the
 /// text into groups are dropped.
 ///
 /// ```
 /// // Wikipedia's example
-/// let keyword = "FELIX MARIE DELASTELLE +";
+/// let keyword = "FELIX MARIE DELASTELLE";
 /// let decoded = ciphey::decoders::trifid_with_key("FMJFV OISSU FTFPU FEQQC", keyword, Some(5))?;
 /// assert_eq!(decoded.candidates[0].text, "AIDETOILECIELTAIDERA");
 ///
