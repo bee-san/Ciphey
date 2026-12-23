@@ -15,6 +15,8 @@ import {
   type DecodeResult,
   type DecoderInfo,
   type Decoding,
+  type Made,
+  NOTHING_ACCEPTED,
   PREVIEW_CHARS,
   type ReplayStep,
   type TreeNode,
@@ -74,7 +76,7 @@ function describe(error: unknown): { message: string; kind?: DecodeErrorKind } {
 const ready = init({ module_or_path: wasmUrl })
   .then((output) => {
     memory = output.memory;
-    const decoders = (listDecoders() as DecoderInfo[]).map((d) => ({ name: d.name, tags: d.tags, description: d.description, link: d.link }));
+    const decoders = (listDecoders() as DecoderInfo[]).map((d) => ({ name: d.name, tags: d.tags, description: d.description, link: d.link, aliases: d.aliases, keyFormat: d.keyFormat }));
     post({ type: "ready", version: cipheyVersion(), decoders, live: true, reusable: true });
     return true;
   })
@@ -129,9 +131,6 @@ async function tryDecoders(request: Extract<DecodeRequest, { type: "try" }>): Pr
   }
 }
 
-/** A crib nothing matches, so a decoder returns every text it makes and not one it accepted. */
-const NOTHING_ACCEPTED = "[^\\s\\S]";
-
 /** The whole text at the end of `steps`, or null if the decoders don't make those texts (any more). */
 function replay(input: string, steps: readonly ReplayStep[], options: DecodeOptions): string | null {
   let text = input;
@@ -150,6 +149,19 @@ function replay(input: string, steps: readonly ReplayStep[], options: DecodeOpti
     text = next;
   }
   return text;
+}
+
+/** Every whole text one decoder makes of `text`. Throws what Ciphey says of a decoder or key it can't use. */
+function runOne({ text, decoder, key, options }: Extract<DecodeRequest, { type: "run" }>): Made[] {
+  const search = new Search("", searchOptions(options));
+  try {
+    return search
+      .runDecoder(decoder, text, key)
+      .filter((d) => d.text !== text)
+      .map((d) => ({ key: d.key, text: d.text, checker: d.checker, checkerName: d.checkerName, description: d.description }));
+  } finally {
+    if (!dead) search.free();
+  }
 }
 
 function cribIsValid(regex: string): boolean {
@@ -287,6 +299,13 @@ self.onmessage = async (event: MessageEvent<DecodeRequest>) => {
     case "replay":
       try {
         post({ type: "replayed", id: message.id, text: replay(message.input, message.steps, message.options) });
+      } catch (error) {
+        fail(message.id, error);
+      }
+      return;
+    case "run":
+      try {
+        post({ type: "ran", id: message.id, made: runOne(message) });
       } catch (error) {
         fail(message.id, error);
       }

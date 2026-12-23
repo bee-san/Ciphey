@@ -30,7 +30,7 @@ function known(part: Partial<Known> = {}): Known {
     node,
     text: node.text,
     before: base64.text,
-    decoder: { name: "caesar", tags: ["caesar", "shift"], description: "Shifts every letter.", link: "https://en.wikipedia.org/wiki/Caesar_cipher" },
+    decoder: { name: "caesar", tags: ["caesar", "shift"], description: "Shifts every letter.", link: "https://en.wikipedia.org/wiki/Caesar_cipher", aliases: ["rot13"], keyFormat: null },
     accepted: { checker: "lemmeknow", checkerName: "LemmeKnow Checker", description: "Email Address", confidence: 0.5, elapsedMs: 1234 },
     found: {
       ...found(

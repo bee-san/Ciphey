@@ -5,7 +5,8 @@
 //!
 //! - `new Search(input, options)` and `search.step(budgetMs)` run the search a step at a
 //!   time and report the search tree as it grows, so a page can show it live;
-//! - `search.runDecoder(name, text)` runs one decoder with the search's options;
+//! - `search.runDecoder(name, text, key)` runs one decoder with the search's options, and
+//!   with a key if there is one;
 //! - `decode(input, options)` runs a whole search and returns its answer;
 //! - `listDecoders()` lists the decoders;
 //! - `detectPlaintext(text, options)` says whether a text is plaintext, and what it is;
@@ -27,7 +28,7 @@ use ciphey::graph_svg::{render_svg, DecodeGraph, SvgOptions};
 use ciphey::search::{
     PathStep, Progress, Search, SearchNode, SearchOptions, SearchResult, SearchState,
 };
-use ciphey::{detect_plaintext, list_decoders as decoders, Candidate, DecoderInfo};
+use ciphey::{detect_plaintext, list_decoders as decoders, Candidate, DecodeOptions, DecoderInfo};
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
@@ -336,14 +337,20 @@ impl JsSearch {
 
     /// Runs one decoder on `text`, checking what it makes of it with this search's options.
     /// Returns every decoding (a Caesar shift for each key, say), an accepted one alone. It
-    /// doesn't change the search.
+    /// doesn't change the search. With `key`, written as the decoder's `keyFormat` says, it
+    /// decrypts with that key instead of trying them all.
     ///
     /// # Errors
     ///
-    /// Throws if no decoder has the name `decoder`.
+    /// Throws if no decoder has the name `decoder`, if it takes no key, or if it can't use `key`.
     #[wasm_bindgen(js_name = runDecoder, unchecked_return_type = "Decoding[]")]
-    pub fn run_decoder(&self, decoder: &str, text: &str) -> Result<JsValue, JsError> {
-        to_js(&decodings(&self.search, decoder, text)?)
+    pub fn run_decoder(
+        &self,
+        decoder: &str,
+        text: &str,
+        key: Option<String>,
+    ) -> Result<JsValue, JsError> {
+        to_js(&decodings(&self.search, decoder, text, key)?)
     }
 
     /// The plaintexts found so far, in order.
@@ -714,9 +721,15 @@ impl From<Candidate> for JsDecoding {
 ///
 /// # Errors
 ///
-/// If no decoder has the name `decoder`.
-pub fn decodings(search: &Search, decoder: &str, text: &str) -> Result<Vec<JsDecoding>, Error> {
-    let decoded = search.run_decoder(decoder, text)?;
+/// If no decoder has the name `decoder`, if it takes no key, or if it can't use `key`.
+pub fn decodings(
+    search: &Search,
+    decoder: &str,
+    text: &str,
+    key: Option<String>,
+) -> Result<Vec<JsDecoding>, Error> {
+    let options = key.map_or_else(DecodeOptions::default, DecodeOptions::with_key);
+    let decoded = search.run_decoder_with(decoder, text, &options)?;
     Ok(decoded
         .candidates
         .into_iter()
@@ -918,9 +931,18 @@ fn is_plain_object(value: &JsValue) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::{Mutex, MutexGuard, PoisonError};
+
+    /// The config that every check reads is the process's, and each search sets it while it runs,
+    /// so the tests that run one take turns: `let _turn = turn();`
+    fn turn() -> MutexGuard<'static, ()> {
+        static TURN: Mutex<()> = Mutex::new(());
+        TURN.lock().unwrap_or_else(PoisonError::into_inner)
+    }
 
     #[test]
     fn decode_returns_the_answer_with_its_path() {
+        let _turn = turn();
         let found = decode_with_options(
             "NTA3NjYzNzU3MjZjMjA3NjY2MjA2OTcyNjU2YzIwNzM2ZTY2Njc=",
             JsSearchOptions {
@@ -997,6 +1019,7 @@ mod tests {
 
     #[test]
     fn progress_reports_the_tree() {
+        let _turn = turn();
         let mut search = Search::new(
             "aGVsbG8gdGhlcmUgZ2VuZXJhbA==",
             SearchOptions::new().timeout(Duration::from_secs(30)),
@@ -1035,6 +1058,7 @@ mod tests {
 
     #[test]
     fn detect_plaintext_names_what_it_found() {
+        let _turn = turn();
         let found = detect_with_options("192.168.0.1", JsDetectOptions::default())
             .unwrap()
             .unwrap();
@@ -1063,21 +1087,35 @@ mod tests {
 
     #[test]
     fn one_decoder_runs_with_the_searchs_options() {
+        let _turn = turn();
         let options: JsSearchOptions = serde_json::from_str(r#"{"wordlist": ["qwpzx7"]}"#).unwrap();
         let search = Search::new("", search_options(options).unwrap()).unwrap();
-        let found = decodings(&search, "Base64", "cXdwejh4").unwrap();
+        let found = decodings(&search, "Base64", "cXdwejh4", None).unwrap();
         assert_eq!((found.len(), found[0].text.as_str()), (1, "qwpz8x"));
         assert_eq!(found[0].checker, None);
-        let found = decodings(&search, "b64", "cXdweng3").unwrap();
+        let found = decodings(&search, "b64", "cXdweng3", None).unwrap();
         assert_eq!(found[0].text, "qwpzx7");
         assert_eq!(found[0].checker, Some("wordlist"));
-        assert!(decodings(&search, "Base64", "not base64!")
+        assert!(decodings(&search, "Base64", "not base64!", None)
             .unwrap()
             .is_empty());
-        assert!(decodings(&search, "nope", "x").is_err());
+        assert!(decodings(&search, "nope", "x", None).is_err());
         let json = serde_json::to_value(&found[0]).unwrap();
         assert_eq!(json["checkerName"], "Wordlist Checker");
         assert_eq!(json["key"], serde_json::Value::Null);
+    }
+
+    #[test]
+    fn one_decoder_runs_with_a_key() {
+        let _turn = turn();
+        let search = Search::new("", SearchOptions::default()).unwrap();
+        let with =
+            |decoder, key: &str| decodings(&search, decoder, "Rijvs uyvjn", Some(key.into()));
+        let found = with("Vigenere", "key").unwrap();
+        assert_eq!(found[0].text, "Hello world");
+        assert_eq!(found[0].key.as_deref(), Some("KEY"));
+        assert!(with("Base64", "key").is_err());
+        assert!(with("caesar", "lemon").is_err());
     }
 
     #[test]
