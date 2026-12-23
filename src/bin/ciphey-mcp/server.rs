@@ -21,7 +21,10 @@ use rmcp::{schemars, tool, tool_handler, tool_router, RoleServer, ServerHandler,
 use serde::{Deserialize, Serialize};
 
 use crate::app;
-use crate::decode_with::{DecodeWithOutput, DecodeWithParams, DecodeWithRequest, DecoderList};
+use crate::decode_with::{
+    hash_types, DecodeWithOutput, DecodeWithParams, DecodeWithRequest, DecoderList,
+    HashCandidateOutput,
+};
 use crate::detect::{DetectOutput, DetectParams, DetectRequest};
 use crate::graph::Answer;
 use crate::worker::{CrackRequest, ProcessRunner};
@@ -167,6 +170,10 @@ pub struct DecodeOutput {
     pub checker: Option<String>,
     /// How long the search was allowed to run, in seconds.
     pub timeout_secs: u32,
+    /// If a hash was cracked, every hash type it can be. If no plaintext was found, every
+    /// hash type the input can be. The common ones come first; left out if there are none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hash_candidates: Vec<HashCandidateOutput>,
     /// A picture of the decode graph, the input and the text after each decoder, as an SVG
     /// file. Left out unless `status` is `decoded`, and if `include_svg` is false.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -191,8 +198,18 @@ impl DecodeOutput {
             path: Vec::new(),
             checker: None,
             timeout_secs,
+            hash_candidates: Vec::new(),
             svg: None,
         }
+    }
+
+    /// Adds the hash types `text`, the input, can be if no plaintext was found for it.
+    pub fn or_hash_types(mut self, text: &str) -> Self {
+        // Text with spaces isn't a hash, and long text takes a while to identify.
+        if self.status != DecodeStatus::Decoded && !text.trim().contains(char::is_whitespace) {
+            self.hash_candidates = hash_types(ciphey::identify_hash(text));
+        }
+        self
     }
 
     /// Converts what [`ciphey::perform_cracking`] returned. Errors other than a timeout become
@@ -246,12 +263,19 @@ impl DecodeOutput {
             .filter(|step| step.decoder != default_decoder)
             .map(DecodeStep::from)
             .collect();
+        // Only the hash cracker lists any
+        let hash_candidates = decoded
+            .path
+            .into_iter()
+            .flat_map(|step| hash_types(step.hash_candidates))
+            .collect();
         Ok(Self {
             status: DecodeStatus::Decoded,
             plaintext: Some(plaintext),
             path,
             checker: Some(checker.to_string()),
             timeout_secs,
+            hash_candidates,
             svg: None,
         })
     }
@@ -332,9 +356,11 @@ impl CipheyMcp {
             a PNG; `include_svg: false` leaves it out). \
             `status` is `decoded`, `not_found` (the search ended without plaintext) or \
             `timed_out` (retry with a larger `timeout_secs`, or pass a `regex` crib). An empty \
-            `path` means the input already looked like plaintext. If you know the encoding or \
-            cipher, have its key, or want to choose each step yourself, use `decode_with` \
-            instead; to check text without decoding it, use `detect_plaintext`.",
+            `path` means the input already looked like plaintext. If the input can be a hash, \
+            `hash_candidates` lists the hash types it can be, with their hashcat modes and John \
+            formats, even when it wasn't cracked. If you know the encoding or cipher, have its \
+            key, or want to choose each step yourself, use `decode_with` instead; to check text \
+            without decoding it, use `detect_plaintext`.",
         annotations(read_only_hint = true, destructive_hint = false, open_world_hint = false),
         output_schema = schema_for_output::<DecodeOutput>(),
         meta = app::tool_meta()
@@ -587,6 +613,7 @@ mod tests {
             }],
             checker: Some("English Checker".to_string()),
             timeout_secs: DEFAULT_TIMEOUT_SECS,
+            hash_candidates: Vec::new(),
             svg: None,
         })
     }
@@ -775,6 +802,7 @@ mod tests {
             status: DecodeWithStatus::NoCandidates,
             candidates: Vec::new(),
             total_candidates: 0,
+            hash_candidates: Vec::new(),
             svg: None,
         });
         let runner = FakeRunner {
@@ -880,8 +908,29 @@ mod tests {
                 ],
                 checker: Some("English Checker".to_string()),
                 timeout_secs: 7,
+                hash_candidates: Vec::new(),
                 svg: None,
             }
+        );
+    }
+
+    #[test]
+    fn hash_types_are_added_when_nothing_was_found() {
+        let not_found = || DecodeOutput::without_plaintext(DecodeStatus::NotFound, 5);
+
+        let output = not_found().or_hash_types("b4b9b02e6f09a9bd760f388b67351e2b");
+        assert!(output
+            .hash_candidates
+            .iter()
+            .any(|hash| hash.name == "NTLM"));
+
+        assert_eq!(not_found().or_hash_types("not a hash"), not_found());
+        let plaintext = decoded("5f4dcc3b5aa765d61d8327deb882cf99").output;
+        assert_eq!(
+            plaintext
+                .clone()
+                .or_hash_types("5f4dcc3b5aa765d61d8327deb882cf99"),
+            plaintext
         );
     }
 

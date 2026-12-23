@@ -90,6 +90,13 @@ idna = "1.0.3"
 # XZ and .lzma decompression, pure Rust. Only the decoders: no encoder, no lzip, and no
 # `optimization` (it turns on unsafe architecture-specific code paths).
 lzma-rust2 = { version = "0.26.1", default-features = false, features = ["std", "xz"] }
+# Pure-Rust hash implementations (RustCrypto) for the wordlist hash cracker. no_std-capable
+# so they build on WebAssembly too; only the one-shot digest is used, no C toolchain.
+md-5 = "0.10.6"
+sha1 = "0.10.6"
+sha2 = "0.10.9"
+# Which hash types a text can be. Pure Rust, and it has a WebAssembly build of its own.
+name-that-hash = { version = "2.0.0", default-features = false }
 # Zstandard decompression, pure Rust
 ruzstd = "0.9.1"
 # The checksums in LZ4 frames. ruzstd uses it too.
