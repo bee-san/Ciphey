@@ -1317,6 +1317,20 @@ fn z85_decodes() {
 }
 
 #[test]
+fn zalgo_text_decodes() {
+    // The issue's example (https://github.com/bee-san/Ciphey/issues/972)
+    assert_plaintext(
+        &zalgo_text(
+            "h\u{300}\u{30d}\u{31a}e\u{307}\u{314}\u{321}l\u{30e}\u{31b}\u{328}l\u{315}\u{322}\
+             \u{32f}o\u{31c}\u{329}\u{336} \u{323}\u{330}\u{33d}w\u{32a}\u{337}\u{344}o\u{331}\
+             \u{33e}\u{34b}r\u{338}\u{345}\u{352}l\u{33f}\u{34c}\u{359}d\u{346}\u{353}\u{360}",
+        ),
+        "hello world",
+    );
+    assert!(zalgo_text("cafe\u{301}").is_empty());
+}
+
+#[test]
 fn zero_width_decodes() {
     // The bits of each byte, U+200B for 0 and U+200C for 1, with U+200D between the
     // bytes, hidden in a cover text (https://github.com/bee-san/Ciphey/issues/973)
