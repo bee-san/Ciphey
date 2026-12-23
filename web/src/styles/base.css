@@ -288,6 +288,49 @@
   --pink: #ff5ca8;
 }
 
+/* Barbie: hot pink (three levels darker than #e0218a where text is on it) and bubblegum on white,
+   and turquoise for what went well, since red-pink says the opposite. barbie.css has the shapes. */
+[data-theme="barbie"] {
+  color-scheme: light;
+  --bg: #fff0f7;
+  --surface: #ffffff;
+  --surface-sunken: #fff7fb;
+  --surface-hover: #ffe3f1;
+  --button: #ffffff;
+  --text: #2a0a1e;
+  --text-muted: #7a3d62;
+  --border: #f7b6d6;
+  --border-strong: #c2578f;
+  --edge: #c2578f;
+  --line-strong: #e0218a;
+  --accent: #dd2088;
+  --on-accent: #ffffff;
+  --accent-hover: #b8126b;
+  --accent-border: #e0218a;
+  --accent-text: #a80f62;
+  --accent-soft: #ffd1e8;
+  --link: #b5126d;
+  --focus: #2a0a1e;
+  --focus-soft: #ffd1e8;
+  --success: #00757a;
+  --success-soft: #d9f5f2;
+  --danger: #c4002f;
+  --danger-soft: #ffe1e3;
+  --warning: #a35a00;
+  --warning-soft: #fff0cf;
+  --hl-1: #ffe38a;
+  --hl-2: #b5eff0;
+  --hl-3: #ffc2df;
+  --hl-4: #cff0b8;
+  --hl-5: #e0d0ff;
+  --hl-6: #ffd0ae;
+  --font-sans: "Figtree", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-script: "Pacifico", "Brush Script MT", cursive;
+  --radius: 12px;
+  --radius-s: 8px;
+  --pink: #ff69b4;
+}
+
 /* tron-ui's three themes: the site's tokens, from tron-ui's own (tron-ui/tron.css) */
 [data-theme^="tron-"] {
   --bg: var(--tr-bg);
