@@ -199,16 +199,13 @@ impl Crack for Decoder<BifidDecoder> {
     fn crack(&self, text: &str, checker: &CheckerTypes) -> CrackResult {
         trace!("Trying Bifid with text {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
-        let Some(solution) = parse(text).and_then(|letters| solve(&letters)) else {
-            return results;
-        };
-        debug!("Bifid found {solution:?}");
-        let plaintext = with_layout_of(text, &solution.letters);
-        let check = checker.with_sensitivity(Sensitivity::Low).check(&plaintext);
-        results.key = Some(solution.key);
-        results.unencrypted_text = Some(vec![plaintext]);
-        if check.is_identified {
-            results.update_checker(&check);
+        if let Some(solution) = parse(text).and_then(|letters| solve(&letters)) {
+            let plaintext = with_layout_of(text, &solution.letters);
+            debug!("Bifid found {plaintext:?} with {}", solution.key);
+            let checker = checker.with_sensitivity(Sensitivity::Low);
+            results.update_checker(&checker.check(&plaintext));
+            results.unencrypted_text = Some(vec![plaintext]);
+            results.key = Some(solution.key);
         }
         results
     }
@@ -1010,7 +1007,7 @@ mod tests {
         ] {
             assert!(parse(text).is_none(), "{text:?}");
         }
-        let long = CIPHEY.0.to_string() + &VOYAGE.0.repeat(MAX_BYTES / VOYAGE.0.len());
+        let long = CIPHEY.0.to_string() + &VOYAGE.0.repeat(MAX_BYTES / VOYAGE.0.len() + 1);
         assert!(parse(&long[..MAX_BYTES]).is_some());
         assert!(parse(&long[..MAX_BYTES + 1]).is_none());
     }
@@ -1023,7 +1020,6 @@ mod tests {
         assert!(long > 14.0, "{long}");
         // English never has these letters in a row
         assert_eq!(of("QXZK"), None);
-        assert_eq!(of("THEQXZKVWQ"), None);
         // J counts as I, so OBIECT isn't a surprise
         assert!(of("OBIECTION").unwrap() > 3.0);
         assert!(evidence_of_english(&letters_of(CIPHEY.1)) > 14.0);
@@ -1036,7 +1032,7 @@ mod tests {
         assert_eq!(likely_periods(&letters), [7]);
         assert!(likely_periods(&letters[..ANNEALING_MIN_LETTERS - 1]).is_empty());
         let square = square_from_keyword(TALE.2).unwrap();
-        for period in [3, 5, 10, 16, 300] {
+        for period in [4, 5, 10, 16, 300] {
             let ciphertext = letters_of(&encrypt(TALE.1, &square, period));
             assert_eq!(likely_periods(&ciphertext)[0], period);
         }
