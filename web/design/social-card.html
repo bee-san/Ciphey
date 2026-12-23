@@ -11,10 +11,10 @@
 <meta charset="utf-8">
 <title>Ciphey’s Social Card</title>
 <style>
-@font-face { font-family: "Noto Sans"; font-weight: 400; src: url("https://cdn.jsdelivr.net/npm/@fontsource/noto-sans@5.3.1/files/noto-sans-latin-400-normal.woff2"); }
-@font-face { font-family: "Noto Sans"; font-weight: 600; src: url("https://cdn.jsdelivr.net/npm/@fontsource/noto-sans@5.3.1/files/noto-sans-latin-600-normal.woff2"); }
-@font-face { font-family: "Hack"; font-weight: 400; src: url("https://cdn.jsdelivr.net/npm/hack-font@3.3.0/build/web/fonts/hack-regular.woff2"); }
-@font-face { font-family: "Hack"; font-weight: 700; src: url("https://cdn.jsdelivr.net/npm/hack-font@3.3.0/build/web/fonts/hack-bold.woff2"); }
+@font-face { font-family: "Noto Sans"; font-weight: 400; font-display: block; src: url("https://cdn.jsdelivr.net/npm/@fontsource/noto-sans@5.3.1/files/noto-sans-latin-400-normal.woff2"); }
+@font-face { font-family: "Noto Sans"; font-weight: 600; font-display: block; src: url("https://cdn.jsdelivr.net/npm/@fontsource/noto-sans@5.3.1/files/noto-sans-latin-600-normal.woff2"); }
+@font-face { font-family: "Hack"; font-weight: 400; font-display: block; src: url("https://cdn.jsdelivr.net/npm/hack-font@3.3.0/build/web/fonts/hack-regular.woff2"); }
+@font-face { font-family: "Hack"; font-weight: 700; font-display: block; src: url("https://cdn.jsdelivr.net/npm/hack-font@3.3.0/build/web/fonts/hack-bold.woff2"); }
 
 * { box-sizing: border-box; margin: 0; }
 body {
@@ -25,7 +25,7 @@ body {
   grid-template-rows: 1fr 102px 122px 174px;
   background: #141618;
   color: #fcfcfc;
-  font: 600 28px/1 "Noto Sans";
+  font: 600 28px/1 "Noto Sans", sans-serif;
 }
 header, section { padding: 0 60px; }
 header { display: flex; align-items: center; gap: 32px; }
@@ -35,7 +35,7 @@ header p { margin: 16px 0 6px; color: #b6b7b8; font-size: 40px; font-weight: 400
 
 section { display: flex; flex-direction: column; justify-content: center; gap: 12px; }
 /* 1080 px over the line's number of characters, each 0.602 em wide in Hack */
-code { font-family: "Hack"; font-weight: 400; line-height: 1; white-space: pre; font-size: calc(1080px / 0.602 / var(--characters)); }
+code { font-family: "Hack", monospace; font-weight: 400; line-height: 1; white-space: pre; font-size: calc(1080px / 0.602 / var(--characters)); }
 .base64 { --characters: 88; background: #292c30; color: #b6b7b8; }
 .hexadecimal { --characters: 66; background: #234d63; }
 .decoded { --characters: 33; background: #3daee9; color: #141618; gap: 16px; font-size: 32px; }
@@ -61,7 +61,7 @@ h2 { font-size: inherit; font-weight: inherit; }
   <code>666c61677b6331706833795f72756e735f316e5f793075725f627230777333727d</code>
 </section>
 <section class="decoded">
-  <h2><svg viewBox="0 0 16 16" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 8.5l4 4 8-9"/></svg>Decoded</h2>
+  <h2><svg aria-hidden="true" viewBox="0 0 16 16" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 8.5l4 4 8-9"/></svg>Decoded</h2>
   <code>flag{c1ph3y_runs_1n_y0ur_br0ws3r}</code>
 </section>
 </body>
