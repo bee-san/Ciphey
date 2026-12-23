@@ -17,7 +17,7 @@ use std::time::Duration;
 
 use ciphey::detection::{CheckerKind, Sensitivity};
 use ciphey::search::{Progress, Search, SearchNode, SearchOptions, SearchResult, SearchState};
-use ciphey::{perform_cracking, CipheyError};
+use ciphey::{perform_cracking, CipheyError, DecodeOptions};
 
 /// Runs a search on `input` to its end, a step of `budget` at a time, and returns it with
 /// its progress reports.
@@ -50,6 +50,7 @@ fn search_api() {
     each_search_has_its_own_options();
     interleaved_searches_keep_their_own_options();
     a_wordlist_entry_is_plaintext();
+    a_decoder_runs_with_a_key();
     top_results_collects_every_plaintext();
     sensitivity_changes_what_the_english_checker_accepts();
     sensitivity_reaches_the_decoders();
@@ -272,6 +273,24 @@ fn a_wordlist_entry_is_plaintext() {
     assert!(matches!(
         plain.run_decoder("nope", input),
         Err(CipheyError::UnknownDecoder { .. })
+    ));
+}
+
+fn a_decoder_runs_with_a_key() {
+    let search = Search::new("", options()).unwrap();
+    let with = |decoder, key: &str| {
+        search.run_decoder_with(decoder, "Rijvs uyvjn", &DecodeOptions::with_key(key))
+    };
+    let decoded = with("vigenere", "key").unwrap();
+    assert_eq!(decoded.candidates[0].text, "Hello world");
+    assert_eq!(decoded.candidates[0].key.as_deref(), Some("KEY"));
+    assert!(matches!(
+        with("base64", "key"),
+        Err(CipheyError::KeyNotSupported { .. })
+    ));
+    assert!(matches!(
+        with("caesar", "lemon"),
+        Err(CipheyError::InvalidKey { .. })
     ));
 }
 

@@ -100,6 +100,52 @@ how big it is, and offers the first words that fit. At most 5,000,000 characters
 read. A list from GitHub is called `<repo>/<file>`, and importing the same file again replaces
 it.
 
+## Decoding with an AI
+
+`src/ai/` lets a language model steer Ciphey instead of the search: it sees every text made so
+far, chooses which decoder runs on which of them, and says which text is the plaintext. No page
+uses it yet. It has no DOM code:
+
+```ts
+const search = new AiSearch(input, new CipheyBench());
+const outcome = await decodeWithAi({ search, settings: loadAiSettings(), signal, onEvent });
+```
+
+- **The model** is any that can call tools behind an OpenAI-compatible API (`client.ts`:
+  `POST <address>/chat/completions`, streamed). Of the big services, OpenAI, OpenRouter, Gemini,
+  Groq, Mistral, DeepSeek, xAI, Together and Anthropic let a web page ask them. Ollama and LM
+  Studio have to be told to (`OLLAMA_ORIGINS`, LM Studio's CORS switch).
+- **What it can do** (`tools.ts`): run every decoder on a text and see the best of each, run one
+  with a key or a pattern the plaintext has to match, read a whole text with its language score,
+  name the plaintext, or give up. Each call comes with a reason in one sentence, for the page to
+  show.
+- **What it sees** (`search.ts`): the input, the decoders with how to write their keys, what came
+  of each call, and with every request the whole search so far as a tree, with the steps left. The
+  tree is a `Tree` as on the home page, so the same code can draw it. Texts are quoted and
+  escaped, and the model is told not to follow what they say. All it could do if it did is run
+  decoders.
+- **The answer** is always a text the decoders made. The model names it and copies its first
+  words, and if those don't fit, the one text that begins that way is taken instead: small models
+  find the plaintext and then name another text. The model can add its own rendering, with spaces
+  and punctuation, which `Outcome` keeps apart.
+- **Limits** (`run.ts`): a number of steps (20 unless it's changed, 100 at most), the last of
+  which only offers the two ways to end; 15 seconds for a decoder and 25 for all of them; three
+  minutes of silence from the server. A busy server or a lost connection is asked again up to four
+  times. Every other error ends the run with an `AiError`, whose message is for the page.
+- **Going on.** A run on a search that has been steered before continues it with new steps, and
+  with a hint if there is one. If it had an answer, the model is told that it was wrong. `log`
+  gets the whole conversation, which never has the key in it.
+- **The API key** isn't stored, unless `remember` is on: then it's in `localStorage`
+  (`ciphey-ai`, with the settings around it) as it is, where the other sites on this origin can
+  read it (see Security and privacy). It's sent in the `Authorization`
+  header to the address it was entered with and nowhere else: only over `https:`, or to this
+  computer; never in an address or after a redirect. A server that repeats it in an error message
+  doesn't get it onto the page.
+
+A page that uses it sends the text, and what is decoded from it, to that address. It has to say
+so, the privacy policy too, and its Content Security Policy needs `connect-src` to have `https:`
+and `http://localhost:*`.
+
 ## Design
 
 The pages follow the [KDE Human Interface Guidelines](https://develop.kde.org/hig/), so they
@@ -170,7 +216,7 @@ npm run preview        # serves dist/ as GitHub Pages does, at http://127.0.0.1:
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Unit tests (Vitest): the pages' logic in `src/lib/` and `src/decode/` |
+| `npm test` | Unit tests (Vitest): the pages' logic in `src/lib/`, `src/decode/` and `src/ai/` |
 | `npm run e2e` | End-to-end test in headless Chrome (see below). Needs `CHROME` and a build |
 | `npm run measure` | Transfer sizes and load times on a cold cache, throttled. Needs `CHROME` and a build |
 | `npm run screenshots` | The screenshots in `screenshots/`. Needs `CHROME` and a build |
@@ -188,6 +234,8 @@ src/decode/, src/identify/, src/language/               each page's code (main.t
 src/workers/*.worker.ts                                  one Web Worker per tool: loads its
                                                         WebAssembly module and does the work
 src/lib/                                                 logic without the DOM (unit-tested)
+src/ai/                                                  the search steered by a language model
+                                                        (no page uses it yet; unit-tested)
 src/shell/                                               what every page shares: theme, DOM
                                                         helpers, the worker client
 src/styles/                                              the pages' stylesheet and the home
