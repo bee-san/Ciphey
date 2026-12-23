@@ -3,15 +3,15 @@
 //! decoding removes them.
 //!
 //! A text is read as Zalgo text when it has at least three combining marks for every four
-//! characters that aren't marks or whitespace. The generators put one to sixty marks on
-//! each letter. Languages stay well below that, even in the decomposed form (NFD) where every
+//! characters that aren't marks or whitespace. Generators put from one to more than sixty
+//! marks on a letter. Languages stay well below that, even in the decomposed form (NFD) where every
 //! accent is a combining mark: in the translations of the Universal Declaration of Human
 //! Rights the highest is Yoruba, with one mark for every two characters.
 //!
 //! Websites often normalise text (NFC), which merges a letter and a mark into an accented
 //! letter if there is one: `e` and U+0301 become `é`. So in normalised text the accents of
-//! Latin letters go too. No generator normalises, so in any other text the accented letters
-//! were in the original, and they stay.
+//! Latin letters go too. Generators don't normalise, so in any other text the accented
+//! letters were in the original, and they stay.
 //!
 //! Text that is only struck through or underlined (`h̶e̶l̶l̶o̶`) is Unicode Fancy Text to the
 //! search, which lists that decoder first.
@@ -69,7 +69,7 @@ impl Crack for Decoder<ZalgoTextDecoder> {
             description: "Zalgo (cursed, glitch) text: piles of combining diacritical marks on every character. Decoding removes them.",
             link: "https://en.wikipedia.org/wiki/Zalgo_text",
             // `program` because the plaintext can be under 5% of the characters: some
-            // generators put sixty marks on each one.
+            // generators put about sixty marks on each one.
             tags: vec!["unicode", "zalgo", "diacritics", "decoder", "program"],
             // As well known as Unicode Fancy Text. ASCII input, almost every node of a
             // search, is rejected after one `is_ascii` pass.
