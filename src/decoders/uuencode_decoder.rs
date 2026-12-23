@@ -189,7 +189,7 @@ fn trim_line(line: &str) -> &[u8] {
 /// Whether `line` is a `begin <mode> <name>` header: `begin`, a space, the file mode as 3
 /// or 4 octal digits, a space and the file name. `begin-base64` is Base64, as written by
 /// `uuencode -m`, so it isn't one.
-fn is_begin_line(line: &[u8]) -> bool {
+pub(super) fn is_begin_line(line: &[u8]) -> bool {
     let Some(rest) = line.strip_prefix(b"begin ") else {
         return false;
     };

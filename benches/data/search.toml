@@ -622,6 +622,20 @@ input = "HYrREYAwCMVWeQN4buIQaLFwltZD/HB7lb9ckoU5YAwKhDBGK2haJWTc12f3YIdp6b8D9YL
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# decoders.toml's medium input
+kind = "single"
+name = "xxencode"
+layers = ["Xxencode"]
+input = '''
+begin 644 data.txt
+hHKJZR0-hNG-VR0-oO4IUPqlY64ldNqVoO4xpQqIUMKNoNL6UPKZYPaZbO5EU
+bMKtY647mOKtb65FcNG-hML+g65FcNG-fNLYUMKtY642UR4xmMqUi
++
+end
+'''
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 # encode from npm bubble_babble 0.2.0
 kind = "single"
 name = "bubble_babble"
@@ -1305,6 +1319,14 @@ kind = "multi"
 name = "uuencode_base64"
 layers = ["Uuencode", "Base64"]
 input = "TTM2NUU9IiFNOTIhQT0iIVQ6JjRAO1ZRRCgmUUk5VkFUOiZdVTxWNEA4NjlUOTcoQDs2RUQ7RkVHOicwQApHODZZRCgmKVI6NllHKCcxSDkyIU04N2BMKCcxSDkyIUs5N0RAODZZRCgmJEA9Jl1SOFZATgo="
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# Base64 of search/single/xxencode
+kind = "multi"
+name = "xxencode_base64"
+layers = ["Xxencode", "Base64"]
+input = "YmVnaW4gNjQ0IGRhdGEudHh0CmhIS0paUjAtaE5HLVZSMC1vTzRJVVBxbFk2NGxkTnFWb080eHBRcUlVTUtOb05MNlVQS1pZUGFaYk81RVUKYk1LdFk2NDdtT0t0YjY1RmNORy1oTUwrZzY1RmNORy1mTkxZVU1LdFk2NDJVUjR4bU1xVWkKKwplbmQK"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
