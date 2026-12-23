@@ -1,0 +1,178 @@
+/* The Hatsune Miku theme: what base.css's tokens can't do. Her twin tails hang beside the page
+   where there's room, the steps are notes on a piano roll, and what is under way is a level
+   meter. The four drawings in miku/ were made for this site. */
+
+/* M PLUS Rounded 1c, latin subset, 14 KB each (web/README.md says how they were made). SIL Open
+   Font License, miku/fonts/OFL-m-plus-rounded-1c.txt */
+@font-face {
+  font-family: "M PLUS Rounded 1c";
+  font-weight: 400;
+  font-display: swap;
+  src: url("./miku/fonts/m-plus-rounded-1c-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "M PLUS Rounded 1c";
+  font-weight: 700;
+  font-display: swap;
+  src: url("./miku/fonts/m-plus-rounded-1c-latin-800-normal.woff2") format("woff2");
+}
+
+:root[data-theme="miku"] {
+  body { isolation: isolate; }
+  :is(h1, h2, h3, h4, .brand__name, .empty__title, .verdict__title) { font-weight: 700; }
+  h1 { font-size: 1.75rem; }
+  .view--new h1 { font-size: clamp(2.25rem, 9vw, 3.5rem); line-height: 1.1; color: var(--accent); }
+  .view--new > .intro { gap: var(--large); }
+
+  /* The logo in the theme's colour */
+  :is(.sidebar__logo img, .brand__mark) {
+    background: var(--accent);
+    mask: url("/logo.svg") center / contain no-repeat;
+    object-position: -100vw;
+    forced-color-adjust: none;
+  }
+
+  /* --- Shapes --- */
+
+  /* A section's title has a hair tie in front of it */
+  :is(#path-title, .examples > h2, .inside > h2, .others > h2, .form > h2, .panel__head h2, .steps-head h2, .prose h2)::before {
+    content: "";
+    display: inline-block;
+    width: 0.7em;
+    height: 0.6em;
+    margin-right: 0.5em;
+    border: 3px solid var(--pink);
+    border-radius: 3px;
+    transform: rotate(-10deg);
+  }
+
+  /* Pills for what is pressed, round corners for what holds something */
+  :is(.button, .chip) { padding-inline: 14px; border-radius: calc(var(--control) / 2); }
+  :is(.badge, .count-badge, .token, .tags li) { border-radius: 1em; }
+  :is(.panel, .graph, .ai__panel, .answer__card, .answer__none, .verdict, .composer textarea, .ai__composer textarea) { border-radius: 16px; }
+  /* What is hovered in a list stays inside its round corners */
+  :is(.others ul, .ways__list) { overflow: clip; }
+  .steps { padding: var(--large) 0; }
+  :is(.composer, .ai__composer) textarea { padding: var(--large) 14px; }
+  .toast { padding-left: var(--grid); border: 2px solid var(--accent); border-radius: calc(var(--control) / 2 + 6px); }
+
+  /* The default button of a view is filled */
+  .button--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
+  .button--primary:is(:hover, :active):not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+
+  /* Her outfit's piping where the page's parts meet, and around what is in front of it */
+  .sidebar { padding-right: calc(var(--large) + 8px); border-right: 4px solid var(--accent); box-shadow: inset -2px 0 var(--bg), inset -4px 0 var(--pink); }
+  @media (max-width: 760px) {
+    .sidebar { padding: var(--small) var(--large) 8px; border-right: 0; border-bottom: 4px solid var(--accent); box-shadow: inset 0 -2px var(--bg), inset 0 -4px var(--pink); }
+  }
+  .site-header { padding-bottom: 4px; border-bottom: 4px solid var(--accent); box-shadow: inset 0 -2px var(--bg), inset 0 -4px var(--pink); }
+  dialog { border: 2px solid var(--pink); border-radius: 16px; box-shadow: 0 0 0 2px var(--bg), 0 0 0 6px var(--accent), 0 4px 16px 6px rgb(0 0 0 / 0.25); }
+  @media (max-width: 600px) { .details { border: 0; border-radius: 0; } }
+  .tools-nav a[aria-current="page"] { box-shadow: inset 0 -3px var(--pink); }
+
+  /* --- Her twin tails, where the window is wide enough to have room beside the text --- */
+
+  .main, .page { position: relative; }
+  :is(.view--new, .page)::before, :is(.view--new, .page)::after {
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    height: calc(100% - 90px);
+    background: url("./miku/tail.svg") left top / contain no-repeat;
+    pointer-events: none;
+  }
+  .view--new::before { right: calc(50% + 366px + max(0px, (100vw - 1410px) / 6)); transform: scaleX(-1); }
+  .view--new::after { left: calc(50% + 366px + max(0px, (100vw - 1410px) / 6)); }
+  .page::before { right: 100%; transform: scaleX(-1); }
+  .page::after { left: 100%; }
+  @media (min-width: 1250px) {
+    .view--new::before, .view--new::after { content: ""; width: min(calc((100vw - 1010px) / 2), 200px); }
+  }
+  @media (min-width: 1500px) {
+    .page::before, .page::after { content: ""; width: min(calc((100vw - 1240px) / 2), 200px); }
+  }
+  /* On the other pages a level meter stands on the panel at the right */
+  @media (min-width: 1100px) {
+    .page-intro:has(+ .workbench) { max-width: none; margin-bottom: 0; padding-bottom: var(--grid); background: url("./miku/equalizer.svg") right 16px bottom no-repeat; }
+    .page-intro:has(+ .workbench) .lede { max-width: calc(100% - 360px); }
+  }
+
+  /* --- The steps: notes on a piano roll --- */
+
+  .graph {
+    background:
+      url("./miku/keys.svg") 0 0 repeat-y,
+      url("./miku/roll.svg") 18px 0 local,
+      var(--surface);
+  }
+  /* The keyboard stays at the left when the roll is scrolled */
+  .graph__sizer::before {
+    content: "";
+    position: sticky;
+    z-index: 1;
+    /* From the pane's padding, which sticky counts as outside */
+    left: calc(-1 * var(--grid));
+    float: left;
+    width: 12px;
+    height: calc(100% + 2 * var(--grid));
+    margin: calc(-1 * var(--grid)) 0 0 calc(-1 * var(--grid));
+    background: url("./miku/keys.svg") repeat-y;
+    pointer-events: none;
+  }
+  .box--path { border-color: var(--line-strong); }
+  .box--answer { background: var(--success); border-color: var(--success); color: var(--on-accent); }
+  .box--answer :is(.box__text, .box__tag) { color: inherit; }
+  .box--answer:hover { border-color: var(--text); }
+  /* Selected, it stays filled and gets a second line inside its frame */
+  .box--answer[aria-pressed="true"] { background: var(--success); border-color: var(--success); box-shadow: inset 0 0 0 2px var(--on-accent); }
+  .box--answer[aria-pressed="true"] :is(.box__text, .box__tag) { color: inherit; }
+
+  /* --- Level meters --- */
+
+  /* Something under way: four bars that go up and down */
+  .spinner {
+    --bar: linear-gradient(var(--accent) 0 0) no-repeat;
+    border: 0;
+    border-radius: 0;
+    background: var(--bar), var(--bar), linear-gradient(var(--pink) 0 0) no-repeat, var(--bar);
+    background-position: 0 100%, 5px 100%, 10px 100%, 15px 100%;
+    background-size: 3px 40%, 3px 75%, 3px 100%, 3px 55%;
+    animation: miku-levels 0.9s ease-in-out infinite alternate;
+  }
+  /* The time used, in cells: the last quarter is pink */
+  progress {
+    --cells: repeating-linear-gradient(to right, transparent 0 6px, var(--surface) 6px 8px);
+    --level: linear-gradient(to right, var(--accent) 75%, var(--pink) 75%) 0 0 / calc(8 * var(--grid)) 100% no-repeat;
+    height: 12px;
+  }
+  progress::-webkit-progress-value { background: var(--cells), var(--level); }
+  progress::-moz-progress-bar { background: var(--cells), var(--level); }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+}
+
+@keyframes miku-levels {
+  0% { background-size: 3px 40%, 3px 75%, 3px 100%, 3px 55%; }
+  35% { background-size: 3px 90%, 3px 35%, 3px 60%, 3px 100%; }
+  70% { background-size: 3px 55%, 3px 100%, 3px 30%, 3px 70%; }
+  100% { background-size: 3px 100%, 3px 50%, 3px 85%, 3px 25%; }
+}
+
+/* --- Its sample in Settings, on a page of any theme --- */
+
+.theme__sample[data-theme="miku"] {
+  border-width: 0 0 4px;
+  border-color: var(--accent);
+  box-shadow: inset 0 -2px var(--surface), inset 0 -4px var(--pink);
+  span:nth-child(odd) { border-radius: 6px; }
+  span:nth-child(1) { border-color: var(--pink); }
+  span:nth-child(3) { background: var(--success); }
+}
+
+/* The reader's own colours: no drawings behind them */
+@media (forced-colors: active) {
+  :root[data-theme="miku"] {
+    :is(.view--new, .page)::before, :is(.view--new, .page)::after, .graph__sizer::before { content: none; }
+    .page-intro:has(+ .workbench), .graph { background-image: none; }
+    .spinner { --accent: CanvasText; --pink: CanvasText; }
+  }
+}

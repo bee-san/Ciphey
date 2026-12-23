@@ -945,10 +945,10 @@ await check("settings: every theme changes the colours, and the choice is rememb
     await button.click();
     seen.add(await decode.evaluate(() => getComputedStyle(document.body).backgroundColor));
   }
-  assert(seen.size === 10, `${seen.size} different backgrounds (Match device is Light here)`);
+  assert(seen.size === 11, `${seen.size} different backgrounds (Match device is Light here)`);
   await decode.reload({ waitUntil: "load" });
   const kept = await decode.evaluate(() => document.documentElement.dataset.theme);
-  assert(kept === "nerv", `after a reload: ${kept}`);
+  assert(kept === "miku", `after a reload: ${kept}`);
   await decode.click("#open-settings");
   await decode.click("#themes .theme");
   assert((await decode.evaluate(() => document.documentElement.dataset.theme)) === undefined, "Match device keeps a theme");
@@ -1433,7 +1433,7 @@ await check("ai: keyboard focus is visible on every stop", async () => {
 });
 
 const EVANGELION = ["evangelion", "nerv"];
-for (const theme of ["tron-legacy", ...EVANGELION]) {
+for (const theme of ["tron-legacy", ...EVANGELION, "miku"]) {
   await check(`${theme}: keyboard focus is visible on every stop`, async () => {
     const stops = [];
     for (const path of ["", "identify/", "language/"]) stops.push(...(await keyboardPass(path, 10, theme)));
@@ -1514,6 +1514,64 @@ await check("evangelion: picked in the settings, both are on every page and afte
       }
     }
     return EVANGELION.join(", ");
+  } finally {
+    await page.closeAll();
+  }
+});
+
+await check("miku: picked in the settings, it’s on every page and after a reload, its fonts load only then, and the steps are on a piano roll", async () => {
+  const page = await open("");
+  const look = () =>
+    page.evaluate(async () => {
+      await document.fonts.ready;
+      const tail = document.querySelector("#view-new, .page");
+      return {
+        theme: document.documentElement.dataset.theme,
+        font: getComputedStyle(document.body).fontFamily.includes("M PLUS Rounded 1c"),
+        tails: ["::before", "::after"].filter((side) => getComputedStyle(tail, side).backgroundImage.includes("tail")).length,
+        files: performance.getEntriesByType("resource").filter((r) => r.name.includes("m-plus-rounded")).length,
+      };
+    });
+  const is = (s) => s.theme === "miku" && s.font && s.tails === 2 && s.files > 0;
+  try {
+    await page.setViewport({ width: 1600, height: 900 });
+    await engineReady(page);
+    await page.click("#open-settings");
+    // The theme's sample is on the page now
+    const plain = await look();
+    assert(!plain.theme && !plain.font && !plain.tails && !plain.files, `before: ${JSON.stringify(plain)}`);
+    await page.click('#themes input[value="miku"]');
+    const picked = await look();
+    assert(is(picked), `picked: ${JSON.stringify(picked)}`);
+    for (const path of ["", "identify/", "language/", "ai/", "privacy.html"]) {
+      await page.goto(base + path, { waitUntil: "load" });
+      const s = await look();
+      assert(is(s), `${path || "home"}: ${JSON.stringify(s)}`);
+      const { overflow } = await sideways(page);
+      assert(overflow <= 0, `${path || "home"}: the tails make it scroll sideways by ${overflow} px`);
+    }
+
+    // The steps, in a window that's too small for them: the keyboard stays where it is
+    await page.goto(base, { waitUntil: "load" });
+    await page.setViewport({ width: 400, height: 700 });
+    await engineReady(page);
+    await submit(page, EXAMPLES.find((e) => e.id === "base64x3").input);
+    await decodeResult(page);
+    const keyboard = await page.evaluate(() => {
+      const graph = document.getElementById("graph");
+      const sizer = graph.querySelector(".graph__sizer");
+      const keys = getComputedStyle(sizer, "::before");
+      graph.scrollTo(0, 0);
+      const { scrollWidth, scrollHeight } = graph;
+      return {
+        roll: getComputedStyle(graph).backgroundImage.includes("roll"),
+        sticky: keys.position === "sticky" && keys.backgroundImage.includes("keys"),
+        // It covers the roll from top to bottom, and doesn't make the pane scroll further
+        fits: Math.abs(parseFloat(keys.height) - (sizer.offsetHeight + 36)) < 1 && scrollHeight <= Math.max(graph.clientHeight, sizer.offsetHeight + 36) && scrollWidth <= Math.max(graph.clientWidth, sizer.offsetWidth + 36),
+      };
+    });
+    assert(keyboard.roll && keyboard.sticky && keyboard.fits, `the steps: ${JSON.stringify(keyboard)}`);
+    return `${picked.files} font files`;
   } finally {
     await page.closeAll();
   }
@@ -2162,7 +2220,7 @@ await axeEverywhere("home (share dialog)", "", async (page) => {
   await page.waitForSelector("#share-dialog[open]");
 });
 const TRON = ["tron-legacy", "tron-clu", "tron-encom"];
-for (const theme of ["capptucin", "darcula", "girly", ...TRON, ...EVANGELION]) {
+for (const theme of ["capptucin", "darcula", "girly", ...TRON, ...EVANGELION, "miku"]) {
   await check(`axe home ${theme}: the box, a result with a box selected, its details, and the settings`, async () => {
     const page = await open("", { saved: theme });
     try {
@@ -2187,7 +2245,7 @@ for (const theme of ["capptucin", "darcula", "girly", ...TRON, ...EVANGELION]) {
   });
 }
 // These change more than the colours: the other pages too, and a phone's width
-for (const theme of [...TRON, ...EVANGELION]) {
+for (const theme of [...TRON, ...EVANGELION, "miku"]) {
   await check(`axe tools ${theme}: identify with its filters open, language, and no page scrolls sideways at 320 px`, async () => {
     for (const [path, prepare] of [
       ["", async (p) => {
@@ -2242,7 +2300,7 @@ await axeEverywhere("ai (first visit, fields missing)", "ai/", async (page) => {
   await page.click("#start");
   await page.waitForFunction(() => document.activeElement.id === "key");
 });
-for (const [theme, width] of [["light", 1280], ["dark", 390], ["tron-legacy", 320], ["tron-clu", 1280], ["evangelion", 1280], ["nerv", 320]]) {
+for (const [theme, width] of [["light", 1280], ["dark", 390], ["tron-legacy", 320], ["tron-clu", 1280], ["evangelion", 1280], ["nerv", 320], ["miku", 390]]) {
   await check(`axe ai ${theme} ${width}px: running, a step selected, an answer, and an error`, async () => {
     const at = { width, ...(["light", "dark"].includes(theme) ? { theme } : { saved: theme }) };
     const look = async (page, state) => {

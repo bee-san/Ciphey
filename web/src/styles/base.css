@@ -245,6 +245,49 @@
   --font-mono: var(--font-sans);
 }
 
+/* Hatsune Miku: her hair's teal on charcoal, and the pink of her hair ties for the way to an
+   answer. miku.css has the shapes. */
+[data-theme="miku"] {
+  color-scheme: dark;
+  --bg: #0f1b1e;
+  --surface: #13262b;
+  --surface-sunken: #0b1518;
+  --surface-hover: #1f444a;
+  --button: #1a343a;
+  --text: #f2fbfa;
+  --text-muted: #a4c2c2;
+  --border: #2b4d53;
+  --border-strong: #64969a;
+  --edge: #64969a;
+  --line-strong: #ff5ca8;
+  --accent: #39c5bb;
+  --on-accent: #0b1518;
+  --accent-hover: #74ddd5;
+  --accent-border: #39c5bb;
+  --accent-text: #74ddd5;
+  --accent-soft: #17494c;
+  --link: #ff8fc4;
+  --focus: #f2fbfa;
+  --focus-soft: #17494c;
+  --success: #39c5bb;
+  --success-soft: #12393a;
+  --danger: #ff6b5e;
+  --danger-soft: #421d1f;
+  --warning: #ffc857;
+  --warning-soft: #3d3014;
+  --hl-1: #665200;
+  --hl-2: #0f6663;
+  --hl-3: #8f2560;
+  --hl-4: #2f6a2c;
+  --hl-5: #54409e;
+  --hl-6: #8c3f17;
+  --font-sans: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", ui-rounded, system-ui, sans-serif;
+  --font-mono: "Share Tech Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 10px;
+  --radius-s: 6px;
+  --pink: #ff5ca8;
+}
+
 /* tron-ui's three themes: the site's tokens, from tron-ui's own (tron-ui/tron.css) */
 [data-theme^="tron-"] {
   --bg: var(--tr-bg);
