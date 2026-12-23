@@ -13,3 +13,11 @@ list derived from these sources; no text of the sources is included:
   (https://tatoeba.org/en/users/all).
 - Moby Word Lists by Grady Ward (Project Gutenberg ebook 3201): public domain.
 gibberish-or-not's NOTICE has the details.
+
+Fonts, in ciphey-mcp only (src/bin/ciphey-mcp/fonts)
+----------------------------------------------------
+- Noto Sans (https://github.com/notofonts/latin-greek-cyrillic): SIL Open Font License 1.1,
+  Copyright 2022 The Noto Project Authors.
+- DejaVu Sans Mono (https://dejavu-fonts.github.io): Bitstream Vera Fonts Copyright,
+  Copyright (c) 2003 by Bitstream, Inc.; DejaVu changes are in the public domain.
+Both are subsets. Their full licenses are next to them.
