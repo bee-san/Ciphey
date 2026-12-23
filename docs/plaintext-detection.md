@@ -353,6 +353,16 @@ letters: half of Polish scores below it. And the search counted every non-ASCII 
 unprintable, so an answer in Cyrillic, Chinese or Japanese was thrown away after a checker, or
 even a crib, had accepted it.
 
+### English next to other packs
+
+Of a long text, gibberish-or-not lets the pack whose letters fit best decide, also for the
+packs after it. That keeps junk out, but English with names from elsewhere can go with it:
+with the Spanish pack, `Zoë and Björn met at the Straße café in München.` was gibberish. So
+text that all packs together reject, and of which at least half the words are English (rule
+7), is put to the English pack alone. With the Spanish pack
+no English text of that corpus is lost then, and 307 of its 161,646 junk texts are accepted at
+Medium: 295 without this rule, 303 with English only.
+
 ### Adding a pack
 
 A pack is added when it is measured here: its language's recall against the false positives it

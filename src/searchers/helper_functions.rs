@@ -272,6 +272,10 @@ pub fn generate_heuristic(
 /// - It has 2 or fewer characters
 /// - It has more than 30% non-printable characters
 ///
+/// Letters and digits of every script are printable here, unlike in
+/// [`calculate_non_printable_ratio`]. While they weren't, nothing written in Cyrillic, Chinese
+/// or Japanese was ever an answer, not even if a crib matched it.
+///
 /// Length is not held against it. This used to also require a
 /// [`calculate_string_quality`] of 0.2, which past the two checks above only fails for
 /// text of 821 to 5,000 characters (the length score drops below 0.2 at 821 characters,
@@ -293,50 +297,19 @@ pub fn check_if_string_cant_be_decoded(text: &str) -> bool {
     }
 
     // Check for strings with high non-printable character ratio
-    let non_printable_ratio = calculate_non_printable_ratio(text);
-    non_printable_ratio > 0.3
-}
-
-/// Whether `text`, which a checker accepted, is too short or has too many unprintable
-/// characters to be an answer. Unlike in [`check_if_string_cant_be_decoded`], the letters and
-/// digits of every script are printable: with that rule nothing written in Cyrillic, Chinese or
-/// Japanese was ever an answer, not even if a crib matched it.
-pub(crate) fn is_unprintable_answer(text: &str) -> bool {
     let letters = text
         .chars()
         .filter(|c| !c.is_ascii() && c.is_alphanumeric())
         .count();
-    text.len() <= 2
-        || calculate_non_printable_ratio(text) - letters as f32 / text.len() as f32 > 0.3
+    let non_printable_ratio =
+        calculate_non_printable_ratio(text) - letters as f32 / text.len() as f32;
+    non_printable_ratio > 0.3
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::Decoder;
-
-    #[test]
-    fn answers_can_be_in_any_script() {
-        for text in [
-            "Завтра утром мы поедем на поезде в Москву.",
-            "我们明天早上八点在火车站见面。",
-            "明日の朝、駅で友達に会います。",
-            "내일 아침에 기차역에서 친구를 만날 거예요.",
-            "Yarın sabah erkenden işe gitmem gerekiyor.",
-            "Hello World",
-        ] {
-            assert!(!is_unprintable_answer(text), "{text}");
-        }
-        for text in [
-            "",
-            "ab",
-            "abc\u{0}\u{1}\u{2}",
-            "\u{fffd}\u{fffd}\u{fffd}",
-            "«»«»«»a",
-        ] {
-            assert!(is_unprintable_answer(text), "{text:?}");
-        }
-    }
 
     #[test]
     fn test_generate_heuristic() {
@@ -409,6 +382,21 @@ mod tests {
                 "{} chars",
                 text.len()
             );
+        }
+    }
+
+    #[test]
+    fn a_result_can_be_in_any_script() {
+        for text in [
+            "Завтра утром мы поедем на поезде в Москву.",
+            "我们明天早上八点在火车站见面。",
+            "明日の朝、駅で友達に会います。",
+            "내일 아침에 기차역에서 친구를 만날 거예요.",
+        ] {
+            assert!(!check_if_string_cant_be_decoded(text), "{text}");
+        }
+        for text in ["\u{fffd}\u{fffd}\u{fffd}", "«»«»«»a"] {
+            assert!(check_if_string_cant_be_decoded(text), "{text}");
         }
     }
 

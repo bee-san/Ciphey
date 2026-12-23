@@ -39,8 +39,8 @@ use crate::config::get_config;
 use crate::decoders::freedom::{counted_free_steps, freedom, is_dead_end, too_free, Freedom};
 use crate::detection::CheckerKind;
 use crate::searchers::helper_functions::{
-    calculate_string_worth, edge_cost, generate_heuristic, is_common_sequence,
-    is_unprintable_answer, update_decoder_stats,
+    calculate_string_worth, check_if_string_cant_be_decoded, edge_cost, generate_heuristic,
+    is_common_sequence, update_decoder_stats,
 };
 use crate::storage::wait_athena_storage;
 use crate::DecoderResult;
@@ -410,7 +410,7 @@ fn result_passes_sanity(node: &AStarNode, input_is_flag: bool) -> bool {
     let Some(text) = node.state.text.first() else {
         return false;
     };
-    if is_unprintable_answer(text) {
+    if check_if_string_cant_be_decoded(text) {
         return false;
     }
     if let Some(last) = node.state.path.last() {
