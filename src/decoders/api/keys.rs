@@ -12,6 +12,7 @@ use crate::decoders::interface::{bytes_to_string, Crack, Decoder};
 use crate::decoders::monoalphabetic_substitution_decoder::{
     self, MonoalphabeticSubstitutionDecoder,
 };
+use crate::decoders::nihilist_substitution_decoder::{self, NihilistSubstitutionDecoder};
 use crate::decoders::playfair_decoder::{self, PlayfairDecoder};
 use crate::decoders::railfence_decoder::{self, RailfenceDecoder};
 use crate::decoders::rot47_decoder::{self, ROT47Decoder};
@@ -506,6 +507,44 @@ pub fn trifid_with_key(
     Ok(decrypted::<TrifidDecoder>(vec![decryption]))
 }
 
+/// Decrypts the Nihilist substitution cipher with a known key.
+///
+/// `square` is the keyword the 5×5 square was made from, such as `ZEBRAS`, or the square itself,
+/// its 25 letters row by row. A keyword's square starts with its letters, each once, and goes on
+/// with the rest of the alphabet without J, which is written as I. `key` is the word whose numbers
+/// were added to those of the plaintext.
+///
+/// The numbers can have separators or not, and those above 99 can be written without the hundred.
+/// Text with anything else, or with numbers that this key can't make, gives no candidates. If the
+/// digits can be split into numbers in two ways, there are two.
+///
+/// ```
+/// // dCode's example, with a square that has no W
+/// let square = "ABCDEFGHIJKLMNOPQRSTUVXYZ";
+/// let decoded = ciphey::decoders::nihilist_substitution_with_key("83782964437669", square, "VODKA")?;
+/// assert_eq!(decoded.candidates[0].text, "KREMLIN");
+/// # Ok::<(), ciphey::CipheyError>(())
+/// ```
+///
+/// # Errors
+///
+/// [`CipheyError::InvalidKey`] if `square` or `key` is empty or has anything but ASCII letters and
+/// spaces, or if `key` has a letter that the square doesn't have.
+pub fn nihilist_substitution_with_key(
+    text: &str,
+    square: &str,
+    key: &str,
+) -> Result<Decoded, CipheyError> {
+    let decryptions = nihilist_substitution_decoder::decrypt_with_key(text, square, key);
+    let decryptions = decryptions.ok_or_else(|| {
+        invalid_key::<NihilistSubstitutionDecoder>(format!(
+            "{square:?} and {key:?} aren't the keyword of a square, or its 25 letters, and a key \
+             made of its letters, such as ZEBRAS and RUSSIAN"
+        ))
+    })?;
+    Ok(decrypted::<NihilistSubstitutionDecoder>(decryptions))
+}
+
 /// Decrypts the four-square cipher with a known key.
 ///
 /// The key is the keywords the two keyed squares were made from, `top_right` and
@@ -692,6 +731,13 @@ pub(super) const TRIFID: KeySupport = KeySupport {
     decrypt: trifid_key,
 };
 
+/// Nihilist substitution's key for [`decode_with`](super::decode_with).
+pub(super) const NIHILIST_SUBSTITUTION: KeySupport = KeySupport {
+    format: "The keyword of the square, or its 25 letters row by row, and the key, as the cracker \
+             reports them: square=ZEBRAS, key=RUSSIAN (or ZEBRAS RUSSIAN).",
+    decrypt: nihilist_substitution_key,
+};
+
 /// Four-square's key for [`decode_with`](super::decode_with).
 pub(super) const FOUR_SQUARE: KeySupport = KeySupport {
     format: "The keywords of the top right and bottom left squares, as the cracker reports \
@@ -758,6 +804,20 @@ fn keyword_and_period(key: &str) -> (&str, Option<usize>) {
     let keyword = keyword.strip_suffix("period").unwrap_or(keyword);
     let keyword = keyword.trim_matches(|c: char| c.is_whitespace() || c == ',');
     (keyword, period)
+}
+
+/// [`nihilist_substitution_with_key`] with the key written as [`NIHILIST_SUBSTITUTION`] says.
+fn nihilist_substitution_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
+    match key_words(key)[..] {
+        [square, key] => nihilist_substitution_with_key(
+            text,
+            square.strip_prefix("square=").unwrap_or(square),
+            key.strip_prefix("key=").unwrap_or(key),
+        ),
+        _ => Err(invalid_key::<NihilistSubstitutionDecoder>(format!(
+            "{key:?} isn't the keyword of a square and a key, as in ZEBRAS RUSSIAN"
+        ))),
+    }
 }
 
 /// [`four_square_with_key`] with the key written as [`FOUR_SQUARE`] says: two words separated

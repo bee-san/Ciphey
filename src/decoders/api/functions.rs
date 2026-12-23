@@ -82,6 +82,7 @@ use crate::decoders::morbit_decoder::MorbitDecoder;
 use crate::decoders::morse_code::MorseCodeDecoder;
 use crate::decoders::multi_tap_decoder::MultiTapDecoder;
 use crate::decoders::nato_phonetic_decoder::NatoPhoneticDecoder;
+use crate::decoders::nihilist_substitution_decoder::NihilistSubstitutionDecoder;
 use crate::decoders::null_cipher_decoder::NullCipherDecoder;
 use crate::decoders::octal_decoder::OctalDecoder;
 use crate::decoders::ook_decoder::OokDecoder;
@@ -1036,6 +1037,25 @@ decoder_functions! {
     /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
     /// ```
     nato_phonetic: NatoPhoneticDecoder, aliases ["nato", "phonetic_alphabet", "spelling_alphabet"], key None;
+
+    /// Cracks the Nihilist substitution cipher, which turns letters into the numbers of their row
+    /// and column in a keyed 5×5 square and adds the numbers of a repeated key. The numbers can
+    /// have separators or not, and those above 99 can be written without the hundred. It tries
+    /// dictionary words for the square and the key from 10 numbers, and any square from 25, though
+    /// it rarely finds one without a keyword in fewer than 80. The plaintext comes back upper
+    /// case. The key is the keyword of the square, or its 25 letters row by row, and the key that
+    /// was added. To decrypt with a known key, use
+    /// [`nihilist_substitution_with_key`](super::nihilist_substitution_with_key).
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::nihilist_substitution(
+    ///     "37 106 62 36 67 47 86 26 104 53 62 77 27 55 57 66 55 36 54 27",
+    /// );
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "DYNAMITEWINTERPALACE");
+    /// assert_eq!(plaintext.key.as_deref(), Some("square=ZEBRAS, key=RUSSIAN"));
+    /// ```
+    nihilist_substitution: NihilistSubstitutionDecoder, aliases ["nihilist"], key Some(keys::NIHILIST_SUBSTITUTION);
 
     /// Finds a message hidden in a null cipher: the first or last letters of the words or
     /// lines of a cover text (an acrostic), every n-th letter, the capital letters, or the
