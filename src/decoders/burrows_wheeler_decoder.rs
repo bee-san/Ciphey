@@ -117,16 +117,17 @@ impl Crack for Decoder<BurrowsWheelerDecoder> {
 
         let mut readings = with_index(text);
         readings.extend(markers.iter().flat_map(|&marker| with_marker(text, marker)));
-        let found = first_accepted(readings.iter().cloned(), &checker)
-            .or_else(|| {
-                let ends = markers
-                    .iter()
-                    .flat_map(|&marker| LOST_ENDS.map(|end| (marker, end)));
-                let readings =
-                    ends.flat_map(|(marker, end)| with_marker(&format!("{text}{end}"), marker));
-                first_accepted(readings, &checker)
-            })
-            .or_else(|| first_accepted(without_start(text), &checker));
+        let found = first_accepted(readings.iter().cloned(), &checker).or_else(|| {
+            // The rest is guesswork, so only for text that has the letters of English
+            let column = ciphertext(text)?;
+            let with_end = |marker| {
+                LOST_ENDS
+                    .into_iter()
+                    .flat_map(move |end| with_marker(&format!("{text}{end}"), marker))
+            };
+            let readings = markers.iter().copied().flat_map(with_end);
+            first_accepted(readings.chain(without_start(&column)), &checker)
+        });
 
         if let Some((reading, check)) = found {
             debug!(
@@ -272,16 +273,13 @@ fn with_marker(text: &str, marker: char) -> Vec<Reading> {
 }
 
 /// Reads a transform of an English text or CTF flag that has nothing to tell where the text
-/// starts, as it is and with each of [`LOST_ENDS`]. The first checks are those of the
-/// transposition ciphers (see [`ciphertext`]).
-fn without_start(text: &str) -> impl Iterator<Item = Reading> {
-    ciphertext(text)
-        .into_iter()
-        .flat_map(|column| {
-            iter::once("").chain(LOST_ENDS).filter_map(move |end| {
-                let column: Vec<char> = column.iter().copied().chain(end.chars()).collect();
-                best_rotation(&column)
-            })
+/// starts, as it is and with each of [`LOST_ENDS`].
+fn without_start(column: &[char]) -> impl Iterator<Item = Reading> + '_ {
+    iter::once("")
+        .chain(LOST_ENDS)
+        .filter_map(|end| {
+            let column: Vec<char> = column.iter().copied().chain(end.chars()).collect();
+            best_rotation(&column)
         })
         .filter(|reading| is_marked_ctf_flag(&reading.text) || is_made_of_words(&reading.text))
 }
