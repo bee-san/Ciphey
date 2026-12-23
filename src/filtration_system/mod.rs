@@ -18,6 +18,7 @@ use crate::decoders::base58_bitcoin_decoder::Base58BitcoinDecoder;
 use crate::decoders::base58_monero_decoder::Base58MoneroDecoder;
 use crate::decoders::baudot_decoder::BaudotDecoder;
 use crate::decoders::beaufort_decoder::BeaufortDecoder;
+use crate::decoders::bifid_decoder::BifidDecoder;
 use crate::decoders::big_integer_decoder::BigIntegerDecoder;
 use crate::decoders::binary_decoder::BinaryDecoder;
 use crate::decoders::bitwise_rotate_decoder::BitwiseRotateDecoder;
@@ -338,6 +339,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let route_transposition = Decoder::<RouteTranspositionDecoder>::new();
     let skip = Decoder::<SkipDecoder>::new();
     let redefence = Decoder::<RedefenceDecoder>::new();
+    let bifid = Decoder::<BifidDecoder>::new();
     let four_square = Decoder::<FourSquareDecoder>::new();
     let playfair = Decoder::<PlayfairDecoder>::new();
     let trithemius = Decoder::<TrithemiusDecoder>::new();
@@ -502,6 +504,9 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // class and cost and keep this order. Four-square only answers when a pair of
             // keywords or squares decrypts the whole text to English quadgrams.
             Box::new(four_square),
+            // Here for the same reason: Bifid only answers when its plaintext is much more English
+            // than the best of as many wrong keys would be.
+            Box::new(bifid),
             // Before Vigenere: a Hill plaintext and a Vigenère false positive found in the
             // same step tie on checker class and cost, and the first in this list wins.
             // Vigenère keys turn Hill ciphertexts into English-looking junk

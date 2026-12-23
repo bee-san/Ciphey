@@ -36,6 +36,7 @@ use crate::decoders::base_n_decoder::BaseNDecoder;
 use crate::decoders::baudot_decoder::BaudotDecoder;
 use crate::decoders::beaufort_decoder::BeaufortDecoder;
 use crate::decoders::bech32_decoder::Bech32Decoder;
+use crate::decoders::bifid_decoder::BifidDecoder;
 use crate::decoders::big_integer_decoder::BigIntegerDecoder;
 use crate::decoders::binary_decoder::BinaryDecoder;
 use crate::decoders::bitwise_rotate_decoder::BitwiseRotateDecoder;
@@ -484,6 +485,21 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "751e76e8199196d454941c45d1b3a323f1433bd6");
     /// ```
     bech32: Bech32Decoder, aliases ["bech32m"], key None;
+
+    /// Cracks the Bifid cipher, which mixes up the rows and columns that letters have in a
+    /// keyed 5×5 square. It tries the squares of well-known examples from 10 letters, keywords
+    /// from about 20, and any square from 120, which can take a second or two. The plaintext has
+    /// I for J. The key is the keyword, or the square row by row, and the period, unless the
+    /// whole message is one block. To decrypt with a known key, use
+    /// [`bifid_with_key`](super::bifid_with_key).
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::bifid("YYMZZDCHXZDTATKLQRGZCISUDREN");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "DEFENDTHEEASTWALLOFTHECASTLE");
+    /// assert_eq!(plaintext.key.as_deref(), Some("CIPHEY, period=5"));
+    /// ```
+    bifid: BifidDecoder, aliases [], key Some(keys::BIFID);
 
     /// Decodes a big integer: the bytes of the text read as one big-endian number and
     /// written in decimal, as PyCryptodome's `long_to_bytes` decodes it. An optional

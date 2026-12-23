@@ -103,6 +103,8 @@ pub mod base58_monero_decoder;
 pub mod baudot_decoder;
 /// The beaufort_decoder module cracks the Beaufort cipher, the reciprocal Vigenère variant
 pub mod beaufort_decoder;
+/// The bifid_decoder module cracks the Bifid cipher
+pub mod bifid_decoder;
 /// The big_integer_decoder module decodes a big decimal integer to its bytes (long_to_bytes)
 pub mod big_integer_decoder;
 /// The binary_decoder module decodes binary
@@ -368,6 +370,7 @@ use base58_ripple_decoder::Base58RippleDecoder;
 use base62_decoder::Base62Decoder;
 use baudot_decoder::BaudotDecoder;
 use beaufort_decoder::BeaufortDecoder;
+use bifid_decoder::BifidDecoder;
 use big_integer_decoder::BigIntegerDecoder;
 use binary_decoder::BinaryDecoder;
 use bitwise_rotate_decoder::BitwiseRotateDecoder;
@@ -502,6 +505,8 @@ pub enum DecoderType {
     BeaufortDecoder(beaufort_decoder::BeaufortDecoder),
     /// Polybius square decoder
     PolybiusDecoder(polybius_decoder::PolybiusDecoder),
+    /// Bifid cracker
+    BifidDecoder(bifid_decoder::BifidDecoder),
     /// Four-square cracker
     FourSquareDecoder(four_square_decoder::FourSquareDecoder),
     /// Playfair cracker
@@ -960,6 +965,7 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             "Polybius Square",
             DecoderBox::new(Decoder::<PolybiusDecoder>::new()),
         ),
+        ("Bifid", DecoderBox::new(Decoder::<BifidDecoder>::new())),
         (
             "Four-square",
             DecoderBox::new(Decoder::<FourSquareDecoder>::new()),
