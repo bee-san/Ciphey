@@ -36,34 +36,27 @@ pub fn warm_up() {
 /// This is the struct for it.
 pub struct LemmeKnow;
 
-/// pyWhat tags whose patterns only check which characters the text uses and how long
-/// it is, so they match decoder junk: every 10 to 13 digit number is a "Phone Number",
-/// every SHA-1 hash a "Bitly Secret Key" and a "Visual Studio App Center API Token", and
-/// digit strings are card numbers and Turkish ID numbers.
+/// pyWhat's patterns that the checker leaves out, by tag or by name. Most only check which
+/// characters a text uses and how long it is, so they match decoder junk and encoded text:
+/// every SHA-1 hash is a "Bitly Secret Key", and Caesar shifts such as `BYFFIQILFX` are
+/// Amazon product numbers. pyWhat tags those "Charset Only", and the others are here.
 /// See <https://github.com/bee-san/Ciphey/issues/1031>.
-///
-/// Matches with these tags are dropped after matching. That is what
-/// `Identifier::exclude_tags` does too.
-const EXCLUDED_TAGS: [&str; 5] = ["Credit Card", "Phone", "Bitly", "Visual Studio", "Turkish"];
-
-/// pyWhat patterns that only check the character set and length but share a tag with
-/// patterns worth keeping, so they are dropped by name instead. For example the ASIN
-/// pattern (`B` and 9 capitals or digits) is tagged "Amazon" like the SNS topic ARN, and
-/// matches Caesar shifts such as `BYFFIQILFX`. A match is only dropped if no other
-/// pattern matched too.
-const EXCLUDED_NAMES: [&str; 11] = [
-    "Amazon Standard Identification Number (ASIN)",
+const EXCLUDED: [&str; 12] = [
+    pywhat::CHARSET_ONLY,
+    // One digit string in ten passes a card number's check digit
+    "Credit Card",
+    "Phone Number",
+    // Any 64 bytes in Base64
+    "Azure Cosmos DB Key",
     "Bitcoin Cash (BCH) Wallet Address",
     "Litecoin (LTC) Wallet Address",
     "Ripple (XRP) Wallet Address",
     "Dogecoin (DOGE) Wallet Address",
+    // Two letters and then letters and digits: `6L` and 38, `EA` and 190 or more, `o-` and
+    // 10 to 32. A Vigenère key that happened to start a long Base64-like string with `EA`
+    // ended a search as a "Facebook Access Token".
     "Google ReCaptcha API Key",
-    // Two letters and then letters and digits: `EA` and 190 or more, `AC` or `AP` and 32,
-    // `o-` and 10 to 32. A Vigenère key that happened to start a long Base64-like string
-    // with `EA` ended a search as a "Facebook Access Token".
     "Facebook Access Token",
-    "Twilio Account SID",
-    "Twilio Application SID",
     "Amazon Web Services Organization Identifier",
     // An encoding that the JWT decoder decodes, not plaintext: taking the token as the
     // answer would stop the search before the payload is decoded
@@ -302,7 +295,9 @@ impl Check for Checker<LemmeKnow> {
             tags: vec!["lemmeknow", "regex"],
             expected_runtime: 0.01,
             popularity: 1.0,
-            lemmeknow_config: Identifier::default().min_rarity(MIN_RARITY),
+            lemmeknow_config: Identifier::default()
+                .min_rarity(MIN_RARITY)
+                .exclude_tags(&EXCLUDED),
             sensitivity: Sensitivity::Medium, // Default to Medium sensitivity
             _phantom: std::marker::PhantomData,
         }
@@ -363,14 +358,6 @@ pub(crate) fn has_control_characters(text: &str) -> bool {
 /// Whether a pyWhat match on `text` says something about it, rather than only that it
 /// has the right characters and length.
 fn is_trusted_match(entry: &RegexEntry, text: &str) -> bool {
-    // pywhat tags the patterns that only check which characters a text uses and how
-    // long it is "Charset Only": like the excluded ones, they match decoder junk
-    if entry.charset_only()
-        || EXCLUDED_NAMES.contains(&entry.name.as_str())
-        || has_excluded_tag(entry)
-    {
-        return false;
-    }
     if entry.name == URL {
         let text = text.trim_start().to_ascii_lowercase();
         return text.contains("://") || text.starts_with("www.");
@@ -384,16 +371,9 @@ fn is_trusted_match(entry: &RegexEntry, text: &str) -> bool {
         EC2_INSTANCE_ID => is_ec2_instance_id(text),
         ARN => is_arn(text),
         EMAIL => has_known_tld(text),
+        IPV6 => !is_colon_separated_bytes(text),
         _ => true,
     }
-}
-
-/// Whether `entry` has one of [`EXCLUDED_TAGS`].
-fn has_excluded_tag(entry: &RegexEntry) -> bool {
-    entry
-        .tags
-        .iter()
-        .any(|tag| EXCLUDED_TAGS.contains(&tag.as_str()))
 }
 
 /// pyWhat's name for EC2 instance IDs. Its pattern, `(?i)^i-[a-z0-9]{8}$` (or 17), takes
@@ -405,6 +385,19 @@ fn is_ec2_instance_id(text: &str) -> bool {
     text.trim().strip_prefix("i-").is_some_and(|id| {
         matches!(id.len(), 8 | 17) && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
     })
+}
+
+/// pyWhat's name for IPv6 addresses. A full one is eight groups of up to four hex digits, so
+/// eight characters in hex with colons between them, as `xxd` and OpenSSL print bytes, look
+/// like one: `68:65:6c:6c:6f:20:6d:65` is `hello me`.
+const IPV6: &str = "Internet Protocol (IP) Address Version 6";
+
+/// Whether `text` is numbers of one byte each with colons between them, all of two hex
+/// digits or all decimal: see [`IPV6`].
+fn is_colon_separated_bytes(text: &str) -> bool {
+    let all = |is_byte: fn(&str) -> bool| text.trim().split(':').all(is_byte);
+    all(|group| group.len() == 2 && u8::from_str_radix(group, 16).is_ok())
+        || all(|group| group.parse::<u8>().is_ok())
 }
 
 /// pyWhat's name for ARNs. Its pattern is case-insensitive and allows anything between
@@ -460,7 +453,7 @@ fn has_known_tld(text: &str) -> bool {
 /// Whether `text` is a phone number by lemmeknow 0.8's pattern: 10 to 13 digits, which may
 /// be grouped with spaces, dots, dashes or parentheses, with an optional `+` and an
 /// extension. The checker ignores phone numbers, which decoder junk is full of (see
-/// [`EXCLUDED_TAGS`]); the DTMF decoder uses this for keys pressed on a telephone keypad,
+/// [`EXCLUDED`]); the DTMF decoder uses this for keys pressed on a telephone keypad,
 /// which do make a number. pywhat's own Phone Number pattern needs a `+`, parentheses or
 /// separators, so it doesn't take the plain digits that a keypad gives.
 pub(crate) fn is_phone_number(text: &str) -> bool {
@@ -592,36 +585,38 @@ mod tests {
     }
 
     #[test]
-    fn dropping_excluded_tags_after_matching_equals_exclude_tags() {
-        let excluding = Identifier::default()
-            .min_rarity(MIN_RARITY)
-            .exclude_tags(&EXCLUDED_TAGS);
-        let all = Identifier::default().min_rarity(MIN_RARITY);
-        for text in [
-            "8888888888",
-            "+1 (555) 123-4567",
-            "4111111111111111",
-            "378282246310005",
-            "5baa61e4c9b93f3f0682250b6cf8331b7ee68fd8",
-            "10000000146",
-            "34ABC123",
-            "192.168.0.1",
-            "https://github.com/bee-san/Ciphey",
-            "bee@skerritt.blog",
-            "736563726574",
+    fn pywhat_has_every_name_and_tag_used_here() {
+        // A pattern that pyWhat renames would no longer be left out, or checked further
+        for label in EXCLUDED
+            .iter()
+            .chain(&[URL, CTF_FLAG, EC2_INSTANCE_ID, ARN, EMAIL, IPV6])
+        {
+            assert!(
+                pywhat::regexes()
+                    .iter()
+                    .any(|entry| entry.name == *label || entry.tags.iter().any(|tag| tag == label)),
+                "{label}"
+            );
+        }
+    }
+
+    #[test]
+    fn encoded_text_is_not_a_format() {
+        for encoded in [
+            // 64 bytes in Base64: "Azure Cosmos DB Key"
+            "MTAyMTIgMTAyMDIgMTEwMDAgMTEwMDAgMTEwMTAgMTAxMiAxMTEwMiAxMTAxMCAxMTAyMCAxMTAwMCAxMDIwMQ==",
+            // `hello me` in hex and in decimal, with colons: IPv6 addresses
+            "68:65:6c:6c:6f:20:6d:65",
+            "104:101:108:108:111:32:109:101",
         ] {
-            let expected: Vec<&str> = excluding
-                .identify_whole(text)
-                .iter()
-                .map(|m| m.regex.name.as_str())
-                .collect();
-            let filtered: Vec<&str> = all
-                .identify_whole(text)
-                .iter()
-                .filter(|m| !has_excluded_tag(m.regex))
-                .map(|m| m.regex.name.as_str())
-                .collect();
-            assert_eq!(filtered, expected, "{text}");
+            assert_eq!(identify(encoded), None, "{encoded}");
+        }
+        for address in [
+            "2001:db8::ff00:42:8329",
+            "2001:db8:0:0:0:ff00:42:8329",
+            "::1",
+        ] {
+            assert_eq!(identify(address).as_deref(), Some(IPV6), "{address}");
         }
     }
 

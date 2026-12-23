@@ -68,13 +68,15 @@ a rarity below 0.1, which match by chance (timestamps, `key:value` pairs), are s
 Many of the others only check which characters a string has and how long it is, so
 decoder junk matches them. Ignored:
 
-- every pattern pyWhat tags `Charset Only`, or tagged `Credit Card`, `Phone`, `Bitly`,
-  `Visual Studio` or `Turkish`;
-- by name: ASIN, the Bitcoin Cash, Litecoin, Ripple and Dogecoin wallets, the Google
-  ReCaptcha key, and two letters followed by a character class of fixed length: Facebook
-  Access Token (`EA` and 190+), Twilio Account and Application SIDs (`AC`/`AP` and 32) and
-  the AWS Organization ID (`o-` and 10 to 32); and JSON Web Tokens, which the JWT decoder
-  decodes;
+- every pattern pyWhat tags `Charset Only` (SHA-1-like keys, ASINs, Turkish ID numbers, …)
+  or `Credit Card`;
+- by name: phone numbers, the Azure Cosmos DB key (any 64 bytes in Base64), the Bitcoin
+  Cash, Litecoin, Ripple and Dogecoin wallets, and two characters followed by a character
+  class: the Google ReCaptcha key (`6L` and 38), the Facebook Access Token (`EA` and 190+)
+  and the AWS Organization ID (`o-` and 10 to 32); and JSON Web Tokens, which the JWT
+  decoder decodes;
+- IPv6 addresses that are eight bytes with colons between them, in hex or in decimal
+  (`68:65:6c:6c:6f:20:6d:65` is `hello me`);
 - URLs without `://` or a leading `www.`;
 - EC2 instance IDs that aren't `i-` and 8 or 17 lower-case hex digits (the pattern is
   case-insensitive alphanumeric);
