@@ -220,12 +220,11 @@ pub fn looks_like_known_encoding(text: &str) -> bool {
 }
 
 /// g increment for an edge produced by `decoder`. Unpopular decoders, decoders that have not
-/// produced useful output this run, and decoders that return many candidates (Caesar 25,
-/// railfence 72) all cost more; the `ln(n)` term is what keeps one railfence expansion from
-/// flooding the frontier.
-pub fn edge_cost(decoder: &(dyn Crack + Sync), num_candidates: usize) -> f32 {
+/// produced useful output this run (`success_rate`, see [`get_decoder_success_rate`]), and
+/// decoders that return many candidates (Caesar 25, railfence 72) all cost more; the `ln(n)`
+/// term is what keeps one railfence expansion from flooding the frontier.
+pub fn edge_cost(decoder: &(dyn Crack + Sync), num_candidates: usize, success_rate: f32) -> f32 {
     let popularity = decoder.get_popularity().clamp(0.0, 1.0);
-    let success_rate = get_decoder_success_rate(decoder.get_name());
     1.0 + (1.0 - popularity) * 0.5
         + (1.0 - success_rate) * 0.25
         + (num_candidates.max(1) as f32).ln() * 0.5
