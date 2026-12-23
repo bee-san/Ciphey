@@ -127,8 +127,6 @@ pub mod dtmf_decoder;
 pub mod ebcdic_decoder;
 /// The four_square_decoder module cracks the four-square cipher
 pub mod four_square_decoder;
-/// The two_square_decoder module cracks the two-square cipher
-pub mod two_square_decoder;
 /// The hexadecimal_decoder module decodes hexadecimal
 pub mod hexadecimal_decoder;
 /// The hexdump_decoder module decodes the output of xxd, hexdump and od
@@ -271,6 +269,8 @@ pub mod caesar_decoder;
 pub mod porta_decoder;
 /// The trithemius_decoder module cracks the Trithemius cipher (progressive Caesar)
 pub mod trithemius_decoder;
+/// The two_square_decoder module cracks the two-square cipher
+pub mod two_square_decoder;
 
 /// For the railfence cipher decoder
 pub mod railfence_decoder;
@@ -461,6 +461,7 @@ use substitution_generic_decoder::SubstitutionGenericDecoder;
 use t9_decoder::T9Decoder;
 use tap_code_decoder::TapCodeDecoder;
 use trithemius_decoder::TrithemiusDecoder;
+use two_square_decoder::TwoSquareDecoder;
 use unicode_escape_decoder::UnicodeEscapeDecoder;
 use unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
 use upside_down_text_decoder::UpsideDownTextDecoder;

@@ -27,8 +27,9 @@
 //! side. That happens to about one pair in five.
 //!
 //! The shorter a text is, the more pairs of squares decrypt it to something like English, so
-//! the length decides which are tried. Decryptions are scored by how often their quadgrams
-//! (runs of four letters) occur in English:
+//! the length decides which are tried. Of the decryptions with each list of keywords, the one
+//! whose quadgrams (runs of four letters) are the most common in English is kept. It has to be
+//! more like English than the best of as many wrong keys would be, or the next list is tried:
 //! 1. From 18 letters, pairs of a few textbook keywords.
 //! 2. From 24 letters, pairs of about 130 keywords that puzzles like.
 //! 3. From 40 letters, pairs of the 11,800 words of `src/storage/ngrams/english_words.txt`.
@@ -47,7 +48,7 @@
 use super::crack_results::CrackResult;
 use super::four_square_decoder::{
     can_anneal, cells_of, common_keywords, letters_for_keywords, pairs_cost, parse, split, Cells,
-    Missing, TEXTBOOK_KEYWORDS,
+    Missing, COMMON_MIN_LETTERS, TEXTBOOK_KEYWORDS,
 };
 use super::interface::{Crack, Decoder};
 use super::playfair_decoder::{Fnv, Rng};
@@ -73,8 +74,9 @@ const MAX_CIPHERTEXT_EVIDENCE: f64 = 1.0;
 /// Minimum share of different pairs among those that the keyword search scores.
 const MIN_DIFFERENT_PAIRS: f64 = 0.6;
 
-/// The keywords of Wikipedia's example. They are tried on their own first, since the evidence
-/// that a decryption needs grows with the number of keys.
+/// The keywords of Wikipedia's example, `HELPMEOBIWANKENOBI`. Half of it is a name, so it has
+/// hardly any [`evidence`]. Texts with these keywords therefore need none, but the checker has to
+/// accept them: that happens to 1 in 10,000 other texts of 18 letters.
 const WIKIPEDIA_KEYWORDS: [&str; 2] = ["EXAMPLE", "KEYWORD"];
 
 /// How much more [`evidence`] a decryption needs than the best of as many random ones as there
@@ -125,7 +127,7 @@ const LIMITS: [(u32, Duration); 2] = [
 ];
 
 /// The swaps the annealing tries however long they take.
-const MIN_SWAPS: u32 = 200_000;
+const MIN_SWAPS: u32 = 50_000;
 
 /// The annealing looks at the clock, and whether it is done, after this many swaps.
 const SWAPS_PER_LOOK: u32 = 1_000;
@@ -175,12 +177,13 @@ impl Crack for Decoder<TwoSquareDecoder> {
     fn crack(&self, text: &str, checker: &CheckerTypes) -> CrackResult {
         trace!("Trying two-square with text {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
-        let solution = parse(text, MIN_CHI_SQUARED).and_then(|letters| solve(&letters));
+        let checker = checker.with_sensitivity(Sensitivity::Low);
+        let is_plaintext = |text: &str| checker.check(text).is_identified;
+        let solution =
+            parse(text, MIN_CHI_SQUARED).and_then(|letters| solve(&letters, is_plaintext));
         if let Some(Solution { plaintext, key, .. }) = solution {
             debug!("Two-square found {plaintext:?} with {key}");
-            let check = checker
-                .with_sensitivity(Sensitivity::Low)
-                .check(&plaintext);
+            let check = checker.check(&plaintext);
             if check.is_identified {
                 results.update_checker(&check);
             }
@@ -252,9 +255,12 @@ impl Layout {
         found.map_or("", |(_, name)| name)
     }
 
-    /// The layout with this [`name`](Layout::name).
-    pub(crate) fn from_name(name: &str) -> Option<Layout> {
-        let found = Layout::ALL.iter().find(|(_, other)| *other == name);
+    /// The layout with these `words` as its [`name`](Layout::name).
+    pub(crate) fn from_words(words: &[&str]) -> Option<Layout> {
+        let name = words.join(" ").to_ascii_lowercase();
+        let found = Layout::ALL
+            .iter()
+            .find(|(_, other)| other.replace(',', "") == name);
         found.map(|(layout, _)| *layout)
     }
 
@@ -360,10 +366,7 @@ fn decrypt([a, b]: [u8; 2], [first, second]: [&Square; 2]) -> usize {
 
 /// How rare the quadgram in the middle of three pairs is: see [`pairs_cost`].
 fn middle_cost([first, second, third]: [usize; 3]) -> u32 {
-    pairs_cost(
-        first % 26 * 26 + second / 26,
-        second % 26 * 26 + third / 26,
-    )
+    pairs_cost(first % 26 * 26 + second / 26, second % 26 * 26 + third / 26)
 }
 
 /// How rare the quadgrams of the decryption of `pairs` are, if that is less than `limit`.
@@ -428,8 +431,9 @@ fn evidence(letters: impl Iterator<Item = u8>) -> f64 {
         .sum()
 }
 
-/// Decrypts `letters`, a ciphertext that passed [`parse`], if it finds the key.
-fn solve(letters: &[u8]) -> Option<Solution> {
+/// Decrypts `letters`, a ciphertext that passed [`parse`], if it finds the key. `is_plaintext`
+/// is the checker.
+fn solve(letters: &[u8], is_plaintext: impl Fn(&str) -> bool) -> Option<Solution> {
     let scored = &letters[..letters.len().min(KEYWORD_SEARCH_LETTERS)];
     let (pairs, _) = scored.as_chunks::<2>();
     let different = pairs.iter().collect::<HashSet<_>>().len();
@@ -441,10 +445,20 @@ fn solve(letters: &[u8]) -> Option<Solution> {
     }
     let options = Missing::options(letters);
     let common: Vec<&str> = common_keywords().collect();
+    let solve_with = |words: [&[&'static str]; 2]| {
+        let keys = words[0].len() * words[1].len() * Layout::ALL.len() * options.len();
+        solve_with_keywords(letters, &options, words)
+            .filter(|solution| solution.reads_as_english(keys))
+    };
     let [first, second] = WIKIPEDIA_KEYWORDS;
     solve_with_keywords(letters, &options, [&[first], &[second]])
-        .or_else(|| solve_with_keywords(letters, &options, [&TEXTBOOK_KEYWORDS; 2]))
-        .or_else(|| solve_with_keywords(letters, &options, [&common; 2]))
+        .filter(|solution| solution.evidence >= 0.0 && is_plaintext(&solution.plaintext))
+        .or_else(|| solve_with([&TEXTBOOK_KEYWORDS; 2]))
+        .or_else(|| {
+            (letters.len() >= COMMON_MIN_LETTERS)
+                .then(|| solve_with([&common; 2]))
+                .flatten()
+        })
         .or_else(|| {
             (letters.len() >= DICTIONARY_MIN_LETTERS)
                 .then(|| solve_with_dictionary(letters, &options))
@@ -457,7 +471,8 @@ fn solve(letters: &[u8]) -> Option<Solution> {
         })
 }
 
-/// Looks for a word in each of the two lists that decrypt `letters`.
+/// The decryption of `letters` with a word from each of the two lists that reads most like
+/// English.
 fn solve_with_keywords(
     letters: &[u8],
     options: &[Missing],
@@ -471,16 +486,20 @@ fn solve_with_keywords(
             let [firsts, seconds] = squares.each_ref().map(|list| Vec::from_iter(list));
             let mut pairing = Pairing::new(&pairs);
             let [costs, _] = &*DIGRAPH_COSTS;
-            sieve(&pairs, costs, COMMON_SIEVE_COST, [&firsts, &seconds], |a, b| {
-                pairing.try_pair([a, b]);
-            });
+            sieve(
+                &pairs,
+                costs,
+                COMMON_SIEVE_COST,
+                [&firsts, &seconds],
+                |a, b| {
+                    pairing.try_pair([a, b]);
+                },
+            );
             solutions.extend(pairing.solution(letters, layout));
         }
     }
-    let keys = words[0].len() * words[1].len() * Layout::ALL.len() * options.len();
     solutions
         .into_iter()
-        .filter(|solution| solution.reads_as_english(keys))
         .max_by(|a, b| a.evidence.total_cmp(&b.evidence))
 }
 
@@ -838,9 +857,15 @@ impl Ranking {
         let mut pairing = Pairing::new(forwards);
         let (few, rest) = firsts.split_at(FEW_KEYWORDS);
         let costs = &DIGRAPH_COSTS[0];
-        sieve(forwards, costs, max_cost, [few, seconds], |first, second| {
-            pairing.try_pair([first, second]);
-        });
+        sieve(
+            forwards,
+            costs,
+            max_cost,
+            [few, seconds],
+            |first, second| {
+                pairing.try_pair([first, second]);
+            },
+        );
         let few = &seconds[..FEW_KEYWORDS];
         let costs = &DIGRAPH_COSTS[1];
         sieve(backwards, costs, max_cost, [few, rest], |second, first| {
@@ -1004,10 +1029,16 @@ fn tidy(squares: &[Square; 2], layout: Layout) -> [String; 2] {
         first.zip(second)
     });
     let best = arranged.max_by_key(|(first, second)| (first.0 + second.0, first.1));
-    let letters = best.map_or([squares[0].letters, squares[1].letters], |(first, second)| {
-        [first.1, second.1]
-    });
-    letters.map(|letters| letters.map(|letter| char::from(b'A' + letter)).iter().collect())
+    let letters = best.map_or(
+        [squares[0].letters, squares[1].letters],
+        |(first, second)| [first.1, second.1],
+    );
+    letters.map(|letters| {
+        letters
+            .map(|letter| char::from(b'A' + letter))
+            .iter()
+            .collect()
+    })
 }
 
 /// A set of pairs of the ciphertext, by their index.
@@ -1149,7 +1180,9 @@ impl<'a> Annealer<'a> {
         let mut before = self.before.iter();
         if f64::from(cost) - f64::from(self.cost) <= allowance {
             self.cost = cost;
-            starts.for_each(self.costs.len(), |i| self.costs[i] = costs_at(&self.text, i));
+            starts.for_each(self.costs.len(), |i| {
+                self.costs[i] = costs_at(&self.text, i)
+            });
             changed.for_each(self.pairs.len(), |i| {
                 for pair in before.next().into_iter().chain([&self.text[i]]) {
                     for (sets, letter) in self.plain.iter_mut().zip(split(*pair)) {
@@ -1201,4 +1234,403 @@ pub(crate) fn decrypt_with_keywords(
         .into_iter()
         .map(|solution| (solution.plaintext, solution.key))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::checkers::athena::Athena;
+    use crate::checkers::checker_type::{Check, Checker};
+    use crate::filtration_system::{get_all_decoders, get_decoder_by_name};
+
+    /// A text, its encryption and the key.
+    struct Vector {
+        ciphertext: &'static str,
+        plaintext: &'static str,
+        /// The top or left square first.
+        squares: [&'static str; 2],
+        /// What they were made from, if it isn't random.
+        keywords: Option<&'static str>,
+        layout: &'static str,
+    }
+
+    // All but the issue's were made with a Python two-square that reproduces the examples of
+    // Wikipedia and the American Cryptogram Association.
+
+    /// Wikipedia's example and the issue's.
+    const ISSUE: Vector = Vector {
+        ciphertext: "HEDLXWSDJYANHOTKDG",
+        plaintext: "HELPMEOBIWANKENOBI",
+        squares: ["EXAMPLBCDFGHIJKNORSTUVWYZ", "KEYWORDABCFGHIJLMNPSTUVXZ"],
+        keywords: Some("EXAMPLE KEYWORD"),
+        layout: "vertical",
+    };
+
+    /// The same, with the squares side by side.
+    const SIDE_BY_SIDE: Vector = Vector {
+        ciphertext: "GXBNEMPBIAYRGPSEBH",
+        plaintext: "HELPMEOBIWANKENOBI",
+        squares: ["EXAMPLBCDFGHIJKNORSTUVWYZ", "KEYWORDABCFGHIJLMNPSTUVXZ"],
+        keywords: Some("EXAMPLE KEYWORD"),
+        layout: "horizontal",
+    };
+
+    /// Two of the [`TEXTBOOK_KEYWORDS`].
+    const TEXTBOOK: Vector = Vector {
+        ciphertext: "OSKSOSRRLMESLGPMMORROPMO",
+        plaintext: "MEETMEATTHESTATIONATNOON",
+        squares: ["MONARCHYBDEFGIKLPQSTUVWXZ", "SECRTABDFGHIKLMNOPQUVWXYZ"],
+        keywords: Some("MONARCHY SECRET"),
+        layout: "vertical",
+    };
+
+    /// Two of the [`common_keywords`].
+    const COMMON: Vector = Vector {
+        ciphertext: "VHEGWRPLSYEELMIMQOURKNEHKRQHHOIAEL",
+        plaintext: "WHENYOUHAVEELIMINATEDTHEIMPOSSIBLE",
+        squares: ["SHERLOCKABDFGIMNPQTUVWXYZ", "HOLMESABCDFGIKNPQRTUVWXYZ"],
+        keywords: Some("SHERLOCK HOLMES"),
+        layout: "horizontal",
+    };
+
+    /// Two words of the dictionary (`medium` in `benches/data/decoders.toml`).
+    const DICTIONARY: Vector = Vector {
+        ciphertext: "KFUBKFUCLCOSGMIMLALCAOOJULLLKGGIMDLAGCNDDOHIIALKNTMBLKKEXBNDUCSOBT",
+        plaintext: "MEETMEATTHEOLDLIGHTHOUSEAFTERMIDNIGHTANDBRINGTHEMAPTHEKEYANDATORCH",
+        squares: ["LIGHTOUSEABCDFJKMNPRVWXYZ", "MIDNGHTABCEFJKLOPRSUVWXYZ"],
+        keywords: Some("LIGHTHOUSE MIDNIGHT"),
+        layout: "vertical",
+    };
+
+    /// Two words of the dictionary, with the letters of each pair the other way round.
+    const REVERSED: Vector = Vector {
+        ciphertext: "RMYERMVVKMHBFKLIGHKMZODMRGEMMEBKIOGHHRBAPDPIVHEVARWMEVEHHXBAVVUAJV",
+        plaintext: "MEETMEATTHEOLDLIGHTHOUSEAFTERMIDNIGHTANDBRINGTHEMAPTHEKEYANDATORCH",
+        squares: ["ANCHORBDEFGIJKLMPSTUVWXYZ", "VOYAGEBCDFHIJKLMNPRSTUWXZ"],
+        keywords: Some("ANCHOR VOYAGE"),
+        layout: "horizontal, pairs reversed",
+    };
+
+    /// Two words of the dictionary, and a plaintext that starts with a word the quadgrams don't know
+    /// (`long` in `benches/data/decoders.toml`).
+    const CIPHEY: Vector = Vector {
+        ciphertext: "OKNGCHMQVPOVPHLONEDDCEAFHQHVOOKHOZIGTRHWETASUTNEBCERYBAFDENETXVPBKNYBGFTPHUNCGOZQYAHQYGPBCVBPHHWUINLOZQHOZAHUGGNPHHSYZNLCLCHAUEHETNLCEIQVEBGSTDHCRVENXATOZHGLOYNPASSIBHEEDOCBKGNQDVEYKNDYRYEVPBKDCNEPHNDCYVENLDTHWIHYMRKKIEEGNILNKAULOQEVERCHSYZOQVVNEEPPXVKGPVPFLOGLHDDERSSVPFSPHSPTIETHWBMABSSGMEYOLGNNLVVERARRKKIBTLHHQNETXIONXGFNLEYMIEYOLNXYGFTHESSNLVPGPCEVUCXOLVKLOHDPKNLVPCCBOCROPPYERNLFELHKRAHLLETHRPSSZXMELNUSTVPFDAUVPUHVBTIGUPYIFHERCASGURCNXDAGNFTRTHQIGANIHMRLIDY",
+        plaintext: "CIPHEYISANAUTOMATEDDECODINGTOOLYOUGIVEITENCRYPTEDORENCODEDTEXTANDITTRIESTOWORKOUTWHATWASDONETOITWITHOUTYOUHAVINGTOKNOWTHEKEYOREVENTHECIPHERITSEARCHESTHROUGHMANYPOSSIBLEDECODINGSCHECKSEACHCANDIDATETOSEEWHETHERITLOOKSLIKEENGLISHORMATCHESAKNOWNPATTERNSUCHASANEMAILADDRESSANDSTOPSWHENITFINDSSOMETHINGTHATREADSLIKEPLAINTEXTMOSTOFTHETIMETHISTAKESLESSTHANASECONDWHICHMAKESITHANDYFORCAPTURETHEFLAGCHALLENGESPUZZLEHUNTSANDFORANYONEWHOSTUMBLESACROSSASTRANGESTRINGINALOGFILEX",
+        squares: [
+            "ANCHORBDEFGIKLMPQSTUVWXYZ",
+            "VOYAGEBCDFHIKLMNPQRSTUWXZ",
+        ],
+        keywords: Some("ANCHOR VOYAGE"),
+        layout: "horizontal",
+    };
+
+    /// 300 letters of Pride and Prejudice (chapter 1), encrypted with two random squares.
+    const PRIDE: Vector = Vector {
+        ciphertext: "ITHVSXMMLXRYIVFTZTTKGTNQZUWLXZBSVRHAQXSISPLEHHSUNPXENVZVHIZUXRGOXKXWIXRYKIHFQNEICUANQMXRYMOFHOBCLVRLITTLOZZUWNLXFVOVVUSPZIICMVGCFENINRAMANHHGGXINHHVEWHCLCSHFTRGGANEIGHBOUMXXUVRIOSTMMLXHVZIBCTKEWOSVWSHMSIUZKZIERMSNIUXOUZKRGPSAMRZMVSTHALXEIAVKPSILFMCQRSTMSIMBADCRQPROPFTDNFEZIMEKPXIHMLXFTFELXEIHLNMBALC",
+        plaintext: "ITISATRUTHUNIVERSALLYACKNOWLEDGEDTHATASINGLEMANINPOSSESSIONOFAGOODFORTUNEMUSTBEINWANTOFAWIFEHOWEVERLITTLEKNOWNTHEFEELINGSORVIEWSOFSUCHAMANMAYBEONHISFIRSTENTERINGANEIGHBOURHOODTHISTRUTHISSOWELLFIXEDINTHEMINDSOFTHESURROUNDINGFAMILIESTHATHEISCONSIDEREDASTHERIGHTFULPROPERTYOFSOMEONEOROTHEROFTHEIRDAUGHTE",
+        squares: [
+            "HIRUMZSACNGYWPBXEKFOQVTDL",
+            "BGNYPATXRHOIMWUDZLQKSVCFE",
+        ],
+        keywords: None,
+        layout: "vertical",
+    };
+
+    /// The same, with two others side by side.
+    const PRIDE_SIDE_BY_SIDE: Vector = Vector {
+        ciphertext: "TIQVRIROBFKYWATQEDBSSKNFONZQTBEGULOZQOMDGNQSSDKDDMACESEMQHONOOEUUFOFRTKYFQOYBTFXGLMVQFOONXOROHSQSALRTIBRFBONNWBFFEQQFDGNENVRQASWITRDZFMAMVSDZPQBHNQVKOECQRDLTQFVEKOSWHHIUOLFAFULKZRLROBFQVENSQBSKOAQIDDLOANDDNENDTOARDRRUODNFVMPMABAQARLOZBFFXVDICMDASERADRLOAMOLUFTHGTGUCTQWCITENSSICQBEFBFTQITBFFXRFRZLUQR",
+        plaintext: "ITISATRUTHUNIVERSALLYACKNOWLEDGEDTHATASINGLEMANINPOSSESSIONOFAGOODFORTUNEMUSTBEINWANTOFAWIFEHOWEVERLITTLEKNOWNTHEFEELINGSORVIEWSOFSUCHAMANMAYBEONHISFIRSTENTERINGANEIGHBOURHOODTHISTRUTHISSOWELLFIXEDINTHEMINDSOFTHESURROUNDINGFAMILIESTHATHEISCONSIDEREDASTHERIGHTFULPROPERTYOFSOMEONEOROTHEROFTHEIRDAUGHTE",
+        squares: [
+            "NFUHBSRGAQLTPIEDOKZXMCYVW",
+            "HKGDOLMVREBFWTQXICUAZNYPS",
+        ],
+        keywords: None,
+        layout: "horizontal",
+    };
+
+    const VECTORS: [Vector; 9] = [
+        ISSUE,
+        SIDE_BY_SIDE,
+        TEXTBOOK,
+        COMMON,
+        DICTIONARY,
+        REVERSED,
+        CIPHEY,
+        PRIDE,
+        PRIDE_SIDE_BY_SIDE,
+    ];
+
+    impl Vector {
+        /// The letter that the squares don't have.
+        fn missing(&self) -> Missing {
+            let has_j = self.squares[0].contains('J');
+            [Missing::J, Missing::Q][usize::from(has_j)]
+        }
+
+        /// How the squares are placed.
+        fn layout(&self) -> Layout {
+            let words: Vec<&str> = self.layout.split(", ").collect();
+            Layout::from_words(&words).unwrap()
+        }
+
+        /// The ciphertext as numbers.
+        fn letters(&self) -> Vec<u8> {
+            self.ciphertext.bytes().map(|byte| byte - b'A').collect()
+        }
+    }
+
+    /// Encrypts `text` the way the cipher is described: by the rows and columns of the squares as
+    /// they are written.
+    fn encrypt(text: &str, vector: &Vector) -> String {
+        let layout = vector.layout();
+        let mut ciphertext = String::new();
+        for pair in text.as_bytes().chunks(2) {
+            let [(row, column), (other_row, other_column)] = [0, 1].map(|side| {
+                let cell = vector.squares[side].find(char::from(pair[side])).unwrap();
+                (cell / 5, cell % 5)
+            });
+            let letter = |side: usize, row: usize, column: usize| {
+                char::from(vector.squares[side].as_bytes()[row * 5 + column])
+            };
+            let mut corners = if layout.horizontal {
+                [letter(1, row, other_column), letter(0, other_row, column)]
+            } else {
+                [letter(0, row, other_column), letter(1, other_row, column)]
+            };
+            if layout.reversed {
+                corners.reverse();
+            }
+            ciphertext.extend(corners);
+        }
+        ciphertext
+    }
+
+    /// Cracks `text` with the Athena checker, as the search does.
+    fn crack(text: &str) -> CrackResult {
+        let checker = CheckerTypes::CheckAthena(Checker::<Athena>::new());
+        Decoder::<TwoSquareDecoder>::new().crack(text, &checker)
+    }
+
+    /// Asserts that `text` is cracked and returns the key.
+    #[track_caller]
+    fn assert_cracked(text: &str, vector: &Vector) -> String {
+        let result = crack(text);
+        assert!(result.success, "{result:?}");
+        assert_eq!(result.unencrypted_text.unwrap(), [vector.plaintext]);
+        let key = result.key.unwrap();
+        if let Some(keywords) = vector.keywords {
+            assert_eq!(key, format!("{keywords}, {}", vector.layout));
+        }
+        key
+    }
+
+    #[test]
+    fn vectors_match_their_squares() {
+        for vector in VECTORS {
+            assert_eq!(encrypt(vector.plaintext, &vector), vector.ciphertext);
+            let layout = Some(vector.layout());
+            let decrypted = decrypt_with_keywords(vector.ciphertext, vector.squares, layout);
+            assert_eq!(decrypted[0].0, vector.plaintext);
+        }
+    }
+
+    #[test]
+    fn every_pair_of_letters_decrypts_in_every_layout() {
+        for (layout, name) in Layout::ALL {
+            let vector = Vector {
+                layout: name,
+                ..ISSUE
+            };
+            assert_eq!(vector.layout(), layout);
+            let alphabet = Missing::Q
+                .alphabet()
+                .map(|letter| char::from(b'A' + letter));
+            let pairs: String = alphabet
+                .iter()
+                .flat_map(|&a| alphabet.iter().flat_map(move |&b| [a, b]))
+                .collect();
+            let ciphertext = encrypt(&pairs, &vector);
+            let decrypted = decrypt_with_keywords(&ciphertext, vector.squares, Some(layout));
+            assert_eq!(decrypted.len(), 1);
+            assert_eq!(decrypted[0].0, pairs, "{name}");
+        }
+    }
+
+    #[test]
+    fn cracks_keywords() {
+        for vector in VECTORS.iter().filter(|vector| vector.keywords.is_some()) {
+            assert_cracked(vector.ciphertext, vector);
+        }
+    }
+
+    #[test]
+    fn cracks_random_squares() {
+        for vector in [PRIDE, PRIDE_SIDE_BY_SIDE] {
+            // The squares that it reports are another way to write the same key
+            let key = assert_cracked(vector.ciphertext, &vector);
+            let (squares, layout) = key.split_once(", ").unwrap();
+            assert_eq!(layout, vector.layout);
+            let squares: Vec<&str> = squares.split(' ').collect();
+            let decrypted = decrypt_with_keywords(
+                vector.ciphertext,
+                [squares[0], squares[1]],
+                Some(vector.layout()),
+            );
+            assert_eq!(decrypted[0].0, vector.plaintext);
+        }
+    }
+
+    #[test]
+    fn cracks_groups_and_lower_case() {
+        for (length, vector) in [(2, ISSUE), (5, COMMON)] {
+            let mut groups = String::new();
+            for (i, letter) in vector.ciphertext.chars().enumerate() {
+                if i > 0 && i % length == 0 {
+                    groups.push(' ');
+                }
+                groups.push(letter);
+            }
+            assert_cracked(&groups, &vector);
+            assert_cracked(&groups.to_lowercase().replace(' ', "\n"), &vector);
+        }
+    }
+
+    #[test]
+    fn finds_nothing_in_other_texts() {
+        for text in [
+            "",
+            "   ",
+            "😀😀😀😀😀😀😀😀😀😀",
+            "hello world",
+            "The quick brown fox jumps over the lazy dog",
+            "HEDLXWSDJYANHOTK",    // too short
+            "HEDLXWSDJYANHOTKDGH", // an odd number of letters
+            "HEDLXWSDJYANHOTKDQ",  // both J and Q
+            "HEDLXWSDJY4NHOTKDG",  // a digit
+            "FYGMKYHOBXMFKKKIMD",  // four-square
+            "JDHUJDHONBTLFIFTSTNBJURDLHRNNFENFBSTKNFNIPEKEPADBDPOADJMVNFNHOCUGA", // four-square
+            "ZGROZBMOVKEIPMOLYRAFLYQMOMBVDM", // Playfair
+            "XQKZXQKZXQKZXQKZXQKZXQKZXQKZXQKZXQKZXQKZXQKZ", // the same pairs again and again
+            DICTIONARY.plaintext,
+            PRIDE.plaintext,
+        ] {
+            let result = crack(text);
+            assert!(!result.success, "{text:?}: {result:?}");
+            assert_eq!(result.unencrypted_text, None, "{text:?}");
+            assert_eq!(result.key, None, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn wikipedias_keywords_need_the_checker() {
+        let letters = ISSUE.letters();
+        let solution = solve(&letters, |text| text == ISSUE.plaintext).unwrap();
+        assert_eq!(solution.key, "EXAMPLE KEYWORD, vertical");
+        assert!(!solution.reads_as_english(1));
+        assert_eq!(solve(&letters, |_| false), None);
+    }
+
+    #[test]
+    fn sieve_keeps_the_pairs_with_likely_digraphs() {
+        let pairs = DICTIONARY.layout().pairs(&DICTIONARY.letters());
+        let words = common_keywords().take(40);
+        let squares = Square::list(words, DICTIONARY.missing(), DICTIONARY.layout());
+        let list = Vec::from_iter(&squares);
+        let [digraph_costs, _] = &*DIGRAPH_COSTS;
+        let mut expected = Vec::new();
+        for first in &list {
+            for second in &list {
+                let letters: Vec<u8> = pairs[..SIEVE_PAIRS]
+                    .iter()
+                    .flat_map(|&pair| split(decrypt(pair, [first, second])))
+                    .collect();
+                let cost: u16 = letters
+                    .windows(2)
+                    .map(|two| digraph_costs[usize::from(two[0])][usize::from(two[1])])
+                    .sum();
+                if cost <= 1_100 {
+                    expected.push((first.word, second.word));
+                }
+            }
+        }
+        assert!((10..1_000).contains(&expected.len()), "{}", expected.len());
+        let mut kept = Vec::new();
+        sieve(&pairs, digraph_costs, 1_100, [&list, &list], |a, b| {
+            kept.push((a.word, b.word));
+        });
+        assert_eq!(kept, expected);
+    }
+
+    #[test]
+    fn the_right_keywords_rank_high() {
+        for vector in [DICTIONARY, REVERSED, CIPHEY] {
+            let (letters, missing) = (vector.letters(), vector.missing());
+            let ranking = Ranking::new(&letters, missing, vector.layout());
+            let keywords: Vec<&str> = vector.keywords.unwrap().split(' ').collect();
+            for (squares, keyword) in ranking.squares.iter().zip(keywords) {
+                let rank = squares.iter().position(|square| square.word == keyword);
+                assert!(rank.is_some_and(|rank| rank < 1_000), "{keyword}: {rank:?}");
+            }
+            // The other layouts are less likely
+            for (layout, name) in Layout::ALL {
+                if name != vector.layout {
+                    let other = Ranking::new(&letters, missing, layout);
+                    assert!(other.likelihood < ranking.likelihood, "{name}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn swaps_update_the_cost() {
+        let pairs = PRIDE.layout().pairs(&PRIDE.letters());
+        let mut rng = Rng::new(1);
+        let squares = random_squares(Missing::J, &mut rng);
+        let mut annealer = Annealer::new(&pairs, squares);
+        for i in 0..200 {
+            let letters = [annealer.squares[i % 2].letters[i % 25], (i % 9) as u8];
+            // Every other swap is kept
+            let allowance = [f64::INFINITY, f64::NEG_INFINITY][i / 2 % 2];
+            annealer.try_swap(i % 2, letters, allowance);
+            let fresh = Annealer::new(&pairs, annealer.squares.clone());
+            assert_eq!(annealer.text, fresh.text);
+            assert_eq!(annealer.costs, fresh.costs);
+            assert_eq!(annealer.cost, fresh.cost);
+            let whole = cost(&pairs, annealer.squares.each_ref(), u32::MAX);
+            assert_eq!(
+                Some(annealer.cost + pairs_cost(annealer.text[148], annealer.text[149])),
+                whole
+            );
+        }
+    }
+
+    #[test]
+    fn squares_are_written_as_their_keywords_make_them() {
+        for vector in [DICTIONARY, CIPHEY] {
+            let (missing, layout) = (vector.missing(), vector.layout());
+            // Five other orders of the rows, and the same order of the columns in both squares
+            let shuffled = vector.squares.map(|letters| {
+                let mut cells = Square::of_keyword(letters, missing, layout).cells;
+                for cell in &mut cells {
+                    *cell = [3, 0, 4, 1, 2][usize::from(*cell / 5) % 5] * 5 + (*cell % 5 + 2) % 5;
+                }
+                Square::new(cells, missing)
+            });
+            assert_eq!(tidy(&shuffled, layout), vector.squares);
+        }
+    }
+
+    #[test]
+    fn is_registered_once_and_before_the_other_classical_ciphers() {
+        let found = get_decoder_by_name("Two-square").components;
+        assert_eq!(found.len(), 1);
+        assert!(!found[0].get_tags().contains(&"decoder"));
+
+        let all = get_all_decoders().components;
+        let names: Vec<&str> = all.iter().map(|decoder| decoder.get_name()).collect();
+        let position = |name| names.iter().position(|other| *other == name).unwrap();
+        for other in ["Hill", "Playfair", "Vigenere"] {
+            assert!(position("Two-square") < position(other), "{other}");
+        }
+    }
 }

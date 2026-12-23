@@ -163,6 +163,7 @@ fn crackers_with_keys_take_keys() {
             "playfair",
             "railfence",
             "rot47",
+            "two_square",
             "vigenere",
             "vigenere_autokey",
             "xor_repeating_key",
@@ -1172,6 +1173,15 @@ fn trithemius_cracks() {
 }
 
 #[test]
+fn two_square_cracks() {
+    let decoded = two_square("HEDLXWSDJYANHOTKDG");
+    assert_plaintext(&decoded, "HELPMEOBIWANKENOBI");
+    assert_eq!(plaintext_key(&decoded), "EXAMPLE KEYWORD, vertical");
+    assert_eq!(decoder_info("double playfair").unwrap().name, "Two-square");
+    assert!(two_square("hello world").is_empty());
+}
+
+#[test]
 fn unicode_escapes_decode() {
     assert_first(
         &unicode_escapes(r"na\u00efve r\u{e9}sum\U000000E9 \U0001F600"),
@@ -1767,6 +1777,60 @@ fn four_square_decrypts_with_a_key() {
     for key in ["", "EXAMPLE", "one two three", "key1 key2", "café keyword"] {
         assert!(
             key_error("four_square", "FYGM", key).contains("keyword"),
+            "{key:?}"
+        );
+    }
+}
+
+#[test]
+fn two_square_decrypts_with_a_key() {
+    // Wikipedia's example, whose squares have a J. Without a layout there is one candidate for
+    // each, the right one first
+    for (key, candidates) in [
+        ("example keyword", 4),
+        ("EXAMPLE/KEYWORD", 4),
+        ("EXAMPLE KEYWORD, vertical", 1),
+        (
+            "EXAMPLBCDFGHIJKNORSTUVWYZ KEYWORDABCFGHIJLMNPSTUVXZ Vertical",
+            1,
+        ),
+    ] {
+        let decoded = with_key("two-square", "HE DL XW SD JY AN HO TK DG", key);
+        assert_first(&decoded, "HELPMEOBIWANKENOBI");
+        assert_eq!(decoded.candidates.len(), candidates, "{key:?}");
+    }
+    // The American Cryptogram Association's example, whose squares have no J
+    let aca = "IRRTEHMKGIMEQGRUNMMZSV";
+    let decoded = two_square_with_key(aca, "dialogue", "biography").unwrap();
+    assert_first(&decoded, "ANOTHERDIGRAPHICSETUPX");
+    let key = decoded.candidates[0].key.as_deref();
+    assert_eq!(key, Some("DIALOGUE BIOGRAPHY, horizontal"));
+    // In the other order
+    let reversed: String = aca
+        .as_bytes()
+        .chunks(2)
+        .flat_map(|pair| [pair[1], pair[0]])
+        .map(char::from)
+        .collect();
+    let key = "DIALOGUE BIOGRAPHY, horizontal, pairs reversed";
+    assert_first(
+        &with_key("two-square", &reversed, key),
+        "ANOTHERDIGRAPHICSETUPX",
+    );
+    // An odd number of letters, or both J and Q
+    for text in ["HED", "HEJQ"] {
+        let decoded = two_square_with_key(text, "example", "keyword").unwrap();
+        assert!(decoded.is_empty(), "{text:?}");
+    }
+    for key in [
+        "",
+        "EXAMPLE",
+        "one two three",
+        "a b vertical horizontal",
+        "key1 key2",
+    ] {
+        assert!(
+            key_error("two_square", "HEDL", key).contains("keyword"),
             "{key:?}"
         );
     }

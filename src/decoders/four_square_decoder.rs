@@ -59,7 +59,7 @@ use std::time::Duration;
 const MIN_LETTERS: usize = 18;
 
 /// The fewest letters for the [`COMMON_KEYWORDS`].
-const COMMON_MIN_LETTERS: usize = 24;
+pub(super) const COMMON_MIN_LETTERS: usize = 24;
 
 /// The fewest letters for the whole dictionary.
 const DICTIONARY_MIN_LETTERS: usize = 40;
@@ -196,7 +196,8 @@ impl Crack for Decoder<FourSquareDecoder> {
     fn crack(&self, text: &str, checker: &CheckerTypes) -> CrackResult {
         trace!("Trying four-square with text {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
-        let Some(solution) = parse(text, MIN_CHI_SQUARED).and_then(|letters| solve(&letters)) else {
+        let Some(solution) = parse(text, MIN_CHI_SQUARED).and_then(|letters| solve(&letters))
+        else {
             return results;
         };
         debug!("Four-square found {solution:?}");
@@ -881,7 +882,10 @@ pub(super) fn letters_for_keywords(
             .iter()
             .any(|keyword| keyword.len() == 25 && keyword.contains(missing))
     });
-    letters.len().is_multiple_of(2).then_some((letters, options))
+    letters
+        .len()
+        .is_multiple_of(2)
+        .then_some((letters, options))
 }
 
 /// Decrypts the letters of `text`, in either case, with the squares of two keywords, or the 25
@@ -1124,7 +1128,11 @@ mod tests {
             assert!(parse(text, MIN_CHI_SQUARED).is_none(), "{text:?}");
         }
         assert!(parse(&ISSUE.ciphertext.repeat(MAX_BYTES / 18), MIN_CHI_SQUARED).is_some());
-        assert!(parse(&ISSUE.ciphertext.repeat(MAX_BYTES / 18 + 1), MIN_CHI_SQUARED).is_none());
+        assert!(parse(
+            &ISSUE.ciphertext.repeat(MAX_BYTES / 18 + 1),
+            MIN_CHI_SQUARED
+        )
+        .is_none());
     }
 
     #[test]
