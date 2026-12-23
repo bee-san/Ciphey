@@ -4,6 +4,7 @@
 use super::{decrypted, name_of, Decoded, KeySupport};
 use crate::decoders::affine_decoder::{self, AffineDecoder};
 use crate::decoders::beaufort_decoder::{self, BeaufortDecoder};
+use crate::decoders::bifid_decoder::{self, BifidDecoder};
 use crate::decoders::caesar_decoder::{self, CaesarDecoder};
 use crate::decoders::four_square_decoder::{self, FourSquareDecoder};
 use crate::decoders::hill_decoder::{self, HillDecoder, KeyError};
@@ -421,6 +422,47 @@ pub fn playfair_with_key(text: &str, key: &str) -> Result<Decoded, CipheyError> 
     ))
 }
 
+/// Decrypts the Bifid cipher with a known key.
+///
+/// `keyword` is the keyword the square was made from, such as `CIPHEY`, or the square itself,
+/// its 25 letters row by row. A keyword's square starts with its letters, each once and with J
+/// as I, and goes on with the rest of the alphabet. `period` is the length of the blocks, or
+/// `None` if the whole message is one.
+///
+/// The letters of the text are decrypted with J read as I, and everything else stays where it
+/// is. Spaces that only split the text into groups are dropped.
+///
+/// ```
+/// // Wikipedia's example
+/// let square = "BGWKZQPNDSIOAXEFCLUMTHYVR";
+/// let decoded = ciphey::decoders::bifid_with_key("UAEOLWRINS", square, None)?;
+/// assert_eq!(decoded.candidates[0].text, "FLEEATONCE");
+///
+/// let decoded = ciphey::decoders::bifid_with_key("YYMZZ DCHXZ DTATK", "ciphey", Some(5))?;
+/// assert_eq!(decoded.candidates[0].text, "DEFENDTHEEASTWA");
+/// assert_eq!(decoded.candidates[0].key.as_deref(), Some("CIPHEY, period=5"));
+/// # Ok::<(), ciphey::CipheyError>(())
+/// ```
+///
+/// # Errors
+///
+/// [`CipheyError::InvalidKey`] if the keyword has no letters, or anything but letters and
+/// spaces, or if the period is 0.
+pub fn bifid_with_key(
+    text: &str,
+    keyword: &str,
+    period: Option<usize>,
+) -> Result<Decoded, CipheyError> {
+    let decryption = bifid_decoder::decrypt_with_keyword(text, keyword, period);
+    let decryption = decryption.ok_or_else(|| {
+        invalid_key::<BifidDecoder>(format!(
+            "{keyword:?} with period {period:?} isn't a key: it must be a keyword in letters, \
+             such as CIPHEY, or the 25 letters of the square, and a period of 1 or more, or none"
+        ))
+    })?;
+    Ok(decrypted::<BifidDecoder>(vec![decryption]))
+}
+
 /// Decrypts the four-square cipher with a known key.
 ///
 /// The key is the keywords the two keyed squares were made from, `top_right` and
@@ -543,6 +585,14 @@ pub(super) const PLAYFAIR: KeySupport = KeySupport {
     decrypt: playfair_with_key,
 };
 
+/// Bifid's key for [`decode_with`](super::decode_with).
+pub(super) const BIFID: KeySupport = KeySupport {
+    format: "The keyword, or the 25 letters of the square row by row, and the period if the \
+             message is split into blocks, as the cracker reports them: CIPHEY, period=5 (or \
+             CIPHEY 5).",
+    decrypt: bifid_key,
+};
+
 /// Four-square's key for [`decode_with`](super::decode_with).
 pub(super) const FOUR_SQUARE: KeySupport = KeySupport {
     format: "The keywords of the top right and bottom left squares, as the cracker reports \
@@ -573,6 +623,21 @@ fn vigenere_autokey_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
 /// [`beaufort_with_key`] with the key written as [`BEAUFORT`] says.
 fn beaufort_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
     beaufort_with_key(text, key.trim())
+}
+
+/// [`bifid_with_key`] with the key written as [`BIFID`] says.
+fn bifid_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
+    let key = key.trim_end();
+    let keyword = key.trim_end_matches(|c: char| c.is_ascii_digit());
+    let period = match &key[keyword.len()..] {
+        "" => None,
+        // Too many digits for a number are too many for a message as well
+        digits => Some(digits.parse().unwrap_or(usize::MAX)),
+    };
+    let keyword = keyword.trim_end_matches(|c: char| c.is_whitespace() || c == '=');
+    let keyword = keyword.strip_suffix("period").unwrap_or(keyword);
+    let keyword = keyword.trim_matches(|c: char| c.is_whitespace() || c == ',');
+    bifid_with_key(text, keyword, period)
 }
 
 /// [`four_square_with_key`] with the key written as [`FOUR_SQUARE`] says: two words separated
