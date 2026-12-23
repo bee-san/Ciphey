@@ -24,7 +24,7 @@ use crate::checkers::checker_result::CheckResult;
 use crate::checkers::checker_type::Checker;
 use crate::checkers::CheckerTypes;
 use crate::config::get_config;
-use data_encoding::HEXLOWER;
+use data_encoding::HEXLOWER_PERMISSIVE;
 use gibberish_or_not::Sensitivity;
 use log::{debug, trace};
 use md4::Md4;
@@ -139,7 +139,7 @@ pub(crate) fn crack_listed(text: &str, checker: &CheckerTypes) -> Option<CrackRe
 }
 
 /// A hash algorithm the decoder can crack.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy)]
 enum HashAlgorithm {
     /// MD5
     Md5,
@@ -186,39 +186,42 @@ impl HashAlgorithm {
         }
     }
 
-    /// How many hex digits its hashes have.
-    fn hex_len(self) -> usize {
+    /// How many bytes its hashes have.
+    fn digest_len(self) -> usize {
         match self {
-            Self::Md5 | Self::Ntlm | Self::Md4 => 32,
-            Self::Sha1 => 40,
-            Self::Sha224 => 56,
-            Self::Sha256 => 64,
-            Self::Sha384 => 96,
-            Self::Sha512 => 128,
+            Self::Md5 => <Md5 as Digest>::output_size(),
+            Self::Ntlm | Self::Md4 => <Md4 as Digest>::output_size(),
+            Self::Sha1 => <Sha1 as Digest>::output_size(),
+            Self::Sha224 => <Sha224 as Digest>::output_size(),
+            Self::Sha256 => <Sha256 as Digest>::output_size(),
+            Self::Sha384 => <Sha384 as Digest>::output_size(),
+            Self::Sha512 => <Sha512 as Digest>::output_size(),
         }
     }
 
-    /// The hash of `word` in lower-case hex digits.
-    fn hash(self, word: &str) -> String {
+    /// Whether `target` is the hash of `word`. A wordlist can have millions of words, so this
+    /// allocates nothing.
+    fn matches(self, word: &str, target: &[u8]) -> bool {
         match self {
-            Self::Md5 => hex_digest::<Md5>(word.as_bytes()),
-            Self::Ntlm => {
-                let utf16: Vec<u8> = word.encode_utf16().flat_map(u16::to_le_bytes).collect();
-                hex_digest::<Md4>(&utf16)
-            }
-            Self::Md4 => hex_digest::<Md4>(word.as_bytes()),
-            Self::Sha1 => hex_digest::<Sha1>(word.as_bytes()),
-            Self::Sha224 => hex_digest::<Sha224>(word.as_bytes()),
-            Self::Sha256 => hex_digest::<Sha256>(word.as_bytes()),
-            Self::Sha384 => hex_digest::<Sha384>(word.as_bytes()),
-            Self::Sha512 => hex_digest::<Sha512>(word.as_bytes()),
+            Self::Md5 => is_digest::<Md5>([word], target),
+            Self::Ntlm => is_digest::<Md4>(word.encode_utf16().map(u16::to_le_bytes), target),
+            Self::Md4 => is_digest::<Md4>([word], target),
+            Self::Sha1 => is_digest::<Sha1>([word], target),
+            Self::Sha224 => is_digest::<Sha224>([word], target),
+            Self::Sha256 => is_digest::<Sha256>([word], target),
+            Self::Sha384 => is_digest::<Sha384>([word], target),
+            Self::Sha512 => is_digest::<Sha512>([word], target),
         }
     }
 }
 
-/// The digest `D` of `bytes` in lower-case hex digits.
-fn hex_digest<D: Digest>(bytes: &[u8]) -> String {
-    HEXLOWER.encode(&D::digest(bytes))
+/// Whether `target` is the digest `D` of `parts`, one after the other.
+fn is_digest<D: Digest>(parts: impl IntoIterator<Item = impl AsRef<[u8]>>, target: &[u8]) -> bool {
+    let mut hasher = D::new();
+    for part in parts {
+        hasher.update(part);
+    }
+    hasher.finalize()[..] == *target
 }
 
 /// The word whose hash is `text`, and the algorithm that gives that hash, or `None` if `text`
@@ -231,20 +234,20 @@ fn find_word(text: &str) -> Option<(HashAlgorithm, String)> {
     let text = text.trim();
     let algorithms: Vec<HashAlgorithm> = HashAlgorithm::ALL
         .into_iter()
-        .filter(|algorithm| algorithm.hex_len() == text.len())
+        .filter(|algorithm| 2 * algorithm.digest_len() == text.len())
         .collect();
-    if algorithms.is_empty() || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
+    if algorithms.is_empty() {
         return None;
     }
+    let target = HEXLOWER_PERMISSIVE.decode(text.as_bytes()).ok()?;
 
-    let target = text.to_ascii_lowercase();
     let builtin = COMMON_PASSWORDS
         .lines()
         .map(str::trim)
         .filter(|line| !line.is_empty() && !line.starts_with('#'));
     let wordlist = get_config().wordlist.iter().flatten().map(String::as_str);
     builtin.chain(wordlist).find_map(|word| {
-        let algorithm = algorithms.iter().find(|a| a.hash(word) == target)?;
+        let algorithm = algorithms.iter().find(|a| a.matches(word, &target))?;
         Some((*algorithm, word.to_string()))
     })
 }
@@ -451,21 +454,18 @@ mod tests {
 
     #[test]
     fn ntlm_hashes_are_of_utf_16() {
-        // RFC 1320's digest of nothing, which is the NTLM hash of an empty password
-        assert_eq!(
-            HashAlgorithm::Ntlm.hash(""),
-            "31d6cfe0d16ae931b73c59d7e0c089c0"
-        );
-        // printf pässwörd | iconv -t UTF-16LE | openssl dgst -md4 -provider legacy, and the
-        // same with an emoji, which is a surrogate pair
-        assert_eq!(
-            HashAlgorithm::Ntlm.hash("pässwörd"),
-            "0553152250ac01adb4213cb9938663e4"
-        );
-        assert_eq!(
-            HashAlgorithm::Ntlm.hash("🔑"),
-            "5f7b3ff474e4237afd6a078f3c4d8632"
-        );
+        let cases = [
+            // RFC 1320's digest of nothing, which is the NTLM hash of an empty password
+            ("", "31d6cfe0d16ae931b73c59d7e0c089c0"),
+            // printf pässwörd | iconv -t UTF-16LE | openssl dgst -md4 -provider legacy
+            ("pässwörd", "0553152250ac01adb4213cb9938663e4"),
+            // The same for a surrogate pair
+            ("🔑", "5f7b3ff474e4237afd6a078f3c4d8632"),
+        ];
+        for (word, hash) in cases {
+            let target = HEXLOWER_PERMISSIVE.decode(hash.as_bytes()).unwrap();
+            assert!(HashAlgorithm::Ntlm.matches(word, &target), "{word}");
+        }
     }
 
     #[test]
@@ -537,17 +537,6 @@ mod tests {
         assert!(result.unencrypted_text.is_none());
         assert_eq!(result.key, None);
         assert_eq!(result.hash_candidates, types);
-    }
-
-    #[test]
-    fn hash_lengths_match_the_hashes() {
-        for algorithm in HashAlgorithm::ALL {
-            assert_eq!(
-                algorithm.hash("password").len(),
-                algorithm.hex_len(),
-                "{algorithm:?}"
-            );
-        }
     }
 
     #[test]
