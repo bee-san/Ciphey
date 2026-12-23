@@ -127,6 +127,8 @@ pub mod dtmf_decoder;
 pub mod ebcdic_decoder;
 /// The four_square_decoder module cracks the four-square cipher
 pub mod four_square_decoder;
+/// The two_square_decoder module cracks the two-square cipher
+pub mod two_square_decoder;
 /// The hexadecimal_decoder module decodes hexadecimal
 pub mod hexadecimal_decoder;
 /// The hexdump_decoder module decodes the output of xxd, hexdump and od
@@ -506,6 +508,8 @@ pub enum DecoderType {
     BifidDecoder(bifid_decoder::BifidDecoder),
     /// Four-square cracker
     FourSquareDecoder(four_square_decoder::FourSquareDecoder),
+    /// Two-square cracker
+    TwoSquareDecoder(two_square_decoder::TwoSquareDecoder),
     /// Playfair cracker
     PlayfairDecoder(playfair_decoder::PlayfairDecoder),
     /// base32 decoder
@@ -963,6 +967,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "Four-square",
             DecoderBox::new(Decoder::<FourSquareDecoder>::new()),
+        ),
+        (
+            "Two-square",
+            DecoderBox::new(Decoder::<TwoSquareDecoder>::new()),
         ),
         (
             "Playfair",
