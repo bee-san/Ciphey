@@ -554,6 +554,14 @@ input = "KFUBKFUCLCOSGMIMLALCAOOJULLLKGGIMDLAGCNDDOHIIALKNTMBLKKEXBNDUCSOBT"
 expected = "MEETMEATTHEOLDLIGHTHOUSEAFTERMIDNIGHTANDBRINGTHEMAPTHEKEYANDATORCH"
 
 [[case]]
+# Nihilist substitution with the square of HARBOUR and the key LANTERN
+kind = "single"
+name = "nihilist_substitution"
+layers = ["Nihilist Substitution"]
+input = "69 36 65 90  59 37  53 79  57 52 69  39 47 64  68 44 72 56 69 24 56 55 56 65  57 49 58 65 47  47 73 68 65 45 72 45 57  53 86 47  27 54 66 53 72  90 35 37  76 46 54  86 56 48  46 65 88  24 82 68  36  58 56 47 34 52"
+expected = "MEET ME AT THE OLD LIGHTHOUSE AFTER MIDNIGHT AND BRING THE MAP THE KEY AND A TORCH"
+
+[[case]]
 # pycipher 0.5.2 PolybiusSquare, standard 5x5 square, one word at a time
 kind = "single"
 name = "polybius"
@@ -996,6 +1004,14 @@ name = "trifid_base64"
 layers = ["Trifid", "Base64"]
 input = "RnRjayBmaSBlYSB0ZXIgYmNoIGVnZ2FicmN5dGwgZmtqYWUgYWttaG5zZmwgYW54IHJ1Z3RpIHRtdiB2dGcsIG5naiB1b3EgbG1iIG0gcGdhbXgu"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# base64.b64encode of search/single/nihilist_substitution
+kind = "multi"
+name = "nihilist_substitution_base64"
+layers = ["Nihilist Substitution", "Base64"]
+input = "NjkgMzYgNjUgOTAgIDU5IDM3ICA1MyA3OSAgNTcgNTIgNjkgIDM5IDQ3IDY0ICA2OCA0NCA3MiA1NiA2OSAyNCA1NiA1NSA1NiA2NSAgNTcgNDkgNTggNjUgNDcgIDQ3IDczIDY4IDY1IDQ1IDcyIDQ1IDU3ICA1MyA4NiA0NyAgMjcgNTQgNjYgNTMgNzIgIDkwIDM1IDM3ICA3NiA0NiA1NCAgODYgNTYgNDggIDQ2IDY1IDg4ICAyNCA4MiA2OCAgMzYgIDU4IDU2IDQ3IDM0IDUy"
+expected = "MEET ME AT THE OLD LIGHTHOUSE AFTER MIDNIGHT AND BRING THE MAP THE KEY AND A TORCH"
 
 [[case]]
 # base64.b64encode of search/single/four_square
