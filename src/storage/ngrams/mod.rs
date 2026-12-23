@@ -31,9 +31,12 @@ pub(crate) const QUADGRAM_SCALE: f64 = 25.0;
 /// log10 probabilities of the runs of 0, 1, 2 and 3 letters, summed up from the quadgrams
 /// that start with them. The index of a run is made like a quadgram's.
 static SHORT_RUNS: Lazy<[Vec<f64>; 4]> = Lazy::new(|| {
+    // Looked up, because the table has half a million entries and there are only 256 bytes
+    let probabilities: [f64; 256] =
+        std::array::from_fn(|byte| 10f64.powf(-(byte as f64) / QUADGRAM_SCALE));
     let quadgrams = QUADGRAM_TABLE
         .iter()
-        .map(|&byte| 10f64.powf(-f64::from(byte) / QUADGRAM_SCALE));
+        .map(|&byte| probabilities[usize::from(byte)]);
     let mut sums = [
         vec![0.0; 1],
         vec![0.0; 26],

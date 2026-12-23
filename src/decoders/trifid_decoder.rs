@@ -323,21 +323,22 @@ fn cube_from_keyword(keyword: &str) -> Option<(Cube, Option<char>)> {
     let symbols = keyword.chars().filter(|c| !c.is_whitespace());
     let extra = symbols.clone().find(|c| !c.is_alphanumeric());
     let mut cube = Vec::with_capacity(27);
+    // One bit for each letter that has a cell
+    let mut placed = 0u32;
+    let mut place = |letter: u8| {
+        if placed & (1 << letter) == 0 {
+            placed |= 1 << letter;
+            cube.push(letter);
+        }
+    };
+    let mut has_letters = false;
     for c in symbols {
-        let letter = letter_of(c, extra.unwrap_or(FULL_STOP))?;
-        if !cube.contains(&letter) {
-            cube.push(letter);
-        }
+        has_letters |= c.is_ascii_alphabetic();
+        place(letter_of(c, extra.unwrap_or(FULL_STOP))?);
     }
-    if cube.iter().all(|&letter| letter == EXTRA) {
-        return None;
-    }
-    for letter in 0..=EXTRA {
-        if !cube.contains(&letter) {
-            cube.push(letter);
-        }
-    }
-    Some((cube.try_into().ok()?, extra))
+    (0..=EXTRA).for_each(place);
+    let cube = cube.try_into().ok()?;
+    has_letters.then_some((cube, extra))
 }
 
 /// A coordinate of a ciphertext letter: three times the letter, plus 1 for its row or 2 for its
