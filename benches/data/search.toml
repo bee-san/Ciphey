@@ -602,6 +602,7 @@ kind = "single"
 name = "burrows_wheeler"
 layers = ["Burrows-Wheeler Transform"]
 input = "deytededetre,gta.ph$    m  rnnlismhhhMtekaniicttttggmnlr o    aaid thaeobuheaf   h oe"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
 # Rows of 6 characters under the keyword CIPHER, spaces included
@@ -986,6 +987,7 @@ kind = "multi"
 name = "burrows_wheeler_base64"
 layers = ["Burrows-Wheeler Transform", "Base64"]
 input = "ZGV5dGVkZWRldHJlLGd0YS5waCQgICAgbSAgcm5ubGlzbWhoaE10ZWthbmlpY3R0dHRnZ21ubHIgbyAgICBhYWlkIHRoYWVvYnVoZWFmICAgaCBvZQ=="
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
 # base64.b64encode of search/single/columnar_transposition
