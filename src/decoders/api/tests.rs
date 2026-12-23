@@ -1105,6 +1105,16 @@ fn skip_cracks() {
 }
 
 #[test]
+fn soundex_cracks() {
+    assert_plaintext(
+        &soundex("T000 F420 I200 H350 I500 T000 G635"),
+        "the flag is hidden in the garden",
+    );
+    assert!(soundex("the flag is hidden in the garden").is_empty());
+    assert_eq!(decoder_info("American Soundex").unwrap().name, "Soundex");
+}
+
+#[test]
 fn standard_galactic_alphabet_decodes() {
     assert_plaintext(&standard_galactic_alphabet("⍑ᒷꖎꖎ𝙹 ∴𝙹∷ꖎ↸"), "hello world");
     let decoded = decode_with(

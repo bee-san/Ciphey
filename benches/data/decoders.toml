@@ -1639,6 +1639,22 @@ success = true
 input = "Ipheycay isway anway automatedway ecodingday ooltay. Ouyay ivegay itway encryptedway orway encodedway exttay andway itway iestray otay orkway outway atwhay asway oneday otay itway, ithoutway ouyay avinghay otay owknay ethay eykay orway evenway ethay iphercay. Itway earchessay oughthray anymay ossiblepay ecodingsday, eckschay eachway andidatecay otay eesay etherwhay itway ookslay ikelay Englishway orway atchesmay away ownknay atternpay uchsay asway anway emailway addressway, andway opsstay enwhay itway indsfay omethingsay atthay eadsray ikelay aintextplay. Ostmay ofway ethay imetay isthay akestay esslay anthay away econdsay, ichwhay akesmay itway andyhay orfay apturecay ethay agflay allengeschay, uzzlepay untshay andway orfay anyoneway owhay umblesstay acrossway away angestray ingstray inway away oglay ilefay."
 expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
 
+# American Soundex of each word (jellyfish 1.2.1). Words that share a code are guessed, so some are
+# wrong: LIGHTS is more frequent than LIGHTHOUSE, and MOVIE than MAP.
+[[case]]
+decoder = "Soundex"
+size = "medium"
+success = true
+input = "M300 M000 A300 T000 O430 L232 A136 M352 A530 B652 T000 M100, T000 K000 A530 A000 T620."
+expected = "meet me at the old lights after midnight and bring the movie, the key and a truck."
+
+[[case]]
+decoder = "Soundex"
+size = "long"
+success = true
+input = "C100 I200 A500 A353 D235 T400. Y000 G100 I300 E526 O600 E523 T230 A530 I300 T620 T000 W620 O300 W300 W200 D500 T000 I300, W330 Y000 H152 T000 K500 T000 K000 O600 E150 T000 C160. I300 S622 T620 M500 P214 D235, C200 E200 C533 T000 S000 W360 I300 L200 L200 E524 O600 M322 A000 K550 P365 S200 A200 A500 E540 A362, A530 S312 W500 I300 F532 S535 T300 R320 L200 P453. M230 O100 T000 T500 T200 T220 L200 T500 A000 S253, W200 M220 I300 H530 F600 C136 T000 F420 C452, P240 H532 A530 F600 A550 W000 S351 A262 A000 S365 S365 I500 A000 L200 F400."
+expected = "coffee is any attention distance tell. you give it encouraged or enjoyed thought and it through the work out what was done to it, without you having to know the key or even to cover. it sources through man possible distance, case eyes condition the sea water it looks like english or matches a known pattern such as an email address, and steps when it finds something that roads like plants. most of the time this takes like them a second, was message it hand for chapter the flag calling, puzzle hands and for anyone who stamp across a strange strange in a look feel."
+
 # Every character escaped as \uXXXX: CyberChef's "Escape Unicode Characters" with
 # "Encode all chars" on and the other options at their defaults (prefix \u, padding 4,
 # uppercase hex). Literal strings ('...'), so TOML leaves the backslashes alone.

@@ -309,6 +309,9 @@ pub mod kenny_code_decoder;
 /// The pig_latin_decoder module decodes Pig Latin (`ellohay orldway`)
 pub mod pig_latin_decoder;
 
+/// The soundex_decoder module cracks Soundex codes (`H400 W643`)
+pub mod soundex_decoder;
+
 /// The substitution_generic_decoder module handles generic substitution ciphers
 pub mod substitution_generic_decoder;
 
@@ -457,6 +460,7 @@ use rot8000_decoder::ROT8000Decoder;
 use route_transposition_decoder::RouteTranspositionDecoder;
 use runic_decoder::RunicDecoder;
 use skip_decoder::SkipDecoder;
+use soundex_decoder::SoundexDecoder;
 use standard_galactic_alphabet_decoder::StandardGalacticAlphabetDecoder;
 use substitution_generic_decoder::SubstitutionGenericDecoder;
 use t9_decoder::T9Decoder;
@@ -703,6 +707,8 @@ pub enum DecoderType {
     KennyCodeDecoder(kenny_code_decoder::KennyCodeDecoder),
     /// Pig Latin decoder
     PigLatinDecoder(pig_latin_decoder::PigLatinDecoder),
+    /// Soundex cracker
+    SoundexDecoder(soundex_decoder::SoundexDecoder),
     /// substitution decoder
     SubstitutionGenericDecoder(substitution_generic_decoder::SubstitutionGenericDecoder),
     /// brainfuck interpreter
@@ -1055,6 +1061,7 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             "Pig Latin",
             DecoderBox::new(Decoder::<PigLatinDecoder>::new()),
         ),
+        ("Soundex", DecoderBox::new(Decoder::<SoundexDecoder>::new())),
         (
             "simplesubstitution",
             DecoderBox::new(Decoder::<SubstitutionGenericDecoder>::new()),
