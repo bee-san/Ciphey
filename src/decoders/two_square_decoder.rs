@@ -119,6 +119,9 @@ const DICTIONARY_SIEVE_COST: u16 = 730;
 /// The most they may cost if they are [`common_keywords`]: there are few enough to be generous.
 const COMMON_SIEVE_COST: u16 = 800;
 
+/// The least [`transparency`] of pairs that are worth the annealing.
+const MIN_TRANSPARENCY: f64 = 0.0;
+
 /// The annealing scores this many letters. More don't help it find the squares.
 const ANNEALING_LETTERS: usize = 400;
 
@@ -943,15 +946,30 @@ fn solve_with_dictionary(letters: &[u8], options: &[Missing]) -> Option<Solution
         .find(|solution| solution.reads_as_english(keys))
 }
 
-/// How much `pairs` look as if one in five of them were encrypted to itself: the natural
-/// logarithm of how much likelier that makes them.
+/// How much `pairs` look as if one kind of pair in five were encrypted to itself: the natural
+/// logarithm of how much likelier that makes it that each kind occurs as often as it does.
 fn transparency(pairs: &[[u8; 2]]) -> f64 {
-    let [digraphs, _] = &*DIGRAPHS;
-    pairs
-        .iter()
-        .map(|&[a, b]| {
-            let probability = digraphs[usize::from(a)][usize::from(b)];
-            (0.8 + 0.2 * 625.0 * f64::from(probability)).ln()
+    let mut counts: Digraphs<usize> = [[0; 26]; 26];
+    for &[a, b] in pairs {
+        counts[usize::from(a)][usize::from(b)] += 1;
+    }
+    let digraphs = DIGRAPHS[0].as_flattened();
+    // How likely it is that a pair occurs `count` times if its plaintext has this probability
+    let likelihood = |count: usize, probability: f32| {
+        let expected = pairs.len() as f64 * (f64::from(probability) + 1e-6);
+        (1..=count).fold((-expected).exp(), |product, i| {
+            product * expected / i as f64
+        })
+    };
+    // The same if its plaintext can be any
+    let mut averages = HashMap::new();
+    std::iter::zip(counts.as_flattened(), digraphs)
+        .map(|(&count, &probability)| {
+            let average = *averages.entry(count).or_insert_with(|| {
+                let sum: f64 = digraphs.iter().map(|&other| likelihood(count, other)).sum();
+                sum / digraphs.len() as f64
+            });
+            (0.8 + 0.2 * likelihood(count, probability) / average).ln()
         })
         .sum()
 }
@@ -962,7 +980,8 @@ fn transparency(pairs: &[[u8; 2]]) -> f64 {
 ///
 /// Squares side by side decrypt like squares one above the other with their rows and columns
 /// swapped, so of the four layouts only the two orders of the pairs have to be tried. Pairs that
-/// stayed as they were tell which of them is likelier.
+/// stayed as they were tell which of them is likelier, and that most four-square ciphertexts,
+/// which look the same otherwise, aren't worth a search.
 fn solve_by_annealing(letters: &[u8], missing: Missing) -> Option<Solution> {
     let started = Instant::now();
     let mut hash = Fnv::new();
@@ -970,12 +989,17 @@ fn solve_by_annealing(letters: &[u8], missing: Missing) -> Option<Solution> {
         hash.write(letter.into());
     }
     let mut rng = Rng::new(hash.finish());
-    let mut layouts = [false, true].map(|horizontal| {
+    let mut layouts = Vec::new();
+    for horizontal in [false, true] {
         let layout = Layout::new(horizontal, false);
-        (layout, layout.pairs(letters))
-    });
-    layouts.sort_by(|(_, a), (_, b)| transparency(b).total_cmp(&transparency(a)));
-    for ((layout, pairs), (swaps, time)) in layouts.iter().zip(LIMITS) {
+        let pairs = layout.pairs(letters);
+        let transparency = transparency(&pairs[..pairs.len().min(ANNEALING_LETTERS / 2)]);
+        if transparency >= MIN_TRANSPARENCY {
+            layouts.push((transparency, layout, pairs));
+        }
+    }
+    layouts.sort_by(|(a, ..), (b, ..)| b.total_cmp(a));
+    for ((_, layout, pairs), (swaps, time)) in layouts.iter().zip(LIMITS) {
         let scored = &pairs[..pairs.len().min(ANNEALING_LETTERS / 2)];
         let mut annealer = Annealer::new(scored, random_squares(missing, &mut rng));
         for tried in (0..swaps).step_by(SWAPS_PER_LOOK as usize) {
@@ -1629,6 +1653,26 @@ mod tests {
             }
             let scored = letters.len().min(KEYWORD_SEARCH_LETTERS) as f64;
             assert!(ranking.likelihood >= MIN_LIKELIHOOD + MIN_LIKELIHOOD_PER_LETTER * scored);
+        }
+    }
+
+    #[test]
+    fn transparent_pairs_tell_the_order_and_the_cipher() {
+        let transparency = |ciphertext: &str, horizontal| {
+            let letters: Vec<u8> = ciphertext.bytes().map(|byte| byte - b'A').collect();
+            transparency(&Layout::new(horizontal, false).pairs(&letters))
+        };
+        for vector in [PRIDE, PRIDE_SIDE_BY_SIDE, CIPHEY] {
+            let horizontal = vector.layout().horizontal;
+            let right = transparency(vector.ciphertext, horizontal);
+            assert!(right >= MIN_TRANSPARENCY, "{right}");
+            assert!(right > transparency(vector.ciphertext, !horizontal));
+        }
+        // Four-square, from benches/data/e2e/corpus-v1.tsv
+        let four_square = "RBPLSGFKRPHQAMFOABXSSPSOALRQSIVNDQMOHXNYZKSURBCIDNFYWWNQKKTENEHEXSXKNQSQFYNKMPQSXLIQSIDMFYHUSGTWERXZKRNYOYMGSSRBACCQSISUGBRBPLSDKPCIFGTERPPNSINYSPSOALOBLINKMQBPPOGOFEQVDQCHKQASIIRBPLPFXSRBMCNAAFMQFYGEAACIASAFPWZKKYTEUEEYTEFMKKLWBNXFGBDHYNFYSXNOUERPMSMULYKY";
+        assert!(can_anneal(&parse(four_square, MIN_CHI_SQUARED).unwrap()));
+        for horizontal in [false, true] {
+            assert!(transparency(four_square, horizontal) < MIN_TRANSPARENCY);
         }
     }
 
