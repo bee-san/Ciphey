@@ -101,8 +101,6 @@ struct AStarNode {
     cost: f32,
     /// f = g + h.
     total_cost: f32,
-    /// The last decoder's checker identified `state.text` as plaintext.
-    is_result: bool,
     /// Unique within the search, in the order nodes were made: the input is 0. Set when
     /// the batch that made the node is collected. 32 bits keep the open set's nodes small;
     /// a search makes a few million nodes a minute.
@@ -464,6 +462,9 @@ struct Expansion<'a> {
     /// The result if the decoder's checker accepted one, or else the texts to search on from,
     /// each with its [`calculate_hash`]. Never empty.
     texts: Vec<(u64, String)>,
+    /// The [`AStarNode::id`] of the first text's node, the others follow. Set by
+    /// [`AStar::keep_unseen`].
+    first_id: u32,
 }
 
 impl Expansion<'_> {
@@ -475,12 +476,14 @@ impl Expansion<'_> {
             step,
             cost,
             texts,
+            first_id,
         } = self;
         let is_result = step.success;
         let cost = parent.cost + cost;
         texts
             .into_iter()
-            .map(|(_, text)| {
+            .enumerate()
+            .map(|(i, (_, text))| {
                 let mut step = step.clone();
                 if !is_result {
                     step.unencrypted_text = Some(vec![text.clone()]);
@@ -500,8 +503,7 @@ impl Expansion<'_> {
                     depth: parent.depth + 1,
                     cost,
                     total_cost,
-                    is_result,
-                    id: 0,
+                    id: first_id.saturating_add(i as u32),
                     parent: parent.id,
                 }
             })
@@ -594,6 +596,7 @@ fn expand_node<'a>(
                     // turn its input into junk the checkers accept.
                     cost: 1.0,
                     texts: vec![(calculate_hash(&plaintext), plaintext)],
+                    first_id: 0,
                 });
             }
             // Nothing can follow this step. Its texts aren't marked as seen either: a path that
@@ -619,6 +622,7 @@ fn expand_node<'a>(
                 step,
                 cost,
                 texts,
+                first_id: 0,
             })
         })
         .collect()
@@ -755,7 +759,6 @@ impl AStar {
             depth: 0,
             cost: 0.0,
             total_cost: 0.0,
-            is_result: false,
             id: 0,
             parent: NO_PARENT,
         });
@@ -845,18 +848,10 @@ impl AStar {
             })
             .collect();
         self.keep_unseen(&mut expansions);
-        let mut new_nodes: Vec<AStarNode> = expansions
-            .into_par_iter()
-            .flat_map_iter(Expansion::into_nodes)
-            .collect();
-        for node in &mut new_nodes {
-            node.id = self.next_id;
-            // Past 4 billion nodes, ids would repeat
-            self.next_id = self.next_id.saturating_add(1);
-        }
-
-        let (mut results, children): (Vec<AStarNode>, Vec<AStarNode>) =
-            new_nodes.into_iter().partition(|n| n.is_result);
+        let (found, expansions): (Vec<Expansion>, Vec<Expansion>) =
+            expansions.into_iter().partition(|e| e.step.success);
+        let mut results: Vec<AStarNode> =
+            found.into_iter().flat_map(Expansion::into_nodes).collect();
 
         if let Some(watch) = watch {
             for node in &batch {
@@ -866,10 +861,11 @@ impl AStar {
                     parent: parent_of(node),
                     depth: node.depth,
                     total_cost: node.total_cost,
-                    children: children
+                    children: expansions
                         .iter()
-                        .filter(|child| child.parent == node.id)
-                        .count(),
+                        .filter(|expansion| expansion.parent.id == node.id)
+                        .map(|expansion| expansion.texts.len())
+                        .sum(),
                 });
             }
         }
@@ -911,7 +907,6 @@ impl AStar {
                     let heuristic = generate_heuristic(text, &node.state.path, None);
                     self.open_set.push(AStarNode {
                         total_cost: node.cost + heuristic,
-                        is_result: false,
                         ..node
                     });
                 }
@@ -968,11 +963,10 @@ impl AStar {
             send(Some((answer.state, alternatives)), parent);
             stop.store(true, AtomicOrdering::Relaxed);
             self.seen_at_end = self.seen_strings.len();
-            let queued_nodes = self.open_set.len() + children.len();
+            let queued_nodes = self.open_set.len();
             free_leftovers(
                 (
                     std::mem::take(&mut self.open_set),
-                    children,
                     std::mem::take(&mut self.seen_strings),
                     std::mem::take(&mut self.seen_results),
                 ),
@@ -982,6 +976,11 @@ impl AStar {
             return StepEnd::Found;
         }
 
+        // Made only now: a search that has its answer doesn't need them
+        let children: Vec<AStarNode> = expansions
+            .into_par_iter()
+            .flat_map_iter(Expansion::into_nodes)
+            .collect();
         for node in children {
             self.open_set.push(node);
         }
@@ -998,7 +997,8 @@ impl AStar {
 
     /// Drops the texts that an earlier decoder of the batch made too, in the order of the
     /// batch's nodes and the decoder list, and marks the others as seen. Drops the expansions
-    /// that are left without a text, and counts them all in the decoders' statistics.
+    /// that are left without a text, counts them all in the decoders' statistics and numbers
+    /// the nodes of the rest.
     fn keep_unseen(&mut self, expansions: &mut Vec<Expansion>) {
         expansions.retain_mut(|expansion| {
             if !expansion.step.success {
@@ -1008,6 +1008,9 @@ impl AStar {
             }
             let made_any = !expansion.texts.is_empty();
             update_decoder_stats(expansion.decoder.get_name(), made_any);
+            expansion.first_id = self.next_id;
+            // Past 4 billion nodes, ids would repeat
+            self.next_id = self.next_id.saturating_add(expansion.texts.len() as u32);
             made_any
         });
     }
@@ -1131,7 +1134,6 @@ mod tests {
             depth: 1,
             cost: 0.0,
             total_cost,
-            is_result: false,
             id: 0,
             parent: NO_PARENT,
         }
@@ -1181,7 +1183,6 @@ mod tests {
             depth: 0,
             cost: 0.0,
             total_cost: 0.0,
-            is_result: false,
             id: 0,
             parent: NO_PARENT,
         };
@@ -1339,7 +1340,6 @@ mod tests {
                 depth: 1,
                 cost,
                 total_cost: f32::NEG_INFINITY,
-                is_result: true,
                 id: 0,
                 parent: NO_PARENT,
             }
@@ -1379,7 +1379,6 @@ mod tests {
             depth: 3,
             cost: 3.0,
             total_cost: 0.0,
-            is_result: true,
             id: 0,
             parent: NO_PARENT,
         };
@@ -1412,7 +1411,6 @@ mod tests {
             depth: steps.len() as u32,
             cost: steps.len() as f32,
             total_cost: 0.0,
-            is_result: true,
             id: 0,
             parent: NO_PARENT,
         }
