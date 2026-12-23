@@ -335,7 +335,7 @@ impl CipheyMcp {
             `path` means the input already looked like plaintext. If you know the encoding or \
             cipher, have its key, or want to choose each step yourself, use `decode_with` \
             instead; to check text without decoding it, use `detect_plaintext`.",
-        annotations(read_only_hint = true, open_world_hint = false),
+        annotations(read_only_hint = true, destructive_hint = false, open_world_hint = false),
         output_schema = schema_for_output::<DecodeOutput>(),
         meta = app::tool_meta()
     )]
@@ -365,7 +365,7 @@ impl CipheyMcp {
             whole chain (an SVG file in `svg` and a PNG; `include_svg: false` leaves it out). To \
             have layered or unknown encodings searched for you, use `decode`. Call \
             `list_decoders` for the decoder ids, aliases and key formats.",
-        annotations(read_only_hint = true, open_world_hint = false),
+        annotations(read_only_hint = true, destructive_hint = false, open_world_hint = false),
         output_schema = schema_for_output::<DecodeWithOutput>(),
         meta = app::tool_meta()
     )]
@@ -390,7 +390,11 @@ impl CipheyMcp {
             Version 4` or `Words` for English) and, for LemmeKnow, a `confidence` from 0 to 1. \
             Use it to check a decoding, to choose between candidates, or to see whether text \
             needs decoding at all.",
-        annotations(read_only_hint = true, open_world_hint = false)
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            open_world_hint = false
+        )
     )]
     async fn detect_plaintext(
         &self,
@@ -407,7 +411,11 @@ impl CipheyMcp {
         description = "List the encodings and ciphers ciphey can decode, with a short \
             description of each, the `id` and aliases `decode_with` accepts, and the key format \
             of the ciphers that take a key.",
-        annotations(read_only_hint = true, open_world_hint = false)
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            open_world_hint = false
+        )
     )]
     fn list_decoders(&self) -> Json<DecoderList> {
         Json(DecoderList::all())
@@ -999,6 +1007,7 @@ mod tests {
             assert!(tool.title.is_some(), "{}", tool.name);
             let annotations = tool.annotations.as_ref().expect("annotations");
             assert_eq!(annotations.read_only_hint, Some(true), "{}", tool.name);
+            assert_eq!(annotations.destructive_hint, Some(false), "{}", tool.name);
             assert_eq!(annotations.open_world_hint, Some(false), "{}", tool.name);
             assert!(tool.output_schema.is_some(), "{}", tool.name);
             let description = tool.description.as_deref().unwrap_or_default();
