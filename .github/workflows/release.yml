@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   # What has to hold before there is a release: the tag names the version in Cargo.toml, the
-  # crate builds from what `cargo publish` uploads, and the end-to-end benchmark's release gate
+  # crate builds from what `cargo publish` uploads (with and without Cargo.lock), and the end-to-end benchmark's release gate
   # (docs/benchmark-e2e.md): an input with no plaintext must get no answer. A release build
   # may answer at most 4 of the 39 `no_answer` cases of corpus v1; an answer there is
   # gibberish that an agent would trust.
@@ -32,6 +32,9 @@ jobs:
           [ "v$version" = "$TAG" ]
       - name: Package the crate and build it
         run: cargo publish --locked --dry-run
+      # `cargo install` ignores Cargo.lock, so a new version of a dependency can break it
+      - name: Install the package with today's dependencies
+        run: cargo install --path target/package/ciphey-*/ --features mcp --root "$RUNNER_TEMP/installed"
       - name: Build ciphey
         run: cargo build --release --locked --bin ciphey
       - name: no_answer cases (at most 4 answered)

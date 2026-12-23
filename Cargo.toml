@@ -33,7 +33,7 @@ required-features = ["mcp"]
 default = []
 # Builds the `ciphey-mcp` binary. Off by default so the `ciphey` CLI and the
 # library don't pull in the MCP SDK or an async runtime.
-mcp = ["dep:memory-stats", "dep:png", "dep:resvg", "dep:rmcp", "dep:tokio"]
+mcp = ["dep:memory-stats", "dep:png", "dep:resvg", "dep:rmcp", "dep:rmcp-macros", "dep:tokio"]
 
 # Every target, WebAssembly included: see docs/wasm.md before adding one.
 # Please keep this list in alphabetical order
@@ -62,6 +62,9 @@ resvg = { version = "0.51.0", optional = true, default-features = false, feature
 # Official MCP Rust SDK, only used by `ciphey-mcp` (feature `mcp`). Pinned exactly so
 # `cargo install` (which ignores Cargo.lock) builds against the version we tested.
 rmcp = { version = "=3.8.0", optional = true, default-features = false, features = ["macros", "server", "transport-io"] }
+# rmcp's own dependency, pinned too: rmcp 3.8.0 takes any later 3.x of it, and the code those
+# generate doesn't compile with rmcp 3.8.0. Raise the two together.
+rmcp-macros = { version = "=3.8.0", optional = true }
 serde = { version = "1.0.228", features = ["derive"] }
 serde_derive = "1.0.197"
 serde_json = "1.0"
