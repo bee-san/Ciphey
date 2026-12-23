@@ -1,5 +1,5 @@
-// The colour theme: the device's, light, dark, one of the themes Ciphey's command line has, or
-// one of tron-ui's.
+// The colour theme: the device's, light, dark, one of the themes Ciphey's command line has, one
+// of tron-ui's, or one of the two Evangelion ones.
 // The choice is remembered (localStorage, on this device only); public/theme.js applies it
 // before the first paint.
 
@@ -14,6 +14,8 @@ export const THEMES = [
   { id: "tron-legacy", name: "Tron Legacy" },
   { id: "tron-clu", name: "Tron CLU" },
   { id: "tron-encom", name: "Tron ENCOM" },
+  { id: "evangelion", name: "Evangelion" },
+  { id: "nerv", name: "NERV" },
 ] as const;
 export type Theme = (typeof THEMES)[number]["id"];
 

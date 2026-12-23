@@ -928,10 +928,10 @@ await check("settings: every theme changes the colours, and the choice is rememb
     await button.click();
     seen.add(await decode.evaluate(() => getComputedStyle(document.body).backgroundColor));
   }
-  assert(seen.size === 8, `${seen.size} different backgrounds (Match device is Light here)`);
+  assert(seen.size === 10, `${seen.size} different backgrounds (Match device is Light here)`);
   await decode.reload({ waitUntil: "load" });
   const kept = await decode.evaluate(() => document.documentElement.dataset.theme);
-  assert(kept === "tron-encom", `after a reload: ${kept}`);
+  assert(kept === "nerv", `after a reload: ${kept}`);
   await decode.click("#open-settings");
   await decode.click("#themes .theme");
   assert((await decode.evaluate(() => document.documentElement.dataset.theme)) === undefined, "Match device keeps a theme");
@@ -1409,11 +1409,14 @@ await check("identify and language: keyboard focus is visible on every stop", as
   return `${a.length} + ${b.length} stops`;
 });
 
-await check("tron: keyboard focus is visible on every stop", async () => {
-  const stops = [];
-  for (const path of ["", "identify/", "language/"]) stops.push(...(await keyboardPass(path, 10, "tron-legacy")));
-  return `${stops.length} stops`;
-});
+const EVANGELION = ["evangelion", "nerv"];
+for (const theme of ["tron-legacy", ...EVANGELION]) {
+  await check(`${theme}: keyboard focus is visible on every stop`, async () => {
+    const stops = [];
+    for (const path of ["", "identify/", "language/"]) stops.push(...(await keyboardPass(path, 10, theme)));
+    return `${stops.length} stops`;
+  });
+}
 
 await check("tron: picked in the settings, it’s on every page and after a reload, and its fonts load only then", async () => {
   const page = await open("");
@@ -1449,6 +1452,45 @@ await check("tron: picked in the settings, it’s on every page and after a relo
     const after = await look();
     assert(after.theme === "dark" && !after.font && !after.scanlines && !after.grid, `Dark after it: ${JSON.stringify(after)}`);
     return `${picked.files} font files`;
+  } finally {
+    await page.closeAll();
+  }
+});
+
+await check("evangelion: picked in the settings, both are on every page and after a reload, and their font loads only then", async () => {
+  const page = await open("");
+  const look = () =>
+    page.evaluate(async () => {
+      await document.fonts.ready;
+      const top = document.querySelector(".sidebar, .site-header");
+      return {
+        theme: document.documentElement.dataset.theme,
+        titles: getComputedStyle(document.querySelector("h1")).fontFamily.includes("Noto Serif ExtraCondensed"),
+        stripes: getComputedStyle(top).backgroundImage.includes("repeating-linear-gradient"),
+        honeycomb: getComputedStyle(document.body, "::before").backgroundImage.includes("hexagons"),
+        font: performance.getEntriesByType("resource").some((r) => r.name.includes("noto-serif")),
+      };
+    });
+  const is = (s, theme) => s.theme === theme && s.titles && s.font && s.stripes === (theme === "evangelion") && s.honeycomb === (theme === "evangelion");
+  try {
+    await engineReady(page);
+    await page.click("#open-settings");
+    // The samples of both are on the page now
+    const plain = await look();
+    assert(!plain.theme && !plain.titles && !plain.stripes && !plain.honeycomb && !plain.font, `before: ${JSON.stringify(plain)}`);
+    for (const theme of EVANGELION) {
+      await page.goto(base, { waitUntil: "load" });
+      await page.click("#open-settings");
+      await page.click(`#themes input[value="${theme}"]`);
+      const picked = await look();
+      assert(is(picked, theme), `picked: ${JSON.stringify(picked)}`);
+      for (const path of ["", "identify/", "language/", "privacy.html"]) {
+        await page.goto(base + path, { waitUntil: "load" });
+        const s = await look();
+        assert(is(s, theme), `${path || "home"}: ${JSON.stringify(s)}`);
+      }
+    }
+    return EVANGELION.join(", ");
   } finally {
     await page.closeAll();
   }
@@ -1823,7 +1865,7 @@ await axeEverywhere("home (share dialog)", "", async (page) => {
   await page.waitForSelector("#share-dialog[open]");
 });
 const TRON = ["tron-legacy", "tron-clu", "tron-encom"];
-for (const theme of ["capptucin", "darcula", "girly", ...TRON]) {
+for (const theme of ["capptucin", "darcula", "girly", ...TRON, ...EVANGELION]) {
   await check(`axe home ${theme}: the box, a result with a box selected, its details, and the settings`, async () => {
     const page = await open("", { saved: theme });
     try {
@@ -1847,8 +1889,8 @@ for (const theme of ["capptucin", "darcula", "girly", ...TRON]) {
     }
   });
 }
-// The Tron themes change more than the colours: the other pages too, and a phone's width
-for (const theme of TRON) {
+// These change more than the colours: the other pages too, and a phone's width
+for (const theme of [...TRON, ...EVANGELION]) {
   await check(`axe tools ${theme}: identify with its filters open, language, and no page scrolls sideways at 320 px`, async () => {
     for (const [path, prepare] of [
       ["", async (p) => {

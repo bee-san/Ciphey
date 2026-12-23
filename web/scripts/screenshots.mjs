@@ -90,13 +90,13 @@ await shot("home-settings", "", DESKTOP, "light", async (p) => {
   await setValue(p, "#words", "correct horse\nbattery staple");
   await p.click("#add-words");
 });
-for (const [id, name] of [["capptucin", "Capptucin"], ["darcula", "Darcula"], ["girly", "Girly Pop"], ["tron-legacy", "Tron Legacy"], ["tron-clu", "Tron CLU"], ["tron-encom", "Tron ENCOM"]]) {
+for (const [id, name] of [["capptucin", "Capptucin"], ["darcula", "Darcula"], ["girly", "Girly Pop"], ["tron-legacy", "Tron Legacy"], ["tron-clu", "Tron CLU"], ["tron-encom", "Tron ENCOM"], ["evangelion", "Evangelion"], ["nerv", "NERV"]]) {
   await shot(`home-theme-${id}`, "", DESKTOP, "dark", async (p) => {
     await check(p, "base64x3");
     await pickTheme(p, name);
   });
 }
-for (const [name, theme, saved] of [["light", "light"], ["dark", "dark"], ["tron", "dark", "tron-legacy"]]) {
+for (const [name, theme, saved] of [["light", "light"], ["dark", "dark"], ["tron", "dark", "tron-legacy"], ["evangelion", "dark", "evangelion"], ["nerv", "dark", "nerv"]]) {
   await shot(`identify-${name}-desktop`, "identify/", DESKTOP, theme, async (p) => {
     await p.click("#examples .chip");
     await p.waitForSelector("#matches:not([hidden]) .match");
@@ -107,7 +107,7 @@ await shot("identify-light-mobile", "identify/", PHONE, "light", async (p) => {
   await p.click("#examples .chip:nth-child(2)");
   await p.waitForSelector("#matches:not([hidden]) .match");
 });
-for (const [name, theme, saved] of [["dark", "dark"], ["light", "light"], ["tron", "dark", "tron-legacy"]]) {
+for (const [name, theme, saved] of [["dark", "dark"], ["light", "light"], ["tron", "dark", "tron-legacy"], ["evangelion", "dark", "evangelion"], ["nerv", "dark", "nerv"]]) {
   await shot(`language-${name}-desktop`, "language/", DESKTOP, theme, async (p) => {
     await p.click(name === "light" ? "#examples .chip:nth-child(2)" : "#examples .chip");
     await p.waitForFunction(() => document.getElementById("verdict-title").textContent !== "Type some text");
