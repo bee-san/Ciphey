@@ -137,9 +137,37 @@ def most_frequent(shares):
     return sorted(shares, key=lambda key: (-shares[key], key))
 
 
+def merged(first, second):
+    """The mean of the shares in two dictionaries."""
+    return {
+        key: (first.get(key, 0) + second.get(key, 0)) / 2 for key in first.keys() | second.keys()
+    }
+
+
+def add_phrases(words, pairs):
+    """Counts PHRASES as well."""
+    for phrase in map(str.split, PHRASES):
+        for word in phrase:
+            words[word] = words.get(word, 0) + PHRASE_WEIGHT
+        for pair in zip([START] + phrase, phrase):
+            pairs[pair] = pairs.get(pair, 0) + PHRASE_WEIGHT
+
+
+def pick_words(words):
+    """The WORDS most frequent of `words`, with at most WORDS_PER_CODE for each code."""
+    picked = []
+    of_code = collections.Counter()
+    for word in most_frequent(words):
+        code = soundex(word)
+        if of_code[code] < WORDS_PER_CODE:
+            of_code[code] += 1
+            picked.append(word)
+    return picked[:WORDS]
+
+
 def main():
     os.makedirs(generate.CACHE_DIR, exist_ok=True)
-    books = (
+    in_books = (
         sentence
         for number, _ in generate.BOOKS
         for sentence in sentences(generate.strip_gutenberg(generate.fetch(number), number))
@@ -148,49 +176,36 @@ def main():
     tatoeba_words = collections.Counter(word for sentence in in_tatoeba for word in sentence)
     unbiased = (sentence for sentence in in_tatoeba if TATOEBA_NAMES.isdisjoint(sentence))
 
-    words = collections.Counter()
-    pairs = collections.Counter()
-    for word_shares, pair_shares in (count(books), count(unbiased)):
-        for word, share in word_shares.items():
-            words[word] += share / 2
-        for pair, share in pair_shares.items():
-            pairs[pair] += share / 2
-    for phrase in PHRASES:
-        phrase = phrase.split()
-        for word in phrase:
-            words[word] += PHRASE_WEIGHT
-        for pair in zip([START] + phrase, phrase):
-            pairs[pair] += PHRASE_WEIGHT
+    book_words, book_pairs = count(in_books)
+    modern_words, modern_pairs = count(unbiased)
+    words = merged(book_words, modern_words)
+    pairs = merged(book_pairs, modern_pairs)
+    add_phrases(words, pairs)
 
-    kept = []
-    of_code = collections.Counter()
-    for word in most_frequent(words):
-        if tatoeba_words[word] < MIN_TATOEBA_COUNT or (len(word) == 1 and word not in "aio"):
-            continue
-        code = soundex(word)
-        if of_code[code] < WORDS_PER_CODE and len(kept) < WORDS:
-            of_code[code] += 1
-            kept.append(word)
-
-    known = {START, *kept}
-    kept_pairs = [pair for pair in most_frequent(pairs) if known.issuperset(pair)][:PAIRS]
+    picked = pick_words(
+        {
+            word: share
+            for word, share in words.items()
+            if tatoeba_words[word] >= MIN_TATOEBA_COUNT and (len(word) > 1 or word in "aio")
+        }
+    )
+    known = {START, *picked}
+    picked_pairs = [pair for pair in most_frequent(pairs) if known.issuperset(pair)][:PAIRS]
     followers = collections.defaultdict(list)
-    for first, second in kept_pairs:
+    for first, second in picked_pairs:
         followers[first].append(second)
 
-    path = os.path.join(generate.HERE, "english_word_pairs.txt")
-    with open(path, "w", newline="\n") as f:
+    with open(os.path.join(generate.HERE, "english_word_pairs.txt"), "w", newline="\n") as f:
         f.write(
             "# Frequent English words, each with the words that often follow it, written by\n"
             "# gen_word_pairs.py from Project Gutenberg books and Tatoeba sentences\n"
             "# (https://tatoeba.org, CC BY 2.0 FR).\n"
         )
-        for word in [START] + kept:
+        for word in [START] + picked:
             f.write(" ".join([word] + followers[word]) + "\n")
     print(
-        f"{len(kept):,} words with {len(of_code):,} Soundex codes, {len(kept_pairs):,} pairs. "
-        f"The last pair is {pairs[kept_pairs[-1]]:.2e} of all pairs (RAREST_PAIR in "
-        "soundex_decoder.rs).",
+        f"{len(picked):,} words, {len(picked_pairs):,} pairs. The last pair is "
+        f"{pairs[picked_pairs[-1]]:.2e} of all pairs (RAREST_PAIR in soundex_decoder.rs).",
         file=sys.stderr,
     )
 
