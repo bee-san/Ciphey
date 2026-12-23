@@ -462,19 +462,19 @@ From `cargo bench --bench plaintext -- --e2e=3` on a shared 64-core Linux host (
 
 | checker | train: precision / recall / F1 | heldout: precision / recall / F1 | false positives (train + heldout) |
 |---|---|---|---|
-| Athena@Low | 97.7% / 96.1% / 0.969 | 98.5% / 96.6% / 0.976 | 26 + 21 |
-| Athena@Medium | 96.7% / 96.8% / 0.968 | 97.5% / 97.5% / 0.975 | 38 + 37 |
-| Athena@High | 94.7% / 97.0% / 0.958 | 95.5% / 97.5% / 0.965 | 62 + 68 |
+| Athena@Low | 97.7% / 96.6% / 0.971 | 98.6% / 96.6% / 0.976 | 26 + 20 |
+| Athena@Medium | 96.7% / 97.3% / 0.970 | 97.5% / 97.5% / 0.975 | 38 + 36 |
+| Athena@High | 94.7% / 97.5% / 0.961 | 95.5% / 97.5% / 0.965 | 62 + 67 |
 | English@Medium | 96.8% / 82.9% / 0.893 | 97.7% / 89.8% / 0.936 | 31 + 31 |
 | gibberish-or-not@Medium (alone) | 95.6% / 84.8% / 0.899 | 96.3% / 91.1% / 0.936 | 45 + 51 |
-| LemmeKnow | 99.2% / 11.3% / 0.203 | 94.2% / 6.7% / 0.125 | 1 + 6 |
+| LemmeKnow | 99.3% / 11.9% / 0.213 | 95.1% / 6.7% / 0.125 | 1 + 5 |
 | JSON | 100% / 1.9% | 100% / 0.5% | 0 |
 | Password | 85.7% / 3.2% | 100% / 1.7% | 6 + 0 |
 | Code | 100% / 2.2% | 100% / 1.3% | 0 |
 
 The format checkers' recall is low by design: they only accept their own formats. Athena's
-F1 per family at Medium: english 0.979, flag 1.000, json 1.000, code 0.947, net 0.932,
-lemmeknow 0.910, password 0.884. Most remaining false positives are partly decrypted
+F1 per family at Medium: english 0.978, flag 1.000, json 1.000, code 0.947, net 0.962,
+lemmeknow 0.931, password 0.884. Most remaining false positives are partly decrypted
 Vigenère (4% of them are accepted at Medium; the Vigenère decoder itself filters them),
 wrong railfence keys (0.5%) and reversed common passwords. Other languages are accepted 31%
 of the time at Medium.
@@ -482,7 +482,8 @@ of the time at Medium.
 **Time per check** over all samples (median / p99 / mean, three runs): Athena@Medium
 4.6–5.2 µs / 24–29 µs / 5.3–6.0 µs, the English checker 0.84–0.88 µs / 19–21 µs /
 1.9–2.1 µs, gibberish-or-not alone 0.8 µs / 18 µs / 1.9 µs, LemmeKnow 2.4 µs / 7.0 µs /
-2.7 µs, JSON 21 ns, the password list 26 ns, code 295 ns.
+2.7 µs (with lemmeknow 0.8; pywhat's median is about 10% higher), JSON 21 ns, the password
+list 26 ns, code 295 ns.
 
 **Decoders** (`crack()` with Athena), held-out split, right / wrong plaintext / nothing:
 Caesar 92% / 0.2% / 8%, ROT47 95% / 0% / 5%, Atbash 95% / 0% / 5%, railfence 86% / 0.9%

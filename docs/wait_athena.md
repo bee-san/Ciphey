@@ -86,7 +86,7 @@ Create a new file `src/checkers/wait_athena.rs` that is a clone of `athena.rs` b
 // In src/checkers/wait_athena.rs
 use crate::{checkers::checker_result::CheckResult, cli_pretty_printing, config::get_config};
 use gibberish_or_not::Sensitivity;
-use lemmeknow::Identifier;
+use pywhat::Identifier;
 use log::trace;
 
 use crate::storage::wait_athena_storage;
