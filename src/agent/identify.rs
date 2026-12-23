@@ -17,9 +17,10 @@
 //!
 //! Identifying an encoding means trying to decode the string with it, one step: an
 //! encoding that decodes it to text the plaintext checks accept is the strongest
-//! evidence. Hashes go by length and alphabet only, so hashes of the same size can't be
-//! told apart; all of them are listed. Confidences are heuristic, from 0 to 1, and only
-//! comparable within one answer.
+//! evidence. Crypt formats say what they are. Hex digits are named by
+//! [`crate::identify_hash`], which goes by length and alphabet only, so hashes of the same
+//! size can't be told apart: its common types are listed with close confidences. Confidences
+//! are heuristic, from 0 to 1, and only comparable within one answer.
 
 use once_cell::sync::Lazy;
 use regex::Regex;
@@ -27,6 +28,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::decoders::api::{decode_with, list_decoders, DecodeOptions};
 use crate::decoders::freedom::{freedom, Freedom};
+use crate::decoders::{identify_hash, HashCandidate};
 use crate::detection::{detect_plaintext, CheckerKind, DetectOptions};
 use crate::parallel::*;
 
@@ -219,16 +221,12 @@ const CRYPT_FORMATS: &[(&str, &str)] = &[
     (r"^\{SHA\}[A-Za-z0-9+/]{27}=$", "LDAP SHA-1"),
 ];
 
-/// Hash types that fit `text` by length and alphabet.
+/// Hash types that fit `text`: the crypt format its prefix and layout name, or for hex
+/// digits the types [`identify_hash`] lists, at most [`MAX_HASH_GUESSES`].
 fn hashes(text: &str) -> Vec<Guess> {
     let mut guesses = Vec::new();
-    let mut add = |name: &str, confidence: f64, evidence: &str| {
-        guesses.push(Guess::new(
-            "hash",
-            name,
-            confidence,
-            vec![evidence.to_string()],
-        ));
+    let mut add = |name: &str, confidence: f64, evidence: Vec<String>| {
+        guesses.push(Guess::new("hash", name, confidence, evidence));
     };
     // Modular crypt formats say what they are
     static CRYPT: Lazy<Vec<(Regex, &str)>> = Lazy::new(|| {
@@ -239,52 +237,67 @@ fn hashes(text: &str) -> Vec<Guess> {
     });
     for (pattern, name) in CRYPT.iter() {
         if pattern.is_match(text) {
-            add(name, 0.97, "its prefix and layout are that format's");
+            add(
+                name,
+                0.97,
+                vec!["its prefix and layout are that format's".into()],
+            );
             return guesses;
         }
     }
+    // Only hex digits are looked up: Name That Hash's first lookup takes up to 0.3 s, and
+    // the crypt formats above cover the common hashes that aren't hex
     if !text.bytes().all(|b| b.is_ascii_hexdigit()) {
         return guesses;
     }
-    let bits = text.len() * 4;
-    let evidence = format!("{} hex digits ({bits} bits)", text.len());
-    let candidates: &[(&str, f64)] = match text.len() {
-        8 => &[("CRC-32", 0.45), ("Adler-32", 0.2)],
-        16 => &[
-            ("MySQL 3.23 password (OLD_PASSWORD)", 0.3),
-            ("CRC-64", 0.25),
-            ("Half of an MD5", 0.1),
-        ],
-        32 => &[("MD5", 0.55), ("NTLM", 0.4), ("MD4", 0.15), ("LM", 0.1)],
-        40 => &[("SHA-1", 0.75), ("RIPEMD-160", 0.15)],
-        56 => &[("SHA-224", 0.55), ("SHA3-224", 0.3)],
-        64 => &[
-            ("SHA-256", 0.7),
-            ("SHA3-256", 0.2),
-            ("BLAKE2s-256", 0.1),
-            ("Keccak-256", 0.1),
-        ],
-        96 => &[("SHA-384", 0.7), ("SHA3-384", 0.25)],
-        128 => &[
-            ("SHA-512", 0.7),
-            ("SHA3-512", 0.2),
-            ("BLAKE2b-512", 0.1),
-            ("Whirlpool", 0.05),
-        ],
-        _ => &[],
-    };
+    let digits = format!("{} hex digits ({} bits)", text.len(), text.len() * 4);
+    // Hash tools print one case; NTLM and LM are usually upper case
     let mixed_case = text.bytes().any(|b| b.is_ascii_lowercase())
         && text.bytes().any(|b| b.is_ascii_uppercase());
-    for (name, confidence) in candidates {
-        // Hash tools print one case; NTLM and LM are usually upper case
+    let candidates: Vec<HashCandidate> = identify_hash(text)
+        .into_iter()
+        // Salted and nested variants (`md5(md5($pass))`), which only a known source suggests
+        .filter(|candidate| !candidate.extended)
+        .take(MAX_HASH_GUESSES)
+        .collect();
+    // It lists the common types first. They can't be told apart, so they get close
+    // confidences. A rarer type is a weak guess beside them, and a fair one when no common
+    // type fits
+    let any_popular = candidates.iter().any(|candidate| candidate.popular);
+    let (mut popular_rank, mut other_rank) = (0, 0);
+    for candidate in candidates {
+        let confidence = if candidate.popular {
+            popular_rank += 1;
+            0.7 - 0.05 * f64::from(popular_rank)
+        } else {
+            other_rank += 1;
+            let first = if any_popular { 0.2 } else { 0.45 };
+            first / f64::from(other_rank)
+        };
         let confidence = if mixed_case {
             confidence * 0.5
         } else {
-            *confidence
+            confidence
         };
-        add(name, confidence, &evidence);
+        let mut evidence = vec![digits.clone()];
+        evidence.extend(cracking_tools(&candidate));
+        add(&candidate.name, confidence, evidence);
     }
     guesses
+}
+
+/// The most hash types one answer lists for hex digits.
+const MAX_HASH_GUESSES: usize = 4;
+
+/// Which hashcat mode and John the Ripper format crack `candidate`, if either does.
+fn cracking_tools(candidate: &HashCandidate) -> Option<String> {
+    let hashcat = candidate.hashcat.map(|mode| format!("hashcat -m {mode}"));
+    let john = candidate
+        .john
+        .as_ref()
+        .map(|format| format!("john --format={format}"));
+    let tools: Vec<String> = hashcat.into_iter().chain(john).collect();
+    (!tools.is_empty()).then(|| format!("cracked with {}", tools.join(" or ")))
 }
 
 /// How likely a decoder is the encoding, before looking at what it decodes to: an
@@ -864,6 +877,31 @@ mod tests {
         assert_eq!(sha1.guesses[0].kind, "hash");
         let sha256 = identify(&"a".repeat(64));
         assert!(names(&sha256).contains(&"SHA-256"));
+    }
+
+    #[test]
+    fn hex_hashes_are_named_by_name_that_hash() {
+        // MD5 of "password"
+        let found = identify("5f4dcc3b5aa765d61d8327deb882cf99");
+        let hashes: Vec<&Guess> = found.guesses.iter().filter(|g| g.kind == "hash").collect();
+        assert_eq!(hashes[0].name, "MD5");
+        assert!(
+            hashes[0]
+                .evidence
+                .iter()
+                .any(|e| e.contains("hashcat -m 0")),
+            "{:?}",
+            hashes[0].evidence
+        );
+        assert!(hashes.len() <= MAX_HASH_GUESSES, "{hashes:?}");
+        // The common types of that size can't be told apart: NTLM is nearly as likely
+        let ntlm = hashes.iter().find(|g| g.name == "NTLM").unwrap();
+        assert!(ntlm.confidence >= 0.5, "{ntlm:?}");
+        // Salted and nested variants aren't guessed
+        assert!(
+            hashes.iter().all(|g| !g.name.contains("$pass")),
+            "{hashes:?}"
+        );
     }
 
     #[test]
