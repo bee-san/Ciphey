@@ -100,6 +100,7 @@ export function insideMatches(text: string, matches: readonly IdentifyMatch[]): 
 export function acceptedAs(r: Pick<DecodeResult, "checker" | "checkerName" | "description">): string {
   if (r.checker === "regex") return "matches the required text";
   if (r.checker === "wordlist") return "in the word lists";
+  if (r.checker === "hash_match") return "the text behind the hash";
   if (r.checker === "english" && (!r.description || r.description === "Words")) return "English words";
   return r.description || (r.checkerName ?? "").replace(/ Checker$/, "") || "readable text";
 }

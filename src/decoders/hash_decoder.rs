@@ -5,8 +5,8 @@
 //! input can be ([`identify_hash`]). Of those, the ones Ciphey can compute (MD5, SHA-1,
 //! SHA-224, SHA-256, SHA-384 and SHA-512) are cracked: every candidate word is hashed until
 //! one matches. A match is proof, so the word is returned as plaintext without asking a
-//! plaintext checker. The hash types are reported whether or not a word matches, in
-//! [`CrackResult::hash_candidates`].
+//! plaintext checker, unless a regex crib is set: then the word has to match it. The hash
+//! types are reported whether or not a word matches, in [`CrackResult::hash_candidates`].
 //!
 //! The candidate words are a small built-in list of common passwords, followed by the
 //! wordlist the user chose (`--wordlist`,
@@ -117,10 +117,20 @@ pub fn identify_hash(text: &str) -> Vec<HashCandidate> {
         .collect()
 }
 
+/// Whether a word in the lists has the hash `text`. The search asks this before it runs the
+/// decoder: hashing the words takes microseconds, but the first lookup of the hash types
+/// compiles regexes for up to 0.3 s, which every text written in hex would have to wait for.
+pub(crate) fn is_crackable(text: &str) -> bool {
+    let target = text.trim().to_ascii_lowercase();
+    may_be_crackable(text)
+        && HashAlgorithm::ALL
+            .into_iter()
+            .any(|algorithm| algorithm.crack(&target).is_some())
+}
+
 /// Whether `text` could be a digest the decoder can crack: hex digits, no more than the
-/// longest digest has. The search asks this first, so it doesn't look up the hash types of
-/// every text it sees.
-pub(crate) fn may_be_crackable(text: &str) -> bool {
+/// longest digest has.
+fn may_be_crackable(text: &str) -> bool {
     let text = text.trim();
     (MD5_HEX_LEN..=SHA512_HEX_LEN).contains(&text.len())
         && text.bytes().all(|b| b.is_ascii_hexdigit())
@@ -203,6 +213,10 @@ fn digest<D: Digest>(word: &str) -> String {
 /// whose `D` digest equals `target`. The built-in list comes first so the cracker works
 /// without a wordlist; the user's list extends it.
 fn crack_with<D: Digest>(target: &str) -> Option<String> {
+    // Two hex digits a byte: no word has a digest of another length
+    if target.len() != 2 * <D as Digest>::output_size() {
+        return None;
+    }
     let builtin = COMMON_PASSWORDS
         .lines()
         .map(str::trim)
@@ -236,7 +250,7 @@ impl Crack for Decoder<HashDecoder> {
 
     /// Lists the hash types the text can be, and cracks it with the wordlist if it is a
     /// digest of an algorithm the decoder knows.
-    fn crack(&self, text: &str, _checker: &CheckerTypes) -> CrackResult {
+    fn crack(&self, text: &str, checker: &CheckerTypes) -> CrackResult {
         trace!("Trying hash cracker with text {:?}", text);
         let mut result = CrackResult::new(self, text.to_string());
         result.hash_candidates = identify_hash(text);
@@ -261,10 +275,16 @@ impl Crack for Decoder<HashDecoder> {
 
         // A matching hash is proof the word is the preimage, so it is accepted directly
         // rather than run through a plaintext checker (a password rarely looks English).
-        let mut check_result = CheckResult::new(&hash_match_checker());
-        check_result.is_identified = true;
-        check_result.text = word.clone();
-        check_result.description = format!("{} hash cracked with a wordlist", algorithm.name());
+        // With a crib the checker decides: only text that matches it may end the search.
+        let check_result = if get_config().regex.is_some() {
+            checker.check(&word)
+        } else {
+            let mut proof = CheckResult::new(&hash_match_checker());
+            proof.is_identified = true;
+            proof.text = word.clone();
+            proof.description = format!("{} hash cracked with a wordlist", algorithm.name());
+            proof
+        };
         result.update_checker(&check_result);
         result.unencrypted_text = Some(vec![word]);
         result.key = Some(algorithm.name().to_string());
@@ -425,6 +445,18 @@ mod tests {
         assert!(!may_be_crackable(&"a".repeat(SHA512_HEX_LEN + 1)));
         assert!(!may_be_crackable("deadbeef"));
         assert!(!may_be_crackable("5f4dcc3b5aa765d61d8327deb882cf9g"));
+    }
+
+    #[test]
+    fn only_hashes_of_listed_words_are_crackable() {
+        // MD5 and SHA-1 of "password"
+        assert!(is_crackable(" 5F4DCC3B5AA765D61D8327DEB882CF99\n"));
+        assert!(is_crackable("5baa61e4c9b93f3f0682250b6cf8331b7ee68fd8"));
+        // SHA-256 of "no wordlist has this", and "a sixteen letter" in hex
+        let unknown = "9bead712463ab613db2d82d8d7cf5c0adea734275c54df0ff14345659407ed9a";
+        for text in [unknown, "61207369787465656e206c6574746572", "password", ""] {
+            assert!(!is_crackable(text), "{text}");
+        }
     }
 
     #[test]

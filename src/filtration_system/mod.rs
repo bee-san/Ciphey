@@ -481,7 +481,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // Before the number and hex decoders: a cracked hash is the word itself, and no
             // other decoder produces a real plaintext from a hash's hex digits, so this only
             // settles a tie if one ever reads those digits as something the checker accepts.
-            // The search only runs it on hex no longer than a digest, so it costs the
+            // The search only runs it on the hash of a word in the lists, so it costs the
             // search next to nothing.
             Box::new(hash),
             // Before every decoder that reads the cover text around a hidden message

@@ -25,7 +25,6 @@ export const EXAMPLES: readonly Example[] = [
     label: "A hash",
     input: "5f4dcc3b5aa765d61d8327deb882cf99",
     plaintext: "password",
-    identity: "MD5 hash",
   },
   {
     // The key AWS uses in its own documentation

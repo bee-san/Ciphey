@@ -39,9 +39,8 @@ describe("the home page’s examples", () => {
     });
   }
   it("name the token and the hash without an engine", () => {
-    for (const id of ["jwt", "md5"]) {
-      const example = EXAMPLES.find((e) => e.id === id);
-      expect(identifyLocally(example?.input ?? "")?.label).toContain(example?.identity);
-    }
+    const label = (id: string) => identifyLocally(EXAMPLES.find((e) => e.id === id)?.input ?? "")?.label;
+    expect(label("jwt")).toBe("JSON Web Token");
+    expect(label("md5")).toBe("Possible MD5 hash");
   });
 });
