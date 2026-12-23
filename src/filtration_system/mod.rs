@@ -103,6 +103,7 @@ use crate::decoders::rot8000_decoder::ROT8000Decoder;
 use crate::decoders::route_transposition_decoder::RouteTranspositionDecoder;
 use crate::decoders::runic_decoder::RunicDecoder;
 use crate::decoders::skip_decoder::SkipDecoder;
+use crate::decoders::soundex_decoder::SoundexDecoder;
 use crate::decoders::standard_galactic_alphabet_decoder::StandardGalacticAlphabetDecoder;
 use crate::decoders::substitution_generic_decoder::SubstitutionGenericDecoder;
 use crate::decoders::t9_decoder::T9Decoder;
@@ -431,6 +432,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let periodic_table = Decoder::<PeriodicTableDecoder>::new();
     let kenny_code = Decoder::<KennyCodeDecoder>::new();
     let pig_latin = Decoder::<PigLatinDecoder>::new();
+    let soundex = Decoder::<SoundexDecoder>::new();
     let substitution_generic = Decoder::<SubstitutionGenericDecoder>::new();
     let zlib = Decoder::<ZlibDecoder>::new();
     let raw_deflate = Decoder::<RawDeflateDecoder>::new();
@@ -479,6 +481,9 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // Before Vigenere for the same reason. Only text with most words ending in `ay` gets
             // past its first check.
             Box::new(pig_latin),
+            // Before Vigenere and the other ciphers that change the letters of its codes. Any
+            // other text is turned away at its first word.
+            Box::new(soundex),
             // Before Vigenere: results found in the same step tie on checker class and
             // cost and keep this order, and Vigenere keys can turn the letters of leet
             // text into something the English checker accepts. Leetspeak only answers when
