@@ -811,10 +811,10 @@ decoder_functions! {
     /// ```
     gzip: GzipDecoder, aliases [], key None;
 
-    /// Cracks an unsalted MD5, SHA-1, SHA-224, SHA-256, SHA-384 or SHA-512 hash with a
-    /// wordlist. A built-in list of common passwords is tried first, then the wordlist set
-    /// with [`Config::wordlist`] (the CLI's `--wordlist`) if there is one. The cracked word
-    /// is the plaintext and the algorithm, e.g. `"MD5"`, is the key.
+    /// Cracks an unsalted MD5, NTLM, MD4, SHA-1, SHA-224, SHA-256, SHA-384 or SHA-512 hash
+    /// with a wordlist. A built-in list of common passwords is tried first, then the wordlist
+    /// set with [`Config::wordlist`] (the CLI's `--wordlist`) if there is one. The cracked
+    /// word is the plaintext and the algorithm, e.g. `"MD5"`, is the key.
     ///
     /// Cracked or not, [`Decoded::hash_candidates`] lists every hash type the text can be,
     /// as [`identify_hash`](crate::decoders::identify_hash) does.
@@ -826,7 +826,11 @@ decoder_functions! {
     /// assert_eq!(plaintext.text, "password");
     /// assert_eq!(plaintext.key.as_deref(), Some("MD5"));
     ///
-    /// // An NTLM hash isn't cracked, but it is among the types
+    /// // An NTLM hash has 32 hex digits too, so it is the match that tells them apart
+    /// let decoded = ciphey::decoders::hash("8846f7eaee8fb117ad06bdd830b7586c");
+    /// assert_eq!(decoded.plaintext().unwrap().key.as_deref(), Some("NTLM"));
+    ///
+    /// // The NTLM hash of a word in neither list isn't cracked, but NTLM is among the types
     /// let decoded = ciphey::decoders::hash("b4b9b02e6f09a9bd760f388b67351e2b");
     /// assert!(decoded.is_empty());
     /// assert!(decoded.hash_candidates.iter().any(|hash| hash.name == "NTLM"));

@@ -96,6 +96,8 @@ idna = "1.0.3"
 lzma-rust2 = { version = "0.26.1", default-features = false, features = ["std", "xz"] }
 # Pure-Rust hash implementations (RustCrypto) for the wordlist hash cracker. no_std-capable
 # so they build on WebAssembly too; only the one-shot digest is used, no C toolchain.
+# md4 is for NTLM hashes too: they are the MD4 of a password in UTF-16LE
+md4 = "0.10.2"
 md-5 = "0.10.6"
 sha1 = "0.10.6"
 sha2 = "0.10.9"
