@@ -701,6 +701,12 @@ const CRACKERS: &[(&str, &str, f64, bool)] = &[
         0.6,
         true,
     ),
+    (
+        "Double Transposition",
+        "Double columnar transposition",
+        0.55,
+        true,
+    ),
     ("Redefence", "Redefence cipher", 0.55, true),
     ("Bifid", "Bifid cipher", 0.6, true),
     ("Trifid", "Trifid cipher", 0.6, true),
