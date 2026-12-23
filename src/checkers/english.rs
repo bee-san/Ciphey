@@ -1223,10 +1223,59 @@ mod tests {
         );
         assert_eq!(words_in(Lang::Fr), "Words (French)");
         assert_eq!(words_in(Lang::En), "Words");
-        // Ciphey ships English only, so far
-        assert!(OTHER_LANGUAGES.is_empty());
         let english = Checker::<EnglishChecker>::new().check("hello there general");
         assert_eq!(english.description, "Words");
+    }
+
+    /// The plaintexts of the `language` cases in benches/data/e2e/corpus-v1.tsv.
+    #[test]
+    fn the_packs_know_their_languages() {
+        for (language, text) in [
+            (
+                Lang::De,
+                "Das Wetter ist heute schön, deshalb gehen wir in den Park.",
+            ),
+            (Lang::De, "Wir treffen uns morgen um acht Uhr am Bahnhof."),
+            (
+                Lang::Fr,
+                "Nous allons au marché pour acheter des fruits et du pain.",
+            ),
+            (
+                Lang::Fr,
+                "Le petit chat dort sur le canapé depuis ce matin.",
+            ),
+            (Lang::Es, "La biblioteca cierra a las ocho de la noche."),
+            (Lang::Es, "Mañana vamos a la playa con nuestros amigos."),
+            (Lang::It, "Il treno per Roma parte alle nove e mezza."),
+            (Lang::It, "Questa sera andiamo a cena da mia nonna."),
+            (Lang::Pt, "Amanhã vou visitar os meus avós no campo."),
+            (Lang::Pt, "O comboio para Lisboa sai às nove horas."),
+            (Lang::Nl, "De winkel op de hoek verkoopt heerlijk brood."),
+            (Lang::Nl, "Morgen gaan we met de fiets naar het strand."),
+            (Lang::Pl, "Mój brat lubi czytać książki o historii."),
+            (Lang::Pl, "Jutro rano jedziemy pociągiem do Krakowa."),
+            (Lang::Tr, "Bu akşam arkadaşlarımla sinemaya gideceğim."),
+            (Lang::Tr, "Yarın sabah erkenden işe gitmem gerekiyor."),
+            (Lang::Ru, "Моя сестра любит читать книги по вечерам."),
+            (Lang::Ru, "Завтра утром мы поедем на поезде в Москву."),
+            (Lang::Zh, "今天天气很好，我们去公园散步吧。"),
+            (Lang::Zh, "我们明天早上八点在火车站见面。"),
+            (
+                Lang::Ja,
+                "この本はとても面白いので、毎晩少しずつ読んでいます。",
+            ),
+            (Lang::Ja, "明日の朝、駅で友達に会います。"),
+            (Lang::Ko, "오늘은 날씨가 좋아서 공원에 산책하러 갑니다."),
+            (Lang::Ko, "내일 아침에 기차역에서 친구를 만날 거예요."),
+        ] {
+            if OTHER_LANGUAGES.contains(&language) {
+                assert_eq!(
+                    identify(text, Sensitivity::Medium),
+                    Some(language),
+                    "{text}"
+                );
+            }
+        }
     }
 
     #[test]

@@ -41,8 +41,9 @@ mcp = ["dep:memory-stats", "dep:png", "dep:resvg", "dep:rmcp", "dep:rmcp-macros"
 chrono = "0.4.45"
 termcolor = "1.4"
 # Is a text natural language? One feature per language pack: Ciphey compiles in the ones
-# measured in docs/plaintext-detection.md ("Languages"); 6.0 ships English only
-gibberish-or-not = { version = "6", default-features = false, features = ["en"] }
+# measured in docs/plaintext-detection.md ("Languages"). A pack that this version of
+# gibberish-or-not doesn't have is a feature that does nothing
+gibberish-or-not = { version = "6.1", default-features = false, features = ["en", "es", "fr", "de", "it", "pt", "nl", "pl", "tr", "ru", "zh", "ja", "ko"] }
 lazy-regex = "3.6.0"
 lazy_static = "1.4.0"
 log = "0.4"
