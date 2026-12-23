@@ -11,7 +11,7 @@
 
 use crate::cli_pretty_printing::decoded_how_many_times;
 use crate::clock::Deadline;
-use crate::decoders::hash_decoder::is_crackable;
+use crate::decoders::hash_decoder::crack_listed;
 use crate::decoders::interface::Crack;
 use crate::decoders::modhex_decoder::is_modhex;
 use crate::decoders::reverse_each_word_decoder::reads_backwards;
@@ -483,7 +483,6 @@ fn expand_node(
         .filter(|d| !prune_free || !too_free(&[path_names.as_slice(), &[d.get_name()]].concat()))
         .filter(|d| !is_modhex || matches!(d.get_name(), "Modhex" | "Reverse"))
         .filter(|d| !is_xxencoded_file || d.get_name() == "Xxencode")
-        .filter(|d| d.get_name() != "Hash" || is_crackable(text))
         .flat_map_iter(|decoder| {
             let mut children = Vec::new();
             if stop.load(AtomicOrdering::Relaxed) || deadline.has_passed() {
@@ -492,7 +491,15 @@ fn expand_node(
 
             let checker =
                 CheckerTypes::CheckAthena(Checker::<Athena>::new().with_sensitivity(sensitivity));
-            let mut result = decoder.crack(text, &checker);
+            let mut result = if decoder.get_name() == "Hash" {
+                // No result, not even the hash types, unless a word in the lists has this hash
+                match crack_listed(text, &checker) {
+                    Some(cracked) => cracked,
+                    None => return children,
+                }
+            } else {
+                decoder.crack(text, &checker)
+            };
 
             // Taken out so the per-candidate clones below don't copy every candidate.
             let Some(candidates) = result.unencrypted_text.take() else {

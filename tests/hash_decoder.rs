@@ -23,7 +23,7 @@ fn the_search_cracks_hashes_from_the_builtin_list_and_from_a_wordlist() {
     let only_in_wordlist = "correcthorsebatterystaple";
     let words = HashSet::from([only_in_wordlist.to_string()]);
 
-    // (hex digest, the word it is of, the algorithm the digest's length selects)
+    // (hex digest, the word it is of, the algorithm that gives it)
     for (digest, preimage, algorithm) in [
         ("5f4dcc3b5aa765d61d8327deb882cf99", "password", "MD5"),
         (
@@ -32,6 +32,9 @@ fn the_search_cracks_hashes_from_the_builtin_list_and_from_a_wordlist() {
             "SHA-256",
         ),
         ("e9f5bd2bae1c70770ff8c6e6cf2d7b76", only_in_wordlist, "MD5"),
+        // As long as an MD5, but the MD4 of the word in UTF-16LE
+        ("8846f7eaee8fb117ad06bdd830b7586c", "password", "NTLM"),
+        ("4a537119ceb6f51224dad23d01caa45c", only_in_wordlist, "NTLM"),
     ] {
         let settings = Config {
             timeout: 30,
