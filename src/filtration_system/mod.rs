@@ -63,6 +63,7 @@ use crate::decoders::caesar_decoder::CaesarDecoder;
 use crate::decoders::chuck_norris_decoder::ChuckNorrisDecoder;
 use crate::decoders::cisco_type7_decoder::CiscoType7Decoder;
 use crate::decoders::citrix_ctx1_decoder::CitrixCTX1Decoder;
+use crate::decoders::columnar_transposition_decoder::ColumnarTranspositionDecoder;
 use crate::decoders::core_socialist_values_decoder::CoreSocialistValuesDecoder;
 use crate::decoders::crack_results::CrackResult;
 use crate::decoders::four_square_decoder::FourSquareDecoder;
@@ -334,6 +335,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let hill = Decoder::<HillDecoder>::new();
     let route_transposition = Decoder::<RouteTranspositionDecoder>::new();
     let skip = Decoder::<SkipDecoder>::new();
+    let columnar_transposition = Decoder::<ColumnarTranspositionDecoder>::new();
     let redefence = Decoder::<RedefenceDecoder>::new();
     let four_square = Decoder::<FourSquareDecoder>::new();
     let playfair = Decoder::<PlayfairDecoder>::new();
@@ -513,6 +515,10 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // and so more often a wrong one that reads as English. After Route Transposition:
             // with some lengths a skip of N is the same as N columns.
             Box::new(skip),
+            // Before Vigenere for the same reason, and before Redefence, which finds a wrong
+            // reading of a columnar transposition more often than the other way round. After
+            // Route Transposition and Skip: their simpler keys are columnar ones too.
+            Box::new(columnar_transposition),
             // Before Vigenere for the same reason. It leaves ordinary rail fences to railfence.
             Box::new(redefence),
             // Before Vigenere, which turns Playfair ciphertext into English-looking junk

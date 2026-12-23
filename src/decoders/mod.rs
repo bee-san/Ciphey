@@ -185,6 +185,8 @@ pub mod chuck_norris_decoder;
 pub mod cisco_type7_decoder;
 /// The citrix_ctx1_decoder module decodes citrix ctx1
 pub mod citrix_ctx1_decoder;
+/// The columnar_transposition_decoder module cracks the columnar transposition
+pub mod columnar_transposition_decoder;
 /// The core_socialist_values_decoder module decodes the Core Socialist Values encoding (社会主义核心价值观)
 pub mod core_socialist_values_decoder;
 /// The crack_results module defines the CrackResult
@@ -396,6 +398,7 @@ use caesar_decoder::CaesarDecoder;
 use chuck_norris_decoder::ChuckNorrisDecoder;
 use cisco_type7_decoder::CiscoType7Decoder;
 use citrix_ctx1_decoder::CitrixCTX1Decoder;
+use columnar_transposition_decoder::ColumnarTranspositionDecoder;
 use core_socialist_values_decoder::CoreSocialistValuesDecoder;
 use four_square_decoder::FourSquareDecoder;
 use gzip_decoder::GzipDecoder;
@@ -647,6 +650,8 @@ pub enum DecoderType {
     Rot8000Decoder(rot8000_decoder::ROT8000Decoder),
     /// route transposition cracker
     RouteTranspositionDecoder(route_transposition_decoder::RouteTranspositionDecoder),
+    /// columnar transposition cracker
+    ColumnarTranspositionDecoder(columnar_transposition_decoder::ColumnarTranspositionDecoder),
     /// skip cipher (decimation) cracker
     SkipDecoder(skip_decoder::SkipDecoder),
     /// ASCII shift cracker
@@ -969,6 +974,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "Route Transposition",
             DecoderBox::new(Decoder::<RouteTranspositionDecoder>::new()),
+        ),
+        (
+            "Columnar Transposition",
+            DecoderBox::new(Decoder::<ColumnarTranspositionDecoder>::new()),
         ),
         ("Skip", DecoderBox::new(Decoder::<SkipDecoder>::new())),
         (
