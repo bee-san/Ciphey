@@ -16,6 +16,7 @@ use crate::decoders::playfair_decoder::{self, PlayfairDecoder};
 use crate::decoders::railfence_decoder::{self, RailfenceDecoder};
 use crate::decoders::rot47_decoder::{self, ROT47Decoder};
 use crate::decoders::trifid_decoder::{self, TrifidDecoder};
+use crate::decoders::two_square_decoder::{self, Layout, TwoSquareDecoder};
 use crate::decoders::vigenere_autokey_decoder::{self, VigenereAutokeyDecoder};
 use crate::decoders::vigenere_decoder::{self, VigenereDecoder};
 use crate::decoders::xor_repeating_key_decoder::{self, XorRepeatingKeyDecoder};
@@ -532,16 +533,64 @@ pub fn four_square_with_key(
     bottom_left: &str,
 ) -> Result<Decoded, CipheyError> {
     let keywords = [top_right, bottom_left];
+    check_squares::<FourSquareDecoder>(keywords)?;
+    Ok(decrypted::<FourSquareDecoder>(
+        four_square_decoder::decrypt_with_keywords(text, keywords),
+    ))
+}
+
+/// An error if one of `keywords` can't be made into a square: it is empty or has anything but
+/// ASCII letters.
+fn check_squares<T>(keywords: [&str; 2]) -> Result<(), CipheyError>
+where
+    Decoder<T>: Crack,
+{
     for keyword in keywords {
         if keyword.is_empty() || !keyword.bytes().all(|byte| byte.is_ascii_alphabetic()) {
-            return Err(invalid_key::<FourSquareDecoder>(format!(
+            return Err(invalid_key::<T>(format!(
                 "{keyword:?} isn't a keyword in letters, such as EXAMPLE, or the 25 letters of \
                  a square"
             )));
         }
     }
-    Ok(decrypted::<FourSquareDecoder>(
-        four_square_decoder::decrypt_with_keywords(text, keywords),
+    Ok(())
+}
+
+/// Decrypts the two-square cipher with a known key.
+///
+/// The key is the keywords of the first (top or left) and the second square, or their 25 letters
+/// row by row. The squares can be one above the other or side by side, and the letters of a pair
+/// in either order, so there are up to four candidates, or eight if nothing tells whether J or Q
+/// is missing from the squares. The one that reads most like English is the first. The key of a
+/// candidate ends with its layout, such as `vertical`, and
+/// [`decode_with`](super::decode_with) takes that as well.
+///
+/// The plaintext comes back upper case and without spaces. Text with both J and Q, or with an
+/// odd number of letters, isn't two-square ciphertext and gives none.
+///
+/// ```
+/// let decoded = ciphey::decoders::two_square_with_key("HEDLXWSDJYANHOTKDG", "example", "keyword")?;
+/// assert_eq!(decoded.candidates[0].text, "HELPMEOBIWANKENOBI");
+/// assert_eq!(decoded.candidates[0].key.as_deref(), Some("EXAMPLE KEYWORD, vertical"));
+/// # Ok::<(), ciphey::CipheyError>(())
+/// ```
+///
+/// # Errors
+///
+/// [`CipheyError::InvalidKey`] if a keyword is empty or has anything but ASCII letters.
+pub fn two_square_with_key(text: &str, first: &str, second: &str) -> Result<Decoded, CipheyError> {
+    two_square_with_layout(text, [first, second], None)
+}
+
+/// [`two_square_with_key`], with only one layout if there is a `layout`.
+fn two_square_with_layout(
+    text: &str,
+    keywords: [&str; 2],
+    layout: Option<Layout>,
+) -> Result<Decoded, CipheyError> {
+    check_squares::<TwoSquareDecoder>(keywords)?;
+    Ok(decrypted::<TwoSquareDecoder>(
+        two_square_decoder::decrypt_with_keywords(text, keywords, layout),
     ))
 }
 
@@ -650,6 +699,15 @@ pub(super) const FOUR_SQUARE: KeySupport = KeySupport {
     decrypt: four_square_key,
 };
 
+/// Two-square's key for [`decode_with`](super::decode_with).
+pub(super) const TWO_SQUARE: KeySupport = KeySupport {
+    format: "The keywords of the first (top or left) and the second square, or the 25 letters of \
+             each square, row by row: EXAMPLE KEYWORD. The layout can follow, as the cracker \
+             reports it: vertical or horizontal, then pairs reversed if they are. Without it \
+             every layout is tried.",
+    decrypt: two_square_key,
+};
+
 /// [`caesar_with_key`] with the key written as [`CAESAR`] says.
 fn caesar_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
     Ok(caesar_with_key(text, parse_integer::<CaesarDecoder>(key)?))
@@ -705,16 +763,33 @@ fn keyword_and_period(key: &str) -> (&str, Option<usize>) {
 /// [`four_square_with_key`] with the key written as [`FOUR_SQUARE`] says: two words separated
 /// by spaces, commas or slashes.
 fn four_square_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
-    let words: Vec<&str> = key
-        .split(|c: char| c.is_whitespace() || matches!(c, ',' | '/'))
-        .filter(|word| !word.is_empty())
-        .collect();
-    match words[..] {
+    match key_words(key)[..] {
         [top_right, bottom_left] => four_square_with_key(text, top_right, bottom_left),
         _ => Err(invalid_key::<FourSquareDecoder>(format!(
             "{key:?} isn't two keywords, as in EXAMPLE KEYWORD"
         ))),
     }
+}
+
+/// The words of a key, which are separated by spaces, commas or slashes.
+fn key_words(key: &str) -> Vec<&str> {
+    key.split(|c: char| c.is_whitespace() || matches!(c, ',' | '/'))
+        .filter(|word| !word.is_empty())
+        .collect()
+}
+
+/// [`two_square_with_key`] with the key written as [`TWO_SQUARE`] says.
+fn two_square_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
+    let words = key_words(key);
+    if let [first, second, name @ ..] = &words[..] {
+        let layout = Layout::from_words(name);
+        if name.is_empty() || layout.is_some() {
+            return two_square_with_layout(text, [first, second], layout);
+        }
+    }
+    Err(invalid_key::<TwoSquareDecoder>(format!(
+        "{key:?} isn't two keywords and maybe a layout, as in EXAMPLE KEYWORD, vertical"
+    )))
 }
 
 /// [`affine_with_key`] with the key written as [`AFFINE`] says.

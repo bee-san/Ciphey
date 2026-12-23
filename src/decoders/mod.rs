@@ -279,6 +279,8 @@ pub mod porta_decoder;
 pub mod trifid_decoder;
 /// The trithemius_decoder module cracks the Trithemius cipher (progressive Caesar)
 pub mod trithemius_decoder;
+/// The two_square_decoder module cracks the two-square cipher
+pub mod two_square_decoder;
 
 /// For the railfence cipher decoder
 pub mod railfence_decoder;
@@ -477,6 +479,7 @@ use t9_decoder::T9Decoder;
 use tap_code_decoder::TapCodeDecoder;
 use trifid_decoder::TrifidDecoder;
 use trithemius_decoder::TrithemiusDecoder;
+use two_square_decoder::TwoSquareDecoder;
 use unicode_escape_decoder::UnicodeEscapeDecoder;
 use unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
 use upside_down_text_decoder::UpsideDownTextDecoder;
@@ -536,6 +539,8 @@ pub enum DecoderType {
     TrifidDecoder(trifid_decoder::TrifidDecoder),
     /// Four-square cracker
     FourSquareDecoder(four_square_decoder::FourSquareDecoder),
+    /// Two-square cracker
+    TwoSquareDecoder(two_square_decoder::TwoSquareDecoder),
     /// Playfair cracker
     PlayfairDecoder(playfair_decoder::PlayfairDecoder),
     /// base32 decoder
@@ -1017,6 +1022,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "Four-square",
             DecoderBox::new(Decoder::<FourSquareDecoder>::new()),
+        ),
+        (
+            "Two-square",
+            DecoderBox::new(Decoder::<TwoSquareDecoder>::new()),
         ),
         (
             "Playfair",
