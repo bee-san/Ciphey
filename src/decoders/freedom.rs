@@ -79,6 +79,7 @@ pub const FITTING: &[&str] = &[
     "Redefence",
     "Morbit",
     "Soundex",
+    "ADFGX / ADFGVX",
 ];
 
 /// How much freedom the decoder called `name` has, see [`Freedom`].

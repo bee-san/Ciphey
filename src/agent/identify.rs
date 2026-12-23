@@ -666,6 +666,7 @@ const CRACKERS: &[(&str, &str, f64, bool)] = &[
         0.8,
         false,
     ),
+    ("ADFGX / ADFGVX", "ADFGX or ADFGVX cipher", 0.8, false),
     ("Morbit", "Morbit cipher", 0.75, false),
     ("Nihilist Substitution", "Nihilist cipher", 0.75, false),
     ("Soundex", "Soundex codes", 0.75, false),
