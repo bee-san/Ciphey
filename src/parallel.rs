@@ -31,7 +31,7 @@ mod sequential {
         }
     }
 
-    /// `into_par_iter()` on a borrowed `Vec`: its `iter()`.
+    /// `into_par_iter()` on a borrowed `Vec`: its `iter()`, and on a `Vec`: its `into_iter()`.
     pub(crate) trait IntoParallelIterator {
         /// The iterator
         type Iter: Iterator;
@@ -43,6 +43,13 @@ mod sequential {
         type Iter = std::slice::Iter<'data, T>;
         fn into_par_iter(self) -> Self::Iter {
             self.iter()
+        }
+    }
+
+    impl<T> IntoParallelIterator for Vec<T> {
+        type Iter = std::vec::IntoIter<T>;
+        fn into_par_iter(self) -> Self::Iter {
+            self.into_iter()
         }
     }
 
