@@ -1,0 +1,5 @@
+{
+  "ignoredFiles": [
+    "tests/data/*"
+  ]
+}
