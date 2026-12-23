@@ -113,6 +113,7 @@ use crate::decoders::substitution_generic_decoder::SubstitutionGenericDecoder;
 use crate::decoders::t9_decoder::T9Decoder;
 use crate::decoders::tap_code_decoder::TapCodeDecoder;
 use crate::decoders::trithemius_decoder::TrithemiusDecoder;
+use crate::decoders::two_square_decoder::TwoSquareDecoder;
 use crate::decoders::unicode_escape_decoder::UnicodeEscapeDecoder;
 use crate::decoders::unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
 use crate::decoders::upside_down_text_decoder::UpsideDownTextDecoder;
@@ -349,6 +350,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let redefence = Decoder::<RedefenceDecoder>::new();
     let bifid = Decoder::<BifidDecoder>::new();
     let four_square = Decoder::<FourSquareDecoder>::new();
+    let two_square = Decoder::<TwoSquareDecoder>::new();
     let playfair = Decoder::<PlayfairDecoder>::new();
     let trithemius = Decoder::<TrithemiusDecoder>::new();
     let porta = Decoder::<PortaDecoder>::new();
@@ -526,6 +528,8 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // class and cost and keep this order. Four-square only answers when a pair of
             // keywords or squares decrypts the whole text to English quadgrams.
             Box::new(four_square),
+            // Here for the same reason, and like Four-square it only answers with English quadgrams
+            Box::new(two_square),
             // Here for the same reason: Bifid only answers when its plaintext is much more English
             // than the best of as many wrong keys would be.
             Box::new(bifid),

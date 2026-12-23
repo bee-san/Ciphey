@@ -59,7 +59,7 @@ use std::time::Duration;
 const MIN_LETTERS: usize = 18;
 
 /// The fewest letters for the [`COMMON_KEYWORDS`].
-const COMMON_MIN_LETTERS: usize = 24;
+pub(super) const COMMON_MIN_LETTERS: usize = 24;
 
 /// The fewest letters for the whole dictionary.
 const DICTIONARY_MIN_LETTERS: usize = 40;
@@ -72,7 +72,7 @@ const ANNEALING_MIN_LETTERS: usize = 200;
 const MAX_BYTES: usize = 10_000;
 
 /// The keywords that examples and exercises use, tried on the shortest texts.
-const TEXTBOOK_KEYWORDS: [&str; 8] = [
+pub(super) const TEXTBOOK_KEYWORDS: [&str; 8] = [
     "KEYWORD", "EXAMPLE", "SECRET", "CIPHER", "CRYPTO", "PASSWORD", "PLAYFAIR", "MONARCHY",
 ];
 
@@ -196,7 +196,8 @@ impl Crack for Decoder<FourSquareDecoder> {
     fn crack(&self, text: &str, checker: &CheckerTypes) -> CrackResult {
         trace!("Trying four-square with text {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
-        let Some(solution) = parse(text).and_then(|letters| solve(&letters)) else {
+        let Some(solution) = parse(text, MIN_CHI_SQUARED).and_then(|letters| solve(&letters))
+        else {
             return results;
         };
         debug!("Four-square found {solution:?}");
@@ -233,8 +234,9 @@ impl Crack for Decoder<FourSquareDecoder> {
     }
 }
 
-/// Runs the cheap checks on `text` and returns its letters, as 0 to 25.
-fn parse(text: &str) -> Option<Vec<u8>> {
+/// Runs the cheap checks on `text` and returns its letters, as 0 to 25. The [`chi_squared`] of
+/// their frequencies must be at least `min_chi_squared`.
+pub(super) fn parse(text: &str, min_chi_squared: f64) -> Option<Vec<u8>> {
     if !(MIN_LETTERS..=MAX_BYTES).contains(&text.len()) {
         return None;
     }
@@ -262,7 +264,7 @@ fn parse(text: &str) -> Option<Vec<u8>> {
         || Missing::BOTH
             .iter()
             .all(|&letter| counts[letter as usize] > 0)
-        || chi_squared(&counts, total) < MIN_CHI_SQUARED
+        || chi_squared(&counts, total) < min_chi_squared
     {
         return None;
     }
@@ -272,7 +274,7 @@ fn parse(text: &str) -> Option<Vec<u8>> {
 
 /// The letter the squares don't have, as 0 to 25.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Missing {
+pub(super) enum Missing {
     /// J is written as I.
     J = 9,
     /// Q is left out.
@@ -284,24 +286,24 @@ impl Missing {
     const BOTH: [Missing; 2] = [Missing::J, Missing::Q];
 
     /// The ones that `letters` can be ciphertext with: those it doesn't have.
-    fn options(letters: &[u8]) -> Vec<Missing> {
+    pub(super) fn options(letters: &[u8]) -> Vec<Missing> {
         let mut options = Missing::BOTH.to_vec();
         options.retain(|&missing| !letters.contains(&(missing as u8)));
         options
     }
 
     /// The 25 letters of a square, in alphabetical order.
-    fn alphabet(self) -> [u8; 25] {
+    pub(super) fn alphabet(self) -> [u8; 25] {
         std::array::from_fn(|i| i as u8 + u8::from(i as u8 >= self as u8))
     }
 }
 
 /// A key square: the cell, 0 to 24 row by row, of each letter.
-type Cells = [u8; 26];
+pub(super) type Cells = [u8; 26];
 
 /// The square of `keyword`, upper-case letters: each of them once, then the rest of the
 /// alphabet. If the square has no J, a J counts as I, and if it has no Q, a Q is dropped.
-fn cells_of(keyword: &str, missing: Missing) -> Cells {
+pub(super) fn cells_of(keyword: &str, missing: Missing) -> Cells {
     /// The cell of a letter that isn't placed yet.
     const UNSET: u8 = u8::MAX;
     let mut cells = [UNSET; 26];
@@ -358,13 +360,13 @@ impl Plain {
 }
 
 /// The two letters of a plaintext pair.
-fn split(pair: usize) -> [u8; 2] {
+pub(super) fn split(pair: usize) -> [u8; 2] {
     [(pair / 26) as u8, (pair % 26) as u8]
 }
 
 /// How rare the quadgram made of two pairs is in English: its log10 probability times
 /// -[`QUADGRAM_SCALE`].
-fn pairs_cost(first: usize, second: usize) -> u32 {
+pub(super) fn pairs_cost(first: usize, second: usize) -> u32 {
     u32::from(QUADGRAM_TABLE[first * 676 + second])
 }
 
@@ -443,7 +445,7 @@ impl Key {
 }
 
 /// The [`TEXTBOOK_KEYWORDS`] and the [`COMMON_KEYWORDS`].
-fn common_keywords() -> impl Iterator<Item = &'static str> {
+pub(super) fn common_keywords() -> impl Iterator<Item = &'static str> {
     TEXTBOOK_KEYWORDS
         .into_iter()
         .chain(COMMON_KEYWORDS.split_ascii_whitespace())
@@ -647,7 +649,7 @@ impl Dictionary {
 /// Whether `letters` can be a four-square ciphertext that the annealing finds the squares of:
 /// long enough, not a substitution of single letters, with pairs that repeat as often as
 /// English's, and with a pair of the same letter twice, which Playfair never makes.
-fn can_anneal(letters: &[u8]) -> bool {
+pub(super) fn can_anneal(letters: &[u8]) -> bool {
     if letters.len() < ANNEALING_MIN_LETTERS {
         return false;
     }
@@ -860,23 +862,18 @@ impl<'a> Annealer<'a> {
     }
 }
 
-/// Decrypts the letters of `text`, in either case, with the squares of two keywords, or the 25
-/// letters of the squares themselves, the top right one first. The keywords must be ASCII
-/// letters. Everything else in the text is dropped.
-///
-/// Returns the plaintext and the key. If the text and the keys don't tell whether J or Q is
-/// missing from the squares, it returns both decryptions, the one that reads more like English
-/// first. It returns none if the text has both letters, or an odd number of letters.
-pub(crate) fn decrypt_with_keywords(text: &str, keywords: [&str; 2]) -> Vec<(String, String)> {
+/// The letters of `text`, in either case, as 0 to 25, and the letters that can be missing from
+/// the squares of `keywords`, in upper case, or the 25 letters of the squares themselves.
+/// Everything else in the text is dropped. `None` if it has an odd number of letters.
+pub(super) fn letters_for_keywords(
+    text: &str,
+    keywords: &[String; 2],
+) -> Option<(Vec<u8>, Vec<Missing>)> {
     let letters: Vec<u8> = text
         .bytes()
         .filter(u8::is_ascii_alphabetic)
         .map(|byte| byte.to_ascii_uppercase() - b'A')
         .collect();
-    let (pairs, []) = letters.as_chunks::<2>() else {
-        return Vec::new();
-    };
-    let keywords = keywords.map(str::to_ascii_uppercase);
     let mut options = Missing::options(&letters);
     // A square has every letter but the missing one
     options.retain(|&missing| {
@@ -885,6 +882,25 @@ pub(crate) fn decrypt_with_keywords(text: &str, keywords: [&str; 2]) -> Vec<(Str
             .iter()
             .any(|keyword| keyword.len() == 25 && keyword.contains(missing))
     });
+    letters
+        .len()
+        .is_multiple_of(2)
+        .then_some((letters, options))
+}
+
+/// Decrypts the letters of `text`, in either case, with the squares of two keywords, or the 25
+/// letters of the squares themselves, the top right one first. The keywords must be ASCII
+/// letters. Everything else in the text is dropped.
+///
+/// Returns the plaintext and the key. If the text and the keys don't tell whether J or Q is
+/// missing from the squares, it returns both decryptions, the one that reads more like English
+/// first. It returns none if the text has both letters, or an odd number of letters.
+pub(crate) fn decrypt_with_keywords(text: &str, keywords: [&str; 2]) -> Vec<(String, String)> {
+    let keywords = keywords.map(str::to_ascii_uppercase);
+    let Some((letters, options)) = letters_for_keywords(text, &keywords) else {
+        return Vec::new();
+    };
+    let (pairs, _) = letters.as_chunks::<2>();
     let mut solutions: Vec<Solution> = options
         .into_iter()
         .map(|missing| {
@@ -1097,7 +1113,7 @@ mod tests {
 
     #[test]
     fn rejects_text_that_is_not_four_square_before_searching() {
-        assert!(parse(ISSUE.ciphertext).is_some());
+        assert!(parse(ISSUE.ciphertext, MIN_CHI_SQUARED).is_some());
         for text in [
             "FYGMKYHOBXMFKKKI",                         // too short
             "FYGMKYHOBXMFKKKIM",                        // an odd number of letters
@@ -1109,15 +1125,19 @@ mod tests {
             "FYGMK YHOBX MFKKK IMDFYG",                 // the last group is longer
             "ITWASTHEBESTOFTIMESITWASTHEWORSTOFTIMESX", // English
         ] {
-            assert!(parse(text).is_none(), "{text:?}");
+            assert!(parse(text, MIN_CHI_SQUARED).is_none(), "{text:?}");
         }
-        assert!(parse(&ISSUE.ciphertext.repeat(MAX_BYTES / 18)).is_some());
-        assert!(parse(&ISSUE.ciphertext.repeat(MAX_BYTES / 18 + 1)).is_none());
+        assert!(parse(&ISSUE.ciphertext.repeat(MAX_BYTES / 18), MIN_CHI_SQUARED).is_some());
+        assert!(parse(
+            &ISSUE.ciphertext.repeat(MAX_BYTES / 18 + 1),
+            MIN_CHI_SQUARED
+        )
+        .is_none());
     }
 
     #[test]
     fn annealing_needs_four_square_statistics() {
-        let letters = |text| parse(text).unwrap();
+        let letters = |text| parse(text, MIN_CHI_SQUARED).unwrap();
         assert!(can_anneal(&letters(TREASURE.ciphertext)));
         assert!(!can_anneal(&letters(DICTIONARY.ciphertext)), "too short");
         // A substitution keeps the index of coincidence of English

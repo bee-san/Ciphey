@@ -110,6 +110,7 @@ use crate::decoders::substitution_generic_decoder::SubstitutionGenericDecoder;
 use crate::decoders::t9_decoder::T9Decoder;
 use crate::decoders::tap_code_decoder::TapCodeDecoder;
 use crate::decoders::trithemius_decoder::TrithemiusDecoder;
+use crate::decoders::two_square_decoder::TwoSquareDecoder;
 use crate::decoders::unicode_escape_decoder::UnicodeEscapeDecoder;
 use crate::decoders::unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
 use crate::decoders::upside_down_text_decoder::UpsideDownTextDecoder;
@@ -1363,6 +1364,21 @@ decoder_functions! {
     /// assert_eq!(plaintext.key.as_deref(), Some("start=0, step=+1"));
     /// ```
     trithemius: TrithemiusDecoder, aliases ["progressive_caesar"], key None;
+
+    /// Cracks the two-square cipher, or double Playfair, which encrypts pairs of letters with
+    /// two keyed 5×5 squares, one above the other or side by side. It tries well-known
+    /// keywords from 18 letters, dictionary words from 40, and any squares from 200, which can
+    /// take a second or two. The plaintext comes back upper case and without spaces. The key is
+    /// the two keywords, or the two squares row by row, and how the squares are placed. To
+    /// decrypt with known keywords, use [`two_square_with_key`](super::two_square_with_key).
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::two_square("HEDLXWSDJYANHOTKDG");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "HELPMEOBIWANKENOBI");
+    /// assert_eq!(plaintext.key.as_deref(), Some("EXAMPLE KEYWORD, vertical"));
+    /// ```
+    two_square: TwoSquareDecoder, aliases ["double_playfair"], key Some(keys::TWO_SQUARE);
 
     /// Decodes Unicode escapes: `\u00e9`, `\u{1F600}`, `%u00E9`, `U+00E9` and similar.
     ///

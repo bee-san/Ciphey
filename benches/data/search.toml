@@ -538,6 +538,14 @@ input = "JDHUJDHONBTLFIFTSTNBJURDLHRNNFENFBSTKNFNIPEKEPADBDPOADJMVNFNHOCUGA"
 expected = "MEETMEATTHEOLDLIGHTHOUSEAFTERMIDNIGHTANDBRINGTHEMAPTHEKEYANDATORCH"
 
 [[case]]
+# Two-square with the keywords LIGHTHOUSE and MIDNIGHT, one above the other, without Q
+kind = "single"
+name = "two_square"
+layers = ["Two-square"]
+input = "KFUBKFUCLCOSGMIMLALCAOOJULLLKGGIMDLAGCNDDOHIIALKNTMBLKKEXBNDUCSOBT"
+expected = "MEETMEATTHEOLDLIGHTHOUSEAFTERMIDNIGHTANDBRINGTHEMAPTHEKEYANDATORCH"
+
+[[case]]
 # pycipher 0.5.2 PolybiusSquare, standard 5x5 square, one word at a time
 kind = "single"
 name = "polybius"
@@ -979,6 +987,14 @@ kind = "multi"
 name = "four_square_base64"
 layers = ["Four-square", "Base64"]
 input = "SkRIVUpESE9OQlRMRklGVFNUTkJKVVJETEhSTk5GRU5GQlNUS05GTklQRUtFUEFEQkRQT0FESk1WTkZOSE9DVUdB"
+expected = "MEETMEATTHEOLDLIGHTHOUSEAFTERMIDNIGHTANDBRINGTHEMAPTHEKEYANDATORCH"
+
+[[case]]
+# base64.b64encode of search/single/two_square
+kind = "multi"
+name = "two_square_base64"
+layers = ["Two-square", "Base64"]
+input = "S0ZVQktGVUNMQ09TR01JTUxBTENBT09KVUxMTEtHR0lNRExBR0NORERPSElJQUxLTlRNQkxLS0VYQk5EVUNTT0JU"
 expected = "MEETMEATTHEOLDLIGHTHOUSEAFTERMIDNIGHTANDBRINGTHEMAPTHEKEYANDATORCH"
 
 [[case]]
