@@ -173,6 +173,19 @@ look and read like one application rather than a web page of its own invention:
 - **Progress.** A bar while searching, since the time limit is known; a spinner only while
   Ciphey downloads.
 
+### Link previews
+
+A link to any page shows the page's title, a line about it and the social card in chat apps and
+social networks. `social()` in `scripts/shell.ts` writes the Open Graph and Twitter Card tags
+at build time, where a page has `<!--shell:social-->`; a new page needs that placeholder and an
+entry in `SOCIAL`. Their addresses are whole ones on `https://bee-san.github.io/Ciphey/`, since
+the apps don't resolve relative ones. A share link's preview can't show the text it holds,
+which is in the URL's fragment: the site never gets that, whoever asks for the page.
+
+The card is `public/og.png`, drawn from `design/social-card.html` by `npm run social-card`. It
+uses the dark theme's colours and shows what the page's “Hidden CTF flag” example goes through.
+Chat apps draw it about 400 px wide, so what has to be read there must be large.
+
 ### The Tron themes
 
 They change shapes and fonts as well as colours: cut corners, glowing lines, scanlines and a
@@ -220,6 +233,7 @@ npm run preview        # serves dist/ as GitHub Pages does, at http://127.0.0.1:
 | `npm run e2e` | End-to-end test in headless Chrome (see below). Needs `CHROME` and a build |
 | `npm run measure` | Transfer sizes and load times on a cold cache, throttled. Needs `CHROME` and a build |
 | `npm run screenshots` | The screenshots in `screenshots/`. Needs `CHROME` and a build |
+| `npm run social-card` | The picture in link previews, `public/og.png`. Needs `CHROME` and a network connection, for its fonts |
 | `npm run typecheck` | TypeScript, for the pages, the workers, the tests and the build config |
 
 `CHROME` is the path to a Chrome or Chromium binary, for example
@@ -246,8 +260,9 @@ engine/                                                  the Rust crates for pyW
                                                         gibberish-or-not's modules
 scripts/build-wasm.sh                                    builds the three modules
 tests/unit/, tests/e2e/                                  the tests
-design/                                                  designs of pages that aren't built yet:
-                                                        ai/, where a language model drives Ciphey
+design/                                                  the social card, and designs of pages that
+                                                        aren't built yet: ai/, where a language
+                                                        model drives Ciphey
 ```
 
 - **The stack** is vanilla TypeScript and Vite, with no framework. The most
@@ -435,6 +450,7 @@ The target is WCAG 2.2 AA.
   limit counts characters; typing is announced once it pauses; and its filters, sorting and
   `#text=` links work;
 - Is it language? says a sentence is language and a keyboard mash and a Caesar shift aren't;
+- every page has its tags for link previews, and the picture they name is on the site;
 - and the accessibility and privacy checks above pass.
 
 The examples' inputs were made without Ciphey (`python3 scripts/make-examples.py` makes

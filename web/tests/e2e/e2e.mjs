@@ -1915,6 +1915,43 @@ await check("narrow screens: no page scrolls sideways at 320 px", async () => {
   return widths.join(", ");
 });
 
+// --- Link previews --------------------------------------------------------------------------
+
+for (const path of ["", "identify/", "language/", "privacy.html"]) {
+  await check(`preview: a link to ${path || "home"} has its title, a description and the card`, async () => {
+    const html = await sourceHtml(path);
+    const head = html.slice(0, html.indexOf("</head>"));
+    const tags = new Map([...head.matchAll(/<meta (?:property|name)="([^"]+)" content="([^"]*)">/g)].map((m) => [m[1], m[2]]));
+    const site = "https://bee-san.github.io/Ciphey/";
+    const expected = {
+      "og:type": "website",
+      "og:site_name": "Ciphey",
+      "og:title": /<title>(.*)<\/title>/.exec(head)?.[1],
+      "og:url": site + path,
+      "og:image": `${site}og.png`,
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "twitter:card": "summary_large_image",
+      "twitter:title": tags.get("og:title"),
+      "twitter:description": tags.get("og:description"),
+      "twitter:image": `${site}og.png`,
+      "theme-color": "#3daee9",
+    };
+    for (const [name, content] of Object.entries(expected)) assert(tags.get(name) === content, `${name} is ${tags.get(name)}, not ${content}`);
+    assert(tags.get("og:description") && tags.get("og:image:alt"), "no description, or none of the picture");
+    return tags.get("og:description");
+  });
+}
+
+await check("preview: the card is on the site, 1200 x 630 px", async () => {
+  const response = await fetch(`${base}og.png`);
+  assert(response.status === 200 && response.headers.get("content-type") === "image/png", `${response.status}, ${response.headers.get("content-type")}`);
+  const png = Buffer.from(await response.arrayBuffer());
+  const size = `${png.readUInt32BE(16)} x ${png.readUInt32BE(20)}`;
+  assert(size === "1200 x 630", `it's ${size}`);
+  return `${Math.round(png.length / 1000)} KB`;
+});
+
 // --- What the pages asked for ---------------------------------------------------------------
 
 await check("every page’s footer states the privacy promise and its one exception", async () => {
