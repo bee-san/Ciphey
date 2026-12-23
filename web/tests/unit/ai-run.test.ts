@@ -92,7 +92,7 @@ describe("parseCall", () => {
     expect(parse("try_every_decoder", { text_name: "T0", why: "A first look." })).toEqual({ tool: "try_every_decoder", text: 0, skip: 0, why: "A first look." });
     expect(parse("run_decoder", { text_name: "T2", decoder: "Vigenere", key: "LEMON", must_match: "flag", skip: 25, why: "" })).toEqual({ tool: "run_decoder", text: 2, decoder: "Vigenere", key: "LEMON", mustMatch: "flag", all: false, skip: 25, why: "" });
     expect(parse("inspect_text", { text: 1, from: 4000 })).toEqual({ tool: "inspect_text", text: 1, from: 4000, why: "" });
-    expect(parse("declare_plaintext", { text: "T1", begins: "hel", confidence: 0.9, reading: " Hello! ", why: "English." })).toEqual({ tool: "declare_plaintext", text: 1, begins: "hel", confidence: 0.9, reading: "Hello!", why: "English." });
+    expect(parse("declare_plaintext", { text: "T1", begins: "Hello", confidence: 0.9, reading: " Hello! ", why: "English." })).toEqual({ tool: "declare_plaintext", text: 1, begins: "Hello", confidence: 0.9, reading: "Hello!", why: "English." });
     expect(parse("give_up", { why: "Noise." })).toEqual({ tool: "give_up", why: "Noise." });
     expect(parse("give_up", "")).toEqual({ tool: "give_up", why: "" });
   });

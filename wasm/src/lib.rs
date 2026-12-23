@@ -931,9 +931,18 @@ fn is_plain_object(value: &JsValue) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::{Mutex, MutexGuard, PoisonError};
+
+    /// The config that every check reads is the process's, and each search sets it while it runs,
+    /// so the tests that run one take turns: `let _turn = turn();`
+    fn turn() -> MutexGuard<'static, ()> {
+        static TURN: Mutex<()> = Mutex::new(());
+        TURN.lock().unwrap_or_else(PoisonError::into_inner)
+    }
 
     #[test]
     fn decode_returns_the_answer_with_its_path() {
+        let _turn = turn();
         let found = decode_with_options(
             "NTA3NjYzNzU3MjZjMjA3NjY2MjA2OTcyNjU2YzIwNzM2ZTY2Njc=",
             JsSearchOptions {
@@ -1010,6 +1019,7 @@ mod tests {
 
     #[test]
     fn progress_reports_the_tree() {
+        let _turn = turn();
         let mut search = Search::new(
             "aGVsbG8gdGhlcmUgZ2VuZXJhbA==",
             SearchOptions::new().timeout(Duration::from_secs(30)),
@@ -1048,6 +1058,7 @@ mod tests {
 
     #[test]
     fn detect_plaintext_names_what_it_found() {
+        let _turn = turn();
         let found = detect_with_options("192.168.0.1", JsDetectOptions::default())
             .unwrap()
             .unwrap();
@@ -1076,6 +1087,7 @@ mod tests {
 
     #[test]
     fn one_decoder_runs_with_the_searchs_options() {
+        let _turn = turn();
         let options: JsSearchOptions = serde_json::from_str(r#"{"wordlist": ["qwpzx7"]}"#).unwrap();
         let search = Search::new("", search_options(options).unwrap()).unwrap();
         let found = decodings(&search, "Base64", "cXdwejh4", None).unwrap();
@@ -1095,6 +1107,7 @@ mod tests {
 
     #[test]
     fn one_decoder_runs_with_a_key() {
+        let _turn = turn();
         let search = Search::new("", SearchOptions::default()).unwrap();
         let with =
             |decoder, key: &str| decodings(&search, decoder, "Rijvs uyvjn", Some(key.into()));
