@@ -71,6 +71,7 @@ use crate::decoders::citrix_ctx1_decoder::CitrixCTX1Decoder;
 use crate::decoders::columnar_transposition_decoder::ColumnarTranspositionDecoder;
 use crate::decoders::core_socialist_values_decoder::CoreSocialistValuesDecoder;
 use crate::decoders::crack_results::CrackResult;
+use crate::decoders::double_transposition_decoder::DoubleTranspositionDecoder;
 use crate::decoders::four_square_decoder::FourSquareDecoder;
 use crate::decoders::gzip_decoder::GzipDecoder;
 use crate::decoders::hill_decoder::HillDecoder;
@@ -350,6 +351,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let route_transposition = Decoder::<RouteTranspositionDecoder>::new();
     let skip = Decoder::<SkipDecoder>::new();
     let columnar_transposition = Decoder::<ColumnarTranspositionDecoder>::new();
+    let double_transposition = Decoder::<DoubleTranspositionDecoder>::new();
     let redefence = Decoder::<RedefenceDecoder>::new();
     let bifid = Decoder::<BifidDecoder>::new();
     let trifid = Decoder::<TrifidDecoder>::new();
@@ -566,6 +568,11 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // reading of a columnar transposition more often than the other way round. After
             // Route Transposition and Skip: their simpler keys are columnar ones too.
             Box::new(columnar_transposition),
+            // After Columnar Transposition: a single columnar transposition is a double one
+            // with the columns read in order, and it finds the simpler key first. Before
+            // Redefence and Vigenere, which find wrong readings of a double transposition
+            // more often than the other way round.
+            Box::new(double_transposition),
             // Before Vigenere for the same reason. It leaves ordinary rail fences to railfence.
             Box::new(redefence),
             // Before Vigenere, which turns Playfair ciphertext into English-looking junk
