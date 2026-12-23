@@ -62,8 +62,9 @@ is the one that has to be fast.
 ### LemmeKnow and CTF flags
 
 `src/checkers/lemmeknow_checker.rs`. [LemmeKnow](https://github.com/swanandx/lemmeknow) 0.8
-(the Rust port of pyWhat) matches the text against about 130 anchored regexes; those with
-a rarity below 0.1, which match by chance (timestamps, `key:value` pairs), are skipped.
+(the Rust port of pyWhat) matches the text, without the whitespace around it, against about
+130 anchored regexes; those with a rarity below 0.1, which match by chance (timestamps,
+`key:value` pairs), are skipped.
 Many of the others only check which characters a string has and how long it is, so
 decoder junk matches them. Ignored:
 
