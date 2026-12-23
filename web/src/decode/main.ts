@@ -858,15 +858,17 @@ function shareButton(s: Shown, id?: string): HTMLElement {
       "data-tip": tooLong ? `Texts over ${MAX_SHARE_CHARS.toLocaleString("en")} characters are too long for a link` : null,
       onclick: () => {
         const { timeout, regex, sensitivity, topResults } = s.options;
-        shareInput.value = shareUrl(location.href, {
-          input: text,
+        const answer = cardNode(s);
+        shareInput.value = shareUrl(text, answer.parent === null ? null : answer.text, {
           timeout: timeout === 5 ? null : timeout,
-          crib: regex || null,
           sensitivity: sensitivity === "medium" ? null : sensitivity,
           all: topResults,
+          crib: regex,
         });
         shareDialog.showModal();
         shareInput.select();
+        // Its start says where the link leads
+        shareInput.scrollLeft = 0;
       },
     },
     icon("share"),

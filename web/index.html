@@ -54,7 +54,7 @@
       <h2>Examples</h2>
       <div class="examples__grid" id="examples"></div>
     </div>
-    <p class="first-visit muted">Everything runs in the browser. Text and files are never sent to a server.</p>
+    <p class="first-visit muted">Everything runs in the browser. Text and files are never sent to a server, unless they’re shared with a link.</p>
   </section>
 
   <section id="view-result" class="view view--result" aria-labelledby="result-title" hidden>
@@ -174,7 +174,7 @@
       <span class="form__label"></span>
       <div class="form__control">
         <div class="check"><input type="checkbox" role="switch" class="switch" id="keep-history" aria-describedby="keep-hint"><label for="keep-history">Keep history in this browser</label></div>
-        <p class="field__hint" id="keep-hint">Checked texts are saved on this device and never sent anywhere. Turn this off before pasting something secret on a shared computer.</p>
+        <p class="field__hint" id="keep-hint">Checked texts are saved on this device only. Turn this off before pasting something secret on a shared computer.</p>
       </div>
       <span class="form__label"></span>
       <div class="form__control"><button type="button" class="button" id="clear-history" data-icon="trash" data-icon-tone="danger">Clear History</button></div>
@@ -190,7 +190,7 @@
 
 <dialog id="share-dialog" aria-labelledby="share-title" aria-describedby="share-warning">
   <h2 id="share-title">Share</h2>
-  <p id="share-warning" class="notice notice--warning">The link holds the text, so anyone who gets it can read it. Don’t share secrets, keys, or passwords this way. The text stays in the part of the link after <code>#</code>, which browsers don’t send to the server.</p>
+  <p id="share-warning" class="notice notice--warning">The link holds the text and any answer, so anyone who gets it can read them. Don’t share secrets, keys, or passwords this way. When the link is opened, or a chat app shows a preview of it, they’re sent to Ciphey’s preview server, which doesn’t store them.</p>
   <div class="field">
     <label for="share-url">Link:</label>
     <input type="text" id="share-url" class="mono" readonly>
