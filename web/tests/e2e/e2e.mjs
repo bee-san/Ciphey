@@ -11,10 +11,12 @@
 // or share; the steps can be saved as an SVG; the history, the word lists and the themes are kept; a bad
 // crib is reported at the crib; a share link opens and runs its search. Identify: a few strings are
 // identified and highlighted, and the filters and sorting work. Is it language?: a sentence
-// is language, a keyboard mash isn't. On every page: axe-core finds no WCAG 2.2 A/AA or
+// is language, a keyboard mash isn't. The AI page: a scripted model steers the real decoders to
+// a plaintext, and what can go wrong with a service is explained. On every page: axe-core finds no WCAG 2.2 A/AA or
 // best-practice violations, in every theme, at desktop and phone widths; keyboard focus is
 // visible; nothing is requested from another origin, but for the word lists a test imports from
-// GitHub (which this test answers itself); no CSP violations or console errors.
+// GitHub and the AI page's service (which this test answers itself); no CSP violations or
+// console errors.
 // Prints PASS/FAIL per check; exits 1 if any failed.
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -26,11 +28,19 @@ import { COMMON_LISTS } from "../../src/decode/common-lists.ts";
 import { EXAMPLES } from "../../src/decode/examples.ts";
 import { serve } from "../../scripts/serve.mjs";
 // The policy, written out: a test that imported it from scripts/shell.ts would follow a
-// weakened one. Only the home page may fetch from another site: word lists, from GitHub
+// weakened one. Only the home page, for word lists from GitHub, and the AI page may fetch from
+// another site
 const RAW_GITHUB = "https://raw.githubusercontent.com";
 const policy = (connect) =>
   `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src ${connect}; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'`;
-const CSP = { "": policy(`'self' ${RAW_GITHUB}`), "identify/": policy("'self'"), "language/": policy("'self'"), "privacy.html": policy("'self'") };
+const CSP = {
+  "": policy(`'self' ${RAW_GITHUB}`),
+  "identify/": policy("'self'"),
+  "language/": policy("'self'"),
+  // It asks the service the reader names, or a model on this device
+  "ai/": policy("'self' https: http://localhost:* http://127.0.0.1:*"),
+  "privacy.html": policy("'self'"),
+};
 
 const require = createRequire(import.meta.url);
 const AXE = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
@@ -99,11 +109,13 @@ function assert(condition, message) {
 /**
  * A fresh page (own cache and storage), recording requests, console errors and CSP violations.
  * `github` answers the page's requests to GitHub: raw URLs and what to respond, or a function
- * that returns it. A request to any other URL there counts as one that left the site.
- * `theme` is the device's, and `saved` one picked in the settings before. `budget` replaces the
- * memory budget, in MiB, that the page gives its searches; `window.__budgets` has the page's own.
+ * of the request that returns it. A request to any other URL there counts as one that left the
+ * site. The AI page's requests to its service are answered the same way.
+ * `theme` is the device's, and `saved` one picked in the settings before. `stored` is what else
+ * localStorage has. `budget` replaces the memory budget, in MiB, that the page gives its searches;
+ * `window.__budgets` has the page's own.
  */
-async function open(path, { width = 1280, height = 900, theme = "light", saved, reducedMotion = false, deviceMemory, budget, userAgent, on = browser, github } = {}) {
+async function open(path, { width = 1280, height = 900, theme = "light", saved, stored, reducedMotion = false, deviceMemory, budget, userAgent, on = browser, github } = {}) {
   const context = await on.createBrowserContext();
   const page = await context.newPage();
   if (userAgent) await page.setUserAgent(userAgent);
@@ -123,6 +135,7 @@ async function open(path, { width = 1280, height = 900, theme = "light", saved, 
     }, budget);
   }
   if (saved) await page.evaluateOnNewDocument((t) => localStorage.setItem("ciphey-theme", t), saved);
+  if (stored) await page.evaluateOnNewDocument((s) => Object.entries(s).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v))), stored);
   await page.setViewport({ width, height, deviceScaleFactor: 1 });
   await page.emulateMediaFeatures([
     { name: "prefers-color-scheme", value: theme },
@@ -137,9 +150,13 @@ async function open(path, { width = 1280, height = 900, theme = "light", saved, 
     page.on("request", async (r) => {
       const reply = github[r.url()];
       if (reply === undefined) return r.continue();
-      const { status = 200, body = "", fail = false } = typeof reply === "function" ? await reply() : reply;
+      const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization,content-type" };
+      // The browser asks first whether it may send the headers
+      if (r.method() === "OPTIONS") return r.respond({ status: 204, headers });
+      const { status = 200, body = "", type = "text/plain; charset=utf-8", fail = false, silent = false } = typeof reply === "function" ? await reply(r) : reply;
+      if (silent) return;
       if (fail) return r.abort("failed");
-      return r.respond({ status, contentType: "text/plain; charset=utf-8", headers: { "access-control-allow-origin": "*" }, body });
+      return r.respond({ status, contentType: type, headers, body }).catch(() => {});
     });
   }
   // WebSockets aren't requests to puppeteer: watch for them in the page and in every worker
@@ -1428,6 +1445,12 @@ await check("identify and language: keyboard focus is visible on every stop", as
   return `${a.length} + ${b.length} stops`;
 });
 
+await check("ai: keyboard focus is visible on every stop", async () => {
+  const stops = await keyboardPass("ai/", 14);
+  for (const id of ["service", "key", "show-key", "model", "check", "input", "start"]) assert(stops.includes(id), `${id} isn’t reachable: ${stops.join(" > ")}`);
+  return stops.join(" > ");
+});
+
 const EVANGELION = ["evangelion", "nerv"];
 for (const theme of ["tron-legacy", ...EVANGELION]) {
   await check(`${theme}: keyboard focus is visible on every stop`, async () => {
@@ -1805,9 +1828,283 @@ await check("language: the verdict follows the sensitivity", async () => {
 });
 await language.closeAll();
 
+// --- The AI page ----------------------------------------------------------------------------
+
+// A script stands in for the model: a test must not depend on one, or pay for it. The decoders
+// are the real ones
+const SERVICE = "https://openrouter.ai/api/v1";
+const AI_KEY = "not-a-real-key";
+const CONNECTED = { baseUrl: SERVICE, apiKey: AI_KEY, remember: true, model: "some/model", maxSteps: 20 };
+/** "Meet me at the old lighthouse at midnight", shifted, reversed, in hex and in Base64. */
+const LAYERS = "NjE2ZjZlNzA3NTZiNzA3NDIwNjE2ODIwNmM3YTYyNzY2ZjYxNmY2ZTcwNzMyMDZiNzM3NjIwNmM2ZjYxMjA2MTY4MjA2Yzc0MjA2MTZjNmM1NA==";
+const LIGHTHOUSE_TEXT = "Meet me at the old lighthouse at midnight";
+const runs = (text_name, decoder, more) => ["run_decoder", { text_name, decoder, why: `Try ${decoder}.`, ...more }];
+const declares = (text_name, begins, more) => ["declare_plaintext", { text_name, begins, confidence: 0.96, why: "A sentence.", ...more }];
+/** The name of the text that `decoder` made, as the model is told it. */
+const madeBy = (decoder) => (told) => new RegExp(`(T\\d+) by ${decoder}`).exec(told)?.[1];
+/** A model's replies: calls, or a function of what it's told that returns them. */
+const LIGHTHOUSE = [
+  { calls: [runs("T0", "Base64")] },
+  { calls: [runs("T1", "Hexadecimal")] },
+  { think: "The spaces are intact.", calls: [runs("T2", "caesar", { all: true })] },
+  // One call that makes no sense, and two that do
+  { calls: [runs("T2", "Enigma"), ["inspect_text", { text_name: "T2", why: "Look closer." }], runs("T2", "Reverse")] },
+  (told) => ({ calls: [runs(madeBy("Reverse")(told), "rot13")] }),
+  { calls: [declares("T0", "Meet me at")] },
+];
+
+/** The AI page with a model that follows `script`. `page.asked` has every request to it. */
+async function openAi(script, options = {}, connection = CONNECTED) {
+  const asked = [];
+  const chunk = (delta, finish_reason = null) => `data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
+  const reply = (r) => {
+    const body = JSON.parse(r.postData());
+    const next = script[Math.min(asked.length, script.length - 1)];
+    asked.push({ headers: r.headers(), url: r.url(), raw: r.postData(), body });
+    const { think, calls = [], error, ...rest } = typeof next === "function" ? next(body.messages.at(-1).content) : next;
+    // Some services put an error in an answer of status 200. Chrome doesn't log those itself
+    if (error) return { type: "application/json", body: JSON.stringify({ error: { code: error[0], message: error[1] } }) };
+    const tool_calls = calls.map(([name, args], index) => ({ index, id: `call-${asked.length}-${index}`, type: "function", function: { name, arguments: JSON.stringify(args) } }));
+    const usage = { choices: [], usage: { prompt_tokens: 1000, completion_tokens: 10 } };
+    return { type: "text/event-stream", body: `${think ? chunk({ reasoning: think }) : ""}${chunk({ tool_calls }, "tool_calls")}data: ${JSON.stringify(usage)}\n\ndata: [DONE]\n\n`, ...rest };
+  };
+  let listed = 0;
+  const list = () => {
+    listed++;
+    return { type: "application/json", body: JSON.stringify({ data: [{ id: "some/model", supported_parameters: ["tools"] }, { id: "no/tools", supported_parameters: [] }] }) };
+  };
+  const page = await open("ai/", { ...options, github: { [`${SERVICE}/chat/completions`]: reply, [`${SERVICE}/models`]: list, ...options.github }, stored: connection && { "ciphey-ai": connection } });
+  page.asked = asked;
+  page.listed = () => listed;
+  await engineReady(page);
+  return page;
+}
+async function steer(page, input, hint = "") {
+  await setValue(page, "#input", input);
+  await setValue(page, "#hint", hint);
+  await page.click("#start");
+}
+/** Waits for the end of the run, and returns its title. */
+async function steered(page) {
+  await page.waitForFunction(() => document.getElementById("status").hidden && document.getElementById("verdict").childElementCount > 0, { timeout: 60_000 });
+  return text(page, "#verdict :is(.answer__title, .notice__title)");
+}
+/** The steps as they're listed: `4. Reverse | from step 2 | | Tlla tl`. */
+const listed = (page) =>
+  page.$$eval("#steps > .step:not(.step--waiting)", (rows) => rows.map((r) => ["name", "from", "mark", "none", "text"].map((part) => r.querySelector(`.step__${part}`)?.textContent ?? "").join(" | ")));
+async function onAi(script, options, connection, fn) {
+  const page = await openAi(script, options, connection);
+  try {
+    return await fn(page);
+  } finally {
+    await page.closeAll();
+  }
+}
+
+await check("ai: no page links to it, and it asks not to be listed", async () => {
+  for (const path of ["", "identify/", "language/", "privacy.html"]) {
+    const page = await open(path);
+    try {
+      const links = await page.$$eval("[href]", (els) => els.map((el) => new URL(el.getAttribute("href"), location.href).href));
+      assert(links.length > 5 && !links.some((l) => l.startsWith(`${base}ai`)), `${path || "home"} links to it`);
+    } finally {
+      await page.closeAll();
+    }
+  }
+  assert(/<meta name="robots" content="noindex">/.test(await sourceHtml("ai/")), "no noindex");
+  return "4 pages";
+});
+
+await check("ai: a first visit asks for a service, and Start names the first field that’s missing", () =>
+  onAi(LIGHTHOUSE, {}, null, async (page) => {
+    const first = await page.evaluate(() => [document.getElementById("connection").open, document.getElementById("connection-summary").textContent, document.getElementById("address").value]);
+    assert(String(first) === `true,Not set up,${SERVICE}`, `first visit: ${first}`);
+    await page.click("#start");
+    assert((await text(page, "#input-error")) === "Paste some text or open a file first.", "no text wasn’t refused");
+    await steer(page, LAYERS);
+    const missing = await page.evaluate(() => [document.activeElement.id, document.getElementById("key-error").textContent, document.getElementById("model-error").textContent]);
+    assert(missing[0] === "key" && /from OpenRouter/.test(missing[1]) && missing[2], `missing: ${missing}`);
+    await page.focus("#model");
+    await new Promise((r) => setTimeout(r, 200));
+    assert(!page.listed(), "the service was asked for its models without a key");
+    await page.type("#key", AI_KEY);
+    await page.type("#model", "some/model");
+    await page.waitForFunction(() => document.querySelectorAll("#models option").length === 1);
+    assert(page.listed() === 1, `asked for the models ${page.listed()} times`);
+    await page.click("#check");
+    await page.waitForFunction(() => /^The model answered in/.test(document.getElementById("checked").textContent));
+    assert(page.asked.length === 1, `${page.asked.length} requests`);
+    assert((await text(page, "#connection-summary")) === "some/model at openrouter.ai", "the summary");
+    return missing[1];
+  }),
+);
+
+await check("ai: a run goes from the text to the plaintext, each step with its reason", () =>
+  onAi(LIGHTHOUSE, {}, CONNECTED, async (page) => {
+    await steer(page, LAYERS, "It is about a place.");
+    assert((await steered(page)) === "Plaintext Found", await text(page, "#verdict"));
+    assert((await text(page, "#plaintext")) === LIGHTHOUSE_TEXT, await text(page, "#plaintext"));
+    assert((await texts(page, ".evidence dd")).join("; ") === "Base64 → Hexadecimal → Reverse → Caesar, key 19; English words; High confidence. “A sentence.”", (await texts(page, ".evidence dd")).join("; "));
+    const steps = await listed(page);
+    assert(steps.map((s) => s.split(" | ").slice(0, 3).join(" | ")).join("\n") === ["Text |  | 112 characters", "1. Base64 |  | ", "2. Hexadecimal |  | ", "3. Caesar |  | dead end", "Read the text of step 2 in full |  | ", "4. Reverse | from step 2 | ", "5. Caesar, key 19 |  | ✓ Answer"].join("\n"), steps.join("\n"));
+    assert(/25 texts\. None reads as language\./.test(steps[3]), steps[3]);
+    assert((await texts(page, ".step__why")).slice(0, 2).join(" ") === "“Try Base64.” “Try Hexadecimal.”", "the reasons");
+    // What was sent, and what wasn't
+    const { asked } = page;
+    assert(asked.length === 6 && asked[0].body.messages[1].content.includes("It is about a place."), `${asked.length} requests, or no hint`);
+    for (const a of asked) {
+      assert(a.headers.authorization === `Bearer ${AI_KEY}` && !a.headers.referer && !a.headers.cookie, "headers");
+      assert(!a.raw.includes(AI_KEY) && !a.url.includes(AI_KEY), "the key is in a body or an address");
+    }
+    return `${steps.length} rows, ${asked.length} requests`;
+  }),
+);
+
+await check("ai: a step shows its texts, the path can be shown alone, and the log and the picture can be taken away", () =>
+  onAi(LIGHTHOUSE, {}, CONNECTED, async (page) => {
+    await steer(page, LAYERS);
+    await steered(page);
+    assert((await text(page, "#panel-title")) === "Caesar, key 19", "the panel isn’t about the answer");
+    await page.click('[data-step="3"]');
+    assert((await page.$$eval("#panel .texts li", (els) => els.length)) === 25 && /Step 3, from step 2/.test(await text(page, "#panel")), await text(page, "#panel"));
+    await page.click("#path-only");
+    assert((await listed(page)).length === 5 && (await text(page, "#path-only")) === "Show All Steps", (await listed(page)).join("\n"));
+    await page.evaluate(() => {
+      window.__copied = [];
+      navigator.clipboard.writeText = async (t) => void window.__copied.push(t);
+      const { createObjectURL } = URL;
+      URL.createObjectURL = (blob) => ((window.__file = blob.text()), createObjectURL.call(URL, blob));
+    });
+    const press = (label) => page.evaluate((l) => [...document.querySelectorAll("#verdict button")].find((b) => b.textContent === l).click(), label);
+    await press("Copy");
+    await press("Copy Log");
+    await press("Download SVG");
+    await page.waitForFunction(() => window.__file && window.__copied.length === 2, { timeout: 30_000 });
+    const [[plaintext, log], svg] = await page.evaluate(async () => [window.__copied, await window.__file]);
+    assert(plaintext === LIGHTHOUSE_TEXT, `copied ${plaintext}`);
+    const { model, messages } = JSON.parse(log);
+    assert(model === "some/model" && messages.length === 15 && !log.includes(AI_KEY), `the log: ${messages.length} messages`);
+    assert(svg.startsWith("<svg") && svg.includes("lighthouse"), `the picture: ${svg.slice(0, 80)}`);
+    return `${messages.length} messages, ${svg.length} characters of SVG`;
+  }),
+);
+
+await check("ai: Keep Looking goes on from an answer that was wrong, with a hint", () => {
+  const script = [{ calls: [runs("T0", "Base64"), declares("T1", "grid", { confidence: 0.6, reading: "Grid 52.0 N, 4.3 E" })] }, { calls: [["give_up", { why: "Nothing else fits." }]] }];
+  return onAi(script, {}, CONNECTED, async (page) => {
+    await steer(page, "Z3JpZCA1Mi4wIE4gNC4zIEU=");
+    assert((await steered(page)) === "Probable Plaintext", await text(page, "#verdict"));
+    const facts = await texts(page, ".evidence dd");
+    assert(facts[0] === "“Grid 52.0 N, 4.3 E”" && /^Doesn’t recognise it/.test(facts[2]) && /^Medium/.test(facts[3]), facts.join("; "));
+    await page.click("#keep-looking");
+    await page.keyboard.type("It names a town.");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => /^No Plaintext/.test(document.querySelector(".answer__title")?.textContent ?? ""));
+    const told = page.asked[1].body.messages[1].content;
+    assert(/T1 was taken for the plaintext before, and that was wrong\./.test(told) && /It names a town\./.test(told), told);
+    assert(/not the plaintext/.test((await listed(page))[1]), (await listed(page)).join("\n"));
+    assert(/“Nothing else fits\.”/.test(await text(page, "#verdict")), "its reason");
+    return facts[3];
+  });
+});
+
+await check("ai: Escape stops it, it can go on from there, and New can be undone", () => {
+  let hang = true;
+  const script = [LIGHTHOUSE[0], () => (hang ? { silent: true } : LIGHTHOUSE[1]), () => (hang ? { silent: true } : LIGHTHOUSE[1]), { calls: [["give_up", { why: "Enough." }]] }];
+  return onAi(script, {}, CONNECTED, async (page) => {
+    await steer(page, LAYERS);
+    await page.waitForFunction(() => /^Request 2 of up to 20\. Waiting for some\/model.*1,010 tokens so far\.$/.test(document.getElementById("status-text").textContent));
+    await page.keyboard.press("Escape");
+    assert((await steered(page)) === "Stopped" && (await listed(page)).length === 2, (await listed(page)).join("\n"));
+    hang = false;
+    await page.click("#new");
+    assert(await page.evaluate(() => document.getElementById("run").hidden && document.activeElement.id === "input" && document.getElementById("input").value === ""), "New didn’t clear the page");
+    await page.click("#undo");
+    assert((await listed(page)).length === 2, "the run wasn’t brought back");
+    await page.click("#verdict form button");
+    assert((await steered(page)) === "No Plaintext Found" && (await listed(page)).length === 3, (await listed(page)).join("\n"));
+    return `${page.asked.length} requests`;
+  });
+});
+
+await check("ai: a busy service is asked again at a press, and a run ends at its limit", () =>
+  onAi([{ error: [429, "Slow down"] }, ...LIGHTHOUSE], {}, { ...CONNECTED, maxSteps: 1 }, async (page) => {
+    await steer(page, LAYERS);
+    await page.waitForSelector("#try-now:not([hidden])");
+    const waiting = await text(page, "#status-text");
+    assert(/^openrouter\.ai is limiting requests\. Trying again in \d seconds?\.$/.test(waiting), waiting);
+    await page.click("#try-now");
+    assert((await steered(page)) === "Stopped After 1 Request", await text(page, "#verdict"));
+    assert((await text(page, "#verdict form button")) === "Continue for 1 More", await text(page, "#verdict form"));
+    return waiting;
+  }),
+);
+
+await check("ai: a refused key opens Connection at the key, and what was done is kept", () =>
+  onAi([LIGHTHOUSE[0], { error: [401, `No such key: ${AI_KEY}`] }], {}, CONNECTED, async (page) => {
+    await steer(page, LAYERS);
+    assert((await steered(page)) === "openrouter.ai Refused the Key", await text(page, "#verdict"));
+    const field = await page.evaluate(() => [document.getElementById("connection").open, document.getElementById("key").getAttribute("aria-invalid"), document.getElementById("key-error").textContent]);
+    assert(field[0] && field[1] === "true" && field[2] === "openrouter.ai says: “No such key: …”", field.join("; "));
+    assert((await listed(page)).length === 2, "the steps are gone");
+    return field[2];
+  }),
+);
+
+await check("ai: a model on the device that can’t be reached comes with the usual reasons", async () => {
+  const seen = problems.console.length;
+  try {
+    const local = "http://localhost:11434/v1";
+    return await onAi([], { github: { [`${local}/chat/completions`]: { fail: true } } }, { ...CONNECTED, baseUrl: local, apiKey: "" }, async (page) => {
+      await steer(page, LAYERS);
+      assert((await steered(page)) === "Couldn’t Reach localhost:11434", await text(page, "#verdict"));
+      const tips = await texts(page, "#verdict li");
+      assert(tips.length === 3 && /OLLAMA_ORIGINS=https:\/\/bee-san\.github\.io ollama serve/.test(tips[1]), tips.join("; "));
+      return tips[1];
+    });
+  } finally {
+    // Chrome logs the failed request itself; anything else is a problem
+    problems.console.push(...problems.console.splice(seen).filter((m) => !/Failed to load resource/.test(m)));
+  }
+});
+
+await check("ai: a key is for one service, and only stored when it’s to be remembered", () =>
+  onAi([], {}, null, async (page) => {
+    const stored = () => page.evaluate(() => Object.values(localStorage).concat(Object.values(sessionStorage)).join());
+    await page.type("#key", AI_KEY);
+    await page.type("#model", "some/model");
+    await page.select("#service", "OpenAI");
+    const there = await page.evaluate(() => [document.getElementById("address").value, document.getElementById("key").value, document.getElementById("model").value]);
+    assert(there.join() === "https://api.openai.com/v1,,", `at OpenAI: ${there}`);
+    await page.select("#service", "OpenRouter");
+    const back = await page.evaluate(() => [document.getElementById("key").value, document.getElementById("model").value]);
+    assert(back.join() === `${AI_KEY},some/model`, `back at OpenRouter: ${back}`);
+    assert(/some\/model/.test(await stored()) && !(await stored()).includes(AI_KEY), "the key was stored");
+    await page.click("#remember");
+    assert((await stored()).includes(AI_KEY), "the key wasn’t remembered");
+    await page.reload({ waitUntil: "load" });
+    assert((await page.$eval("#key", (el) => el.value)) === AI_KEY, "gone after a reload");
+    await page.click("#connection summary");
+    await page.click("#remember");
+    assert(!(await stored()).includes(AI_KEY), "it’s still stored");
+    return "one service, not stored, stored, removed";
+  }),
+);
+
+await check("ai: hostile text, from the decoders or the model, stays text", () => {
+  const evil = '<img src=x onerror="window.__xss=1"><script>window.__xss=2</script>';
+  return onAi([{ think: evil, calls: [runs("T0", "Base64", { why: evil }), declares("T1", evil, { reading: evil, why: evil })] }], {}, CONNECTED, async (page) => {
+    await steer(page, b64(evil));
+    await steered(page);
+    const state = await page.evaluate(() => [typeof window.__xss, document.querySelectorAll("#run img, #run script").length, document.getElementById("plaintext").textContent]);
+    assert(state[0] === "undefined" && state[1] === 0 && state[2] === evil, JSON.stringify(state));
+    return "no markup, no script";
+  });
+});
+
 // --- The pages' policy ----------------------------------------------------------------------
 
-for (const path of ["", "identify/", "language/", "privacy.html"]) {
+for (const path of Object.keys(CSP)) {
   await check(`csp: ${path || "home"} carries exactly the policy, as its first element after the charset`, async () => {
     const html = await sourceHtml(path);
     const head = html.slice(0, html.indexOf("</head>"));
@@ -1958,6 +2255,48 @@ await axeEverywhere("language (verdict)", "language/", async (page) => {
   await page.click("#examples .chip");
   await page.waitForFunction(() => document.getElementById("verdict-title").textContent !== "Type some text");
 });
+await axeEverywhere("ai (first visit, fields missing)", "ai/", async (page) => {
+  await engineReady(page);
+  await setValue(page, "#input", "text");
+  await page.click("#start");
+  await page.waitForFunction(() => document.activeElement.id === "key");
+});
+for (const [theme, width] of [["light", 1280], ["dark", 390], ["tron-legacy", 320], ["tron-clu", 1280], ["evangelion", 1280], ["nerv", 320]]) {
+  await check(`axe ai ${theme} ${width}px: running, a step selected, an answer, and an error`, async () => {
+    const at = { width, ...(["light", "dark"].includes(theme) ? { theme } : { saved: theme }) };
+    const look = async (page, state) => {
+      await axe(page, `ai ${theme} ${width} ${state}`);
+      axeRuns++;
+      const { overflow, out } = await sideways(page);
+      assert(overflow <= 0, `${state}: the page scrolls sideways by ${overflow} px (${out})`);
+    };
+    const page = await openAi([...LIGHTHOUSE.slice(0, 3), { silent: true }], at);
+    try {
+      await steer(page, LAYERS);
+      await page.waitForFunction(() => /^Request 4/.test(document.getElementById("status-text").textContent));
+      await look(page, "running");
+      await page.click("#stop");
+      await steered(page);
+      await look(page, "stopped");
+    } finally {
+      await page.closeAll();
+    }
+    const done = await openAi([...LIGHTHOUSE, { error: [401, "Invalid key"] }], at);
+    try {
+      await steer(done, LAYERS);
+      await steered(done);
+      await done.click('[data-step="3"] .step__name');
+      await done.click("#keep-looking");
+      await look(done, "answer");
+      await done.click("#verdict form button");
+      await steered(done);
+      await look(done, "error");
+    } finally {
+      await done.closeAll();
+    }
+    return "0 violations";
+  });
+}
 await axeEverywhere("privacy policy", "privacy.html", async (page) => {
   await page.waitForFunction(() => /^Privacy Policy$/.test(document.querySelector("h1").textContent));
 });
@@ -2005,7 +2344,7 @@ await check("narrow screens: no page scrolls sideways at 320 px", async () => {
 
 // --- Link previews --------------------------------------------------------------------------
 
-for (const path of ["", "identify/", "language/", "privacy.html"]) {
+for (const path of ["", "identify/", "language/", "ai/", "privacy.html"]) {
   await check(`preview: a link to ${path || "home"} has its title, a description and the card`, async () => {
     const html = await sourceHtml(path);
     const head = html.slice(0, html.indexOf("</head>"));
@@ -2050,17 +2389,20 @@ await check("preview: the card is on the site, 1200 x 630 px", async () => {
 
 await check("every page’s footer states the privacy promise and its one exception", async () => {
   assert(/Everything runs in the browser\. Text and files are never sent to a server\./.test(await sourceHtml("")), "home: the promise");
-  for (const path of ["", "identify/", "language/", "privacy.html"]) {
+  const promise = /Pasted text stays on this page, except that opening one of Identify’s lookup links/;
+  for (const path of Object.keys(CSP)) {
     const html = await sourceHtml(path);
     assert(html.includes(`href="${new URL(base).pathname}privacy.html"`), `${path || "home"}: no link to the privacy policy`);
-    assert(!path || /Pasted text stays on this page, except that opening one of Identify’s lookup links/.test(html), `${path || "home"}: footer`);
+    // The AI page sends its texts away, so it must not say that they stay
+    if (path === "ai/") assert(/texts are sent to the AI service set under Connection, and nowhere else/.test(html) && !promise.test(html), "ai/: footer");
+    else assert(!path || promise.test(html), `${path || "home"}: footer`);
     assert(/Tatoeba/.test(html) && /CC BY-SA 4\.0/.test(html), `${path || "home"}: data credits`);
   }
-  return "4 pages";
+  return `${Object.keys(CSP).length} pages`;
 });
 
 if (!only) {
-  report("privacy: no request left the site’s origin, but for the word lists imported", problems.foreign.size === 0, [...problems.foreign].slice(0, 5).join(", "));
+  report("privacy: no request left the site’s origin, but for the word lists imported and the AI page’s service", problems.foreign.size === 0, [...problems.foreign].slice(0, 5).join(", "));
   report("no CSP violations", problems.csp.length === 0, problems.csp.slice(0, 5).join("; "));
   report("no console errors", problems.console.length === 0, problems.console.slice(0, 5).join("; "));
 }

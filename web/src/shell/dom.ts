@@ -37,6 +37,14 @@ export function showBlocks(box: Element, blocks: readonly Element[], keep: boole
   box.append(...blocks.slice(kept));
 }
 
+/** Shows what is wrong with a field, in the element its aria-describedby names, or nothing. */
+export function setError(field: HTMLElement, error: HTMLElement, message: string | null): void {
+  error.textContent = message ?? "";
+  error.hidden = message === null;
+  if (message === null) field.removeAttribute("aria-invalid");
+  else field.setAttribute("aria-invalid", "true");
+}
+
 /** The element with `id`, or an error naming it (the HTML and the code disagree). */
 export function byId<T extends HTMLElement = HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -81,6 +89,8 @@ const ICONS = {
   history: '<circle cx="8" cy="8" r="5.5"/><path d="M8 4.5V8l2.5 1.5"/>',
   again: '<path d="M13 8a5 5 0 1 1-1.5-3.5M12.5 2v3h-3"/>',
   filter: '<path d="M2.5 3.5h11l-4 5v4l-3 1v-5z"/>',
+  eye: '<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>',
+  "eye-off": '<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8zM3 13 13 3"/><circle cx="8" cy="8" r="2"/>',
   tree: '<path d="M2.5 6.5h4v3h-4zM9.5 2.5h4v3h-4zM9.5 10.5h4v3h-4zM6.5 8H8M9.5 4H8v8h1.5"/>',
 } as const;
 export type IconName = keyof typeof ICONS;

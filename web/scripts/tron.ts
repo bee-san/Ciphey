@@ -22,7 +22,7 @@ export const SITE: Readonly<Record<string, string | readonly string[]>> = {
   ".tr-btn--icon": ".icon-button",
   ".tr-btn--s": ".chip",
   ".tr-link-btn": ".link-button",
-  ".tr-input": 'input:is([type="text"], [type="number"], [type="search"])',
+  ".tr-input": 'input:is([type="text"], [type="password"], [type="number"], [type="search"])',
   ".tr-textarea": "textarea",
   ".tr-select": "select",
   ".tr-checkbox": 'input[type="checkbox"]:not(.switch)',

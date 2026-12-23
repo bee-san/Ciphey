@@ -92,23 +92,23 @@
   :is(h1, .inspector h2) { color: var(--accent); }
 
   /* Double frames around what the terminal shows */
-  :is(.panel, .graph, .answer__card, .answer__none, .notice, .composer__error, .verdict, .toast, dialog) { border-style: double; border-width: 3px; }
-  :is(.panel, .graph, .toast, dialog) { border-color: var(--border-strong); }
+  :is(.panel, .graph, .steps, .ai__panel, .answer__card, .answer__none, .notice, .composer__error, .verdict, .toast, dialog) { border-style: double; border-width: 3px; }
+  :is(.panel, .graph, .steps, .ai__panel, .toast, dialog) { border-color: var(--border-strong); }
   .sidebar { border-right: 3px double var(--border-strong); }
   .inspector { border-left: 3px double var(--border-strong); }
   .site-header { border-bottom: 3px double var(--border-strong); }
 
   /* A label is a filled tab, and what it names hangs from it */
-  :is(#path-title, .examples > h2, .inside > h2, .others > h2, .form > h2, .panel__head h2, .prose h2, .inspector h3, .details h3) {
+  :is(#path-title, .examples > h2, .inside > h2, .others > h2, .form > h2, .panel__head h2, .prose h2, .inspector h3, .details h3, .steps-head h2, .ai__panel h3) {
     justify-self: start;
     width: fit-content;
     padding: 1px var(--large);
     background: var(--accent);
     color: var(--on-accent);
   }
-  :is(.inspector h3, .details h3) { font-size: 0.875rem; font-weight: 400; }
-  .inspector h3:has(+ .sample) { margin-bottom: 0; }
-  .inspector h3 + .sample { border-color: var(--accent); }
+  :is(.inspector h3, .details h3, .ai__panel h3) { font-size: 0.875rem; font-weight: 400; }
+  :is(.inspector, .ai__panel) h3:has(+ .sample) { margin-bottom: 0; }
+  :is(.inspector, .ai__panel) h3 + .sample { border-color: var(--accent); }
   .form > h2 { border-top: 0; }
   .panel__head .count-badge { border-color: currentColor; background: none; color: inherit; }
 

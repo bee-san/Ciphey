@@ -98,27 +98,61 @@ type Json = Record<string, unknown>;
 const isRecord = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
+/** What every request to the service has: the key in a header, and nothing about this browser. */
+function common(settings: AiSettings, url: string): RequestInit & { headers: Record<string, string> } {
+  const headers: Record<string, string> = {};
+  if (settings.apiKey) headers.authorization = `Bearer ${settings.apiKey}`;
+  // Anthropic only answers web pages that say they know the key is in a browser
+  if (new URL(url).hostname === "api.anthropic.com") headers["anthropic-dangerous-direct-browser-access"] = "true";
+  return {
+    headers,
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+    cache: "no-store",
+    // The key is for this address, not for wherever it forwards to
+    redirect: "error",
+  };
+}
+
 export function buildRequest({ settings, messages, tools }: Question): { url: string; init: RequestInit } {
   const at = endpoint(settings.baseUrl);
   if ("error" in at) throw new AiError("settings", at.error);
-  const headers: Record<string, string> = { "content-type": "application/json" };
-  if (settings.apiKey) headers.authorization = `Bearer ${settings.apiKey}`;
-  // Anthropic only answers web pages that say they know the key is in a browser
-  if (new URL(at.url).hostname === "api.anthropic.com") headers["anthropic-dangerous-direct-browser-access"] = "true";
-  return {
-    url: at.url,
-    init: {
-      method: "POST",
-      headers,
-      // Only what every server knows. Temperature and token limits have names and values that some refuse
-      body: JSON.stringify({ model: settings.model, messages, tools, stream: true }),
-      credentials: "omit",
-      referrerPolicy: "no-referrer",
-      cache: "no-store",
-      // The key is for this address, not for wherever it forwards to
-      redirect: "error",
-    },
-  };
+  const { headers, ...rest } = common(settings, at.url);
+  // Only what every server knows. Temperature and token limits have names and values that some refuse
+  const body = JSON.stringify({ model: settings.model, messages, tools, stream: true });
+  return { url: at.url, init: { ...rest, method: "POST", headers: { ...headers, "content-type": "application/json" }, body } };
+}
+
+/** The names of the service's models: the ones that can call tools, if it says which can. Empty if it doesn't tell. */
+export async function listModels(settings: AiSettings, signal: AbortSignal): Promise<string[]> {
+  const at = endpoint(settings.baseUrl);
+  if ("error" in at) return [];
+  const url = at.url.replace(/chat\/completions$/, "models");
+  try {
+    const response = await fetch(url, { ...common(settings, url), signal });
+    const body: unknown = response.ok ? await response.json() : null;
+    const models = isRecord(body) && Array.isArray(body.data) ? body.data.filter(isRecord) : [];
+    const able = models.filter((m) => !Array.isArray(m.supported_parameters) || m.supported_parameters.includes("tools"));
+    return able.map((m) => str(m.id)).filter(Boolean).sort((a, b) => a.localeCompare(b, "en"));
+  } catch {
+    // The name can be typed as well
+    return [];
+  }
+}
+
+/**
+ * Whether a run could start: asks the model for a word, with tools to call, and hangs up when
+ * its reply begins. Returns how long that took (ms), or throws an `AiError` as a run would.
+ */
+export async function tryOut(settings: AiSettings, tools: readonly Tool[], signal: AbortSignal): Promise<number> {
+  const enough = new AbortController();
+  const start = performance.now();
+  try {
+    await ask({ settings, messages: [{ role: "user", content: "Say OK." }], tools }, { signal: AbortSignal.any([signal, enough.signal]), onPart: () => enough.abort() });
+  } catch (error) {
+    if (!enough.signal.aborted) throw error;
+  }
+  return performance.now() - start;
 }
 
 /** Asks once. Throws an `AiError`, or whatever `signal` was stopped with. */

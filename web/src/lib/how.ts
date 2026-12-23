@@ -1,7 +1,7 @@
 // How a decoder turned one text into the next: a one-line rule for the common ones (the
 // others use the engine's own description), and the first few pieces matched up.
 
-const RULES: Readonly<Record<string, (key: string | null) => string>> = {
+const RULES: Readonly<Record<string, (key: string | null, given: boolean) => string>> = {
   Base64: () => "Every 4 Base64 characters hold 3 bytes of text.",
   Base32: () => "Every 8 Base32 characters hold 5 bytes of text.",
   Hexadecimal: () => "Every 2 hex digits are one byte.",
@@ -10,9 +10,9 @@ const RULES: Readonly<Record<string, (key: string | null) => string>> = {
   URL: () => "Each % and the 2 hex digits after it are one byte.",
   Decimal: () => "Each number is one character code.",
   a1z26: () => "Each number is a letter’s place in the alphabet.",
-  caesar: (key) =>
+  caesar: (key, given) =>
     key && /^\d+$/.test(key)
-      ? `Every letter moves back ${key} ${key === "1" ? "place" : "places"} in the alphabet. Ciphey tried all 25 keys.`
+      ? `Every letter moves on ${key} ${key === "1" ? "place" : "places"} in the alphabet.${given ? "" : " Ciphey tried all 25 keys."}`
       : "Every letter moves the same number of places in the alphabet. Ciphey tried all 25 keys.",
   atbash: () => "The alphabet is flipped, so A swaps with Z and B with Y.",
   Reverse: () => "The text is read backwards, so the last character comes first.",
@@ -20,9 +20,9 @@ const RULES: Readonly<Record<string, (key: string | null) => string>> = {
   JWT: () => "The middle part of the token is Base64 for its contents. The last part is a signature, which isn’t checked here.",
 };
 
-/** The rule in a sentence, or null for a decoder without one here. */
-export function rule(decoder: string, key: string | null): string | null {
-  return RULES[decoder]?.(key) ?? null;
+/** The rule in a sentence, or null for a decoder without one here. `given`: the key was known, not found. */
+export function rule(decoder: string, key: string | null, given = false): string | null {
+  return RULES[decoder]?.(key, given) ?? null;
 }
 
 export interface Pair {

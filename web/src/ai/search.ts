@@ -53,6 +53,19 @@ const quoted = (text: string, max: number): string => {
   return JSON.stringify(all.slice(0, max).join("")) + (all.length > max ? "…" : "");
 };
 
+/** The decoder a model means: by its name or one of its other names, however they're written. */
+export function findDecoder(name: string, decoders: readonly DecoderInfo[]): DecoderInfo | undefined {
+  const wanted = plain(name);
+  return decoders.find((d) => plain(d.name) === wanted || plain(decoderName(d.name)) === wanted) ?? decoders.find((d) => d.aliases.some((a) => plain(a) === wanted));
+}
+
+/** What came of an action: in words for the model, the texts in the tree, and how many there are of them in all. */
+export interface Did {
+  said: string;
+  made: number[];
+  of: number;
+}
+
 /** Letters and digits alone, for comparing what a model copied. */
 const letters = (text: string): string => text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
@@ -150,17 +163,17 @@ export class AiSearch {
   }
 
   /** Does what the model asked, and says what came of it. `onProgress` follows a run of every decoder. */
-  async act(action: Doing, signal: AbortSignal, onProgress: (done: number, of: number) => void = () => undefined): Promise<{ said: string; made: number[] }> {
+  async act(action: Doing, signal: AbortSignal, onProgress: (done: number, of: number) => void = () => undefined): Promise<Did> {
     const node = this.tree.get(action.text);
     if (!node) throw new BenchError(this.noSuch(action.text));
-    if (action.tool === "inspect_text") return { said: this.inspect(node, action.from), made: [] };
+    if (action.tool === "inspect_text") return { said: this.inspect(node, action.from), made: [], of: 0 };
     if (chars(node.text).length < node.length) throw new BenchError(`T${node.id} is too long to decode further.`);
     return action.tool === "run_decoder" ? this.runOne(node, action, signal) : this.runAll(node, action.skip, signal, onProgress);
   }
 
   // --- The actions ------------------------------------------------------------------------------
 
-  private async runOne(node: SessionNode, action: Extract<Action, { tool: "run_decoder" }>, signal: AbortSignal): Promise<{ said: string; made: number[] }> {
+  private async runOne(node: SessionNode, action: Extract<Action, { tool: "run_decoder" }>, signal: AbortSignal): Promise<Did> {
     const decoder = await this.find(action.decoder);
     const made = await this.bench.run(node.text, decoder.name, {
       key: action.key,
@@ -172,7 +185,7 @@ export class AiSearch {
     const found = (await this.weigh(decoder.name, made)).sort(byPromise);
     if (!found.length) {
       this.note(node.id, how, []);
-      return { said: `${how} makes nothing of T${node.id}.`, made: [] };
+      return { said: `${how} makes nothing of T${node.id}.`, made: [], of: 0 };
     }
     const shown = found.slice(action.skip, action.skip + PAGE);
     const ids = shown.map((c) => this.add(node.id, c));
@@ -181,10 +194,10 @@ export class AiSearch {
     const lines = [`${how} made ${found.length === 1 ? "one text" : `${found.length} texts`} of T${node.id}:`, ...ids.map((id) => this.line(id, node.id))];
     if (left > 0) lines.push(`${left} more: set skip to ${action.skip + PAGE} to see the next.`);
     if (found.length === 1 && found[0]?.accepted && !action.key && !action.all) lines.push("Ciphey accepted this one. Set all to true to see the decoder's other results, if it has any.");
-    return { said: lines.join("\n"), made: ids };
+    return { said: lines.join("\n"), made: ids, of: found.length };
   }
 
-  private async runAll(node: SessionNode, skip: number, signal: AbortSignal, onProgress: (done: number, of: number) => void): Promise<{ said: string; made: number[] }> {
+  private async runAll(node: SessionNode, skip: number, signal: AbortSignal, onProgress: (done: number, of: number) => void): Promise<Did> {
     let results = this.ranked.get(node.id);
     if (!results) {
       results = await this.tryAll(node, signal, onProgress);
@@ -199,7 +212,7 @@ export class AiSearch {
     const left = all.length - skip - shown.length;
     if (left > 0) lines.push(`${left} more: set skip to ${skip + PAGE} to see the next.`);
     if (unfinished.length) lines.push(`Not finished in time, run them on their own if they seem likely: ${unfinished.join(", ")}.`);
-    return { said: lines.join("\n"), made: ids };
+    return { said: lines.join("\n"), made: ids, of: all.length };
   }
 
   private async tryAll(node: SessionNode, signal: AbortSignal, onProgress: (done: number, of: number) => void): Promise<{ all: Candidate[]; unfinished: string[] }> {
@@ -246,11 +259,8 @@ export class AiSearch {
 
   // --- The texts --------------------------------------------------------------------------------
 
-  /** The decoder the model means: by its name or one of its other names, however they're written. */
   private async find(name: string): Promise<DecoderInfo> {
-    const wanted = plain(name);
-    const decoders = await this.bench.decoders();
-    const found = decoders.find((d) => plain(d.name) === wanted || plain(decoderName(d.name)) === wanted) ?? decoders.find((d) => d.aliases.some((a) => plain(a) === wanted));
+    const found = findDecoder(name, await this.bench.decoders());
     if (!found) throw new BenchError(`There is no decoder called ${quoted(name, 60)}. Their names are in the first message.`);
     return found;
   }

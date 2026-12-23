@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!--shell:csp-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<title>Decode With an AI — Ciphey</title>
+<meta name="description" content="A language model picks Ciphey’s decoders one at a time, says why, and decides which text is the plaintext.">
+<!--shell:social-->
+<link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+<script src="/theme.js"></script>
+</head>
+<body>
+<!--shell:header-->
+<main id="main" class="page ai" tabindex="-1">
+  <div class="ai__intro" id="intro">
+    <h1>Decode With an AI</h1>
+    <p>A language model picks Ciphey’s decoders one at a time, says why, and decides which text is the plaintext. It works with any service that speaks OpenAI’s API, and with models on this device.</p>
+  </div>
+
+  <div class="ai__bar">
+    <button type="button" class="button" id="new" data-icon="add" hidden>New</button>
+    <details class="disclosure" id="connection">
+      <summary>Connection <span class="disclosure__summary" id="connection-summary">Not set up</span></summary>
+      <form class="disclosure__body ai__connection" id="connection-form" novalidate>
+        <div class="form">
+          <label class="form__label" for="service">Service:</label>
+          <div class="form__control"><div class="select"><select id="service"></select></div></div>
+          <label class="form__label" for="address">Address:</label>
+          <div class="form__control">
+            <input type="text" id="address" class="mono" inputmode="url" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="address-error">
+            <p class="field__error" id="address-error" hidden></p>
+          </div>
+          <label class="form__label" for="key">API key:</label>
+          <div class="form__control">
+            <div class="ai__key">
+              <input type="password" id="key" class="mono" spellcheck="false" autocomplete="off" aria-describedby="key-error key-hint">
+              <button type="button" class="icon-button" id="show-key" data-tip-at="end"></button>
+            </div>
+            <p class="field__error" id="key-error" hidden></p>
+            <p class="field__hint" id="key-hint"></p>
+            <div class="check"><input type="checkbox" role="switch" class="switch" id="remember" aria-describedby="remember-hint"><label for="remember">Remember the key in this browser</label></div>
+            <p class="field__hint" id="remember-hint">Other pages on bee-san.github.io could then read it. Use a key with a spending limit.</p>
+          </div>
+        </div>
+        <div class="form">
+          <label class="form__label" for="model">Model:</label>
+          <div class="form__control">
+            <input type="text" id="model" class="mono" list="models" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Search models…" aria-describedby="model-error model-hint">
+            <datalist id="models"></datalist>
+            <p class="field__error" id="model-error" hidden></p>
+            <p class="field__hint" id="model-hint">It has to be able to call tools.</p>
+          </div>
+          <label class="form__label" for="limit">Request limit:</label>
+          <div class="form__control">
+            <div class="input-suffix"><input type="number" id="limit" min="1" max="100" step="1" inputmode="numeric" aria-describedby="limit-error limit-hint"><span>requests</span></div>
+            <p class="field__error" id="limit-error" hidden></p>
+            <p class="field__hint" id="limit-hint">The AI is asked once or more per step. Each request is paid for, and is a little longer than the last.</p>
+          </div>
+          <span class="form__label"></span>
+          <div class="form__control">
+            <button type="submit" class="button" id="check" data-icon="link">Check Connection</button>
+            <div role="status" id="checked"></div>
+          </div>
+        </div>
+      </form>
+    </details>
+  </div>
+
+  <form class="ai__composer dropzone" id="composer" novalidate>
+    <label class="visually-hidden" for="input">Text to decode</label>
+    <textarea id="input" rows="5" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" enterkeyhint="go" placeholder="Paste any text, or drop a file here" aria-describedby="input-error"></textarea>
+    <p class="composer__error" id="input-error" hidden></p>
+    <input type="file" id="file" aria-label="File to decode" hidden>
+    <div class="hint">
+      <label for="hint">Hint for the AI (optional):</label>
+      <input type="text" id="hint" autocomplete="off" maxlength="1000" placeholder="Where the text is from, a flag format, a word it should contain…">
+    </div>
+    <div class="composer__actions">
+      <button type="button" class="button" id="open-file" data-icon="open">Open File…</button>
+      <span class="composer__note">The text and every step are sent to <span data-host>the service above</span>.</span>
+      <button type="submit" class="button button--primary" id="start" aria-keyshortcuts="Enter Control+Enter Meta+Enter" data-icon="run">Start</button>
+    </div>
+    <div class="dropzone__overlay" aria-hidden="true">Drop the file to open it</div>
+  </form>
+
+  <section class="ai__run" id="run" aria-labelledby="run-title" hidden>
+    <h1 class="visually-hidden" id="run-title" tabindex="-1">Decode With an AI</h1>
+    <div class="ai__status" id="status" hidden>
+      <div class="progress">
+        <span class="spinner" id="status-wait" aria-hidden="true"></span>
+        <progress id="status-bar" max="1" value="0"></progress>
+        <p id="status-text"></p>
+        <button type="button" class="button" id="try-now" data-icon="again" hidden>Try Now</button>
+        <button type="button" class="button" id="stop" aria-keyshortcuts="Escape" data-icon="stop">Stop</button>
+      </div>
+    </div>
+    <div id="verdict"></div>
+    <div class="ai__columns">
+      <section aria-labelledby="steps-title">
+        <div class="steps-head">
+          <h2 id="steps-title">Steps</h2>
+          <button type="button" class="button button--flat" id="path-only"></button>
+        </div>
+        <ol class="steps" id="steps"></ol>
+      </section>
+      <aside class="ai__panel" id="panel" aria-labelledby="panel-title"></aside>
+    </div>
+  </section>
+
+  <p class="visually-hidden" role="status" id="announcer"></p>
+</main>
+<!--shell:footer-->
+<script type="module" src="/src/ai/main.ts"></script>
+</body>
+</html>
