@@ -9,7 +9,8 @@
 // can be stopped, and one with no plaintext ends with advice; a selected box says how it was
 // made and can be decoded further; the answer's card opens everything known about it, to copy
 // or share; the steps can be saved as an SVG; the history, the word lists and the themes are kept; a bad
-// crib is reported at the crib; a share link opens and runs its search. Identify: a few strings are
+// crib is reported at the crib; Share makes a link with a preview, and the link that one leads
+// to opens and runs its search. Identify: a few strings are
 // identified and highlighted, and the filters and sorting work. Is it language?: a sentence
 // is language, a keyboard mash isn't. The AI page: a scripted model steers the real decoders to
 // a plaintext, and what can go wrong with a service is explained. On every page: axe-core finds no WCAG 2.2 A/AA or
@@ -41,6 +42,10 @@ const CSP = {
   "ai/": policy("'self' https: http://localhost:* http://127.0.0.1:*"),
   "privacy.html": policy("'self'"),
 };
+
+// A shared link, written out too: the server that makes its preview reads just this
+const base64url = (text) => Buffer.from(text).toString("base64url");
+const previewUrl = (text, plain) => `https://ciphey.characterdictionary.tokyo/s?i=${base64url(text)}${plain ? `&p=${base64url(plain)}` : ""}`;
 
 const require = createRequire(import.meta.url);
 const AXE = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
@@ -112,15 +117,27 @@ function assert(condition, message) {
  * of the request that returns it. A request to any other URL there counts as one that left the
  * site. The AI page's requests to its service are answered the same way.
  * `theme` is the device's, and `saved` one picked in the settings before. `stored` is what else
- * localStorage has.
+ * localStorage has. `budget` replaces the memory budget, in MiB, that the page gives its searches;
+ * `window.__budgets` has the page's own.
  */
-async function open(path, { width = 1280, height = 900, theme = "light", saved, stored, reducedMotion = false, deviceMemory, userAgent, on = browser, github } = {}) {
+async function open(path, { width = 1280, height = 900, theme = "light", saved, stored, reducedMotion = false, deviceMemory, budget, userAgent, on = browser, github } = {}) {
   const context = await on.createBrowserContext();
   const page = await context.newPage();
   if (userAgent) await page.setUserAgent(userAgent);
   // The page reads navigator.deviceMemory to size a search's memory budget
   if (deviceMemory !== undefined) {
     await page.evaluateOnNewDocument((m) => Object.defineProperty(Navigator.prototype, "deviceMemory", { get: () => m ?? undefined }), deviceMemory);
+  }
+  if (budget !== undefined) {
+    await page.evaluateOnNewDocument((mib) => {
+      window.__budgets = [];
+      const post = Worker.prototype.postMessage;
+      Worker.prototype.postMessage = function (message, ...rest) {
+        if (!message?.memoryLimit) return post.call(this, message, ...rest);
+        window.__budgets.push(message.memoryLimit / 2 ** 20);
+        return post.call(this, { ...message, memoryLimit: mib * 2 ** 20 }, ...rest);
+      };
+    }, budget);
   }
   if (saved) await page.evaluateOnNewDocument((t) => localStorage.setItem("ciphey-theme", t), saved);
   if (stored) await page.evaluateOnNewDocument((s) => Object.entries(s).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v))), stored);
@@ -426,7 +443,7 @@ await check("home: the answer’s card opens everything known about it, to copy 
     // Sharing opens over it, and Escape closes one at a time
     await page.evaluate(() => [...document.querySelectorAll("#details button")].find((b) => b.textContent === "Share…").click());
     const url = await page.$eval("#share-url", (el) => el.value);
-    assert(url.includes(`#${new URLSearchParams({ input })}`), `link ${url}`);
+    assert(url === previewUrl(input, plaintext), `link ${url}`);
     await page.click("#share-copy");
     await page.waitForSelector("#details > #toast", { timeout: 5_000 });
     assert((await page.evaluate(() => navigator.clipboard.readText())) === url, "the link wasn’t copied");
@@ -1169,14 +1186,23 @@ await check("home: Ctrl+Enter identifies, and the share dialog warns and links",
   await decode.click("#share");
   await decode.waitForSelector("#share-dialog[open]");
   const url = await decode.$eval("#share-url", (el) => el.value);
-  assert(url.includes("#input=aGVsbG8gdGhlcmUgZ2VuZXJhbA%3D%3D"), `link ${url}`);
+  assert(url === previewUrl("aGVsbG8gdGhlcmUgZ2VuZXJhbA==", "hello there general"), `link ${url}`);
   const warning = await text(decode, "#share-warning");
   assert(/secrets/.test(warning), "no warning about secrets");
+  assert(/sent to Ciphey’s preview server/.test(warning), "it doesn’t say that the text is sent to a server");
   const display = await decode.$eval("#share-warning", (el) => getComputedStyle(el).display);
   assert(display === "block", `the warning is laid out as ${display} (one paragraph is block)`);
   await decode.keyboard.press("Escape");
   await decode.waitForFunction(() => !document.getElementById("share-dialog").open);
-  return url.slice(url.indexOf("#"));
+  // Text that is its own answer has no plaintext to show
+  await submit(decode, "The weather in Edinburgh is lovely at this time of year.");
+  await decodeResult(decode);
+  await decode.click("#share");
+  const own = await decode.$eval("#share-url", (el) => el.value);
+  assert(own === previewUrl("The weather in Edinburgh is lovely at this time of year."), `link to plaintext ${own}`);
+  await decode.keyboard.press("Escape");
+  await decode.waitForFunction(() => !document.getElementById("share-dialog").open);
+  return url;
 });
 
 await check("home: See every match hands the text over through sessionStorage, not the URL", async () => {
@@ -1211,6 +1237,11 @@ await check("home: a share link opens, runs its search, and leaves the address b
     const r = await decodeResult(page, 60_000);
     assert(r.plaintext === example.plaintext, `got ${r.plaintext ?? r.title}`);
     assert(/the required text/.test(r.title), `its crib wasn’t used: ${r.title}`);
+    // Shared again, the link has the same options
+    await page.click("#share");
+    const url = await page.$eval("#share-url", (el) => el.value);
+    assert(url === `${previewUrl(example.input, example.plaintext)}&timeout=7&c=${base64url("flag\\{")}`, `link ${url}`);
+    await page.click("#share-close");
     // Its options are its own: they don't become this browser's settings
     const mine = await page.evaluate(() => localStorage.getItem("ciphey-settings"));
     assert(mine === null, `settings saved: ${mine}`);
@@ -1343,7 +1374,11 @@ await check("home: a search started while a step is stuck runs on the new worker
   }
 });
 
-/** A search that can only end on memory: a crib that never matches, a long limit. */
+/**
+ * A search that goes on until it has used the memory it may: a crib that never matches, a long
+ * limit. What waits in its queue is capped at 256 MiB, under the smallest budget the page gives,
+ * so these checks lower the budget to reach it.
+ */
 async function memorySearch(page, input = "kq8vZ2mXw!9tLr#", every = false) {
   await engineReady(page);
   await settings(page, every ? { timeout: 60, every } : { timeout: 60, crib: "^no-such-plaintext$" });
@@ -1351,8 +1386,7 @@ async function memorySearch(page, input = "kq8vZ2mXw!9tLr#", every = false) {
 }
 
 await check("home: on a small device the search stops on memory, keeps what it found, and gets a fresh worker", async () => {
-  // A 2 GB device: a 512 MiB budget
-  const page = await open("", { deviceMemory: 2 });
+  const page = await open("", { deviceMemory: 2, budget: 192 });
   try {
     const t0 = Date.now();
     await memorySearch(page, "aGVsbG8gdGhlcmUgZ2VuZXJhbA==", true);
@@ -1362,6 +1396,8 @@ await check("home: on a small device the search stops on memory, keeps what it f
     const hint = await page.$eval("#answer", (el) => el.querySelector("#early")?.textContent ?? "");
     assert(r.plaintext === "hello there general", `the plaintext found is gone: ${r.plaintext ?? r.title}`);
     assert(/to stay within the browser’s memory/.test(hint), `it didn’t stop on memory: ${hint}`);
+    const [asked] = await page.evaluate(() => window.__budgets);
+    assert(asked === 512, `a 2 GB device got a budget of ${asked} MiB`);
     assert(secs < 35, `took ${secs} s`);
     assert(await watching, "no fresh worker after the memory stop");
     return `${hint.slice(0, 70)} (${secs.toFixed(1)} s)`;
@@ -1372,13 +1408,15 @@ await check("home: on a small device the search stops on memory, keeps what it f
 
 await check("home: a phone with no deviceMemory gets the small budget", async () => {
   const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
-  const page = await open("", { deviceMemory: null, userAgent: iphone, width: 390, height: 844 });
+  const page = await open("", { deviceMemory: null, budget: 192, userAgent: iphone, width: 390, height: 844 });
   try {
     const hint = await text(page, "#file-note");
     assert(/up to 16,000 characters/.test(hint), `input limit shown as ${hint}`);
     await memorySearch(page);
     const r = await decodeResult(page, 40_000);
     assert(/before the browser ran out of memory/.test(r.title ?? ""), `got ${r.title}`);
+    const [asked] = await page.evaluate(() => window.__budgets);
+    assert(asked === 512, `a phone got a budget of ${asked} MiB`);
     return r.title;
   } finally {
     await page.closeAll();
@@ -1386,11 +1424,11 @@ await check("home: a phone with no deviceMemory gets the small budget", async ()
 });
 
 await check("home: when the browser refuses memory, it says so (not a crib, not a bug) and keeps the plaintexts", async () => {
-  // V8 lets the module grow to 384 MiB only, under the page's 2 GiB budget
+  // V8 lets the module grow to 192 MiB only, under the page's 2 GiB budget
   const small = await puppeteer.launch({
     executablePath: chrome,
     headless: true,
-    args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--js-flags=--wasm-max-mem-pages=6144"],
+    args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--js-flags=--wasm-max-mem-pages=3072"],
   });
   try {
     const page = await open("", { on: small, deviceMemory: 8 });
@@ -2427,7 +2465,7 @@ await check("preview: the card is on the site, 1200 x 630 px", async () => {
 // --- What the pages asked for ---------------------------------------------------------------
 
 await check("every page’s footer states the privacy promise and its one exception", async () => {
-  assert(/Everything runs in the browser\. Text and files are never sent to a server\./.test(await sourceHtml("")), "home: the promise");
+  assert(/Everything runs in the browser\. Text and files are never sent to a server, unless they’re shared with a link\./.test(await sourceHtml("")), "home: the promise");
   const promise = /Pasted text stays on this page, except that opening one of Identify’s lookup links/;
   for (const path of Object.keys(CSP)) {
     const html = await sourceHtml(path);

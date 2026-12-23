@@ -20,11 +20,16 @@ It works in Claude Code, and in Cowork when the session runs on your computer. C
 
 ## Tools
 
-All four only read the text they are given.
+They only read the text they are given.
 
 - `decode` searches for the plaintext when nobody knows how the text was encoded.
 - `decode_with` runs one decoder chosen by name, with a key or without one.
 - `detect_plaintext` says whether a text already is plaintext, and what it is.
+- `identify` says what a string is (an encoding, a hash type, a format, a cipher) without decoding it.
+- `extract` finds the encoded parts of a longer text, such as a log or an email, and decodes each one.
+- `explain` takes a JWT, a URL, a UUID, a Unix timestamp or an IP address apart.
+- `encode` is the reverse of `decode_with`.
+- `verify` replays a decoding, step by step, and says whether it gives the claimed plaintext.
 - `list_decoders` lists the encodings and ciphers.
 
 ## If it doesn't work

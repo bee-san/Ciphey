@@ -15,17 +15,20 @@ use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use ciphey::agent::{DecodeOutput, DecodeStatus};
 use ciphey::config::Config;
 use ciphey::graph_svg::DecodeGraph;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use tokio::io::AsyncWriteExt;
 use tokio::sync::Semaphore;
 
 use crate::decode_with::{self, DecodeWithOutput, DecodeWithRequest};
 use crate::detect::{self, DetectOutput, DetectRequest};
 use crate::graph::{self, Answer};
-use crate::server::{BoxFuture, DecodeOutput, DecodeStatus, Runner};
+use crate::server::{BoxFuture, DecodeAnswer, Runner};
+use crate::tools::ToolJob;
 
 /// How long a worker may run past its time limit before it is killed. Covers process
 /// start-up and a worker too stuck to stop itself.
@@ -35,8 +38,8 @@ const KILL_GRACE: Duration = Duration::from_secs(5);
 const DRAW_GRACE: Duration = Duration::from_secs(3);
 /// Decodes allowed to run at once. Each worker already spreads its search over every core.
 const MAX_CONCURRENT_DECODES: usize = 2;
-/// `decode_with` and `detect_plaintext` calls allowed to run at once. They have slots of
-/// their own, so that two long decodes don't hold them up.
+/// Calls of the tools other than `decode` allowed to run at once. They have slots of their
+/// own, so that two long decodes don't hold them up.
 const MAX_CONCURRENT_QUICK_CALLS: usize = 4;
 /// How long a call waits for a free slot. With the 30 s search limit and [`KILL_GRACE`] a
 /// call takes at most 45 s, under the ~60 s tool-call timeout of many MCP clients.
@@ -50,7 +53,7 @@ pub const DETECT_TIME_LIMIT: Duration = Duration::from_secs(10);
 /// Resident memory a decode may use before it is stopped. A search that finds nothing grows
 /// until its timeout: a few kilobytes of input can otherwise reach several gigabytes.
 const DECODE_MEMORY_LIMIT: u64 = 1 << 30;
-/// Resident memory a `decode_with` or `detect_plaintext` call may use before it is stopped.
+/// Resident memory a call of a tool other than `decode` may use before it is stopped.
 /// The most any decoder used on 65,536 characters was 40 MiB, cracking ROT47.
 const QUICK_CALL_MEMORY_LIMIT: u64 = 256 << 20;
 /// How much of a failed worker's stderr to put in the error message.
@@ -80,6 +83,9 @@ pub enum Job {
     DecodeWith(DecodeWithRequest),
     /// `detect_plaintext`: the plaintext checks.
     DetectPlaintext(DetectRequest),
+    /// `identify`, `extract`, `explain`, `encode` or `verify`, tagged by its own `tool`.
+    #[serde(untagged)]
+    Tool(ToolJob),
 }
 
 impl Job {
@@ -89,6 +95,7 @@ impl Job {
             Job::Decode(_) => "decode",
             Job::DecodeWith(_) => "decode_with",
             Job::DetectPlaintext(_) => "detect_plaintext",
+            Job::Tool(job) => job.tool(),
         }
     }
 }
@@ -180,6 +187,10 @@ fn run_job(request: WorkerRequest) -> ExitCode {
             ciphey::config::set_global_config(quiet_config());
             respond(&detect::run(&request))
         }
+        Job::Tool(job) => {
+            ciphey::config::set_global_config(quiet_config());
+            respond(&job.run())
+        }
     }
 }
 
@@ -250,24 +261,24 @@ fn quiet_config() -> Config {
 }
 
 /// Runs the whole search on `request`. Returns the graph as well, if there is one to draw.
-fn crack(request: CrackRequest) -> WorkerResponse<(DecodeOutput, Option<DecodeGraph>)> {
+fn crack(request: CrackRequest) -> WorkerResponse<(DecodeAnswer, Option<DecodeGraph>)> {
     let config = Config {
         timeout: request.timeout_secs,
         regex: request.regex,
         ..quiet_config()
     };
-    let result = ciphey::perform_cracking(&request.text, config);
+    let result = ciphey::perform_cracking_with_alternatives(&request.text, config);
     let graph = match &result {
-        Ok(Some(decoded)) if request.include_svg => {
+        Ok(Some((decoded, _))) if request.include_svg => {
             Some(DecodeGraph::from_result(&request.text, decoded))
         }
         _ => None,
     };
-    let mut output =
+    let decoded =
         DecodeOutput::from_crack(result, request.timeout_secs)?.or_hash_types(&request.text);
-    let graph = graph.filter(|_| output.status == DecodeStatus::Decoded);
-    output.svg = graph.as_ref().map(graph::svg);
-    Ok((output, graph))
+    let graph = graph.filter(|_| decoded.status == DecodeStatus::Decoded);
+    let svg = graph.as_ref().map(graph::svg);
+    Ok((DecodeAnswer { decoded, svg }, graph))
 }
 
 /// Ends the worker with the error `message` once its resident memory passes `limit` bytes.
@@ -291,6 +302,11 @@ fn over_memory(job: &Job, limit: u64) -> String {
         Job::Decode(_) => format!(
             "the search used more than {mib} MiB of memory without finding plaintext. Try a \
              smaller `timeout_secs`, a `regex` crib, or a shorter part of the text"
+        ),
+        Job::Tool(job) if job.searches() => format!(
+            "`{}` used more than {mib} MiB of memory. Try a smaller `timeout_secs`, \
+             `\"decode\": false`, or a shorter `text`",
+            job.tool()
         ),
         _ => format!(
             "`{}` used more than {mib} MiB of memory without finishing. Try a shorter `text`",
@@ -345,7 +361,8 @@ pub struct ProcessRunner {
     exe: PathBuf,
     /// Limits how many decodes run at once.
     decodes: Slots,
-    /// Limits how many `decode_with` and `detect_plaintext` calls run at once.
+    /// Limits how many calls of the other tools run at once. An `extract` that decodes
+    /// takes a decode's slot.
     quick_calls: Slots,
     /// How long a call waits for a slot before giving up.
     queue_timeout: Duration,
@@ -362,33 +379,33 @@ impl ProcessRunner {
         Self {
             exe,
             decodes: Slots::new(MAX_CONCURRENT_DECODES, "decodes"),
-            quick_calls: Slots::new(
-                MAX_CONCURRENT_QUICK_CALLS,
-                "decode_with and detect_plaintext calls",
-            ),
+            quick_calls: Slots::new(MAX_CONCURRENT_QUICK_CALLS, "quick tool calls"),
             queue_timeout: QUEUE_TIMEOUT,
         }
     }
 
-    /// Runs a `decode_with` or `detect_plaintext` job, which the worker stops after
-    /// `time_limit`.
+    /// Runs a job other than a decode, which the worker stops after `time_limit`. One that
+    /// searches takes a decode's slot and memory limit.
     async fn run_quick<T: DeserializeOwned>(
         &self,
         job: Job,
         time_limit: Duration,
     ) -> WorkerResponse<Answer<T>> {
         let tool = job.tool();
+        let searches = matches!(&job, Job::Tool(job) if job.searches());
+        let (slots, max_memory_bytes) = if searches {
+            (&self.decodes, DECODE_MEMORY_LIMIT)
+        } else {
+            (&self.quick_calls, QUICK_CALL_MEMORY_LIMIT)
+        };
         let request = WorkerRequest {
             job,
-            max_memory_bytes: QUICK_CALL_MEMORY_LIMIT,
+            max_memory_bytes,
             time_limit_ms: Some(u64::try_from(time_limit.as_millis()).unwrap_or(u64::MAX)),
         };
         // The worker stops itself at its time limit; this is for one that can't.
         let deadline = time_limit + KILL_GRACE;
-        match self
-            .run_worker(&request, &self.quick_calls, deadline)
-            .await?
-        {
+        match self.run_worker(&request, slots, deadline).await? {
             Some(output) => parse_output(&output),
             None => Err(format!(
                 "`{tool}` didn't finish within {} and was stopped. Try a shorter `text`",
@@ -459,7 +476,7 @@ impl ProcessRunner {
 }
 
 impl Runner for ProcessRunner {
-    fn decode(&self, request: CrackRequest) -> BoxFuture<'_, WorkerResponse<Answer<DecodeOutput>>> {
+    fn decode(&self, request: CrackRequest) -> BoxFuture<'_, WorkerResponse<Answer<DecodeAnswer>>> {
         Box::pin(async move {
             let timeout_secs = request.timeout_secs;
             let deadline = Duration::from_secs(u64::from(timeout_secs)) + KILL_GRACE;
@@ -473,7 +490,7 @@ impl Runner for ProcessRunner {
                 // The library stops at `timeout_secs` by itself; a worker this late is stuck
                 // inside a decoder. It has been killed.
                 None => Ok(Answer {
-                    output: DecodeOutput::without_plaintext(DecodeStatus::TimedOut, timeout_secs),
+                    output: DecodeAnswer::without_plaintext(DecodeStatus::TimedOut, timeout_secs),
                     png: None,
                 }),
             }
@@ -494,6 +511,14 @@ impl Runner for ProcessRunner {
         Box::pin(async move {
             let job = Job::DetectPlaintext(request);
             let answer = self.run_quick(job, DETECT_TIME_LIMIT).await?;
+            Ok(answer.output)
+        })
+    }
+
+    fn run_tool(&self, job: ToolJob) -> BoxFuture<'_, WorkerResponse<Value>> {
+        Box::pin(async move {
+            let time_limit = job.time_limit();
+            let answer = self.run_quick(Job::Tool(job), time_limit).await?;
             Ok(answer.output)
         })
     }
@@ -551,7 +576,7 @@ mod tests {
 
     #[test]
     fn parse_output_reads_the_last_lines() {
-        let decoded = DecodeOutput::without_plaintext(DecodeStatus::NotFound, 5);
+        let decoded = DecodeAnswer::without_plaintext(DecodeStatus::NotFound, 5);
         let line = serde_json::to_string(&WorkerResponse::Ok(&decoded)).unwrap();
         let answer = |png: Option<&str>| {
             Ok(Answer {
@@ -700,7 +725,7 @@ mod tests {
             .unwrap();
         let error = runner.detect_plaintext(detect_request()).await.unwrap_err();
         assert!(
-            error.contains("already running 4 decode_with and detect_plaintext calls"),
+            error.contains("already running 4 quick tool calls"),
             "{error}"
         );
     }

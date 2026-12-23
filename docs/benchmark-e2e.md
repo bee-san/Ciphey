@@ -19,7 +19,7 @@ Magic. Decoder PRs use its quick subset to show they don't make Ciphey slower or
 
 ```sh
 cargo build --release
-python3 benches/e2e/run.py target/release/ciphey                        # every case, ~6 minutes
+python3 benches/e2e/run.py target/release/ciphey                        # every case, ~1-6 minutes
 python3 benches/e2e/run.py --subset quick OLD/ciphey target/release/ciphey   # A/B, ~1 minute
 python3 benches/e2e/run.py --ids 'chain5.*' target/release/ciphey      # ids by substring or glob
 benches/e2e/setup.sh                                                    # the other tools, in .tools/
@@ -28,6 +28,7 @@ python3 benches/e2e/run.py python-ciphey:.tools/pyciphey/bin/python
 python3 benches/e2e/run.py cyberchef:.tools/node cyberchef-intensive:.tools/node
 python3 benches/e2e/run.py --summarize target/e2e/*/results.tsv          # one table from saved runs
 python3 benches/e2e/run.py --selftest           # the output parsers and verdict rules, no binary
+python3 benches/e2e/run.py --category no_answer --check --allowed-failures 4 target/release/ciphey   # the release gate
 ```
 
 A tool is `[name=][adapter:]path`, the adapter one of `ciphey` (the default: any ciphey
@@ -293,6 +294,66 @@ lists 43 changed verdicts there and `--check` fails, as it should.
   of 18 letters.
 * CyberChef's intensive mode makes Magic worse at first suggestions: its text-encoding
   brute force ranks CJK readings of Base64 above the right answer.
+
+## Inputs with no answer: the release gate
+
+Without the rule below, Ciphey answers most of the inputs that have no plaintext, with gibberish.
+An agent reading `ciphey --json` or the MCP server can't tell such an answer from a real one, so it
+matters more there than at a terminal.
+
+**What the junk has in common.** Nearly all of it comes through two or more decoders that can bend
+their input freely: a *transform* (Caesar, ROT47, reversing, the rail fence, keyboard shifts, ...: a
+few dozen readings of any text) or a *key-fitting* cracker (Vigenère, substitution, XOR, T9, ...: a
+key chosen to make the output read well). Encodings are *fixed*: their input has one reading.
+[`src/decoders/freedom.rs`](../src/decoders/freedom.rs) sorts the decoders. Unless a crib
+(`--regex`) or a wordlist accepted the plaintext, or `--top-results` asked for all of them:
+
+* Behind one free step, an English answer needs four letters. The checker also takes a letter or two
+  with an accent, which Base91 makes of random text.
+* Behind two, both must be transforms that people stack (Caesar, ROT47, ROT18, Atbash, Reverse,
+  Reverse each word, the rail fence). At least 60% of the words must be known, with six letters or
+  more in those of three letters and up. A CTF flag with a flag word in its prefix will do too.
+* Other paths are never searched. A final Reverse right after a key-fitting step doesn't count as a
+  step: "repeating-key XOR, then reverse" is a real layering.
+
+**Result** on corpus v1 (2026-12-23, `run.py` with its defaults, both builds in one run on a GitHub
+Actions runner with 4 logical CPUs; "before" is master at `4936513e`):
+
+| | before | with the rule |
+|---|---:|---:|
+| `no_answer` answered (false positives) | 29/39 | 2/39 |
+| all cases correct | 274/376 | 310/376 |
+| wrong answers | 75 | 12 |
+| cases right before that are now wrong or missing | | 0 |
+| run time of all cases | 275 s | 38 s |
+
+**On other inputs.** The corpus has few inputs with two ciphers and 39 without a plaintext, so the
+rule was measured on more: 390 inputs without one (the corpus's generator with ten other seeds), and
+256 held-out Gutenberg sentences and phrases behind 16 pairs of ciphers, some with Base64 or hex in
+between (ROT13 and Reverse, ROT47 around Base64, Vigenère and Reverse, ...).
+
+| | before | rejecting any two free steps | with the rule |
+|---|---:|---:|---:|
+| inputs without a plaintext answered | 238/390 | 10/390 | 6/390 |
+| pairs of ciphers solved | 221/256 | 30/256 | 216/256 |
+| pairs of ciphers with a wrong answer | 18 | 9 | 5 |
+
+The middle column is an earlier version of the rule, in an earlier build. What the rule gives up is
+Vigenère under Reverse, which was found 6 times in 32 before: behind another cipher the key-fitting
+crackers make English of random letters too often. A crib (`--regex` with a word of the plaintext)
+switches the rule off, and found 3 of 10 such sentences in 10 s each.
+
+**Giving up early.** Most of the search space of an input without a plaintext is paths that the rule
+leaves out, so the search runs out of them and answers "not found" instead of running to the timeout:
+0.16 s at the median for the `no_answer` cases above, instead of 5.34 s.
+
+**The gate.** Before a release is created, `.github/workflows/release.yml` builds `ciphey` and runs
+
+```sh
+python3 benches/e2e/run.py --category no_answer --check --allowed-failures 4 target/release/ciphey
+```
+
+which fails if more than 4 of the 39 get an answer.
 
 ## Limitations
 

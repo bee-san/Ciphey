@@ -63,6 +63,11 @@ Long description:
 | `decode` | Decode text | true | false | false | Searches for the plaintext when nobody knows how the text was encoded |
 | `decode_with` | Decode with a chosen decoder | true | false | false | Runs one decoder chosen by name, with a key or without one |
 | `detect_plaintext` | Detect plaintext | true | false | false | Says whether a text already is plaintext, and what it is |
+| `identify` | Identify a string | true | false | false | Says what a string is, without decoding it: ranked guesses at an encoding, a hash type, a format or a cipher |
+| `extract` | Extract encoded parts | true | false | false | Finds the encoded parts of a longer text and decodes each one |
+| `explain` | Explain a structured string | true | false | false | Takes a JWT, URL, UUID, Unix timestamp or IP address apart |
+| `encode` | Encode text | true | false | false | The reverse of `decode_with` |
+| `verify` | Verify a decoding | true | false | false | Replays a decoding and compares the result with the claimed plaintext |
 | `list_decoders` | List decoders | true | false | false | Lists the encodings and ciphers |
 
 There is no sign-in, so there is no test account to give.

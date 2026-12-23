@@ -16,14 +16,15 @@ and the command-line program, and the listings of Ciphey's Claude plugin link to
 ([claude/](../claude/README.md)): keep its address, and change it when what they store or send
 changes.
 
-Everything runs in the browser. There's no server, no analytics and no cookies: fonts are the
+Everything runs in the browser. The site has no analytics and no cookies: fonts are the
 system's (the Tron, Evangelion and Hatsune Miku themes' four are files of the site), icons are inline SVG, and the pages'
 Content Security Policy only allows the site's own files, and word lists from GitHub. The AI page
-is the exception: it's there to send texts to an AI service, and says so. Elsewhere there are two
-ways out, and both have to be pressed. Importing a word list in Settings asks GitHub for
-that file, and sends it nothing else. And some of pyWhat's formats come with a lookup link
+is the exception: it's there to send texts to an AI service, and says so. Elsewhere there are three
+ways out, and all have to be pressed. Importing a word list in Settings asks GitHub for
+that file, and sends it nothing else. Some of pyWhat's formats come with a lookup link
 (Shodan for an IP address, a block explorer for a wallet), which sends that match to the site it
-names.
+names. And a link made with Share holds the text, which goes to
+[the previews' server](#previews-of-shared-texts) when the link is opened.
 
 ## The home page
 
@@ -200,12 +201,31 @@ A link to any page shows the page's title, a line about it and the social card i
 social networks. `social()` in `scripts/shell.ts` writes the Open Graph and Twitter Card tags
 at build time, where a page has `<!--shell:social-->`; a new page needs that placeholder and an
 entry in `SOCIAL`. Their addresses are whole ones on `https://bee-san.github.io/Ciphey/`, since
-the apps don't resolve relative ones. A share link's preview can't show the text it holds,
-which is in the URL's fragment: the site never gets that, whoever asks for the page.
+the apps don't resolve relative ones.
 
 The card is `public/og.png`, drawn from `design/social-card.html` by `npm run social-card`. It
 uses the dark theme's colours and shows what the page's “Hidden CTF flag” example goes through.
 Chat apps draw it about 400 px wide, so what has to be read there must be large.
+
+#### Previews of shared texts
+
+The site can't make a preview of a shared text. On its own pages the text is in the URL's
+fragment, which no server gets, whoever asks for the page. So the links that Share makes
+(`shareUrl()` in `src/lib/share.ts`) lead to a small server that isn't part of this repository,
+with the text in the query string of `https://ciphey.characterdictionary.tokyo/s`:
+
+| Field | Holds | When |
+| --- | --- | --- |
+| `i` | the text | always |
+| `p` | the first 300 characters of its plaintext | if it was decoded |
+| `timeout`, `sensitivity`, `all=1` | the search's options, as in a `#input=` link | if they were changed |
+| `c` | the crib | if there is one |
+
+`i`, `p` and `c` are base64url of UTF-8. The server answers with tags and a card that show the
+text and the plaintext, and sends browsers on to the home page's `#input=...`, with the options.
+It stores nothing, keeps the three texts out of its log, and refuses a text over 16,000
+characters (`MAX_SHARE_CHARS` here). While it's down, shared links don't open; everything else
+works.
 
 ### The Tron themes
 
@@ -404,10 +424,11 @@ design/                                                  the social card, and th
   a match pyWhat found after dropping control characters (as its Python version does) is
   mapped back across them. The marks sit in a layer behind the textarea, laid out exactly
   like it.
-- **Share links** keep the input in the URL's fragment (`#input=...`), which browsers don't
-  send to the server. The page only makes one when asked, shows a warning about secrets
-  first, and removes the fragment from the address bar as soon as
-  another text is shown. A link's options are used for its text only: they don't become
+- **Share links** lead to [the previews' server](#previews-of-shared-texts), which gets the text
+  when a link is opened. It sends people on to the home page with the text in the URL's fragment
+  (`#input=...`), which browsers don't send to a server. The page only makes a link when asked,
+  with a warning about secrets and that server, and removes the fragment from the address bar as
+  soon as another text is shown. A link's options are used for its text only: they don't become
   settings.
   Identify reads `identify/#text=...` links the same way (it makes none itself). Moving text
   between the tools (See every match, decode it with Ciphey) goes through
@@ -440,7 +461,7 @@ design/                                                  the social card, and th
   off. A word list from GitHub is kept with the repository and path it came from. Whatever is read back is checked field by field (`parseHistory`, `parseSettings`).
 - Identify's lookup links say which site they open and that the match goes there, and
   formats tagged as credentials, tokens or keys get none. The home page's details show the same
-  links as text only, since that page promises that no text leaves it.
+  links as text only, since that page promises that a text only leaves it through Share.
 - The site shares its origin, `https://bee-san.github.io`, with bee-san's other Pages sites:
   they can read this site's storage, the history included. A meta policy
   can't set `frame-ancestors` and Pages sends no framing headers, so any site can frame these
@@ -508,7 +529,7 @@ The target is WCAG 2.2 AA.
 - a selected box explains its step, can be decoded by hand and searched from, and its branch
   can be removed; zoom, Fit, Show Path Only and the arrow keys work;
 - the answer's card opens its details with the mouse and the keyboard, without moving the steps;
-  the Markdown has every field, the JSON is the raw data, the link can be shared from there, and
+  the Markdown has every field, the JSON is the raw data, a link can be shared from there, and
   a drag over the answer still selects it; any other box has its details too;
 - the steps download as an SVG that opens by itself and has the answer in it, and Copy SVG
   copies the same, for several steps, one, or none; when nothing was found, both are off;
@@ -528,8 +549,9 @@ The target is WCAG 2.2 AA.
   refuses memory below the budget (V8's `--wasm-max-mem-pages`), the page says Ciphey ran out
   of memory, not that the crib or Ciphey is wrong;
 - the tree grows while a search runs, a search without a plaintext ends with advice,
-  Escape stops it, Enter and Ctrl+Enter identify and Shift+Enter makes a new line, a share
-  link opens and runs its search, a text file
+  Escape stops it, Enter and Ctrl+Enter identify and Shift+Enter makes a new line, Share
+  makes a link with the text, its plaintext and the options that were changed, the link that the
+  preview leads to opens and runs its search, a text file
   opens and a binary one is refused, text that is already plaintext says so, and Find every
   plaintext lists several;
 - Identify finds and highlights an email address, an IP address, a CTF flag, a Bitcoin

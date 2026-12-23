@@ -53,11 +53,11 @@ const SITE = "https://bee-san.github.io/Ciphey/";
 
 /** Each page's address, and what a link to it says under the page's title. */
 const SOCIAL: Record<PageId, { path: string; description: string }> = {
-  decode: { path: "", description: "Paste any text to see what it is, and what it says if it’s encoded or encrypted. It never leaves the browser." },
+  decode: { path: "", description: "Paste any text to see what it is, and what it says if it’s encoded or encrypted. Runs in the browser." },
   identify: { path: "identify/", description: "Find the API keys, IP addresses, web addresses, crypto wallets and CTF flags in a text. Runs in the browser." },
   language: { path: "language/", description: "Real words or a keyboard mash? Type some text to find out. Runs in the browser." },
   ai: { path: "ai/", description: "A language model picks Ciphey’s decoders one at a time, says why, and decides which text is the plaintext." },
-  privacy: { path: "privacy.html", description: "Ciphey collects no data. It decodes text on the device it runs on." },
+  privacy: { path: "privacy.html", description: "What Ciphey stores and sends. It decodes text on the device it runs on, without analytics or cookies." },
 };
 
 /** What public/og.png shows (design/social-card.html). */
@@ -146,7 +146,7 @@ function versionsLine(base: string, v: Versions, commit: string | undefined): st
   return `<a href="https://github.com/bee-san/Ciphey">Ciphey</a> ${esc(v.ciphey)} · <a href="https://github.com/bee-san/pyWhat">pyWhat</a> ${esc(v.pywhat)} · <a href="https://github.com/bee-san/gibberish-or-not">gibberish-or-not</a> ${esc(v.gibberish)} · MIT licence${built} · <a href="${base}privacy.html">Privacy Policy</a>`;
 }
 
-const PROMISE = "Everything runs in the browser: no server, no analytics, no cookies. Pasted text stays on this page, except that opening one of Identify’s lookup links sends that match to the site it names.";
+const PROMISE = "Everything runs in the browser, with no analytics and no cookies. Pasted text stays on this page, except that opening one of Identify’s lookup links sends that match to the site it names.";
 /** The AI page can't promise that. */
 const AI_PROMISE = "On this page, texts are sent to the AI service set under Connection, and nowhere else. The decoders run in the browser. No analytics, no cookies.";
 
