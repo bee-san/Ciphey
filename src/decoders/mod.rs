@@ -113,6 +113,8 @@ pub mod binary_decoder;
 pub mod bitwise_rotate_decoder;
 /// The bubble_babble_decoder module decodes Bubble Babble (`ssh-keygen -B` fingerprints)
 pub mod bubble_babble_decoder;
+/// The burrows_wheeler_decoder module undoes the Burrows-Wheeler transform (BWT)
+pub mod burrows_wheeler_decoder;
 /// The bzip2_decoder module decompresses bzip2 given as Base64, hex or raw bytes
 pub mod bzip2_decoder;
 /// The decimal_decoder module decodes decimal character codes
@@ -385,6 +387,7 @@ use big_integer_decoder::BigIntegerDecoder;
 use binary_decoder::BinaryDecoder;
 use bitwise_rotate_decoder::BitwiseRotateDecoder;
 use bubble_babble_decoder::BubbleBabbleDecoder;
+use burrows_wheeler_decoder::BurrowsWheelerDecoder;
 use bzip2_decoder::Bzip2Decoder;
 use decimal_decoder::DecimalDecoder;
 use dna_codon_decoder::DnaCodonDecoder;
@@ -673,6 +676,8 @@ pub enum DecoderType {
     TrithemiusDecoder(trithemius_decoder::TrithemiusDecoder),
     /// railfence decoder
     RailfenceDecoder(railfence_decoder::RailfenceDecoder),
+    /// Burrows-Wheeler transform decoder
+    BurrowsWheelerDecoder(burrows_wheeler_decoder::BurrowsWheelerDecoder),
     /// Redefence (keyed rail fence) cracker
     RedefenceDecoder(redefence_decoder::RedefenceDecoder),
     /// ROT5 / ROT18 decoder
@@ -1011,6 +1016,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "railfence",
             DecoderBox::new(Decoder::<RailfenceDecoder>::new()),
+        ),
+        (
+            "Burrows-Wheeler Transform",
+            DecoderBox::new(Decoder::<BurrowsWheelerDecoder>::new()),
         ),
         (
             "Redefence",
