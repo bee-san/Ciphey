@@ -1,0 +1,109 @@
+# Submitting Ciphey to Claude's directory
+
+What to paste, answer and press to list Ciphey in [Anthropic's directory](https://claude.com/docs/directory/publish). It was written from their documentation as of 23 December 2026: check [Submit your plugin](https://claude.com/docs/plugins/submit) if the portal looks different.
+
+What gets submitted is the plugin in [`claude/directory-plugin`](../claude/directory-plugin). The directory no longer takes desktop extensions (`.mcpb`), and a plugin's files must be under 5 MiB each. `ciphey-mcp` is about 16 MB, so people install it themselves first, as the plugin's README says. `ciphey.mcpb` is the install without that step. It is offered on the releases page and in Ciphey's own marketplace, not in the directory.
+
+## Before submitting
+
+1. **Release a new version of Ciphey.** The plugin's README sends people to the latest release for `ciphey-mcp`, and 0.12.1 doesn't have it. Raise the version in `Cargo.toml` and in `claude/plugin/.claude-plugin/plugin.json` (twice: `version` and the address).
+2. **Look at the release's files.** `ciphey.mcpb` and five `ciphey-mcp-*` archives must be there. If they aren't, run the [Release Builds](https://github.com/bee-san/Ciphey/actions/workflows/release-builds.yml) workflow with the release's tag.
+3. **Try it in Claude Desktop**, on macOS or Windows: open `ciphey.mcpb`, then ask the first example below.
+
+## In the portal
+
+This needs a paid Claude plan (on Team and Enterprise, an owner).
+
+1. Open <https://claude.ai/directory/manage> and select **Submit new**, then **Plugin bundle**.
+2. **Source**: repository `bee-san/Ciphey`, plugin path `claude/directory-plugin`, and no branch or tag. Connect the GitHub account that owns the repository when asked. Select **Validate**.
+3. **Listing details**: these come from `plugin.json` and the README. Compare them with the listing below.
+4. **Data handling**: the answers are below.
+5. **Compliance**: check the contact email and the four acknowledgements.
+6. **Review and submit**: select **Submit for review**.
+7. When the version has passed, select **Publish** on the plugin's page.
+
+A finding marked **Policy hold** doesn't stop the submission: a person at Anthropic looks at it. **MCP server command wasn't read** is a likely one, because the server isn't in the plugin. A finding marked **Blocking** has to be fixed on `master` first, then **Re-validate**.
+
+## Listing
+
+| Field | Value |
+| --- | --- |
+| Name | Ciphey |
+| Identifier | `ciphey` |
+| One line | Decode text without knowing how it was encoded: Base64, hex, Morse code, Caesar, Vigenère and many more, also in layers. Runs on your computer. |
+| Logo | [`claude/directory-plugin/logo.png`](../claude/directory-plugin/logo.png) (512 × 512, transparent) |
+| Documentation | <https://github.com/bee-san/Ciphey#use-ciphey-from-ai-assistants> |
+| Privacy policy | <https://bee-san.github.io/Ciphey/privacy.html> |
+| Support | <https://github.com/bee-san/Ciphey/issues> |
+| Repository | <https://github.com/bee-san/Ciphey> |
+| Licence | MIT |
+| Author | bee-san, <https://github.com/bee-san> |
+
+Long description:
+
+> Give Claude a piece of encoded or encrypted text and Ciphey works out what was done to it. It searches through chains of decoders (for example Base64, then hex, then a Caesar shift), breaks classical ciphers without the key, and stops when it finds plaintext.
+>
+> Every answer lists the decoders that were used, with their keys, and has a picture of the steps. Claude can also run one decoder by name, with or without a key, and ask whether a text is already plaintext.
+>
+> Ciphey runs on your computer. It makes no network connections and stores nothing.
+
+## Data handling
+
+| Question | Answer |
+| --- | --- |
+| Does it read or store personal data? | No. It gets only the text that Claude passes to a tool, and stores nothing. |
+| Does it send data to other services? | No. It makes no network connections. |
+| How long does it keep data? | It doesn't. The text is gone when the call ends. |
+| Is it meant for people under 18? | No. |
+
+## Tools
+
+| Tool | Title | `readOnlyHint` | `destructiveHint` | `openWorldHint` | What it does |
+| --- | --- | --- | --- | --- | --- |
+| `decode` | Decode text | true | false | false | Searches for the plaintext when nobody knows how the text was encoded |
+| `decode_with` | Decode with a chosen decoder | true | false | false | Runs one decoder chosen by name, with a key or without one |
+| `detect_plaintext` | Detect plaintext | true | false | false | Says whether a text already is plaintext, and what it is |
+| `list_decoders` | List decoders | true | false | false | Lists the encodings and ciphers |
+
+There is no sign-in, so there is no test account to give.
+
+## Example prompts
+
+The results are from `ciphey-mcp` 0.12.1, built from `master` on 23 December 2026. `decode` and `decode_with` also return a picture of the steps.
+
+1. **Layers of encodings**
+
+   > I found this in a CTF challenge. What does it say? `G4ZTOOJWMU3TIN3CG44TMZJWMM3TENRVGY3DKZRWMU3TSNZZGVTDMNZXGU3TENLGGZQTMZJWMM2WMNZRGYZDMYJWGE3WI===`
+
+   `decode` returns `flag{layers_all_the_way_down}`, by Base32, hexadecimal and Caesar with key 13.
+
+2. **A cipher without its key**
+
+   > This is a Vigenère cipher, but I lost the key. What does it say? `Ahv nsykpnx iom slee ncpvk tf Uvoizdrz aiiuieh. Plzug kis mznnve duglrj bbx uv nfu hycs aezchv lljf ovfbt kis wyhnxf cz gsae.`
+
+   `decode` or `decode_with` returns the key `HARBOUR` and "The meeting has been moved to Thursday morning. Bring the signed papers and do not tell anyone else about the change of plan."
+
+3. **A cipher with its key**
+
+   > Use Ciphey to decrypt `Xiqh zp ef hup sxr ytkthuzyes` with the Vigenère key LEMON.
+
+   `decode_with` returns "Meet me at the old lighthouse".
+
+4. **A picture of the steps**
+
+   > Use Ciphey to decode this, and show me the steps: `LS4tLiAuLiAuLS0uIC4uLi4gLiAtLi0tIC8gLS4uIC4gLS4tLiAtLS0gLS4uIC4gLi4uIC8gLS0gLS0tIC4tLiAuLi4gLiAvIC0uLS4gLS0tIC0uLiAuIC8gLi0gLi4uIC8gLi0tIC4gLi0uLiAuLS4u`
+
+   `decode` returns "CIPHEY DECODES MORSE CODE AS WELL", by Base64 and Morse code, with [this picture](../images/mcp-decode-graph.png).
+
+5. **What is this text?**
+
+   > Ask Ciphey what `192.168.0.1` is.
+
+   `detect_plaintext` returns that it is plaintext: "Internet Protocol (IP) Address Version 4". Claude sometimes calls `decode` instead, which returns the text unchanged.
+
+## What was checked
+
+- `claude plugin validate claude/directory-plugin --strict --profile directory` (Claude Code 2.1.356) passes. The portal checks more than that.
+- Claude Code loaded the plugin, connected to `ciphey-mcp` and answered all five examples with its tools.
+- `ciphey-mcp` was traced while all four tools ran: no network calls, and no files opened for writing.
+- Not checked: Claude Desktop, Cowork and the portal, which need an account and a Mac or a Windows computer.

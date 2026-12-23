@@ -1268,6 +1268,42 @@ success = true
 input = "NUQGFHGUUROSLAROHAPGFSBUCGPILABOVESILWUHHAWNQZRGSFAMUQBUFSKGSYAKPCGLAZHUAGUVAMBAAIYIKAZUDPUMAHULIZGLLEAIVEEIOZUWHLABMUZIEFFAVEQAYORIEFNUQGAQGLEAKZFIAELTMASILQURXQUEUGMOSFUFSBUWSDFIUFDAAOFIKUPCGCKAAHUESYUYEFLTAQGLOBABOGTCSYUQHIGULEMNKAFIAEKRMUIWRSGZHAMPESFIOEUROQUTTOPGKPAEEOPCAGSMUXEFWUHKUWPDEUQOLTUWHLTEAZAOPDIGFAMGUTRISYLRUELAKHEFLGQOLTGUAKFAOGAEAGTERUEABUPCYIUNLQKRAEGLTEPCHQAMKURGANAHEFBHSTFIOTHOPIAENSVYVTFECWGAURFKAMURVEQUYIUEIAVMHOEOKNUEEOAGZKPIAEAZUWHGRUOBHDGISY"
 expected = "CIPHEYISANAUTOMATEDXDECODINGTOOLYOUGIVEITENCRYPTEDORENCODEDTEXTANDITTRIESTOWORKOUTWHATWASDONETOITWITHOUTYOUHAVINGTOKNOWTHEKEYOREVENTHECIPHERITSEARCHESTHROUGHMANYPOSSIBLEDECODINGSCHECKSEACHCANDIDATETOSEXEWHETHERITLOOKSLIKEXENGLISHORMATCHESAKNOWNPATXTERNSUCHASANEMAILADXDRESSANDSTOPSWHENITFINDSSOMETHINGTHATREADSLIKEPLAINTEXTMOSTOFTHETIMETHISTAKESLESSTHANASECONDWHICHMAKESITHANDYFORCAPTURETHEFLAGCHALLENGESPUZXZLEHUNTSANDFORANYONEWHOSTUMBLESACROSSASTRANGESTRINGINALOGFILEX"
 
+# Bifid inputs were made with pycipher 0.5.2. medium is one block with the keyword LANTERN, and
+# has the case, spaces and punctuation put back, as CyberChef leaves them. long has the keyword
+# VOYAGE and a period of 9. Both are found with the dictionary; the annealing, which takes any
+# square, is only covered by the unit tests.
+[[case]]
+decoder = "Bifid"
+size = "medium"
+success = true
+input = "Glgl nt an ins oal chnilabggg goggv alpczyzd pvt napeu fue kia, pkr itf wdf u pkdlh."
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+decoder = "Bifid"
+size = "long"
+success = true
+input = "CQELYBVIXNZYGEPOXVBBOLANIPGTYVTHBQBUOMDDVOVYQSBADBVPNYOBUZONNAAPMXINPVPGTTQGTCDIEWGTPYAYSPPTMWTVBYEHZVWVBYBAYNTLVETCOZIIVQVYYDEDWBHVVVIQDMPOVPGAPISLAHGVPTKAAOTXYBRIIBFUDAYOLACBPGWVCPOIYMAHLPIGFVPRVOPFIWFVHVVQWVLLEPCXKBNKPHVXFHQGCEDXYVNLGRGQOHDZDRUHVNUHAACYLXVXDODDNRRNZNDTRWDTBWVQULDNEUAZYFKNUTVETHXEDHNNRXKDHLUHDPVFWATENUTFWFKFHVOTVLTIQBTQGNRWAAFTAATEPWIKEQOHHIQWGQGEAPOAENQUQPZPWBHDVVXVCYIRWARVORZWFGBZNMSNPEEGNSAAVPURYEYHSWCEFOUNNDANSQPZSXAOSNRGGALYNHOGERFCIUN"
+expected = "CIPHEYISANAUTOMATEDDECODINGTOOLYOUGIVEITENCRYPTEDORENCODEDTEXTANDITTRIESTOWORKOUTWHATWASDONETOITWITHOUTYOUHAVINGTOKNOWTHEKEYOREVENTHECIPHERITSEARCHESTHROUGHMANYPOSSIBLEDECODINGSCHECKSEACHCANDIDATETOSEEWHETHERITLOOKSLIKEENGLISHORMATCHESAKNOWNPATTERNSUCHASANEMAILADDRESSANDSTOPSWHENITFINDSSOMETHINGTHATREADSLIKEPLAINTEXTMOSTOFTHETIMETHISTAKESLESSTHANASECONDWHICHMAKESITHANDYFORCAPTURETHEFLAGCHALLENGESPUZZLEHUNTSANDFORANYONEWHOSTUMBLESACROSSASTRANGESTRINGINALOGFILE"
+
+# Trifid inputs were made with secretpy 0.12.0. medium has the keyword LANTERN, a period of 7 and
+# + as the 27th symbol, and has the case, spaces and punctuation put back. long has the keyword
+# VOYAGE, a period of 9 and a full stop. Both are found with the dictionary; the annealing, which
+# takes any cube, is only covered by the unit tests.
+[[case]]
+decoder = "Trifid"
+size = "medium"
+success = true
+input = "Ftck fi ea ter bch eggabrcytl fkjae akmhnsfl anx rugti tmv vtg, ngj uoq lmb m pgamx."
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+decoder = "Trifid"
+size = "long"
+success = true
+input = "GFMSAOPPXIRBUIKHAYVVJZSC.LUQFRFFJGZLORBALQDCLMYAUQPSUUVBXCUUPSVH.IXJAPO.SCDHOGEKJTXQHKBTBZIEWUOHMMXIQTOFHKCJGBJYJMCHKZAYJKVRWUVNOHTMSHWJWQROGWMXRDMBHVKXKRHAJWBKOZZAVVUW.DZOIABTRPLLEVFTLCLRJHYBXUJPQRQTTGHH.WEWFNOFHMUPJALGNFWU.IIAVURKVLRIJGRZRLMXWRKBMYLKBHGHWHBMDVSRPAEDPRDETRBHXPWLKDRYQMC.AUICFUIEJIQCGGRFM.JJLGUCWXTDIRNQFQEATUCHIJEBRPATOKGXE..HBOEHXHDOCHSTBKZUHCTUFHO.AFIOXVWPGI.CGJJHGRSVHHLGLGIZYPTJWUPUPNXHEHXKBMBFIOQUJNPIZAVLULADQSSEVARLSXF.HUAALRJJFCCHUTUKVJ."
+expected = "CIPHEYISANAUTOMATEDDECODINGTOOLYOUGIVEITENCRYPTEDORENCODEDTEXTANDITTRIESTOWORKOUTWHATWASDONETOITWITHOUTYOUHAVINGTOKNOWTHEKEYOREVENTHECIPHERITSEARCHESTHROUGHMANYPOSSIBLEDECODINGSCHECKSEACHCANDIDATETOSEEWHETHERITLOOKSLIKEENGLISHORMATCHESAKNOWNPATTERNSUCHASANEMAILADDRESSANDSTOPSWHENITFINDSSOMETHINGTHATREADSLIKEPLAINTEXTMOSTOFTHETIMETHISTAKESLESSTHANASECONDWHICHMAKESITHANDYFORCAPTURETHEFLAGCHALLENGESPUZZLEHUNTSANDFORANYONEWHOSTUMBLESACROSSASTRANGESTRINGINALOGFILE"
+
 # Four-square inputs were made in Python from the letters of the plaintext, upper case, with
 # an X if there is an odd number. medium leaves Q out of the squares (LIGHTHOUSE and
 # MIDNIGHT), long writes J as I (ANCHOR and VOYAGE). Both are found with the dictionary; the
@@ -1284,6 +1320,23 @@ decoder = "Four-square"
 size = "long"
 success = true
 input = "HCKFHZDRCHONTLGOUAHACGLADLEPLLLTMREBZVERCMNQZLUAHLUOKYLAHGUAYQCHHDTRTBCSTLYIUBMRQXRYQXCNHLMYTLERYBSDMRTXMRRYYEICTLDMIXSDOFHZIRAZCMSDCGFLFYTBSRAGSOFYTQBQMRDBGOLWLMSQBAMVOAHKHDICSYFYOCUYCVDYCHHDAAUATLUYNZFYSDNSERLHMDPKFDOGICLESCIRGOSAFYPYDMIXMKHNUASIUQCCCNCHNMHEGVHAUOSQCHCRTLKSXBCMEREELYSQILHSECICSDHNUOHVPKFDOMGVDLUAYQLITQGDSDHSBLHSECTQOECSMVSQSDCHCNCGKLNXECCCGOFGTCSDCHHXEHSOOHURUOSDAFGVDORYGHCMFOUKUZVMCFSMSRCHADIRCHYLMYXBKRURIOMVPYNQKRPYTQPOICCSQRDLEBGYLHRBRLCZ"
+expected = "CIPHEYISANAUTOMATEDDECODINGTOOLYOUGIVEITENCRYPTEDORENCODEDTEXTANDITTRIESTOWORKOUTWHATWASDONETOITWITHOUTYOUHAVINGTOKNOWTHEKEYOREVENTHECIPHERITSEARCHESTHROUGHMANYPOSSIBLEDECODINGSCHECKSEACHCANDIDATETOSEEWHETHERITLOOKSLIKEENGLISHORMATCHESAKNOWNPATTERNSUCHASANEMAILADDRESSANDSTOPSWHENITFINDSSOMETHINGTHATREADSLIKEPLAINTEXTMOSTOFTHETIMETHISTAKESLESSTHANASECONDWHICHMAKESITHANDYFORCAPTURETHEFLAGCHALLENGESPUZZLEHUNTSANDFORANYONEWHOSTUMBLESACROSSASTRANGESTRINGINALOGFILEX"
+
+# Two-square inputs were made in Python like those of Four-square, with the same plaintexts and
+# keywords. In medium the squares are one above the other and have no Q, in long they are side
+# by side and have no J.
+[[case]]
+decoder = "Two-square"
+size = "medium"
+success = true
+input = "KFUBKFUCLCOSGMIMLALCAOOJULLLKGGIMDLAGCNDDOHIIALKNTMBLKKEXBNDUCSOBT"
+expected = "MEETMEATTHEOLDLIGHTHOUSEAFTERMIDNIGHTANDBRINGTHEMAPTHEKEYANDATORCH"
+
+[[case]]
+decoder = "Two-square"
+size = "long"
+success = true
+input = "OKNGCHMQVPOVPHLONEDDCEAFHQHVOOKHOZIGTRHWETASUTNEBCERYBAFDENETXVPBKNYBGFTPHUNCGOZQYAHQYGPBCVBPHHWUINLOZQHOZAHUGGNPHHSYZNLCLCHAUEHETNLCEIQVEBGSTDHCRVENXATOZHGLOYNPASSIBHEEDOCBKGNQDVEYKNDYRYEVPBKDCNEPHNDCYVENLDTHWIHYMRKKIEEGNILNKAULOQEVERCHSYZOQVVNEEPPXVKGPVPFLOGLHDDERSSVPFSPHSPTIETHWBMABSSGMEYOLGNNLVVERARRKKIBTLHHQNETXIONXGFNLEYMIEYOLNXYGFTHESSNLVPGPCEVUCXOLVKLOHDPKNLVPCCBOCROPPYERNLFELHKRAHLLETHRPSSZXMELNUSTVPFDAUVPUHVBTIGUPYIFHERCASGURCNXDAGNFTRTHQIGANIHMRLIDY"
 expected = "CIPHEYISANAUTOMATEDDECODINGTOOLYOUGIVEITENCRYPTEDORENCODEDTEXTANDITTRIESTOWORKOUTWHATWASDONETOITWITHOUTYOUHAVINGTOKNOWTHEKEYOREVENTHECIPHERITSEARCHESTHROUGHMANYPOSSIBLEDECODINGSCHECKSEACHCANDIDATETOSEEWHETHERITLOOKSLIKEENGLISHORMATCHESAKNOWNPATTERNSUCHASANEMAILADDRESSANDSTOPSWHENITFINDSSOMETHINGTHATREADSLIKEPLAINTEXTMOSTOFTHETIMETHISTAKESLESSTHANASECONDWHICHMAKESITHANDYFORCAPTURETHEFLAGCHALLENGESPUZZLEHUNTSANDFORANYONEWHOSTUMBLESACROSSASTRANGESTRINGINALOGFILEX"
 
 # Polybius Square has no case, punctuation or J: the plaintext upper-cased without
@@ -1303,6 +1356,24 @@ size = "long"
 success = true
 input = "13 24 35 23 15 54  24 43  11 33  11 45 44 34 32 11 44 15 14  14 15 13 34 14 24 33 22  44 34 34 31  54 34 45  22 24 51 15  24 44  15 33 13 42 54 35 44 15 14  34 42  15 33 13 34 14 15 14  44 15 53 44  11 33 14  24 44  44 42 24 15 43  44 34  52 34 42 25  34 45 44  52 23 11 44  52 11 43  14 34 33 15  44 34  24 44  52 24 44 23 34 45 44  54 34 45  23 11 51 24 33 22  44 34  25 33 34 52  44 23 15  25 15 54  34 42  15 51 15 33  44 23 15  13 24 35 23 15 42  24 44  43 15 11 42 13 23 15 43  44 23 42 34 45 22 23  32 11 33 54  35 34 43 43 24 12 31 15  14 15 13 34 14 24 33 22 43  13 23 15 13 25 43  15 11 13 23  13 11 33 14 24 14 11 44 15  44 34  43 15 15  52 23 15 44 23 15 42  24 44  31 34 34 25 43  31 24 25 15  15 33 22 31 24 43 23  34 42  32 11 44 13 23 15 43  11  25 33 34 52 33  35 11 44 44 15 42 33  43 45 13 23  11 43  11 33  15 32 11 24 31  11 14 14 42 15 43 43  11 33 14  43 44 34 35 43  52 23 15 33  24 44  21 24 33 14 43  43 34 32 15 44 23 24 33 22  44 23 11 44  42 15 11 14 43  31 24 25 15  35 31 11 24 33 44 15 53 44  32 34 43 44  34 21  44 23 15  44 24 32 15  44 23 24 43  44 11 25 15 43  31 15 43 43  44 23 11 33  11  43 15 13 34 33 14  52 23 24 13 23  32 11 25 15 43  24 44  23 11 33 14 54  21 34 42  13 11 35 44 45 42 15  44 23 15  21 31 11 22  13 23 11 31 31 15 33 22 15 43  35 45 55 55 31 15  23 45 33 44 43  11 33 14  21 34 42  11 33 54 34 33 15  52 23 34  43 44 45 32 12 31 15 43  11 13 42 34 43 43  11  43 44 42 11 33 22 15  43 44 42 24 33 22  24 33  11  31 34 22  21 24 31 15"
 expected = "CIPHEY IS AN AUTOMATED DECODING TOOL YOU GIVE IT ENCRYPTED OR ENCODED TEXT AND IT TRIES TO WORK OUT WHAT WAS DONE TO IT WITHOUT YOU HAVING TO KNOW THE KEY OR EVEN THE CIPHER IT SEARCHES THROUGH MANY POSSIBLE DECODINGS CHECKS EACH CANDIDATE TO SEE WHETHER IT LOOKS LIKE ENGLISH OR MATCHES A KNOWN PATTERN SUCH AS AN EMAIL ADDRESS AND STOPS WHEN IT FINDS SOMETHING THAT READS LIKE PLAINTEXT MOST OF THE TIME THIS TAKES LESS THAN A SECOND WHICH MAKES IT HANDY FOR CAPTURE THE FLAG CHALLENGES PUZZLE HUNTS AND FOR ANYONE WHO STUMBLES ACROSS A STRANGE STRING IN A LOG FILE"
+
+# Nihilist inputs were made in Python from the plaintext of Polybius Square. medium has the square of
+# HARBOUR, the key VOYAGE and two spaces between words. long has the square of ANCHOR, the key
+# VOYAGE and no word breaks. Both are found with the dictionary; the annealing, which takes any
+# square, is only covered by the unit tests.
+[[case]]
+decoder = "Nihilist Substitution"
+size = "medium"
+success = true
+input = "86 39 78 57  66 48  63 60  99 23 55  39 85 38  88 44 62 35 96 26 69 33 75 48  63 40 99 36 44  59 83 38 95 44 62 35 96  27 95 35  45 37 83 56 85  57 42 48  86 27 96  57 42 48  84 39 108  24 72 47  63  60 69 25 53 35"
+expected = "MEET ME AT THE OLD LIGHTHOUSE AFTER MIDNIGHT AND BRING THE MAP THE KEY AND A TORCH"
+
+[[case]]
+decoder = "Nihilist Substitution"
+size = "long"
+success = true
+input = "64 47 95 25 55 78 83 58 65 23 42 69 95 30 89 22 75 48 74 38 78 24 46 47 83 27 85 55 46 39 85 69 69 56 62 56 102 39 86 55 55 36 64 36 108 52 75 48 74 30 75 35 43 37 66 38 78 34 75 48 104 59 65 23 54 56 95 59 75 43 55 67 95 30 106 26 52 57 66 60 98 63 45 35 95 67 65 54 54 39 63 39 98 26 63 68 103 47 98 25 46 69 95 69 69 56 45 35 102 47 66 42 75 39 84 27 69 63 75 38 75 48 78 65 46 45 75 66 78 23 75 38 75 28 86 52 45 48 72 47 98 54 55 35 72 28 68 35 74 68 65 36 69 56 62 38 86 26 66 65 72 39 94 58 86 33 65 48 74 39 67 26 54 56 63 46 97 24 45 48 64 48 97 35 42 37 65 28 65 23 54 56 74 26 98 35 75 39 94 39 78 63 45 48 95 29 78 32 63 68 85 30 69 44 74 58 83 48 78 35 43 55 85 47 97 25 46 45 86 26 98 24 45 48 94 26 87 23 46 76 63 56 65 55 75 48 72 27 97 56 44 38 62 58 65 23 55 59 62 47 88 22 54 47 72 39 97 54 42 36 74 58 98 26 72 67 103 29 78 23 63 68 76 47 66 34 74 67 66 50 78 55 45 56 63 46 98 25 42 68 72 39 65 34 74 58 83 48 78 52 65 35 83 27 98 35 84 68 86 30 97 55 46 49 95 29 78 55 63 59 75 59 68 43 74 68 62 48 78 54 65 48 94 58 98 25 42 36 62 58 78 24 46 36 74 67 68 43 44 38 86 26 87 35 74 56 95 29 65 23 54 78 76 30 75 24 42 65 95 60 75 35 75 38 75 40 88 22 62 37 65 26 88 45 55 36 82 39 97 52 76 79 106 49 78 25 76 36 95 58 65 23 54 49 66 36 65 23 85 39 63 39 106 25 46 67 95 60 89 33 65 48 94 26 67 32 46 67 94 26 97 55 52 35 63 46 78 54 75 45 83 27 85 43 43 35 85 30 85 36 63 58 75"
+expected = "CIPHEYISANAUTOMATEDDECODINGTOOLYOUGIVEITENCRYPTEDORENCODEDTEXTANDITTRIESTOWORKOUTWHATWASDONETOITWITHOUTYOUHAVINGTOKNOWTHEKEYOREVENTHECIPHERITSEARCHESTHROUGHMANYPOSSIBLEDECODINGSCHECKSEACHCANDIDATETOSEEWHETHERITLOOKSLIKEENGLISHORMATCHESAKNOWNPATTERNSUCHASANEMAILADDRESSANDSTOPSWHENITFINDSSOMETHINGTHATREADSLIKEPLAINTEXTMOSTOFTHETIMETHISTAKESLESSTHANASECONDWHICHMAKESITHANDYFORCAPTURETHEFLAGCHALLENGESPUZZLEHUNTSANDFORANYONEWHOSTUMBLESACROSSASTRANGESTRINGINALOGFILE"
 
 # Pollux writes Morse code with digits, so it has no case or punctuation: the plaintext
 # upper-cased without punctuation, as for Polybius Square, in Morse with x between letters
@@ -1414,6 +1485,21 @@ success = true
 input = ".elif gol a ni gnirts egnarts a ssorca selbmuts ohw enoyna rof dna stnuh elzzup ,segnellahc galf eht erutpac rof ydnah ti sekam hcihw ,dnoces a naht ssel sekat siht emit eht fo tsoM .txetnialp ekil sdaer taht gnihtemos sdnif ti nehw spots dna ,sserdda liame na sa hcus nrettap nwonk a sehctam ro hsilgnE ekil skool ti rehtehw ees ot etadidnac hcae skcehc ,sgnidoced elbissop ynam hguorht sehcraes tI .rehpic eht neve ro yek eht wonk ot gnivah uoy tuohtiw ,ti ot enod saw tahw tuo krow ot seirt ti dna txet dedocne ro detpyrcne ti evig uoY .loot gnidoced detamotua na si yehpiC"
 expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
 
+# Python: " ".join(word[::-1] for word in text.split(" "))
+[[case]]
+decoder = "Reverse each word"
+size = "medium"
+success = true
+input = "teeM em ta eht dlo esuohthgil retfa thgindim dna gnirb eht ,pam eht yek dna a .hcrot"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+decoder = "Reverse each word"
+size = "long"
+success = true
+input = "yehpiC si na detamotua gnidoced .loot uoY evig ti detpyrcne ro dedocne txet dna ti seirt ot krow tuo tahw saw enod ot ,ti tuohtiw uoy gnivah ot wonk eht yek ro neve eht .rehpic tI sehcraes hguorht ynam elbissop ,sgnidoced skcehc hcae etadidnac ot ees rehtehw ti skool ekil hsilgnE ro sehctam a nwonk nrettap hcus sa na liame ,sserdda dna spots nehw ti sdnif gnihtemos taht sdaer ekil .txetnialp tsoM fo eht emit siht sekat ssel naht a ,dnoces hcihw sekam ti ydnah rof erutpac eht galf ,segnellahc elzzup stnuh dna rof enoyna ohw selbmuts ssorca a egnarts gnirts ni a gol .elif"
+expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
+
 # rot18 only tries text with digits, and the standard texts have none, so these are the
 # texts with " Room 101." appended, encrypted with ROT18 (ROT13 on the letters, ROT5 on the
 # digits: 101 is 656). Athena identifies both decodings.
@@ -1477,6 +1563,37 @@ decoder = "Route Transposition"
 size = "long"
 success = true
 input = "C ad.eyeetots oakkepstabicc h khhwn   s mh ioeil ,aachh,h nurriliati  pnx    iuvnenhehnlnkatele en aaa fealns sea knaea ufemoanopnenYitcttwwdttioy earyegsnoto os sndnwittittt s wedp lpno bsnggh dgoteo roho, nw trro  s d hoEr pu ddhnh ke itsshsytflutrwlsg  ea  u ddairan yg oh.cupd,eisekn aacer edirexoma ei  ulezs he eifyudt e enektewo tre hgoe adersgm thmesnsne tfektccifranz aosa ni teognodds   iuth  Iehscccae  lakt ast  gap.  ehohtoegglan   s liocoicr   owtt oeects sohht ilitneaisois dl ttsan  r  eenysastaesmolvr tituaohh  vi  mide ewtiscorsl,ptotsaMhh ndmh tcs dotctr ."
+expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
+
+# Burrows-Wheeler transform: sorted rotations in Python, of the text with $ at its end (medium)
+# and of the text alone (long).
+[[case]]
+decoder = "Burrows-Wheeler Transform"
+size = "medium"
+success = true
+input = "deytededetre,gta.ph$    m  rnnlismhhhMtekaniicttttggmnlr o    aaid thaeobuheaf   h oe"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+decoder = "Burrows-Wheeler Transform"
+size = "long"
+success = true
+input = "e...snnsslssst,rhnhrg,edessnrtrgtedyutuegyensrdoeoasssathhrtdyhkney,ttaosdaeonsdsgnewfeseegesgtttse,e,otsssdtrtle.        e  elmlmthh     chrm ce whhmdmp him  uai  tr eneeeanennenenia  onoo dannkhlhlvhkgrmhntenl rshddsttds hv  lhhthlkkhiglrhm tthko     aonnnnnnu nncccgsct tw ttttcwtpccwpwttwtt shdrllaft frhvddacC hl      wgriiaa   coiofpbzilb   ga  e   ouioiaaaewreeeaaaoaiaooiiiiaeEikkiuaattthtccc lootscdylttff   wrpMYyr hnn ii  oya ooooeoetau dttoechceseiatakeekddiseepsge   is oeeoo     xiiiisaIiauuix aaapt n      ee i      u ss snaspoosothtooapieao       o eedeenn rzu"
+expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
+
+# Columnar Transposition: the keywords CIPHER (medium) and CRYPTOGRAPHY (long). Made with Python.
+[[case]]
+decoder = "Columnar Transposition"
+size = "medium"
+success = true
+input = "Meh hamh  aeat  lherinn tyahttogsenaie e ce elofitbtp noea iutd rh,kdrmtdt  gdgmh  ."
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+decoder = "Columnar Transposition"
+size = "long"
+success = true
+input = "setvteiwtot     yeenet mosm,wstith tdeftlzd stgiC e.toer s,uk  sosi aholhp  d m poie htcfghr rg  aggyodoh onherea cc  krkn ssng e isoayehuanl i a o d  rwiyoehthpoki lntnciaesae  aa  reeefhaaieymn rcntwehitvehme  orio rnepinstfhscmdrcp obarghtdone stoiaw prhbsc h h t dt hai  lshatg,tnussl doeedto   tktIt ccde Eawua h hk.eth,sohll w r liac  rxio   noceusnetekieaaa ierlsmsai aleu soeait ipd  atugen.sndhasie n es d lxts nk  azneesnfeoiucna  ntv ehc l,htel aearofidnotee nu  sym topuoYe teudwhoriagigaetssstsdstteate  chpasnats  ndli ttkato ye rodsdwogc hlnnot Mtknwi  n oocnn."
 expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
 
 # Skip: every 11th character, starting at the first (medium), and every 7th, starting at the
@@ -1590,6 +1707,38 @@ success = true
 input = "Mmfmffpfmmfpmppffm mfffmm mmmppp mmmfmffmpppfppmmmmfmpmppmpm mpmmppmmfppfmpmmffpppmfm fmpppfppfpmf. Ffmppffmf mfmmfffpmmpp mfffmp mpppppmmfpffffmpfmfmpmppmpm ppfpff mpppppmmfppfmpmmppmpm fmpmppfpffmp mmmpppmpm mfffmp fmppffmffmppfmm fmpppf fppppfpffpmp ppffmffmp fppmfpmmmfmp fppmmmfmm mpmppfpppmpp fmpppf mfffmp, fppmfffmpmfpppffmffmp ffmppffmf mfpmmmfpmmffpppmfm fmpppf pmppppppffpp fmpmfpmpp pmpmppffm ppfpff mppfpmmppppp fmpmfpmpp mmfmffpfmmfpmpppff. Mfffmp fmmmppmmmpffmmfmfpmppfmm fmpmfppffppffmfmfmmfp ppmmmmpppffm pfmppffmmfmmmffmmppmfmpp mpmmppmmfppfmpmmffpppmfmfmm, mmfmfpmppmmfpmpfmm mppmmmmmfmfp mmfmmmpppmpmmffmpmmmmfmpmpp fmpppf fmmmppmpp fppmfpmppfmpmfpmpppff mfffmp pmfppfppfpmpfmm pmfmffpmpmpp Mpppppmfmpmfmfffmmmfp ppfpff ppmmmmfmpmmfmfpmppfmm mmm pmppppppffppppp pfmmmmfmpfmpmpppffppp fmmfmfmmfmfp mmmfmm mmmppp mppppmmmmmffpmf mmmmpmmpmpffmppfmmfmm, mmmpppmpm fmmfmpppfpfmfmm fppmfpmppppp mfffmp mpfmffpppmpmfmm fmmppfppmmppfmpmfpmffpppmfm fmpmfpmmmfmp pffmppmmmmpmfmm pmfmffpmpmpp pfmpmfmmmmffpppfmpmppfpffmp. Ppmppffmmfmp ppfmpf fmpmfpmpp fmpmffppmmpp fmpmfpmfffmm fmpmmmpmpmppfmm pmfmppfmmfmm fmpmfpmmmppp mmm fmmmppmmfppfpppmpm, fppmfpmffmmfmfp ppmmmmpmpmppfmm mfffmp mfpmmmpppmpmffm mpfppfpff mmfmmmpfmfmpfmfpffmpp fmpmfpmpp mpfpmfmmmmfm mmfmfpmmmpmfpmfmpppppmfmmppfmm, pfmfmfffpffppmfmpp mfpfmfpppfmpfmm mmmpppmpm mpfppfpff mmmpppffmppfpppmpp fppmfpppf fmmfmpfmfppmmmppmfmppfmm mmmmmfpffppffmmfmm mmm fmmfmppffmmmpppmfmmpp fmmfmppffmffpppmfm mffppp mmm pmfppfmfm mpfmffpmfmpp."
 expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
 
+# Pig Latin inputs follow the rules on Omniglot: `way` after a vowel, and y and qu are moved
+# when a word starts with them
+[[case]]
+decoder = "Pig Latin"
+size = "medium"
+success = true
+input = "Eetmay emay atway ethay oldway ighthouselay afterway idnightmay andway ingbray ethay apmay, ethay eykay andway away orchtay."
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+decoder = "Pig Latin"
+size = "long"
+success = true
+input = "Ipheycay isway anway automatedway ecodingday ooltay. Ouyay ivegay itway encryptedway orway encodedway exttay andway itway iestray otay orkway outway atwhay asway oneday otay itway, ithoutway ouyay avinghay otay owknay ethay eykay orway evenway ethay iphercay. Itway earchessay oughthray anymay ossiblepay ecodingsday, eckschay eachway andidatecay otay eesay etherwhay itway ookslay ikelay Englishway orway atchesmay away ownknay atternpay uchsay asway anway emailway addressway, andway opsstay enwhay itway indsfay omethingsay atthay eadsray ikelay aintextplay. Ostmay ofway ethay imetay isthay akestay esslay anthay away econdsay, ichwhay akesmay itway andyhay orfay apturecay ethay agflay allengeschay, uzzlepay untshay andway orfay anyoneway owhay umblesstay acrossway away angestray ingstray inway away oglay ilefay."
+expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
+
+# American Soundex of each word (jellyfish 1.2.1). Words that share a code are guessed, so some are
+# wrong: LIGHTS is more frequent than LIGHTHOUSE, and MOVIE than MAP.
+[[case]]
+decoder = "Soundex"
+size = "medium"
+success = true
+input = "M300 M000 A300 T000 O430 L232 A136 M352 A530 B652 T000 M100, T000 K000 A530 A000 T620."
+expected = "meet me at the old lights after midnight and bring the movie, the key and a truck."
+
+[[case]]
+decoder = "Soundex"
+size = "long"
+success = true
+input = "C100 I200 A500 A353 D235 T400. Y000 G100 I300 E526 O600 E523 T230 A530 I300 T620 T000 W620 O300 W300 W200 D500 T000 I300, W330 Y000 H152 T000 K500 T000 K000 O600 E150 T000 C160. I300 S622 T620 M500 P214 D235, C200 E200 C533 T000 S000 W360 I300 L200 L200 E524 O600 M322 A000 K550 P365 S200 A200 A500 E540 A362, A530 S312 W500 I300 F532 S535 T300 R320 L200 P453. M230 O100 T000 T500 T200 T220 L200 T500 A000 S253, W200 M220 I300 H530 F600 C136 T000 F420 C452, P240 H532 A530 F600 A550 W000 S351 A262 A000 S365 S365 I500 A000 L200 F400."
+expected = "coffee is any attention distance tell. you give it encouraged or enjoyed thought and it through the work out what was done to it, without you having to know the key or even to cover. it sources through man possible distance, case eyes condition the sea water it looks like english or matches a known pattern such as an email address, and steps when it finds something that roads like plants. most of the time this takes like them a second, was message it hand for chapter the flag calling, puzzle hands and for anyone who stamp across a strange strange in a look feel."
+
 # Every character escaped as \uXXXX: CyberChef's "Escape Unicode Characters" with
 # "Encode all chars" on and the other options at their defaults (prefix \u, padding 4,
 # uppercase hex). Literal strings ('...'), so TOML leaves the backslashes alone.
@@ -1623,6 +1772,22 @@ decoder = "Unicode Fancy Text"
 size = "long"
 success = true
 input = "Ｃｉｐｈｅｙ　ｉｓ　ａｎ　ａｕｔｏｍａｔｅｄ　ｄｅｃｏｄｉｎｇ　ｔｏｏｌ．　Ｙｏｕ　ｇｉｖｅ　ｉｔ　ｅｎｃｒｙｐｔｅｄ　ｏｒ　ｅｎｃｏｄｅｄ　ｔｅｘｔ　ａｎｄ　ｉｔ　ｔｒｉｅｓ　ｔｏ　ｗｏｒｋ　ｏｕｔ　ｗｈａｔ　ｗａｓ　ｄｏｎｅ　ｔｏ　ｉｔ，　ｗｉｔｈｏｕｔ　ｙｏｕ　ｈａｖｉｎｇ　ｔｏ　ｋｎｏｗ　ｔｈｅ　ｋｅｙ　ｏｒ　ｅｖｅｎ　ｔｈｅ　ｃｉｐｈｅｒ．　Ｉｔ　ｓｅａｒｃｈｅｓ　ｔｈｒｏｕｇｈ　ｍａｎｙ　ｐｏｓｓｉｂｌｅ　ｄｅｃｏｄｉｎｇｓ，　ｃｈｅｃｋｓ　ｅａｃｈ　ｃａｎｄｉｄａｔｅ　ｔｏ　ｓｅｅ　ｗｈｅｔｈｅｒ　ｉｔ　ｌｏｏｋｓ　ｌｉｋｅ　Ｅｎｇｌｉｓｈ　ｏｒ　ｍａｔｃｈｅｓ　ａ　ｋｎｏｗｎ　ｐａｔｔｅｒｎ　ｓｕｃｈ　ａｓ　ａｎ　ｅｍａｉｌ　ａｄｄｒｅｓｓ，　ａｎｄ　ｓｔｏｐｓ　ｗｈｅｎ　ｉｔ　ｆｉｎｄｓ　ｓｏｍｅｔｈｉｎｇ　ｔｈａｔ　ｒｅａｄｓ　ｌｉｋｅ　ｐｌａｉｎｔｅｘｔ．　Ｍｏｓｔ　ｏｆ　ｔｈｅ　ｔｉｍｅ　ｔｈｉｓ　ｔａｋｅｓ　ｌｅｓｓ　ｔｈａｎ　ａ　ｓｅｃｏｎｄ，　ｗｈｉｃｈ　ｍａｋｅｓ　ｉｔ　ｈａｎｄｙ　ｆｏｒ　ｃａｐｔｕｒｅ　ｔｈｅ　ｆｌａｇ　ｃｈａｌｌｅｎｇｅｓ，　ｐｕｚｚｌｅ　ｈｕｎｔｓ　ａｎｄ　ｆｏｒ　ａｎｙｏｎｅ　ｗｈｏ　ｓｔｕｍｂｌｅｓ　ａｃｒｏｓｓ　ａ　ｓｔｒａｎｇｅ　ｓｔｒｉｎｇ　ｉｎ　ａ　ｌｏｇ　ｆｉｌｅ．"
+expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
+
+# zalgofy 1.0.1 from npm: four marks per letter, written before it. Python's
+# "".join(c for c in text if not unicodedata.combining(c)) gives the plaintext.
+[[case]]
+decoder = "Zalgo Text"
+size = "medium"
+success = true
+input = "\u0360\u031B\u035A\u0352M\u0339\u0330\u030B\u032De\u0334\u0317\u036F\u031Ce\u0340\u032A\u0318\u0318t \u0303\u0355\u0304\u032Em\u036A\u0365\u0361\u030Ae \u031C\u0340\u0337\u0353a\u034C\u0348\u0322\u030Et \u0365\u0320\u0334\u035Et\u0353\u030B\u0320\u0337h\u035F\u0367\u0304\u0330e \u032B\u031C\u0304\u0354o\u035B\u0301\u0317\u0316l\u0305\u0336\u0324\u034Ad \u030A\u0318\u0319\u0321l\u0320\u030D\u035E\u035Ei\u0351\u0360\u0306\u0344g\u0328\u0355\u031D\u036Bh\u0326\u0315\u035E\u031At\u030B\u0364\u0368\u0358h\u0347\u033D\u0338\u0328o\u035B\u032B\u032D\u0315u\u0307\u0325\u031D\u035Ds\u0342\u0361\u035A\u031Be \u032A\u0336\u0321\u033Aa\u0338\u0345\u034D\u035Bf\u0328\u0359\u0311\u0306t\u0334\u031F\u0331\u035Ee\u0343\u0356\u0358\u035Er \u0331\u0304\u0329\u0363m\u030D\u0335\u0352\u0310i\u0341\u0352\u032C\u032Ed\u0317\u0335\u0368\u0336n\u0339\u0311\u0328\u0341i\u0320\u0333\u0357\u0338g\u036E\u0354\u0369\u034Dh\u036B\u0302\u0360\u036Ft \u0362\u0356\u0301\u0308a\u031E\u030D\u0350\u0344n\u0366\u0321\u034D\u0362d \u0342\u0330\u0327\u0336b\u0320\u030C\u036B\u0327r\u0341\u0337\u0359\u032Fi\u0304\u0322\u032E\u030An\u0316\u0322\u0324\u0343g \u0304\u0349\u0368\u035Et\u0305\u031D\u0360\u035Eh\u0311\u035A\u032C\u035Ee \u0324\u0363\u0328\u0367m\u0336\u030B\u036F\u035Fa\u033B\u0340\u0355p, \u0320\u0366\u036C\u0327t\u031A\u036B\u0331h\u0353\u0348\u036C\u0361e \u032B\u0336\u0363\u0335k\u0348\u0338\u032Be\u0354\u030B\u035C\u0336y \u034A\u0341\u031A\u031Ba\u0345\u0368\u0338\u035Dn\u0330\u033B\u0360\u030Dd \u0347\u030C\u0357\u0363a \u0356\u032C\u0340\u0340t\u0301\u035E\u0334\u031Eo\u033B\u0356\u0328\u0361r\u0335\u0309\u0306\u0322c\u030B\u032D\u0309\u0341h."
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+decoder = "Zalgo Text"
+size = "long"
+success = true
+input = "\u0365\u0342\u0335\u0328C\u032A\u034A\u033C\u0316i\u033D\u034B\u0334\u035Ep\u0335\u032F\u0310\u0335h\u0321\u0365\u033A\u031Ae\u030C\u032D\u0334\u0315y \u0351\u0361\u035F\u0366i\u0356\u036F\u032E\u033Ds \u0333\u030F\u030D\u0353a\u0325\u030B\u031E\u0357n \u0319\u036D\u0320\u034Ba\u0343\u031B\u036A\u0335u\u035B\u0325\u0335\u0334t\u0327\u0348\u033E\u032Ao\u035A\u033C\u032E\u0337m\u0325\u0305\u036C\u035Aa\u0322\u0354\u031F\u0368t\u0344\u032C\u0336\u0351e\u0340\u030C\u034B\u036Cd \u035F\u0301\u0322\u0310d\u0341\u0302\u035E\u0333e\u0333\u033E\u0369\u0321c\u0359\u0365\u031E\u031Fo\u030F\u0365\u035Cd\u033E\u0345\u0335\u0358i\u030C\u0366\u0341\u0328n\u031D\u0342\u0336\u0319g \u0333\u031B\u0347\u035Et\u0325\u035F\u033Fo\u0317\u032D\u0304\u0331o\u032E\u0333\u0359\u031Bl. \u0347\u0335\u032C\u0308Y\u0361\u031A\u035F\u0309o\u036E\u0335\u030C\u0336u \u030E\u0367\u0366\u0347g\u0338\u032C\u034D\u0341i\u034B\u032E\u0358\u0303v\u030A\u0352\u031C\u034Be \u0316\u033D\u0322\u0311i\u0353\u031D\u0354\u036Dt \u0344\u0341\u0327\u0367e\u0331\u032A\u0361\u0321n\u0324\u0305\u0344\u030Fc\u0354\u0319\u030E\u0353r\u030F\u030A\u036A\u0348y\u034A\u0350\u0308\u0315p\u0353\u032D\u0360\u0346t\u0357\u035F\u0316\u0334e\u033E\u0362\u0356\u0352d \u0315\u0311\u0346\u0301o\u031A\u0339\u0351\u035Dr \u0338\u0347\u0321\u0310e\u0347\u036F\u0315\u0336n\u033D\u0317\u030F\u0346c\u0344\u0337\u0331\u0351o\u0357\u0336\u0367\u0336d\u033A\u0303\u034C\u0338e\u0329\u0369\u0354\u035Fd \u0311\u033D\u035C\u0322t\u031E\u0334\u033C\u0321e\u0347\u035E\u0340\u034Ex\u0341\u036C\u0349\u0308t \u0340\u0352\u0357\u032Ba\u036A\u0304\u035D\u035En\u0325\u0321\u0344\u0346d \u0329\u0309\u032B\u0333i\u0342\u0337\u033E\u034Et \u0308\u0366\u0328\u0320t\u0326\u0328\u034C\u0315r\u035C\u035F\u034D\u032Ei\u031F\u0362\u035E\u032Ce\u0316\u035F\u0338\u0342s \u0353\u0338\u0353\u0334t\u034D\u036B\u0310\u034Do \u034C\u0340\u034A\u035Ew\u0360\u032B\u031F\u033Ao\u0348\u035D\u031F\u0350r\u033B\u0347\u0351\u0315k \u034A\u033A\u035C\u0361o\u0305\u034E\u031B\u0322u\u0326\u0328\u0335\u034Bt \u031B\u0309\u036D\u031Aw\u031F\u032E\u035C\u031Ch\u0355\u0357\u034A\u031Ea\u0347\u0358\u032F\u0302t \u0364\u0336\u0358\u032Bw\u0334\u0327\u0367\u0347a\u0364\u035D\u034C\u0338s \u036D\u0354\u035D\u0340d\u031E\u0334\u032A\u0335o\u035A\u032F\u0322\u0358n\u0317\u032C\u031B\u0348e \u0349\u0307\u0360\u0316t\u0318\u030B\u031C\u0306o \u034E\u034D\u0365\u0304i\u0362\u0333\u0303\u0322t, \u0329\u0369\u0327\u0351w\u0349\u030E\u0304\u032Ci\u033A\u0309\u034D\u0333t\u0347\u0331\u034B\u0338h\u0302\u0343\u0309\u0315o\u0356\u0318\u035D\u0364u\u036D\u034E\u033B\u0326t \u0353\u0353\u0360\u0322y\u033C\u030F\u0359\u0366o\u0316\u0327\u033Au \u0339\u0334\u0362\u0317h\u035B\u034B\u0301\u0360a\u030E\u0320\u0336\u0318v\u031C\u0326\u0315\u0328i\u033C\u031A\u0343\u036Dn\u0333\u0311\u031B\u0361g \u035E\u0335\u031A\u0344t\u0302\u030D\u0340\u0327o \u035C\u0358\u032D\u0369k\u0324\u0324\u034D\u036Cn\u031F\u0315\u0326\u0311o\u0359\u0356\u035C\u0369w \u0324\u0362\u0337\u030Ft\u0302\u033B\u0334\u0361h\u0343\u0318\u0340\u0337e \u032C\u0352\u030F\u0358k\u031C\u0369\u032F\u034Be\u0354\u0362\u0322\u032Cy \u0303\u0311\u035C\u034Eo\u0315\u0301\u0337\u033Dr \u0361\u0329\u035C\u0349e\u035B\u0335\u0360\u031Fv\u0340\u033C\u0361\u031Fe\u0307\u0321\u0302n \u032A\u034D\u0336\u0303t\u036E\u0334\u034D\u030Dh\u0317\u0341\u031E\u032Ae \u032B\u0322\u0359\u0318c\u030C\u0362\u031A\u031Fi\u0308\u0347\u0328\u0362p\u0306\u031D\u0335\u0341h\u0337\u030B\u0369\u0345e\u0357\u0362\u032D\u0362r. \u0331\u0358\u0338\u031AI\u0365\u0317\u0338\u0347t \u0324\u0303\u031E\u0361s\u0362\u035D\u030B\u030Ee\u036D\u0337\u031F\u034Da\u0333\u0357\u0364\u032Ar\u0318\u0301\u0368\u035Dc\u0338\u035D\u0302\u0320h\u0310\u035B\u0350\u0335e\u0364\u030A\u0335\u0327s \u0337\u0326\u0353t\u0363\u034B\u031C\u030Bh\u0327\u035E\u034E\u032Fr\u0357\u0315\u032F\u032Bo\u0361\u0345\u0352\u0359u\u033B\u0301\u036A\u0327g\u0359\u0336\u0349\u0347h \u0360\u033B\u0367\u0352m\u0363\u031A\u0319\u033Ca\u0305\u0311\u0335\u0321n\u035E\u033C\u035B\u0315y \u0341\u0351\u0349\u0329p\u0332\u0322\u0363\u035Fo\u034B\u0332\u0337\u0361s\u0324\u0348\u031B\u0343s\u0318\u0356\u0345\u0321i\u0365\u0361\u034A\u0337b\u0364\u031F\u030F\u0315l\u0354\u0303\u0358\u0362e \u035D\u034C\u030A\u034Ad\u0325\u0352\u0338\u0340e\u034E\u033B\u0345\u0315c\u0304\u0348\u0321\u0326o\u0320\u030F\u036F\u032Ad\u0326\u0333\u0330\u0361i\u0320\u032F\u0318\u035En\u0342\u033B\u0326\u0322g\u0322\u0348\u0301\u032Ds, \u0315\u0358\u032A\u033Dc\u032F\u034C\u0335\u036Bh\u0362\u0301\u036E\u036Ce\u031A\u0305\u031B\u035Cc\u032B\u035C\u0309\u0322k\u033E\u0327\u0318s \u035B\u0334\u033E\u0336e\u035F\u0344\u0316\u0367a\u0333\u036E\u0301\u032Bc\u030A\u032B\u035B\u0337h \u0304\u0305\u0324\u0350c\u0353\u0328\u034E\u0319a\u033A\u0326\u0353\u0328n\u0349\u0308\u034A\u034Dd\u0329\u035E\u0354\u0369i\u033E\u0321\u030A\u034Ad\u036B\u031B\u031F\u0306a\u030A\u0334\u0339\u0359t\u0356\u0303\u0328\u0321e \u0324\u0327\u0306\u0338t\u0333\u030D\u0357\u032Fo \u0334\u0341\u035A\u034As\u0344\u0306\u0337\u0334e\u0362\u0336\u030A\u031Ee \u0336\u036D\u0355\u0315w\u0320\u0345\u0308\u0362h\u0309\u0336\u0311\u033De\u0349\u032A\u0368\u0334t\u033A\u036D\u0327\u0321h\u0332\u031B\u032C\u0317e\u0352\u0303\u036A\u0361r \u0357\u0334\u0339\u035Ci\u0345\u034D\u0326\u036Dt \u032C\u0303\u0355\u0350l\u0332\u033D\u0340\u0338o\u031E\u031E\u0368\u0362o\u0321\u035F\u0320k\u0330\u031C\u0306\u0361s \u0327\u0332\u0306\u034Al\u030E\u0319\u0341\u0322i\u0326\u0318\u0334\u035Ek\u031D\u0348\u0315\u035Be \u0349\u0327\u0332\u0361E\u0322\u030F\u0357\u034Dn\u0338\u033F\u0363\u0363g\u0306\u0322\u0308\u0327l\u0365\u030C\u031C\u0308i\u0346\u036A\u0310\u0355s\u0331\u0335\u0325\u0341h \u0365\u0325\u0329\u032Ao\u033A\u0361\u0328\u0355r \u0316\u035F\u035Cm\u0329\u032E\u0321\u0335a\u032B\u0367\u0331\u032At\u033E\u0307\u035E\u0365c\u031D\u0349\u035F\u0328h\u0306\u034A\u0338\u0341e\u034E\u034C\u031D\u0357s \u0332\u0316\u035C\u0340a \u032A\u0353\u0327\u032Fk\u0302\u035C\u0318\u030An\u030E\u0346\u0307\u031Co\u0321\u0355\u0363\u0362w\u0335\u0342\u0315\u0310n \u031B\u030F\u0363\u0321p\u032C\u0358\u0315\u0365a\u036A\u0307\u0338\u0340t\u0319\u035E\u0368\u031Bt\u0366\u0306\u0340\u0362e\u031A\u035C\u032C\u031Cr\u0326\u0306\u035A\u0357n \u0363\u0335\u035F\u0349s\u0322\u0330\u0309\u0334u\u0316\u0354\u033D\u0342c\u031B\u030E\u0345\u0364h \u035E\u0368\u0368\u0364a\u033A\u0318\u0334\u0334s \u0340\u0320\u0309\u0357a\u0352\u033C\u0339\u031Cn \u031F\u030B\u0344\u0321e\u0328\u033B\u030F\u034Bm\u0337\u0320\u0306\u030Fa\u0321\u035A\u0348\u035Ci\u0330\u0335\u033D\u035Dl \u032B\u0327\u0337\u0344a\u0353\u0303\u031D\u036Ed\u0326\u0360\u032E\u035Ed\u0366\u0364\u032D\u0328r\u0329\u033D\u035B\u0357e\u0328\u0342\u033F\u036Ds\u032C\u0303\u032E\u034Es, \u0342\u0336\u0301\u0330a\u0311\u0311\u030E\u0335n\u0361\u0334\u0311\u0318d \u0354\u0338\u036F\u0303s\u032E\u0310\u033E\u036Ft\u0338\u0329\u0347\u0363o\u0349\u031C\u0363\u0336p\u034B\u036E\u0326\u0341s \u0316\u0336\u031Fw\u032F\u0327\u0307\u0337h\u030D\u034E\u032F\u036De\u035E\u034E\u0329\u036Dn \u036F\u0328\u0320\u0302i\u035F\u0334\u035B\u030Bt \u030A\u0334\u031A\u030Bf\u0310\u0338\u0336\u0311i\u0318\u0322\u0329\u034Bn\u0332\u0347\u0306\u034Cd\u0320\u0324\u0336\u035Fs \u0339\u0343\u0334\u031Ds\u0363\u0321\u034A\u0351o\u0362\u032A\u0334\u034Em\u033C\u0315\u0364\u0358e\u0354\u0322\u0307\u0310t\u0301\u0344\u0326\u0332h\u0364\u0322\u030A\u036Ci\u032A\u031B\u033A\u035Dn\u033C\u032F\u0321\u0361g \u0353\u0335\u0356\u031Et\u0344\u035F\u0320\u033Dh\u033E\u0338\u0317\u035Aa\u0325\u0345\u0331\u0303t \u0356\u0367\u0332\u034Cr\u0307\u036E\u0340\u0351e\u0368\u0330\u0352\u030Ea\u0351\u0363\u0334\u0353d\u035B\u031F\u0360\u0321s \u0342\u0347\u031A\u0317l\u0302\u0327\u0322\u0345i\u034A\u0340\u0306\u033Ek\u0368\u0303\u0330\u0341e \u035C\u030C\u031E\u035Cp\u0332\u030C\u036E\u0321l\u0333\u0327\u031A\u0361a\u0340\u0326\u0356\u033Ai\u0309\u0362\u035D\u0343n\u0345\u0329\u0362\u030Dt\u033E\u034E\u0317\u032Ee\u0362\u033E\u0339\u036Cx\u0310\u0304\u0315\u035Et. \u0368\u0322\u034E\u0357M\u0351\u0319\u0328\u0303o\u0335\u0329\u0358\u0305s\u0345\u0338\u0316\u0315t \u030B\u0308\u0328\u0327o\u0303\u032C\u0369\u0318f \u035B\u0342\u0338\u032At\u031B\u034A\u034B\u0335h\u0316\u035C\u035E\u032Ae \u0301\u033C\u0338\u0317t\u032C\u0320\u035D\u0317i\u030B\u0364\u0346\u031Dm\u032D\u035A\u0355\u0343e \u0334\u0330\u0360\u0320t\u0344\u0325\u035C\u0339h\u0368\u030F\u036E\u0334i\u035C\u0359\u0310\u031Bs \u0336\u0304\u0330\u030Dt\u0328\u0320\u0331\u036Ba\u0315\u035E\u0308\u031Ck\u0301\u032D\u034C\u032Ee\u0368\u0338\u0321\u0304s \u031F\u0327\u0318\u035Fl\u0362\u031D\u0361\u0363e\u0346\u035C\u036A\u0331s\u0308\u0310\u0355\u0358s \u0350\u0337\u033A\u0356t\u0344\u035A\u035B\u035Fh\u0305\u0337\u0341\u0303a\u0348\u036A\u0304\u0309n \u0319\u0326\u0335\u0311a \u033D\u032A\u036A\u0337s\u030A\u0349\u0335\u0321e\u0354\u0318\u034C\u0362c\u0331\u0320\u031B\u033Do\u034C\u0365\u035C\u0340n\u0362\u034C\u0315\u0303d, \u0341\u0333\u033C\u0324w\u0316\u031B\u035F\u0311h\u0302\u0336\u030B\u0331i\u036D\u035D\u035Ec\u0305\u035A\u0362\u0358h \u033A\u031F\u036A\u0316m\u033C\u0340\u036F\u0322a\u0325\u0337\u0338\u033Ck\u0338\u0329\u0305\u031Fe\u035F\u0356\u0343\u031As \u0333\u0311\u034E\u0333i\u032A\u0348\u0360\u031Bt \u0304\u0306\u031D\u0367h\u0329\u0346\u0365\u0369a\u0338\u035A\u031A\u030Bn\u0324\u0348\u0333\u036Ad\u0333\u034A\u0341\u0335y \u0339\u031B\u0332\u036Af\u035F\u0343\u0305\u036Ao\u0358\u0348\u034C\u0341r \u0315\u036E\u036E\u0368c\u031D\u0364\u035B\u035Ea\u035E\u0362\u033F\u032Cp\u0315\u033A\u032A\u0336t\u0327\u0329\u0311\u0318u\u0333\u0334\u035D\u0366r\u0362\u0366\u0334\u031Fe \u036C\u031D\u0335\u031Ft\u030E\u0307\u035D\u0362h\u030F\u033A\u035C\u0336e \u031D\u0334\u036B\u035Ff\u0307\u0320\u0338\u0337l\u036E\u033D\u0325\u0348a\u0365\u0321\u036D\u033Cg \u035E\u0328\u032F\u0324c\u0366\u0368\u0353\u032Dh\u0303\u0305\u0363\u0355a\u0334\u0305\u0301\u030Fl\u0338\u0352\u030E\u0357l\u031B\u031B\u031C\u036Ee\u0342\u0329\u0368\u0331n\u0329\u0354\u0332\u030Eg\u036D\u031F\u034E\u0357e\u033E\u036D\u0301\u0339s, \u0334\u0345\u0353\u0317p\u0347\u030E\u0350\u0329u\u031A\u0352\u035D\u0364z\u031D\u0353\u0360\u035Cz\u0337\u0307\u0342\u0311l\u0352\u032D\u0360\u035Fe \u0316\u030C\u0352\u0352h\u033B\u0341\u036A\u0363u\u0351\u0322\u0327\u0330n\u0367\u033C\u0335\u0328t\u0331\u0334\u0362\u0310s \u0355\u0322\u0367\u0362a\u0351\u0306\u0341\u035Cn\u035E\u0360\u0302\u0307d \u036E\u0341\u0367f\u0355\u0356\u0321\u0334o\u0310\u031B\u0341\u0333r \u0330\u0352\u0316\u0328a\u034A\u0325\u0358\u0327n\u0335\u0348\u031F\u0302y\u0322\u0351\u0311\u035Eo\u034C\u0359\u032A\u0365n\u0359\u0341\u031B\u0332e \u032D\u032D\u0341\u0307w\u0369\u035A\u0337\u0358h\u0368\u0350\u0357\u0324o \u030A\u0369\u0327\u0318s\u0319\u0362\u0361\u0339t\u036A\u0353\u0325\u030Eu\u0319\u034E\u0322\u035Cm\u0301\u0322\u036D\u0331b\u0325\u034E\u0315\u0302l\u030F\u033B\u0330e\u030C\u0340\u032C\u0338s \u0360\u036C\u0316\u0327a\u035D\u0322\u0325\u034Bc\u033B\u0327\u0334\u0367r\u0364\u0352\u0351\u0345o\u0335\u0333\u0317\u0359s\u0355\u035D\u0303s \u030D\u0361\u036B\u034Ca \u0331\u0353\u0358\u0306s\u036F\u0328\u0347\u0336t\u035E\u034B\u031F\u034Dr\u0355\u0360\u0316\u0337a\u0341\u0337\u033F\u031Cn\u0308\u030B\u0359\u0322g\u0344\u0330\u035D\u0353e \u034C\u035B\u0321\u0322s\u0361\u0316\u031F\u036Et\u0321\u0349\u0362\u0325r\u0328\u030B\u0344\u0360i\u0342\u0307\u0322\u0362n\u0318\u031B\u036B\u035Dg \u033B\u031F\u0357\u0301i\u0325\u0339\u0337\u0338n \u032C\u030D\u032E\u033Ba \u033D\u034C\u0334\u0362l\u0332\u034B\u0328\u034Ao\u0364\u0369\u036D\u0337g \u0358\u0333\u0336\u032Ef\u034E\u035C\u035D\u0306i\u0306\u035F\u0334\u0355l\u0319\u0328\u0319\u031Fe."
 expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
 
 # transform() of upsidedown 0.4 from PyPI
@@ -1871,6 +2036,37 @@ decoder = "Zstandard"
 size = "long"
 success = true
 input = "KLUv/WBAAeUKADbdRxmQN22NjS1RtEgzuGRbIlJnUDU6HxI3di4HPwBBAD4AxZ5zfUxkNcZrifEuaWQl41zrb633jNC8iK/RUa40+irNOnjv+Yc7vGTBAJW5PvBQniOjryW5ixnNem6elAsEBwp85JQVyVTe83raJ8a/rqFDaMfp2K3IeTou9Mpwqqm4QUucjiVXWuvTWXb1DgxYB39ojvhpzSQiPljykk3aYxxXm1H1ynrE1npp/eTWSK8mwQA8UwqyL6+ltE9SrQjP8J5RlVwtVL8QMquz5EazmtNZ1Li+a4rR1hKvdNJTAYCrM3ykshnvB9patVk11zHrlSFZVp2J8TEbNIRmXVySrxKJRXGhP/BKWTo+TBlfyyp2vNJwg9CS9xKnc4lxgTBPFigQHOQoPhBYeYsBxQE4vlQ9zNlxwceNxzIoePJicwB0bwUhGQqoloRf8KeE1WIwkN2Hm2GQ0GE6KA=="
+expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
+
+# LZ4: PyPI lz4 4.4.5, medium at level 12. The LZ4 decoder reads the Base64 itself.
+[[case]]
+decoder = "LZ4"
+size = "medium"
+success = true
+input = "BCJNGGhAVAAAAAAAAACmTwAAAPAZTWVldCBtZSBhdCB0aGUgb2xkIGxpZ2h0aG91c2UgYWZ0ZXIgbWlkbhQAoSBhbmQgYnJpbmcsAEFtYXAsCQAxa2V5GwCAYSB0b3JjaC4AAAAA"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+decoder = "LZ4"
+size = "long"
+success = true
+input = "BCJNGGhAQAIAAAAAAADsFQIAAPApQ2lwaGV5IGlzIGFuIGF1dG9tYXRlZCBkZWNvZGluZyB0b29sLiBZb3UgZ2l2ZSBpdCBlbmNyeXAlACBvcg0A0G9kZWQgdGV4dCBhbmQhAPAQdHJpZXMgdG8gd29yayBvdXQgd2hhdCB3YXMgZG9uZRoAgGl0LCB3aXRoHQByeW91IGhhdm0A0SBrbm93IHRoZSBrZXlhADF2ZW4QABBjqQDAci4gSXQgc2VhcmNoZAD1BWhyb3VnaCBtYW55IHBvc3NpYmxlvADxCHMsIGNoZWNrcyBlYWNoIGNhbmRpZGF0gQCwc2VlIHdoZXRoZXKzAPADbG9va3MgbGlrZSBFbmdsaXNofAAxbWF0ZwARYZYA8QFuIHBhdHRlcm4gc3VjaCBhMgHhZW1haWwgYWRkcmVzcywCAVBzdG9wc10AEG5aAMFmaW5kcyBzb21ldGjjAAALAUNyZWFkbwBQcGxhaW4+AZEuIE1vc3Qgb2buAPAFdGltZSB0aGlzIHRha2VzIGxlc3M8APABbiBhIHNlY29uZCwgd2hpY/wAACAA8ARpdCBoYW5keSBmb3IgY2FwdHVyQADwD2UgZmxhZyBjaGFsbGVuZ2VzLCBwdXp6bGUgaHVudMIAEWQyADBhbnmaAfADd2hvIHN0dW1ibGVzIGFjcm9z/QCwc3RyYW5nZSBzdHLCABBphACQbG9nIGZpbGUuAAAAAA=="
+expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
+
+# LZ-String: npm lz-string 1.5.0, medium with compressToEncodedURIComponent and long with
+# compressToBase64.
+[[case]]
+decoder = "LZ-String"
+size = "medium"
+success = true
+input = "LIUxBcAIFsUhDK4AWcD2AbAJpDBLAc2RTQFcBnOeAM3BACcY8sA7Q4hFnAI3rxYKQUcaPAAOAGiGpIAaxABPTjnhC09AMbIAdEA"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+decoder = "LZ-String"
+size = "long"
+success = true
+input = "MISwDgFgpgngBCAznAhgO1QVwC4HsC2K2UAJnCVAMa4khoDmceuANgHRwCaumc9IANygJscKGkoAnGGGJlcksRJqkmUAB6j0ZEKOySQUZHjgB3BQGs4PUaYhEzKZCVxphJ3QBozuiDbgwPHD2AnSMJhZouKZM0HAWsNaKUEIY2HGU4NCSHACSoohQKJKU0MYQkjz0EHCEaPBguIiIIABGLMIU1LQMiN6lVBbIRaVwlNogJETuuHCFwnZQ6VCKunAsuLhD6yAJcACiDCxINQq1RAPIKPFRphhgRMSSGIiYo06oGFCEICyoJCRJEY+p8yIg8GBkIsMGsAGZ0EjIRAEJYQMKxBxAlCInZ7MAsFB0YiaDgAWSaolwsNi7hA+HcaOMKASyA6zQxGGuhWoaBI3jsIFGhBZImC2ngsLO41kmCBNLgsIJjFKKBYHQYRm8YEwAC8dR1gpg0NgrryFWd0IE3GY/HNsJh8O0jKgpE0rnbJOh6MJwQYGAhOetcIx4R02EA=="
 expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
 
 [[case]]

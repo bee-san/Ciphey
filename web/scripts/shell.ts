@@ -1,5 +1,5 @@
-// Build-time HTML for the three pages: the header and footer Identify and Is it language?
-// share, the home page's smaller footer, and the Content Security Policy. The pages are plain
+// Build-time HTML for the pages: the header and footer Identify, Is it language? and the
+// privacy policy share, the home page's smaller footer, and the Content Security Policy. The pages are plain
 // HTML files with <!--shell:header-->, <!--shell:footer--> and <!--shell:home-footer--> placeholders, so the shell is in the HTML from the first byte (no JavaScript needed to see
 // it) and written once, here.
 
@@ -7,8 +7,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "vite";
 
-export type PageId = "decode" | "identify" | "language";
+export type PageId = "decode" | "identify" | "language" | "privacy";
 
+/** The tools, in the header's order. */
 const PAGES: ReadonlyArray<{ id: PageId; path: string; label: string }> = [
   { id: "decode", path: "", label: "Home" },
   { id: "identify", path: "identify/", label: "Identify" },
@@ -81,18 +82,18 @@ const credits = (base: string): string => `<ul>
         <li>The Tron themes are <a href="https://github.com/bee-san/tron-ui">tron-ui</a>’s (MIT), with the typefaces <a href="${base}fonts/OFL-chakra-petch.txt">Chakra Petch</a> and <a href="${base}fonts/OFL-share-tech-mono.txt">Share Tech Mono</a> (SIL Open Font License).</li>
       </ul>`;
 
-function versionsLine(v: Versions, commit: string | undefined): string {
+function versionsLine(base: string, v: Versions, commit: string | undefined): string {
   const built = commit
     ? ` · built from <a href="https://github.com/bee-san/Ciphey/commit/${esc(commit)}"><code>${esc(commit.slice(0, 8))}</code></a>`
     : "";
-  return `<a href="https://github.com/bee-san/Ciphey">Ciphey</a> ${esc(v.ciphey)} · <a href="https://github.com/bee-san/pyWhat">pyWhat</a> ${esc(v.pywhat)} · <a href="https://github.com/bee-san/gibberish-or-not">gibberish-or-not</a> ${esc(v.gibberish)} · MIT licence${built}`;
+  return `<a href="https://github.com/bee-san/Ciphey">Ciphey</a> ${esc(v.ciphey)} · <a href="https://github.com/bee-san/pyWhat">pyWhat</a> ${esc(v.pywhat)} · <a href="https://github.com/bee-san/gibberish-or-not">gibberish-or-not</a> ${esc(v.gibberish)} · MIT licence${built} · <a href="${base}privacy.html">Privacy Policy</a>`;
 }
 
 export function footer(base: string, v: Versions, commit: string | undefined): string {
   return `<footer class="site-footer">
   <div class="site-footer__inner">
     <p class="site-footer__privacy">Everything runs in the browser: no server, no analytics, no cookies. Pasted text stays on this page, except that opening one of Identify’s lookup links sends that match to the site it names.</p>
-    <p class="site-footer__meta">${versionsLine(v, commit)}</p>
+    <p class="site-footer__meta">${versionsLine(base, v, commit)}</p>
     <details class="site-footer__credits">
       <summary>Credits & Data Licences</summary>
       ${credits(base)}
@@ -105,7 +106,7 @@ export function footer(base: string, v: Versions, commit: string | undefined): s
 export function homeFooter(base: string, v: Versions, commit: string | undefined): string {
   return `<footer class="home-footer">
     <p>More tools: <a href="${base}identify/">every match in a long text</a> and <a href="${base}language/">is it language?</a></p>
-    <p>${versionsLine(v, commit)}</p>
+    <p>${versionsLine(base, v, commit)}</p>
     <details>
       <summary>Credits & Data Licences</summary>
       ${credits(base)}
@@ -132,7 +133,7 @@ export function shell(options: { versionsFile: string; fonts: string; commit?: s
       }
     },
     transformIndexHtml(html, ctx) {
-      const page: PageId = ctx.path.includes("/identify/") ? "identify" : ctx.path.includes("/language/") ? "language" : "decode";
+      const page: PageId = ctx.path.endsWith("/privacy.html") ? "privacy" : ctx.path.includes("/identify/") ? "identify" : ctx.path.includes("/language/") ? "language" : "decode";
       const versions = readVersions(options.versionsFile);
       let out = html
         .replace("<!--shell:header-->", header(base, page))

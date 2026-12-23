@@ -425,7 +425,7 @@ fn parse(text: &str) -> Result<Vec<u8>, Reason> {
 
 /// The χ² statistic of the letter `counts` against English letter frequencies, divided by
 /// the number of letters, `total`.
-pub(super) fn chi_squared(counts: &[usize; 26], total: usize) -> f64 {
+pub(super) fn chi_squared(counts: &[usize], total: usize) -> f64 {
     counts
         .iter()
         .zip(ENGLISH_FREQS)
@@ -437,7 +437,7 @@ pub(super) fn chi_squared(counts: &[usize; 26], total: usize) -> f64 {
 }
 
 /// Index of coincidence: the chance that two letters picked at random are the same.
-pub(super) fn index_of_coincidence(counts: &[usize; 26], total: usize) -> f64 {
+pub(super) fn index_of_coincidence(counts: &[usize], total: usize) -> f64 {
     let pairs: usize = counts.iter().map(|&n| n * n.saturating_sub(1)).sum();
     pairs as f64 / (total * (total - 1)) as f64
 }

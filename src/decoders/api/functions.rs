@@ -36,6 +36,7 @@ use crate::decoders::base_n_decoder::BaseNDecoder;
 use crate::decoders::baudot_decoder::BaudotDecoder;
 use crate::decoders::beaufort_decoder::BeaufortDecoder;
 use crate::decoders::bech32_decoder::Bech32Decoder;
+use crate::decoders::bifid_decoder::BifidDecoder;
 use crate::decoders::big_integer_decoder::BigIntegerDecoder;
 use crate::decoders::binary_decoder::BinaryDecoder;
 use crate::decoders::bitwise_rotate_decoder::BitwiseRotateDecoder;
@@ -43,11 +44,13 @@ use crate::decoders::braille_decoder::BrailleDecoder;
 use crate::decoders::brainfuck_dialects_decoder::BrainfuckDialectsDecoder;
 use crate::decoders::brainfuck_interpreter::BrainfuckInterpreter;
 use crate::decoders::bubble_babble_decoder::BubbleBabbleDecoder;
+use crate::decoders::burrows_wheeler_decoder::BurrowsWheelerDecoder;
 use crate::decoders::bzip2_decoder::Bzip2Decoder;
 use crate::decoders::caesar_decoder::CaesarDecoder;
 use crate::decoders::chuck_norris_decoder::ChuckNorrisDecoder;
 use crate::decoders::cisco_type7_decoder::CiscoType7Decoder;
 use crate::decoders::citrix_ctx1_decoder::CitrixCTX1Decoder;
+use crate::decoders::columnar_transposition_decoder::ColumnarTranspositionDecoder;
 use crate::decoders::core_socialist_values_decoder::CoreSocialistValuesDecoder;
 use crate::decoders::decimal_decoder::DecimalDecoder;
 use crate::decoders::dna_codon_decoder::DnaCodonDecoder;
@@ -67,6 +70,8 @@ use crate::decoders::kenny_code_decoder::KennyCodeDecoder;
 use crate::decoders::keyboard_layout_decoder::KeyboardLayoutDecoder;
 use crate::decoders::keyboard_shift_decoder::KeyboardShiftDecoder;
 use crate::decoders::leetspeak_decoder::LeetspeakDecoder;
+use crate::decoders::lz4_decoder::Lz4Decoder;
+use crate::decoders::lz_string_decoder::LzStringDecoder;
 use crate::decoders::malbolge_decoder::MalbolgeDecoder;
 use crate::decoders::manchester_decoder::ManchesterDecoder;
 use crate::decoders::microsoft_script_decoder::MicrosoftScriptDecoder;
@@ -77,10 +82,12 @@ use crate::decoders::morbit_decoder::MorbitDecoder;
 use crate::decoders::morse_code::MorseCodeDecoder;
 use crate::decoders::multi_tap_decoder::MultiTapDecoder;
 use crate::decoders::nato_phonetic_decoder::NatoPhoneticDecoder;
+use crate::decoders::nihilist_substitution_decoder::NihilistSubstitutionDecoder;
 use crate::decoders::null_cipher_decoder::NullCipherDecoder;
 use crate::decoders::octal_decoder::OctalDecoder;
 use crate::decoders::ook_decoder::OokDecoder;
 use crate::decoders::periodic_table_decoder::PeriodicTableDecoder;
+use crate::decoders::pig_latin_decoder::PigLatinDecoder;
 use crate::decoders::playfair_decoder::PlayfairDecoder;
 use crate::decoders::pollux_decoder::PolluxDecoder;
 use crate::decoders::polybius_decoder::PolybiusDecoder;
@@ -91,17 +98,21 @@ use crate::decoders::railfence_decoder::RailfenceDecoder;
 use crate::decoders::raw_deflate_decoder::RawDeflateDecoder;
 use crate::decoders::redefence_decoder::RedefenceDecoder;
 use crate::decoders::reverse_decoder::ReverseDecoder;
+use crate::decoders::reverse_each_word_decoder::ReverseEachWordDecoder;
 use crate::decoders::rot18_decoder::Rot18Decoder;
 use crate::decoders::rot47_decoder::ROT47Decoder;
 use crate::decoders::rot8000_decoder::ROT8000Decoder;
 use crate::decoders::route_transposition_decoder::RouteTranspositionDecoder;
 use crate::decoders::runic_decoder::RunicDecoder;
 use crate::decoders::skip_decoder::SkipDecoder;
+use crate::decoders::soundex_decoder::SoundexDecoder;
 use crate::decoders::standard_galactic_alphabet_decoder::StandardGalacticAlphabetDecoder;
 use crate::decoders::substitution_generic_decoder::SubstitutionGenericDecoder;
 use crate::decoders::t9_decoder::T9Decoder;
 use crate::decoders::tap_code_decoder::TapCodeDecoder;
+use crate::decoders::trifid_decoder::TrifidDecoder;
 use crate::decoders::trithemius_decoder::TrithemiusDecoder;
+use crate::decoders::two_square_decoder::TwoSquareDecoder;
 use crate::decoders::unicode_escape_decoder::UnicodeEscapeDecoder;
 use crate::decoders::unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
 use crate::decoders::upside_down_text_decoder::UpsideDownTextDecoder;
@@ -119,6 +130,7 @@ use crate::decoders::xz_decoder::XzDecoder;
 use crate::decoders::yenc_decoder::YencDecoder;
 use crate::decoders::yunying_decoder::YunyingDecoder;
 use crate::decoders::z85_decoder::Z85Decoder;
+use crate::decoders::zalgo_text_decoder::ZalgoTextDecoder;
 use crate::decoders::zero_width_decoder::ZeroWidthDecoder;
 use crate::decoders::zlib_decoder::ZlibDecoder;
 use crate::decoders::zstandard_decoder::ZstandardDecoder;
@@ -483,6 +495,21 @@ decoder_functions! {
     /// ```
     bech32: Bech32Decoder, aliases ["bech32m"], key None;
 
+    /// Cracks the Bifid cipher, which mixes up the rows and columns that letters have in a
+    /// keyed 5×5 square. It tries the squares of well-known examples from 10 letters, keywords
+    /// from about 20, and any square from 120, which can take a second or two. The plaintext has
+    /// I for J. The key is the keyword, or the square row by row, and the period, unless the
+    /// whole message is one block. To decrypt with a known key, use
+    /// [`bifid_with_key`](super::bifid_with_key).
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::bifid("YYMZZDCHXZDTATKLQRGZCISUDREN");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "DEFENDTHEEASTWALLOFTHECASTLE");
+    /// assert_eq!(plaintext.key.as_deref(), Some("CIPHEY, period=5"));
+    /// ```
+    bifid: BifidDecoder, aliases [], key Some(keys::BIFID);
+
     /// Decodes a big integer: the bytes of the text read as one big-endian number and
     /// written in decimal, as PyCryptodome's `long_to_bytes` decodes it. An optional
     /// `name =` prefix (`m = 4149…`) and Python 2's trailing `L` are accepted.
@@ -560,6 +587,18 @@ decoder_functions! {
     /// ```
     bubble_babble: BubbleBabbleDecoder, aliases [], key None;
 
+    /// Undoes the Burrows-Wheeler transform (BWT) of a text with an end marker (`$`, `|`, `#`,
+    /// NUL or ETX) or with its row number after it (`nnbaaa, 3`). Without either, it finds the
+    /// start of English text by its words. The key is `marker='$'` or `index=3`.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::burrows_wheeler("odlh$rellwo ");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "hello world");
+    /// assert_eq!(plaintext.key.as_deref(), Some("marker='$'"));
+    /// ```
+    burrows_wheeler: BurrowsWheelerDecoder, aliases ["bwt"], key None;
+
     /// Decompresses bzip2 written as Base64 (`QlpoOTFBWSZTW…`), as hex (`425a68…`) or as
     /// raw bytes, including files with several streams.
     ///
@@ -615,6 +654,19 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "hello world");
     /// ```
     citrix_ctx1: CitrixCTX1Decoder, aliases ["ctx1"], key None;
+
+    /// Cracks the columnar transposition, which writes the text in rows under a keyword and
+    /// reads the columns in the alphabetical order of its letters. Ciphey finds the order
+    /// without the keyword, for up to 12 columns, with English letter statistics.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::columnar_transposition("EVLNACDTESEAROFODEECWIREE");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "WEAREDISCOVEREDFLEEATONCE");
+    /// // The numbers under the letters of ZEBRAS
+    /// assert_eq!(plaintext.key.as_deref(), Some("columns=6, order=6-3-2-4-1-5"));
+    /// ```
+    columnar_transposition: ColumnarTranspositionDecoder, aliases ["columnar"], key None;
 
     /// Decodes the Core Socialist Values encoding (社会主义核心价值观编码): the UTF-8
     /// bytes of the text as base-12 digits, each written as one of the twelve
@@ -838,6 +890,28 @@ decoder_functions! {
     /// ```
     leetspeak: LeetspeakDecoder, aliases ["leet", "1337"], key None;
 
+    /// Decompresses LZ4 frames written as Base64 (`BCJNG…`), as hex (`04224d18…`) or as raw
+    /// bytes, including data with several frames.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::lz4(
+    ///     "BCJNGGhAJQAAAAAAAACOJQAAgFNwaGlueCBvZiBibGFjayBxdWFydHosIGp1ZGdlIG15IHZvdy4AAAAA",
+    /// );
+    /// assert_eq!(decoded.plaintext().unwrap().text, "Sphinx of black quartz, judge my vow.");
+    /// ```
+    lz4: Lz4Decoder, aliases [], key None;
+
+    /// Decompresses text from the JavaScript library lz-string, written with its
+    /// `compressToBase64` or `compressToEncodedURIComponent`.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::lz_string(
+    ///     "MoBwFglgdgHgBAewGZwEYBsCGBjA1nARwFdMAnAFwC8AaOAKyIBMBzAUzgFsBPOANwQDuAOiA===",
+    /// );
+    /// assert_eq!(decoded.plaintext().unwrap().text, "Sphinx of black quartz, judge my vow.");
+    /// ```
+    lz_string: LzStringDecoder, aliases [], key None;
+
     /// Runs a program in Malbolge, the language made to be as hard to program in as possible,
     /// and returns what it prints. Programs that read input or run too long are stopped.
     ///
@@ -964,6 +1038,25 @@ decoder_functions! {
     /// ```
     nato_phonetic: NatoPhoneticDecoder, aliases ["nato", "phonetic_alphabet", "spelling_alphabet"], key None;
 
+    /// Cracks the Nihilist substitution cipher, which turns letters into the numbers of their row
+    /// and column in a keyed 5×5 square and adds the numbers of a repeated key. The numbers can
+    /// have separators or not, and those above 99 can be written without the hundred. It tries
+    /// dictionary words for the square and the key from 10 numbers, and any square from 25, though
+    /// it rarely finds one without a keyword in fewer than 80. The plaintext comes back upper
+    /// case. The key is the keyword of the square, or its 25 letters row by row, and the key that
+    /// was added. To decrypt with a known key, use
+    /// [`nihilist_substitution_with_key`](super::nihilist_substitution_with_key).
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::nihilist_substitution(
+    ///     "37 106 62 36 67 47 86 26 104 53 62 77 27 55 57 66 55 36 54 27",
+    /// );
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "DYNAMITEWINTERPALACE");
+    /// assert_eq!(plaintext.key.as_deref(), Some("square=ZEBRAS, key=RUSSIAN"));
+    /// ```
+    nihilist_substitution: NihilistSubstitutionDecoder, aliases ["nihilist"], key Some(keys::NIHILIST_SUBSTITUTION);
+
     /// Finds a message hidden in a null cipher: the first or last letters of the words or
     /// lines of a cover text (an acrostic), every n-th letter, the capital letters, or the
     /// letters after punctuation. The message comes back in capitals without spaces, and
@@ -1010,6 +1103,16 @@ decoder_functions! {
     /// assert_eq!(decoded.plaintext().unwrap().text, "GENIUS");
     /// ```
     periodic_table: PeriodicTableDecoder, aliases ["atomic_numbers", "elements"], key None;
+
+    /// Decodes Pig Latin, which moves the consonants a word starts with to its end and adds
+    /// `ay`. A word can have been one of several (`opstay` is `stop` or `tops`), and the
+    /// likeliest is picked.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::pig_latin("ellohay orldway");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    /// ```
+    pig_latin: PigLatinDecoder, aliases ["igpay_atinlay"], key None;
 
     /// Cracks the Playfair cipher, which encrypts pairs of letters with a 5×5 key square.
     /// It needs at least 200 letters, and the search for the square can take a second or
@@ -1133,6 +1236,16 @@ decoder_functions! {
     /// ```
     reverse: ReverseDecoder, aliases [], key None;
 
+    /// Reverses the letters of each word and keeps the order of the words. The result only
+    /// counts as plaintext if the words don't read better in the opposite order, which is what
+    /// [`reverse`] gives.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::reverse_each_word("olleh dlrow");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    /// ```
+    reverse_each_word: ReverseEachWordDecoder, aliases ["reverse_words"], key None;
+
     /// Cracks ROT18 (ROT13 on the letters, ROT5 on the digits), ROT5 (the digits only) and
     /// ROT5 with the Caesar shift that best fits the letters. The key gives the shifts the
     /// text was encrypted with. Only text whose rotated digits look more like ordinary
@@ -1204,6 +1317,16 @@ decoder_functions! {
     /// ```
     skip: SkipDecoder, aliases ["skip_cipher", "jump_cipher", "decimation"], key None;
 
+    /// Cracks Soundex codes, the first letter of a word and three digits for the consonants
+    /// after it. Many words share a code, so the plaintext is a guess: the likeliest English
+    /// sentence comes first, and some of its words can be wrong.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::soundex("H400 W643");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    /// ```
+    soundex: SoundexDecoder, aliases ["american_soundex"], key None;
+
     /// Decodes the Standard Galactic Alphabet (Commander Keen, Minecraft's enchanting
     /// table) written with look-alike Unicode symbols, as LingoJam's translator and
     /// Python Ciphey write it. Capitals, digits and punctuation are kept.
@@ -1251,6 +1374,21 @@ decoder_functions! {
     /// ```
     tap_code: TapCodeDecoder, aliases ["knock_code", "knock"], key None;
 
+    /// Cracks the Trifid cipher, which mixes up the layers, rows and columns that letters have
+    /// in a keyed 3×3×3 cube. It tries keywords from about 16 letters, and any cube from 200,
+    /// which can take a second or two. The 27th symbol of the cube is one of `+#_*&@$%.` that
+    /// the text has, or a full stop. The key is the keyword, or the cube layer by layer, and the
+    /// period, unless the whole message is one block. To decrypt with a known key, use
+    /// [`trifid_with_key`](super::trifid_with_key).
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::trifid("EYMXV UCRYY YYEAY VYOVV XITDP ATHE");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "TRIFIDSAREFRACTIONATEDCIPHERS");
+    /// assert_eq!(plaintext.key.as_deref(), Some("EXTRAORDINARY, period=10"));
+    /// ```
+    trifid: TrifidDecoder, aliases [], key Some(keys::TRIFID);
+
     /// Cracks the Trithemius cipher, or progressive Caesar, which shifts every letter by one
     /// more than the letter before it. Ciphey tries every start and step, and counts either
     /// the letters only or every character.
@@ -1262,6 +1400,21 @@ decoder_functions! {
     /// assert_eq!(plaintext.key.as_deref(), Some("start=0, step=+1"));
     /// ```
     trithemius: TrithemiusDecoder, aliases ["progressive_caesar"], key None;
+
+    /// Cracks the two-square cipher, or double Playfair, which encrypts pairs of letters with
+    /// two keyed 5×5 squares, one above the other or side by side. It tries well-known
+    /// keywords from 18 letters, dictionary words from 40, and any squares from 200, which can
+    /// take a second or two. The plaintext comes back upper case and without spaces. The key is
+    /// the two keywords, or the two squares row by row, and how the squares are placed. To
+    /// decrypt with known keywords, use [`two_square_with_key`](super::two_square_with_key).
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::two_square("HEDLXWSDJYANHOTKDG");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "HELPMEOBIWANKENOBI");
+    /// assert_eq!(plaintext.key.as_deref(), Some("EXAMPLE KEYWORD, vertical"));
+    /// ```
+    two_square: TwoSquareDecoder, aliases ["double_playfair"], key Some(keys::TWO_SQUARE);
 
     /// Decodes Unicode escapes: `\u00e9`, `\u{1F600}`, `%u00E9`, `U+00E9` and similar.
     ///
@@ -1463,6 +1616,16 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "Hello World!");
     /// ```
     z85: Z85Decoder, aliases [], key None;
+
+    /// Removes the combining marks piled on every character of Zalgo (cursed, glitch) text.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::zalgo_text(
+    ///     "h\u{300}\u{30d}e\u{307}\u{321}l\u{30e}\u{31b}l\u{315}\u{32f}o\u{31c}\u{336}",
+    /// );
+    /// assert_eq!(decoded.candidates[0].text, "hello");
+    /// ```
+    zalgo_text: ZalgoTextDecoder, aliases ["zalgo", "cursed_text", "glitch_text"], key None;
 
     /// Reads a message hidden as zero-width Unicode characters in a cover text, or in a
     /// bare run of them: binary with or without a byte separator (as Steganographr

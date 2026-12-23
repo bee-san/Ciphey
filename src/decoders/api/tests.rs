@@ -155,13 +155,17 @@ fn crackers_with_keys_take_keys() {
         [
             "affine",
             "beaufort",
+            "bifid",
             "caesar",
             "four_square",
             "hill",
             "monoalphabetic_substitution",
+            "nihilist_substitution",
             "playfair",
             "railfence",
             "rot47",
+            "trifid",
+            "two_square",
             "vigenere",
             "vigenere_autokey",
             "xor_repeating_key",
@@ -429,6 +433,14 @@ fn bech32_decodes() {
 }
 
 #[test]
+fn bifid_cracks() {
+    let decoded = bifid("UAEOLWRINS");
+    assert_plaintext(&decoded, "FLEEATONCE");
+    assert_eq!(plaintext_key(&decoded), "BGWKZQPNDSIOAXEFCLUMTHYVR");
+    assert!(bifid("hello world").is_empty());
+}
+
+#[test]
 fn big_integer_decodes() {
     assert_plaintext(
         &big_integer(
@@ -489,6 +501,19 @@ fn bubble_babble_decodes() {
     assert_plaintext(&bubble_babble("xigak-nyryk-humil-bosek-sonax"), "Pineapple");
     assert_eq!(decoder_info("BubbleBabble").unwrap().name, "Bubble Babble");
     assert!(bubble_babble("hello").is_empty());
+}
+
+#[test]
+fn burrows_wheeler_decodes() {
+    // The row of the text in the table, counted from 0
+    let decoded = burrows_wheeler("olhdrellwo , 3");
+    assert_plaintext(&decoded, "hello world");
+    assert_eq!(plaintext_key(&decoded), "index=3");
+    assert_eq!(
+        decoder_info("BWT").unwrap().name,
+        "Burrows-Wheeler Transform"
+    );
+    assert!(burrows_wheeler("hello world").is_empty());
 }
 
 #[test]
@@ -559,6 +584,20 @@ fn citrix_ctx1_decodes() {
         &citrix_ctx1("MNGIKIANMEGBKIANMHGCOHECJADFPPFKINCIOBEEIFCA"),
         "hello world",
     );
+}
+
+#[test]
+fn columnar_transposition_cracks() {
+    // http://practicalcryptography.com/ciphers/columnar-transposition-cipher/, key GERMAN
+    let decoded = columnar_transposition("nalcxehwttdttfseeleedsoaxfeahl");
+    assert_plaintext(&decoded, "defendtheeastwallofthecastlexx");
+    assert_eq!(plaintext_key(&decoded), "columns=6, order=3-2-6-4-1-5");
+    assert_eq!(
+        decoder_info("columnar").unwrap().name,
+        "Columnar Transposition"
+    );
+    // Already English
+    assert!(columnar_transposition("defendtheeastwallofthecastle").is_empty());
 }
 
 #[test]
@@ -742,6 +781,22 @@ fn leetspeak_decodes() {
 }
 
 #[test]
+fn lz4_decompresses() {
+    assert_plaintext(
+        &lz4("BCJNGGhAJQAAAAAAAACOJQAAgENpcGhleSBkZWNvbXByZXNzZXMgbHo0IGZpbGVzIGZvciB5b3UAAAAA"),
+        "Ciphey decompresses lz4 files for you",
+    );
+}
+
+#[test]
+fn lz_string_decompresses() {
+    assert_plaintext(
+        &lz_string("MISwDgFgpgngBAJygQwCYGc4BsBeBadAFwRADsBzbMga0wDMB7BOGBgVyA"),
+        "Ciphey reads lz-string links for you",
+    );
+}
+
+#[test]
 fn malbolge_runs() {
     // Prints `42` in the original interpreter
     assert_first(
@@ -854,6 +909,16 @@ fn nato_phonetic_decodes() {
 }
 
 #[test]
+fn nihilist_substitution_cracks() {
+    // Square CIPHER, key PAGE
+    let decoded =
+        nihilist_substitution("65364650573646264663424756665227453774596537646628447559353363");
+    assert_plaintext(&decoded, "WHENTHECLOCKSTRIKESTWELVEATTACK");
+    assert_eq!(plaintext_key(&decoded), "square=CIPHER, key=PAGE");
+    assert!(nihilist_substitution("hello world").is_empty());
+}
+
+#[test]
 fn null_cipher_decodes() {
     let decoded =
         null_cipher("Help Everyone Love Lots Of Wildlife: Observe Raptors, Lizards, Deer.");
@@ -899,6 +964,16 @@ fn periodic_table_decodes() {
     let decoded = decode_with("atomic numbers", "TaPoGe", &DecodeOptions::default()).unwrap();
     assert_eq!(decoded.candidates[0].text, "73 84 32");
     assert!(periodic_table("119 120 121").is_empty());
+}
+
+#[test]
+fn pig_latin_decodes() {
+    assert_plaintext(
+        &pig_latin("Eetmay emay atway ethay oldway ighthouselay"),
+        "Meet me at the old lighthouse",
+    );
+    assert!(pig_latin("Meet me at the old lighthouse").is_empty());
+    assert_eq!(decoder_info("igpay atinlay").unwrap().name, "Pig Latin");
 }
 
 #[test]
@@ -991,6 +1066,18 @@ fn reverse_decodes() {
 }
 
 #[test]
+fn reverse_each_word_decodes() {
+    assert_plaintext(&reverse_each_word("siht si sdrawkcab"), "this is backwards");
+    // Not the plaintext, but what was asked for
+    let decoded = reverse_each_word("sdrawkcab si siht");
+    assert!(decoded.plaintext().is_none());
+    assert_eq!(decoded.candidates[0].text, "backwards is this");
+    assert!(reverse_each_word("sdrawkcab").is_empty());
+    let info = decoder_info("reverse words").unwrap();
+    assert_eq!(info.name, "Reverse each word");
+}
+
+#[test]
 fn rot18_cracks() {
     let decoded = rot18("V jnf obea va 6430 naq zbirq gb Ybaqba va 7552");
     assert_plaintext(&decoded, "I was born in 1985 and moved to London in 2007");
@@ -1053,6 +1140,16 @@ fn skip_cracks() {
     assert_eq!(decoder_info("jump cipher").unwrap().name, "Skip");
     // Already English
     assert!(skip(lighthouse).is_empty());
+}
+
+#[test]
+fn soundex_cracks() {
+    assert_plaintext(
+        &soundex("T000 F420 I200 H350 I500 T000 G635"),
+        "the flag is hidden in the garden",
+    );
+    assert!(soundex("the flag is hidden in the garden").is_empty());
+    assert_eq!(decoder_info("American Soundex").unwrap().name, "Soundex");
 }
 
 #[test]
@@ -1125,6 +1222,17 @@ fn tap_code_decodes() {
 }
 
 #[test]
+fn trifid_cracks() {
+    let decoded = trifid("SUEFE CPHSE GYYJI XIMFO FOCEJ LBSP");
+    assert_plaintext(&decoded, "DEFENDTHEEASTWALLOFTHECASTLE.");
+    assert_eq!(
+        plaintext_key(&decoded),
+        "EPSDUCVWYM.ZLKXNBTFGORIJHAQ, period=5"
+    );
+    assert!(trifid("hello world").is_empty());
+}
+
+#[test]
 fn trithemius_cracks() {
     // Start 3, step 2
     let decoded = trithemius("KJSUZ JDIEY");
@@ -1134,6 +1242,15 @@ fn trithemius_cracks() {
     assert_eq!(info.name, "Trithemius");
     // ROT13 is a Caesar cipher
     assert!(trithemius("Uryyb jbeyq").is_empty());
+}
+
+#[test]
+fn two_square_cracks() {
+    let decoded = two_square("HEDLXWSDJYANHOTKDG");
+    assert_plaintext(&decoded, "HELPMEOBIWANKENOBI");
+    assert_eq!(plaintext_key(&decoded), "EXAMPLE KEYWORD, vertical");
+    assert_eq!(decoder_info("double playfair").unwrap().name, "Two-square");
+    assert!(two_square("hello world").is_empty());
 }
 
 #[test]
@@ -1304,6 +1421,20 @@ fn yunying_decodes() {
 #[test]
 fn z85_decodes() {
     assert_plaintext(&z85("nm=QNzY&b1A+]nf"), "Hello World!");
+}
+
+#[test]
+fn zalgo_text_decodes() {
+    // The issue's example (https://github.com/bee-san/Ciphey/issues/972)
+    assert_plaintext(
+        &zalgo_text(
+            "h\u{300}\u{30d}\u{31a}e\u{307}\u{314}\u{321}l\u{30e}\u{31b}\u{328}l\u{315}\u{322}\
+             \u{32f}o\u{31c}\u{329}\u{336} \u{323}\u{330}\u{33d}w\u{32a}\u{337}\u{344}o\u{331}\
+             \u{33e}\u{34b}r\u{338}\u{345}\u{352}l\u{33f}\u{34c}\u{359}d\u{346}\u{353}\u{360}",
+        ),
+        "hello world",
+    );
+    assert!(zalgo_text("cafe\u{301}").is_empty());
 }
 
 #[test]
@@ -1652,6 +1783,103 @@ fn playfair_decrypts_with_a_key() {
 }
 
 #[test]
+fn bifid_decrypts_with_a_key() {
+    // pycipher 0.5.2 with the square of CIPHEY and a period of 5
+    for key in [
+        "CIPHEY, period=5",
+        "ciphey 5",
+        "Ciphey,5",
+        "CIPHEYABDFGKLMNOQRSTUVWXZ, period = 5",
+    ] {
+        let decoded = with_key("bifid", "YYMZZDCHXZDTATKLQRGZCISUDREN", key);
+        assert_first(&decoded, "DEFENDTHEEASTWALLOFTHECASTLE");
+    }
+    // CyberChef's test: the whole message is one block, and everything but letters stays
+    let decoded = with_key(
+        "bifid",
+        "Wc snpsigdd cpfrrcxnfi hikdnnp dm crc Fcb-Pdeug vueageacc vtyl sa zxm crebzp lyoeuaiwpv.",
+        "Schrodinger",
+    );
+    assert_plaintext(
+        &decoded,
+        "We recreate conditions similar to the Van-Allen radiation belt in our secure facilities.",
+    );
+    assert_eq!(plaintext_key(&decoded), "SCHRODINGER");
+    // A period longer than the message is the whole message
+    assert_eq!(
+        bifid_with_key("DQBDAXDQPDQH", "A", Some(100)).unwrap(),
+        bifid_with_key("DQBDAXDQPDQH", "A", None).unwrap()
+    );
+    assert!(bifid_with_key("", "A", None).unwrap().is_empty());
+    for key in ["", "5", "CIPHEY, period=0", "k3y", "café"] {
+        assert!(
+            key_error("bifid", "UAEO", key).contains("keyword"),
+            "{key:?}"
+        );
+    }
+}
+
+#[test]
+fn trifid_decrypts_with_a_key() {
+    for key in [
+        "EPSDUCVWYM.ZLKXNBTFGORIJHAQ, period=5",
+        "epsducvwym.zlkxnbtfgorijhaq 5",
+    ] {
+        let decoded = with_key("trifid", "SUEFECPHSEGYYJIXIMFOFOCEJLBSP", key);
+        assert_first(&decoded, "DEFENDTHEEASTWALLOFTHECASTLE.");
+    }
+    // Online tools' examples with the plain alphabet: dCode's, Tools-Chain's and The Algorithms'
+    for (ciphertext, key, plaintext) in [
+        ("SJLKZT", "A 5", "SECRET"),
+        ("BOJN+", "A", "HELLO"),
+        ("BOJN.", "A", "HELLO"),
+        ("BCDGBQY", "A, period=5", "IAMABOY"),
+    ] {
+        assert_first(&with_key("trifid", ciphertext, key), plaintext);
+    }
+    // A period longer than the message is the whole message
+    assert_eq!(
+        trifid_with_key("BOJN+", "A", Some(100)).unwrap(),
+        trifid_with_key("BOJN+", "A", None).unwrap()
+    );
+    for key in ["", "5", "CIPHEY, period=0", "k3y", "A+B#"] {
+        assert!(
+            key_error("trifid", "SUEFE", key).contains("keyword"),
+            "{key:?}"
+        );
+    }
+}
+
+#[test]
+fn nihilist_substitution_decrypts_with_a_key() {
+    let dynamite = "37 106 62 36 67 47 86 26 104 53 62 77 27 55 57 66 55 36 54 27";
+    for key in [
+        "square=ZEBRAS, key=RUSSIAN",
+        "zebras russian",
+        "ZEBRASCDFGHIKLMNOPQTUVWXY/RUSSIAN",
+    ] {
+        let decoded = with_key("nihilist", dynamite, key);
+        assert_first(&decoded, "DYNAMITEWINTERPALACE");
+        let square = decoded.candidates[0].key.as_deref();
+        assert!(square.unwrap().starts_with("square=ZEBRAS"), "{key:?}");
+    }
+    // Too short to crack
+    let decoded = nihilist_substitution_with_key("37 06 62", "zebras", "russian").unwrap();
+    assert_first(&decoded, "DYN");
+    // Numbers that this key can't make, and other text
+    for text in ["22 22", "hello"] {
+        let decoded = nihilist_substitution_with_key(text, "zebras", "russian").unwrap();
+        assert!(decoded.is_empty(), "{text:?}");
+    }
+    for key in ["", "ZEBRAS", "one two three", "key1 key2", "café key"] {
+        assert!(
+            key_error("nihilist_substitution", dynamite, key).contains("square"),
+            "{key:?}"
+        );
+    }
+}
+
+#[test]
 fn four_square_decrypts_with_a_key() {
     // Wikipedia's example: J is a letter of the squares, so Q is the missing one
     let squares = "EXAMPLBCDFGHIJKNORSTUVWYZ KEYWORDABCFGHIJLMNPSTUVXZ";
@@ -1681,6 +1909,60 @@ fn four_square_decrypts_with_a_key() {
     for key in ["", "EXAMPLE", "one two three", "key1 key2", "café keyword"] {
         assert!(
             key_error("four_square", "FYGM", key).contains("keyword"),
+            "{key:?}"
+        );
+    }
+}
+
+#[test]
+fn two_square_decrypts_with_a_key() {
+    // Wikipedia's example, whose squares have a J. Without a layout there is one candidate for
+    // each, the right one first
+    for (key, candidates) in [
+        ("example keyword", 4),
+        ("EXAMPLE/KEYWORD", 4),
+        ("EXAMPLE KEYWORD, vertical", 1),
+        (
+            "EXAMPLBCDFGHIJKNORSTUVWYZ KEYWORDABCFGHIJLMNPSTUVXZ Vertical",
+            1,
+        ),
+    ] {
+        let decoded = with_key("two-square", "HE DL XW SD JY AN HO TK DG", key);
+        assert_first(&decoded, "HELPMEOBIWANKENOBI");
+        assert_eq!(decoded.candidates.len(), candidates, "{key:?}");
+    }
+    // The American Cryptogram Association's example, whose squares have no J
+    let aca = "IRRTEHMKGIMEQGRUNMMZSV";
+    let decoded = two_square_with_key(aca, "dialogue", "biography").unwrap();
+    assert_first(&decoded, "ANOTHERDIGRAPHICSETUPX");
+    let key = decoded.candidates[0].key.as_deref();
+    assert_eq!(key, Some("DIALOGUE BIOGRAPHY, horizontal"));
+    // In the other order
+    let reversed: String = aca
+        .as_bytes()
+        .chunks(2)
+        .flat_map(|pair| [pair[1], pair[0]])
+        .map(char::from)
+        .collect();
+    let key = "DIALOGUE BIOGRAPHY, horizontal, pairs reversed";
+    assert_first(
+        &with_key("two-square", &reversed, key),
+        "ANOTHERDIGRAPHICSETUPX",
+    );
+    // An odd number of letters, or both J and Q
+    for text in ["HED", "HEJQ"] {
+        let decoded = two_square_with_key(text, "example", "keyword").unwrap();
+        assert!(decoded.is_empty(), "{text:?}");
+    }
+    for key in [
+        "",
+        "EXAMPLE",
+        "one two three",
+        "a b vertical horizontal",
+        "key1 key2",
+    ] {
+        assert!(
+            key_error("two_square", "HEDL", key).contains("keyword"),
             "{key:?}"
         );
     }

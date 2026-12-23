@@ -18,10 +18,12 @@ use crate::decoders::base58_bitcoin_decoder::Base58BitcoinDecoder;
 use crate::decoders::base58_monero_decoder::Base58MoneroDecoder;
 use crate::decoders::baudot_decoder::BaudotDecoder;
 use crate::decoders::beaufort_decoder::BeaufortDecoder;
+use crate::decoders::bifid_decoder::BifidDecoder;
 use crate::decoders::big_integer_decoder::BigIntegerDecoder;
 use crate::decoders::binary_decoder::BinaryDecoder;
 use crate::decoders::bitwise_rotate_decoder::BitwiseRotateDecoder;
 use crate::decoders::bubble_babble_decoder::BubbleBabbleDecoder;
+use crate::decoders::burrows_wheeler_decoder::BurrowsWheelerDecoder;
 use crate::decoders::bzip2_decoder::Bzip2Decoder;
 use crate::decoders::decimal_decoder::DecimalDecoder;
 use crate::decoders::dna_codon_decoder::DnaCodonDecoder;
@@ -34,6 +36,7 @@ use crate::decoders::html_entity_decoder::HtmlEntityDecoder;
 use crate::decoders::octal_decoder::OctalDecoder;
 use crate::decoders::ook_decoder::OokDecoder;
 use crate::decoders::periodic_table_decoder::PeriodicTableDecoder;
+use crate::decoders::pig_latin_decoder::PigLatinDecoder;
 use crate::decoders::playfair_decoder::PlayfairDecoder;
 use crate::decoders::pollux_decoder::PolluxDecoder;
 use crate::decoders::polybius_decoder::PolybiusDecoder;
@@ -64,6 +67,7 @@ use crate::decoders::caesar_decoder::CaesarDecoder;
 use crate::decoders::chuck_norris_decoder::ChuckNorrisDecoder;
 use crate::decoders::cisco_type7_decoder::CiscoType7Decoder;
 use crate::decoders::citrix_ctx1_decoder::CitrixCTX1Decoder;
+use crate::decoders::columnar_transposition_decoder::ColumnarTranspositionDecoder;
 use crate::decoders::core_socialist_values_decoder::CoreSocialistValuesDecoder;
 use crate::decoders::crack_results::CrackResult;
 use crate::decoders::four_square_decoder::FourSquareDecoder;
@@ -77,6 +81,8 @@ use crate::decoders::kenny_code_decoder::KennyCodeDecoder;
 use crate::decoders::keyboard_layout_decoder::KeyboardLayoutDecoder;
 use crate::decoders::keyboard_shift_decoder::KeyboardShiftDecoder;
 use crate::decoders::leetspeak_decoder::LeetspeakDecoder;
+use crate::decoders::lz4_decoder::Lz4Decoder;
+use crate::decoders::lz_string_decoder::LzStringDecoder;
 use crate::decoders::malbolge_decoder::MalbolgeDecoder;
 use crate::decoders::manchester_decoder::ManchesterDecoder;
 use crate::decoders::microsoft_script_decoder::MicrosoftScriptDecoder;
@@ -87,6 +93,7 @@ use crate::decoders::morbit_decoder::MorbitDecoder;
 use crate::decoders::morse_code::MorseCodeDecoder;
 use crate::decoders::multi_tap_decoder::MultiTapDecoder;
 use crate::decoders::nato_phonetic_decoder::NatoPhoneticDecoder;
+use crate::decoders::nihilist_substitution_decoder::NihilistSubstitutionDecoder;
 use crate::decoders::null_cipher_decoder::NullCipherDecoder;
 use crate::decoders::punycode_decoder::PunycodeDecoder;
 use crate::decoders::quoted_printable_decoder::QuotedPrintableDecoder;
@@ -94,17 +101,21 @@ use crate::decoders::railfence_decoder::RailfenceDecoder;
 use crate::decoders::raw_deflate_decoder::RawDeflateDecoder;
 use crate::decoders::redefence_decoder::RedefenceDecoder;
 use crate::decoders::reverse_decoder::ReverseDecoder;
+use crate::decoders::reverse_each_word_decoder::ReverseEachWordDecoder;
 use crate::decoders::rot18_decoder::Rot18Decoder;
 use crate::decoders::rot47_decoder::ROT47Decoder;
 use crate::decoders::rot8000_decoder::ROT8000Decoder;
 use crate::decoders::route_transposition_decoder::RouteTranspositionDecoder;
 use crate::decoders::runic_decoder::RunicDecoder;
 use crate::decoders::skip_decoder::SkipDecoder;
+use crate::decoders::soundex_decoder::SoundexDecoder;
 use crate::decoders::standard_galactic_alphabet_decoder::StandardGalacticAlphabetDecoder;
 use crate::decoders::substitution_generic_decoder::SubstitutionGenericDecoder;
 use crate::decoders::t9_decoder::T9Decoder;
 use crate::decoders::tap_code_decoder::TapCodeDecoder;
+use crate::decoders::trifid_decoder::TrifidDecoder;
 use crate::decoders::trithemius_decoder::TrithemiusDecoder;
+use crate::decoders::two_square_decoder::TwoSquareDecoder;
 use crate::decoders::unicode_escape_decoder::UnicodeEscapeDecoder;
 use crate::decoders::unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
 use crate::decoders::upside_down_text_decoder::UpsideDownTextDecoder;
@@ -122,6 +133,7 @@ use crate::decoders::xz_decoder::XzDecoder;
 use crate::decoders::yenc_decoder::YencDecoder;
 use crate::decoders::yunying_decoder::YunyingDecoder;
 use crate::decoders::z85_decoder::Z85Decoder;
+use crate::decoders::zalgo_text_decoder::ZalgoTextDecoder;
 use crate::decoders::zero_width_decoder::ZeroWidthDecoder;
 use crate::decoders::zlib_decoder::ZlibDecoder;
 use crate::decoders::zstandard_decoder::ZstandardDecoder;
@@ -333,10 +345,16 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let ook = Decoder::<OokDecoder>::new();
     let jsfuck = Decoder::<JsFuckDecoder>::new();
     let hill = Decoder::<HillDecoder>::new();
+    let burrows_wheeler = Decoder::<BurrowsWheelerDecoder>::new();
     let route_transposition = Decoder::<RouteTranspositionDecoder>::new();
     let skip = Decoder::<SkipDecoder>::new();
+    let columnar_transposition = Decoder::<ColumnarTranspositionDecoder>::new();
     let redefence = Decoder::<RedefenceDecoder>::new();
+    let bifid = Decoder::<BifidDecoder>::new();
+    let trifid = Decoder::<TrifidDecoder>::new();
+    let nihilist_substitution = Decoder::<NihilistSubstitutionDecoder>::new();
     let four_square = Decoder::<FourSquareDecoder>::new();
+    let two_square = Decoder::<TwoSquareDecoder>::new();
     let playfair = Decoder::<PlayfairDecoder>::new();
     let trithemius = Decoder::<TrithemiusDecoder>::new();
     let porta = Decoder::<PortaDecoder>::new();
@@ -384,6 +402,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let punycode = Decoder::<PunycodeDecoder>::new();
     let unicode_escape = Decoder::<UnicodeEscapeDecoder>::new();
     let unicode_fancy_text = Decoder::<UnicodeFancyTextDecoder>::new();
+    let zalgo_text = Decoder::<ZalgoTextDecoder>::new();
     let upside_down_text = Decoder::<UpsideDownTextDecoder>::new();
     let backslash_escape = Decoder::<BackslashEscapeDecoder>::new();
     let quoted_printable = Decoder::<QuotedPrintableDecoder>::new();
@@ -400,6 +419,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let yenc = Decoder::<YencDecoder>::new();
     let bubble_babble = Decoder::<BubbleBabbleDecoder>::new();
     let reversedecoder = Decoder::<ReverseDecoder>::new();
+    let reverse_each_word = Decoder::<ReverseEachWordDecoder>::new();
     let morsecodedecoder = Decoder::<MorseCodeDecoder>::new();
     let tap_code = Decoder::<TapCodeDecoder>::new();
     let nato_phonetic = Decoder::<NatoPhoneticDecoder>::new();
@@ -424,6 +444,8 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let runic = Decoder::<RunicDecoder>::new();
     let periodic_table = Decoder::<PeriodicTableDecoder>::new();
     let kenny_code = Decoder::<KennyCodeDecoder>::new();
+    let pig_latin = Decoder::<PigLatinDecoder>::new();
+    let soundex = Decoder::<SoundexDecoder>::new();
     let substitution_generic = Decoder::<SubstitutionGenericDecoder>::new();
     let zlib = Decoder::<ZlibDecoder>::new();
     let raw_deflate = Decoder::<RawDeflateDecoder>::new();
@@ -431,6 +453,8 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let bzip2 = Decoder::<Bzip2Decoder>::new();
     let xz = Decoder::<XzDecoder>::new();
     let zstandard = Decoder::<ZstandardDecoder>::new();
+    let lz4 = Decoder::<Lz4Decoder>::new();
+    let lz_string = Decoder::<LzStringDecoder>::new();
 
     let brainfuck = Decoder::<BrainfuckInterpreter>::new();
     let brainfuck_dialects = Decoder::<BrainfuckDialectsDecoder>::new();
@@ -468,6 +492,12 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             Box::new(dna_codon),
             // Before Vigenere for the same reason: its input is all letters too
             Box::new(kenny_code),
+            // Before Vigenere for the same reason. Only text with most words ending in `ay` gets
+            // past its first check.
+            Box::new(pig_latin),
+            // Before Vigenere and the other ciphers that change the letters of its codes. Any
+            // other text is turned away at its first word.
+            Box::new(soundex),
             // Before Vigenere: results found in the same step tie on checker class and
             // cost and keep this order, and Vigenere keys can turn the letters of leet
             // text into something the English checker accepts. Leetspeak only answers when
@@ -488,6 +518,10 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // they can turn into English-looking junk. Most other text is rejected at one of its
             // first characters.
             Box::new(modhex),
+            // Before Reverse, which reads the same words in the opposite order: when two decoders
+            // find plaintext in the same step, the search reports the one listed first. Reverse
+            // each word only answers when the words are in a likelier order than Reverse has them.
+            Box::new(reverse_each_word),
             // Before the key-searching ciphers: when two decoders find plaintext in the same
             // step, the search reports the one listed first, and reversed text is also one
             // of Route Transposition's readings, which reads part of it backwards (`ekam yalp
@@ -498,6 +532,13 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // class and cost and keep this order. Four-square only answers when a pair of
             // keywords or squares decrypts the whole text to English quadgrams.
             Box::new(four_square),
+            // Here for the same reason, and like Four-square it only answers with English quadgrams
+            Box::new(two_square),
+            // Here for the same reason: Bifid only answers when its plaintext is much more English
+            // than the best of as many wrong keys would be. So do Trifid and Nihilist.
+            Box::new(bifid),
+            Box::new(trifid),
+            Box::new(nihilist_substitution),
             // Before Vigenere: a Hill plaintext and a Vigenère false positive found in the
             // same step tie on checker class and cost, and the first in this list wins.
             // Vigenère keys turn Hill ciphertexts into English-looking junk
@@ -506,6 +547,10 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // and Vigenère Autokey for the same reason: Hill turns away their ciphertexts
             // before its key search, or finds no key that reads as English.
             Box::new(hill),
+            // Before the transposition ciphers and Vigenere, which can turn a transform into
+            // English-looking junk: when two decoders find plaintext in the same step, the search
+            // reports the one listed first. Few other texts can be a transform at all.
+            Box::new(burrows_wheeler),
             // Before Vigenere: results found in the same step tie on checker class and
             // cost and keep this order, and Vigenere keys turn an unspaced transposition
             // into English-looking junk that the English checker accepts. Route
@@ -515,6 +560,10 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // and so more often a wrong one that reads as English. After Route Transposition:
             // with some lengths a skip of N is the same as N columns.
             Box::new(skip),
+            // Before Vigenere for the same reason, and before Redefence, which finds a wrong
+            // reading of a columnar transposition more often than the other way round. After
+            // Route Transposition and Skip: their simpler keys are columnar ones too.
+            Box::new(columnar_transposition),
             // Before Vigenere for the same reason. It leaves ordinary rail fences to railfence.
             Box::new(redefence),
             // Before Vigenere, which turns Playfair ciphertext into English-looking junk
@@ -677,6 +726,9 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // decoders find plaintext in the same step the search reports the one listed
             // first, and rot47 reads `🄷🄴🄻🄻🄾, 🅆🄾🅁🄻🄳!` as `HELLO= WORLD2`.
             Box::new(unicode_fancy_text),
+            // After Unicode Fancy Text, which reads struck-through text too, and before rot47
+            // for the same reason
+            Box::new(zalgo_text),
             Box::new(rot47decoder),
             // After rot47 and Caesar: when no byte leaves `!` to `~` and there are no
             // spaces, ASCII shift and rot47 give the same text, and on letters alone it can
@@ -704,6 +756,8 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             Box::new(raw_deflate),
             Box::new(xz),
             Box::new(zstandard),
+            Box::new(lz4),
+            Box::new(lz_string),
             Box::new(monoalphabetic_substitution),
             Box::new(keyboard_shift),
             Box::new(keyboard_layout),

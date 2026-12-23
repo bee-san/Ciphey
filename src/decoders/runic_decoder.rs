@@ -55,7 +55,7 @@ use std::collections::HashSet;
 
 /// The words of ten novels, in upper case. They settle most ties between the many words
 /// gibberish-or-not knows: `kept` is here and `cept` isn't.
-static COMMON_WORDS: Lazy<HashSet<&str>> = Lazy::new(|| {
+pub(super) static COMMON_WORDS: Lazy<HashSet<&str>> = Lazy::new(|| {
     include_str!("../storage/ngrams/english_words.txt")
         .lines()
         .collect()
