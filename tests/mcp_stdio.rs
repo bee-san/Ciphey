@@ -532,6 +532,7 @@ fn decode_with_cracks_decodes_and_decrypts() {
                 "key": "13",
                 "is_plaintext": true,
                 "detection": { "checker": "english", "description": "Words", "confidence": null },
+                "flags": [],
             }],
             "total_candidates": 1,
         })

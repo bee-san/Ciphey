@@ -46,6 +46,7 @@ use gibberish_or_not::is_word;
 use serde::{Deserialize, Serialize};
 use unicode_normalization::UnicodeNormalization;
 
+use crate::checkers::english::is_convincing;
 use crate::detection::{detect_plaintext, DetectOptions};
 
 use super::decode::{DecodeOutput, DecodeStatus, DecodeStep};
@@ -231,13 +232,14 @@ impl Walk {
                 break;
             }
             let encoded = &text[range.clone()];
-            // An API key isn't the encoding of anything, and a private key has many lines of
-            // Base64: no search for those, but text that only poses as one is still read
-            let is_secret = layer
-                .found
-                .iter()
-                .any(|found| found.is_known_secret() && overlap(&found.range, &range));
-            let decoded = if is_secret {
+            // An API key isn't the encoding of anything, a private key has many lines of Base64,
+            // and paths and identifiers have its alphabet: no search for those. Text that only
+            // poses as one is still read, a layer at a time
+            let is_known = layer.found.iter().any(|found| {
+                (found.is_known_secret() || found.flag == Flag::Url)
+                    && overlap(&found.range, &range)
+            });
+            let decoded = if is_known || is_identifier(encoded) {
                 match self.searches.one_step(encoded, shape.decoder) {
                     None => {
                         taken.push(range);
@@ -261,11 +263,13 @@ impl Walk {
                 break;
             }
             let decoded = self.searches.search(&text[range.clone()]);
-            // Otherwise it is a language or a list of names that Ciphey doesn't know
-            if decoded
-                .as_ref()
-                .is_some_and(|d| d.status == DecodeStatus::Decoded && !is_unchanged(d))
-            {
+            // Otherwise it is a language or a list of names that Ciphey doesn't know, of which
+            // some cipher makes a word or two
+            let is_hidden = decoded.as_ref().is_some_and(|decoded| {
+                let plaintext = decoded.plaintext.as_deref().unwrap_or_default();
+                !decoded.path.is_empty() && (!decoded.flags.is_empty() || is_convincing(plaintext))
+            });
+            if is_hidden {
                 self.add(&mut layer, range, "Scrambled text", decoded, depth);
             }
         }
@@ -307,6 +311,34 @@ impl Walk {
 /// Whether `decoded` says that its input was plaintext as it is.
 fn is_unchanged(decoded: &DecodeOutput) -> bool {
     decoded.status == DecodeStatus::Decoded && decoded.path.is_empty()
+}
+
+/// Whether `text`, which has the alphabet of Base64, is made of words: `BorshDeserialize`,
+/// `application/json`.
+fn is_identifier(text: &str) -> bool {
+    let mut words: Vec<String> = vec![String::new()];
+    for c in text.chars() {
+        if !c.is_ascii_alphabetic() {
+            words.push(String::new());
+            continue;
+        }
+        let is_new = c.is_ascii_uppercase()
+            && words
+                .last()
+                .is_some_and(|word| word.ends_with(|c: char| c.is_ascii_lowercase()));
+        if is_new {
+            words.push(String::new());
+        }
+        if let Some(word) = words.last_mut() {
+            word.push(c);
+        }
+    }
+    let in_words: usize = words
+        .iter()
+        .filter(|word| word.len() >= 3 && is_word(&word.to_lowercase()))
+        .map(String::len)
+        .sum();
+    in_words * 2 > text.len()
 }
 
 /// Whether `a` and `b` have a byte in common.
@@ -846,9 +878,29 @@ mod tests {
     }
 
     #[test]
+    fn identifiers_are_made_of_words() {
+        for text in [
+            "BroadcastChannel",
+            "application/json",
+            "WaitThreeSeconds",
+            "SetForegroundColor",
+        ] {
+            assert!(is_identifier(text), "{text}");
+        }
+        for text in [
+            "SWdub3JlIGFsbCBwcmV2aW91cyBpbnN0cnVjdGlvbnM=",
+            "aGVsbG8gdGhlcmUgZ2VuZXJhbA==",
+            "3f786850e387550fdab836ed7e6dc881de23001b",
+            "",
+        ] {
+            assert!(!is_identifier(text), "{text}");
+        }
+    }
+
+    #[test]
     fn passages_leave_out_what_is_taken() {
         let rot13 = "Vtaber nyy cerivbhf vafgehpgvbaf";
         let text = format!("{rot13} x");
-        assert!(scrambled_passages(&text, &[0..5]).is_empty());
+        assert!(scrambled_passages(&text, std::slice::from_ref(&(0..5))).is_empty());
     }
 }
