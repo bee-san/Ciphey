@@ -46,6 +46,7 @@ use super::route_transposition_decoder::DICTIONARY;
 use crate::checkers::lemmeknow_checker::is_marked_ctf_flag;
 use crate::checkers::CheckerTypes;
 use crate::storage::ngrams::LetterRun;
+use crate::storage::ENGLISH_FREQS;
 use gibberish_or_not::Sensitivity;
 use log::{debug, trace};
 use std::fmt;
@@ -62,9 +63,17 @@ const MIN_CLIMBING_ROWS: usize = 5;
 /// Random orders that are improved for each number of columns above [`MAX_EXHAUSTIVE`].
 const CLIMBS: usize = 12;
 
+/// The least evidence for each character with which the best climb is improved further. Of
+/// the climbs that lead to the right order, 99.8% have more.
+const MIN_CLIMBED: f64 = -0.4;
+
 /// How many of the orders with the best letter pairs are decrypted, for each number of
-/// columns.
-const SHORTLIST: usize = 200;
+/// columns: as many as there are texts in [`SHORTLIST_CHARS`], but no more than the first of
+/// these and no fewer than the second. The pairs of a long text leave less doubt.
+const SHORTLIST: (usize, usize) = (200, 20);
+
+/// See [`SHORTLIST`].
+const SHORTLIST_CHARS: usize = 20_000;
 
 /// How many of the likeliest readings are compared by [`spelling_cost`].
 const SPELLED: usize = 5;
@@ -263,6 +272,9 @@ impl Reading {
 /// The reading of `chars` that is most like English, if it has enough evidence.
 fn best_reading(chars: &[char]) -> Option<Reading> {
     let letters = pair_indexes(chars);
+    if !has_english_letters(&letters) {
+        return None;
+    }
     let few_columns = (2..=MAX_EXHAUSTIVE.min(chars.len() / 2))
         .flat_map(|columns| best_orders(&letters, columns))
         .map(|key| Reading::new(chars, key.order()))
@@ -270,6 +282,28 @@ fn best_reading(chars: &[char]) -> Option<Reading> {
     easiest_to_spell(few_columns)
         .filter(Reading::has_evidence)
         .or_else(|| hill_climb(chars, &letters).filter(Reading::has_evidence))
+}
+
+/// Whether each letter is about as frequent as in English. [`ciphertext`] only asks whether
+/// the letters are common ones, and so lets through hexadecimal or Base32 under a cipher that
+/// turned its few letters into those. The key search would spend about 70 ms on a long one.
+///
+/// This is the G-test: how much likelier the letters are with the frequencies they have here
+/// than with those of English, as a power of ten. None of 190,000 pieces of books and of
+/// Ciphey's docs with 10 to 4,000 letters is above the limit.
+fn has_english_letters(letters: &[usize]) -> bool {
+    let mut counts = [0.0; 26];
+    for &letter in letters.iter().filter(|&&letter| letter != NOT_A_LETTER) {
+        counts[letter] += 1.0;
+    }
+    let total: f64 = counts.iter().sum();
+    let g: f64 = counts
+        .iter()
+        .zip(ENGLISH_FREQS)
+        .filter(|(&count, _)| count > 0.0)
+        .map(|(&count, frequency)| count * (count / (total * frequency)).log10())
+        .sum();
+    g <= 25.0 + 0.2 * total
 }
 
 /// `text` as a CTF flag, if there is only one order that makes it one. A flag in leetspeak has
@@ -492,9 +526,12 @@ impl PairSums<'_> {
     }
 }
 
-/// The [`SHORTLIST`] orders of up to [`MAX_EXHAUSTIVE`] columns with the best letter pairs.
+/// The orders of up to [`MAX_EXHAUSTIVE`] columns with the best letter pairs, see
+/// [`SHORTLIST`].
 fn best_orders(letters: &[usize], columns: usize) -> Vec<Key> {
     let mut sums = PairSums::new(letters, columns);
+    let (most, fewest) = SHORTLIST;
+    let wanted = (SHORTLIST_CHARS / letters.len()).clamp(fewest, most);
     let mut search = Search {
         columns,
         last_row: sums.last_row,
@@ -504,7 +541,8 @@ fn best_orders(letters: &[usize], columns: usize) -> Vec<Key> {
         best_pairs: [0.0; MAX_EXHAUSTIVE],
         best_around: 0.0,
         order: [0; MAX_COLUMNS],
-        found: Vec::with_capacity(2 * SHORTLIST),
+        wanted,
+        found: Vec::with_capacity(2 * wanted),
         min_score: f32::NEG_INFINITY,
     };
     // The columns that go down to the last row are the first ones of the plaintext. With them
@@ -539,7 +577,9 @@ struct Search {
     best_around: f32,
     /// The columns placed so far.
     order: [u8; MAX_COLUMNS],
-    /// The best orders so far with their scores, up to twice [`SHORTLIST`].
+    /// How many orders are wanted.
+    wanted: usize,
+    /// The best orders so far with their scores, up to twice as many as are wanted.
     found: Vec<(f32, Key)>,
     /// Orders with this score or less aren't among the best.
     min_score: f32,
@@ -592,7 +632,7 @@ impl Search {
                         order: self.order,
                     },
                 ));
-                if self.found.len() == 2 * SHORTLIST {
+                if self.found.len() == 2 * self.wanted {
                     self.keep_best();
                 }
             }
@@ -616,13 +656,13 @@ impl Search {
         }
     }
 
-    /// Drops all but the best [`SHORTLIST`] orders.
+    /// Drops all but the best orders.
     fn keep_best(&mut self) {
-        if self.found.len() > SHORTLIST {
+        if self.found.len() > self.wanted {
             let by_score = |a: &(f32, Key), b: &(f32, Key)| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1));
-            let (_, worst, _) = self.found.select_nth_unstable_by(SHORTLIST - 1, by_score);
+            let (_, worst, _) = self.found.select_nth_unstable_by(self.wanted - 1, by_score);
             self.min_score = worst.0;
-            self.found.truncate(SHORTLIST);
+            self.found.truncate(self.wanted);
         }
     }
 }
@@ -645,6 +685,9 @@ fn hill_climb(chars: &[char], letters: &[usize]) -> Option<Reading> {
             })
         })
         .max_by(|a, b| a.evidence.total_cmp(&b.evidence))?;
+    if best.evidence < MIN_CLIMBED * chars.len() as f64 {
+        return None;
+    }
     // Longer runs of letters can still tell what the pairs got wrong
     let mut order = best.key.order().to_vec();
     improve(&mut order, |order| Reading::new(chars, order).evidence);
@@ -841,6 +884,20 @@ mod tests {
     }
 
     #[test]
+    fn few_letters_are_not_english() {
+        let english =
+            |text: &str| has_english_letters(&pair_indexes(&text.chars().collect::<Vec<char>>()));
+        assert!(english("EVLNACDTESEAROFODEECWIREE"));
+        assert!(english(LIGHTHOUSE));
+        assert!(english(&LIGHTHOUSE.repeat(20)));
+        assert!(english(""));
+        // Hexadecimal of English, ROT13 and with its digits as letters
+        let few = "orop5ooototompmorplnmpnolo2o5pqorptplooono1ompm";
+        assert!(ciphertext(&few.repeat(12)).is_some());
+        assert!(!english(&few.repeat(12)));
+    }
+
+    #[test]
     fn only_one_order_may_give_a_flag() {
         assert!(only_flag("f1stg}th10_ej{s__act_nam").is_some());
         // With 5 columns the last two letters of CTFAA can change places
@@ -872,7 +929,7 @@ mod tests {
             assert!(best.contains(&key(keyword)), "{keyword}, {len}");
             let mut found: Vec<f32> = best.iter().map(|key| sums.score(key.order())).collect();
             found.sort_by(|a, b| b.total_cmp(a));
-            assert_eq!(found.len(), SHORTLIST);
+            assert_eq!(found.len(), SHORTLIST.0);
             for (found, expected) in found.iter().zip(&all) {
                 assert!((found - expected).abs() < 0.01, "{found}, {expected}");
             }
