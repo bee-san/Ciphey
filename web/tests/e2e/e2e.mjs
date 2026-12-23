@@ -522,7 +522,7 @@ await check("home: the steps can be kept as an SVG, which opens by itself and ha
     await settings(page, { timeout: 1, crib: NEVER });
     await run(HARD);
     const off = await page.$$eval("[data-picture]", (els) => els.map((el) => `${el.textContent}: ${el.disabled}, ${el.dataset.tip}`));
-    assert(off.join("; ") === ["Download SVG", "Copy SVG"].map((b) => `${b}: true, Nothing to save: no answer was found`).join("; "), `with no answer: ${off}`);
+    assert(off.join("; ") === ["Download SVG", "Copy SVG"].map((b) => `${b}: true, No answer was found`).join("; "), `with no answer: ${off}`);
     return `${one.boxes.length}, ${three.boxes.length} and ${none.boxes.length} boxes, ${source.length} characters for the first`;
   } finally {
     rmSync(dir, { recursive: true, force: true });

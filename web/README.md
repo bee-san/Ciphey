@@ -65,7 +65,7 @@ shows without the site: a file for any browser or image viewer. Ciphey's module 
 whatever is unfolded or hidden on the page, and it says how many it had no room for. A box's
 tooltip has the first 1,000 characters of its text. `src/lib/picture.ts` chooses what goes in
 and names the file after the answer. With no answer and nothing decoded by hand there's
-nothing to draw, so the buttons are off and their tooltip says why.
+nothing to draw, so the buttons are off, and their tooltip says why.
 
 Settings has the themes (the command line's Capptucin, Darcula and Girly Pop as well as light
 and dark), word lists, the search's options, and what pyWhat should leave out.

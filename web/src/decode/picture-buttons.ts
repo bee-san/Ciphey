@@ -15,12 +15,10 @@ export interface PictureHost {
 /** The two buttons; `look` is their class. */
 export function pictureButtons(host: PictureHost, look = "button"): HTMLButtonElement[] {
   const download = button("Download SVG", "download", {
-    class: look,
-    "data-picture": "download",
     onclick: async () => {
       // The first picture waits for a worker to load
-      if (download.ariaDisabled === "true") return;
-      download.ariaDisabled = "true";
+      if (download.getAttribute("aria-disabled")) return;
+      download.setAttribute("aria-disabled", "true");
       const name = host.name();
       try {
         saveFile(name, await host.draw(), "image/svg+xml");
@@ -28,14 +26,19 @@ export function pictureButtons(host: PictureHost, look = "button"): HTMLButtonEl
       } catch {
         notify("Couldn’t draw the steps.");
       }
-      download.ariaDisabled = null;
+      download.removeAttribute("aria-disabled");
     },
   });
   const copy = copyButton("Copy SVG", () => host.draw(), { spoken: "SVG copied", icon: "picture" });
-  copy.className = look;
-  copy.dataset.picture = "copy";
-  syncPictureButtons(host, [download, copy]);
-  return [download, copy];
+  const both = [download, copy];
+  for (const b of both) {
+    b.className = look;
+    b.dataset.picture = b === copy ? "copy" : "download";
+    // For the reason they are off, on a narrow screen too
+    b.dataset.tipAt = "start";
+  }
+  syncPictureButtons(host, both);
+  return both;
 }
 
 /** Turns the buttons on or off, with the reason as their tooltip. */

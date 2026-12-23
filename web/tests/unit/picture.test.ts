@@ -99,8 +99,8 @@ describe("the picture of the steps", () => {
 describe("noPicture", () => {
   it("says why when nothing was found", () => {
     const { session } = new Tree(newSession("s", 0, "abc", null));
-    expect(noPicture(session, true)).toBe("Nothing to save yet");
-    expect(noPicture(session, false)).toBe("Nothing to save: no answer was found");
+    expect(noPicture(session, true)).toBe("No answer yet");
+    expect(noPicture(session, false)).toBe("No answer was found");
   });
 
   it("is null for an answer, what the text is, or a step by hand", () => {

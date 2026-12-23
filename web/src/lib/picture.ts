@@ -12,7 +12,7 @@ const MAX_NAME = 40;
 /** Why the steps can't be saved, or null if they can. */
 export function noPicture(session: Session, searching: boolean): string | null {
   if (session.identity || session.answers.length || session.nodes.some((n) => n.byHand)) return null;
-  return searching ? "Nothing to save yet" : "Nothing to save: no answer was found";
+  return searching ? "No answer yet" : "No answer was found";
 }
 
 /** The texts from the input to the answer, or to the last one decoded by hand if there is none. */
