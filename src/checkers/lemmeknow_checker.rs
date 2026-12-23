@@ -2,7 +2,7 @@ use super::checker_type::{Check, Checker};
 use crate::checkers::checker_result::CheckResult;
 use crate::checkers::english::is_known_word as is_english_word;
 use gibberish_or_not::Sensitivity;
-use lemmeknow::{Data, Identifier};
+use lemmeknow::{Data, Identifier, Match};
 #[cfg(not(target_family = "wasm"))]
 use {rayon::prelude::*, std::sync::Once};
 
@@ -364,7 +364,17 @@ impl Check for Checker<LemmeKnow> {
     }
 }
 
+/// LemmeKnow's matches for `text`, leaving out the whitespace around it.
+///
+/// The patterns are anchored (`^...$`), so the line break at the end of a pasted line or a
+/// file hid the format: `192.168.0.1\n` wasn't an IP address, and the search went on to
+/// decode it into `a 3 cry a`.
+pub(crate) fn matches(identifier: &Identifier, text: &str) -> Vec<Match> {
+    identifier.identify(text.trim())
+}
+
 /// What `identifier` (LemmeKnow) or the CTF flag pattern identify `text` as, if anything.
+/// Whitespace around the text doesn't count.
 ///
 /// Text with control characters other than tabs and line breaks isn't plaintext of any
 /// format, and is a fifth of what a search checks (wrong decoders' bytes), so it skips
@@ -373,8 +383,7 @@ pub(crate) fn identify(identifier: &Identifier, text: &str) -> Option<String> {
     if has_control_characters(text) {
         return None;
     }
-    identifier
-        .identify(text)
+    matches(identifier, text)
         .iter()
         .map(|found| &found.data)
         .find(|data| is_trusted_match(data, text))
@@ -575,6 +584,43 @@ mod tests {
     fn test_ip_with_extra_text_fails() {
         let checker = Checker::<LemmeKnow>::new().with_sensitivity(Sensitivity::Low);
         assert!(!checker.check("IP is 192.168.1.1").is_identified);
+    }
+
+    #[test]
+    fn whitespace_around_a_format_is_ignored() {
+        for (text, name) in [
+            ("192.168.0.1", "Internet Protocol (IP) Address Version 4"),
+            ("bee@skerritt.blog", EMAIL),
+            ("https://google.com", URL),
+            ("i-1234567890abcdef0", EC2_INSTANCE_ID),
+            ("arn:aws:iam::123456789012:user/bee", ARN),
+            ("flag{this_is_the_flag}", CTF_FLAG),
+        ] {
+            for (before, after) in [
+                ("", ""),
+                ("", "\n"),
+                ("", "\r\n"),
+                ("\n", ""),
+                (" ", " "),
+                ("\t", "\t"),
+                ("\r\n  ", " \n\n"),
+            ] {
+                let padded = format!("{before}{text}{after}");
+                let result = Checker::<LemmeKnow>::new().check(&padded);
+                assert!(result.is_identified, "{padded:?}");
+                assert_eq!(result.description, name, "{padded:?}");
+                // The text itself is reported as it was
+                assert_eq!(result.text, padded);
+            }
+        }
+        // Only around it, and it still has to be the whole text
+        for text in ["192.168.\n0.1", "192.168.0.1\nis up", "\n", " \t\r\n"] {
+            assert_eq!(identify(text), None, "{text:?}");
+        }
+        // The junk that is dropped by name or tag is dropped with a line break too
+        for junk in ["736563726574\n", "BYFFIQILFX\n", "uryyb@jbeyq.pbz\n"] {
+            assert_eq!(identify(junk), None, "{junk:?}");
+        }
     }
 
     #[test]
