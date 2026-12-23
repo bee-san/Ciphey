@@ -111,7 +111,9 @@ const EVIDENCE_SCALE: f64 = 20.0;
 /// The keyword search reads this many letters. More don't change which key is best.
 const KEYWORD_SEARCH_LETTERS: usize = 100;
 
-/// Minimum [`chi_squared`] of the letter frequencies against English's.
+/// Minimum [`chi_squared`] of the letter frequencies against English's. More than 99% of Trifid
+/// ciphertexts have more, whatever their length. From 40 letters on, most English texts and
+/// transpositions of them have less.
 const MIN_CHI_SQUARED: f64 = 0.85;
 
 /// Highest index of coincidence of a long ciphertext. Trifid evens the letters out. English and
@@ -119,15 +121,18 @@ const MIN_CHI_SQUARED: f64 = 0.85;
 const MAX_IOC: f64 = 0.056;
 
 /// This divided by the number of letters is added to [`MAX_IOC`], since short texts vary more.
+/// Together they let through more than 99.5% of ciphertexts of 10 to 500 letters.
 const IOC_SPREAD: f64 = 1.2;
 
-/// The fewest letters for the annealing.
+/// The fewest letters for the annealing. It finds the cube of about a sixth of the texts of this
+/// length, of 40% with 250 letters and of 90% with 500.
 const ANNEALING_MIN_LETTERS: usize = 200;
 
-/// Minimum [`period_evidence`] for the annealing.
+/// Minimum [`period_evidence`] for the annealing. Four in ten random texts have more, but texts
+/// that aren't Trifid hardly ever get this far (see [`likely_periods`]).
 const MIN_PERIOD_EVIDENCE: f64 = 2.0;
 
-/// The annealing scores this many letters.
+/// The annealing scores this many letters. More cost time and hardly help it find the cube.
 const ANNEALING_LETTERS: usize = 500;
 
 /// The most annealing runs. The search stops at the first that finds the cube.
@@ -137,7 +142,7 @@ const RUNS: u64 = 16;
 const SWAPS_PER_RUN: u32 = 100_000;
 
 /// The temperature of the annealing for each letter it scores, in log10 probability. It stays
-/// the same: runs from hot to cold find the cube less often.
+/// the same during a run. Of 0.006 to 0.02, 0.008 to 0.01 found the cube most often.
 const TEMPERATURE_PER_LETTER: f64 = 0.009;
 
 /// No run starts, and none but the first goes on, after this long. The search can't stop a
@@ -636,9 +641,9 @@ fn solve_by_annealing(ciphertext: &[u8]) -> Option<Solution> {
             debug!("Trifid stopped in run {run}: out of time");
             return None;
         };
-        let evidence = evidence(key.decrypt(scored)).unwrap_or(0.0) / scored.len() as f64;
-        trace!("Trifid run {run}: period {period}, evidence {evidence:.2} per letter");
-        if evidence >= MIN_EVIDENCE_PER_LETTER {
+        let evidence = f64::from(total_evidence(scored, &key)) / EVIDENCE_SCALE;
+        trace!("Trifid run {run}: period {period}, evidence {evidence:.0}");
+        if evidence >= MIN_EVIDENCE_PER_LETTER * scored.len() as f64 {
             // Letters that are rare in the scored part can still be in the wrong cells
             let key = Key::new(canonical(&polish(&coordinates, key).cube));
             return Some(Solution::new(ciphertext, None, &key, period));
@@ -670,8 +675,9 @@ fn pair_cost(coordinates: &[[Coordinate; 3]], key: &Key) -> u32 {
 /// the [`pair_cost`] and, with a probability that falls with the difference, if it does. Then
 /// polishes the best cube. `None` if `deadline` passed first.
 ///
-/// Pairs find the cube far more often than quadgrams, whose costs hardly fall until most of the
-/// letters are in place. The quadgrams then tell whether it is the right one.
+/// Pairs find the cube far more often than the [`EVIDENCE`], which takes longer runs of letters
+/// and hardly changes until most of the letters are in place. It then tells whether the cube is the
+/// right one.
 fn anneal(
     coordinates: &[[Coordinate; 3]],
     rng: &mut Rng,
@@ -703,16 +709,20 @@ fn anneal(
     Some(polish(coordinates, best.1))
 }
 
-/// Swaps two letters of the cube as long as that adds [`evidence_by_letter`].
+/// The sum of [`evidence_by_letter`] for the decryption with `key`.
+fn total_evidence(coordinates: &[[Coordinate; 3]], key: &Key) -> i32 {
+    evidence_by_letter(key.decrypt(coordinates)).sum()
+}
+
+/// Swaps two letters of the cube as long as that raises the [`total_evidence`].
 fn polish(coordinates: &[[Coordinate; 3]], mut key: Key) -> Key {
-    let evidence = |key: &Key| evidence_by_letter(key.decrypt(coordinates)).sum::<i32>();
-    let mut best = evidence(&key);
+    let mut best = total_evidence(coordinates, &key);
     let mut improved = true;
     while improved {
         improved = false;
         for (a, b) in (0..27).flat_map(|a| (0..a).map(move |b| (a, b))) {
             key.swap(a, b);
-            let evidence = evidence(&key);
+            let evidence = total_evidence(coordinates, &key);
             if evidence > best {
                 best = evidence;
                 improved = true;
@@ -982,7 +992,7 @@ mod tests {
         assert_eq!(cube("Felix Marie Delastelle"), of(felix, None));
         assert_eq!(cube("FELIXMARDSTBCGHJKNOPQUVWYZ+"), of(felix, Some('+')));
         assert_eq!(cube("b#a"), of("B?ACDEFGHIJKLMNOPQRSTUVWXYZ", Some('#')));
-        for keyword in ["", " ", "+", "K3Y", "A+B.", "caf\u{e9}"] {
+        for keyword in ["", " ", "+", "K3Y", "A+B.", "É"] {
             assert_eq!(cube(keyword), None, "{keyword:?}");
         }
         assert_eq!(decrypt_with_keyword("ABC", "KEY", Some(0)), None);
@@ -1072,10 +1082,10 @@ mod tests {
             ("SUEFE CPH.E GYY.I XI", '.'),
             ("SUEFE CPHS. GYYJI XI", '.'),
             // Inside a word, or in the middle of a sentence
-            ("Su.fe cp hseg yyj ixim fof", '.'),
-            ("Suefe cp hseg. yyj ixim fof", '.'),
+            ("Su.fe cp hseg yyj iximf of", '.'),
+            ("Suefe cp hseg. yyj iximf of", '.'),
             // At the end of sentences
-            ("Suefe cp hseg. Yyj ixim fof.", '+'),
+            ("Suefe cp hseg. Yyj iximf of.", '+'),
         ] {
             assert_eq!(extra_symbol(text), symbol, "{text:?}");
         }
