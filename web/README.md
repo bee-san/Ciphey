@@ -238,6 +238,8 @@ engine/                                                  the Rust crates for pyW
                                                         gibberish-or-not's modules
 scripts/build-wasm.sh                                    builds the three modules
 tests/unit/, tests/e2e/                                  the tests
+design/                                                  designs of pages that aren't built yet:
+                                                        ai/, where a language model drives Ciphey
 ```
 
 - **The stack** is vanilla TypeScript and Vite, with no framework. The most
