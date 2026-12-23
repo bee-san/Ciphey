@@ -2,119 +2,57 @@ use super::checker_type::{Check, Checker};
 use crate::checkers::checker_result::CheckResult;
 use crate::checkers::english::is_known_word as is_english_word;
 use gibberish_or_not::Sensitivity;
-use lemmeknow::{Data, Identifier, Match};
-#[cfg(not(target_family = "wasm"))]
-use {rayon::prelude::*, std::sync::Once};
+use once_cell::sync::Lazy;
+use pywhat::{Identifier, Match, RegexEntry};
+use regex::Regex;
 
 /// Patterns rarer than this are ignored: they match too much ordinary text.
-const MIN_RARITY: f32 = 0.1;
+const MIN_RARITY: f64 = 0.1;
 
-/// Tags that split LemmeKnow's patterns into [`warm_up`] tasks of similar compile time.
-/// Discord, URL and YouTube each hold one of the three slowest patterns to compile.
-const WARM_UP_TAGS: [&str; 5] = ["Discord", "URL", "YouTube", "Credentials", "Finance"];
-
-/// Rarity bands that split the [`warm_up`] tasks further. LemmeKnow 0.8 only has
-/// rarities 0.2, 0.3, 0.4, 0.5, 0.7, 0.8 and 1, so the bands leave no pattern out.
-const WARM_UP_BANDS: [(f32, f32); 2] = [(1.0, 1.0), (MIN_RARITY, 0.99)];
-
-/// Starts compiling LemmeKnow's regexes on the rayon pool and returns at once.
-///
-/// LemmeKnow compiles each of its ~120 regexes the first time `identify` tries it, so
-/// the first check in a process compiles all of them one after another: about 70 ms,
-/// 30 ms of it for the Discord Webhook pattern alone. That is most of a `ciphey` run
-/// on a new input. Each regex is a separate lazy static, and `identify` only tries the
-/// patterns its filter lets through, so each task here is an [`Identifier`] whose
-/// rarity and tag filter selects one share of the patterns, run on "". The shares
-/// don't overlap and together cover every pattern the checker uses, so the slowest
-/// pattern, not the sum of all of them, sets how long compiling takes. A check that
-/// needs a pattern no task has compiled yet compiles it itself, as before: this only
-/// changes when and on which thread the patterns are compiled, not what is matched.
-///
-/// WebAssembly has no other thread to compile them on, so there this does nothing and
-/// each pattern is compiled when a check first needs it.
-pub fn warm_up() {
-    #[cfg(not(target_family = "wasm"))]
-    {
-        static STARTED: Once = Once::new();
-        STARTED.call_once(|| {
-            rayon::spawn(|| {
-                warm_up_tasks().par_iter().for_each(|identifier| {
-                    identifier.identify("");
-                });
-            });
-        });
-    }
-}
-
-/// The [`warm_up`] tasks: for each rarity band, one task per tag in [`WARM_UP_TAGS`]
-/// (skipping patterns an earlier tag's task takes) and one for the patterns with none
-/// of those tags.
-#[cfg_attr(target_family = "wasm", allow(dead_code))]
-fn warm_up_tasks() -> Vec<Identifier> {
-    let mut tasks = Vec::new();
-    for (min, max) in WARM_UP_BANDS {
-        let band = |include: &[&str], exclude: &[&str]| Identifier {
-            min_rarity: min,
-            max_rarity: max,
-            tags: include.iter().map(|tag| tag.to_string()).collect(),
-            exclude_tags: exclude.iter().map(|tag| tag.to_string()).collect(),
-            boundaryless: false,
-            file_support: false,
-        };
-        for (i, tag) in WARM_UP_TAGS.iter().enumerate() {
-            tasks.push(band(&[tag], &WARM_UP_TAGS[..i]));
-        }
-        tasks.push(band(&[], &WARM_UP_TAGS));
-    }
-    tasks
-}
-
-/// The LemmeKnow Checker checks if the text matches a known Regex pattern.
+/// The LemmeKnow Checker checks if the text matches a known Regex pattern: one of pyWhat's,
+/// through its Rust crate. It is named after lemmeknow, the Rust port of pyWhat it used first.
 /// This is the struct for it.
 pub struct LemmeKnow;
 
-/// LemmeKnow tags whose patterns only check which characters the text uses and how long
-/// it is, so they match decoder junk: every 10 to 13 digit number is a "Phone Number",
-/// every SHA-1 hash a "Bitly Secret Key" and a "Visual Studio App Center API Token", and
-/// digit strings are card numbers and Turkish ID numbers.
+/// pyWhat's patterns that the checker leaves out, by tag or by name. Most only check which
+/// characters a text uses and how long it is, so they match decoder junk and encoded text:
+/// every SHA-1 hash is a "Bitly Secret Key", and Caesar shifts such as `BYFFIQILFX` are
+/// Amazon product numbers. pyWhat tags those "Charset Only", and the others are here.
 /// See <https://github.com/bee-san/Ciphey/issues/1031>.
-///
-/// Matches with these tags are dropped after matching. That is what
-/// `Identifier::exclude_tags` does too, but lemmeknow compares every excluded tag with
-/// every pattern's tags on each call, which made each check about 1 µs slower.
-const EXCLUDED_TAGS: [&str; 5] = ["Credit Card", "Phone", "Bitly", "Visual Studio", "Turkish"];
-
-/// LemmeKnow patterns that only check the character set and length but share a tag with
-/// patterns worth keeping, so they are dropped by name instead. For example the ASIN
-/// pattern (`B` and 9 capitals or digits) is tagged "Amazon" like the SNS topic ARN, and
-/// matches Caesar shifts such as `BYFFIQILFX`. A match is only dropped if no other
-/// pattern matched too.
-const EXCLUDED_NAMES: [&str; 10] = [
-    "Amazon Standard Identification Number (ASIN)",
+const EXCLUDED: [&str; 13] = [
+    pywhat::CHARSET_ONLY,
+    // One digit string in ten passes a card number's check digit
+    "Credit Card",
+    "Phone Number",
+    // Any 64 bytes in Base64
+    "Azure Cosmos DB Key",
+    // Every UUID, and every Caesar shift of one: it takes any letters, not only hex
+    "Anypoint Platform Client ID",
     "Bitcoin Cash (BCH) Wallet Address",
     "Litecoin (LTC) Wallet Address",
     "Ripple (XRP) Wallet Address",
     "Dogecoin (DOGE) Wallet Address",
+    // Two letters and then letters and digits: `6L` and 38, `EA` and 190 or more, `o-` and
+    // 10 to 32. A Vigenère key that happened to start a long Base64-like string with `EA`
+    // ended a search as a "Facebook Access Token".
     "Google ReCaptcha API Key",
-    // Two letters and then letters and digits: `EA` and 190 or more, `AC` or `AP` and 32,
-    // `o-` and 10 to 32. A Vigenère key that happened to start a long Base64-like string
-    // with `EA` ended a search as a "Facebook Access Token".
     "Facebook Access Token",
-    "Twilio Account SID",
-    "Twilio Application SID",
     "Amazon Web Services Organization Identifier",
+    // An encoding that the JWT decoder decodes, not plaintext: taking the token as the
+    // answer would stop the search before the payload is decoded
+    "JSON Web Token (JWT)",
 ];
 
-/// LemmeKnow's name for its URL pattern. It also matches anything shaped like a domain,
+/// pyWhat's name for its URL pattern. It also matches anything shaped like a domain,
 /// such as `L.bo?>HoPMP` or `flag{...}`, so a URL is only accepted with a scheme or `www.`.
 const URL: &str = "Uniform Resource Locator (URL)";
 
-/// Shown for the generic CTF flag pattern; the same name as LemmeKnow's own flag pattern.
+/// Shown for the generic CTF flag pattern; the same name as pyWhat's own flag pattern.
 const CTF_FLAG: &str = "Capture The Flag (CTF) Flag";
 
 /// Whether `text` is a flag in any CTF's format, such as `picoCTF{...}` or `DUCTF{...}`:
-/// `^[A-Za-z][A-Za-z0-9_]{1,19}\{[^{}\n]{1,200}\}$`. LemmeKnow only knows `flag{}`,
-/// `ctf{}`, `htb{}` and `thm{}`.
+/// `^[A-Za-z][A-Za-z0-9_]{1,19}\{[^{}\n]{1,200}\}$`. pyWhat only knows the
+/// formats of some CTFs.
 ///
 /// Written out by hand because the regex crate compiles a bounded repeat of a Unicode
 /// class like `[^{}\n]{1,200}` into hundreds of states, which took longer than the rest of
@@ -134,8 +72,9 @@ fn matches_flag_pattern(text: &str) -> bool {
         && (1..=200).contains(&contents.chars().count())
 }
 
-/// Flag prefixes that are a flag word on their own (lower case).
-const FLAG_PREFIXES: [&str; 5] = ["htb", "thm", "hackthebox", "tryhackme", "flag"];
+/// Flag prefixes that are a flag word on their own (lower case). With `ctf` and `flag`,
+/// they cover every flag format that pyWhat knows.
+const FLAG_PREFIXES: [&str; 6] = ["htb", "thm", "hackthebox", "tryhackme", "seccon", "flag"];
 
 /// Whether `text` is shaped like a CTF flag, `prefix{...}`, whatever its prefix.
 pub fn is_ctf_flag_shaped(text: &str) -> bool {
@@ -213,8 +152,8 @@ fn is_ctf_flag(text: &str) -> bool {
 /// Vigenère of one keeps its shape but not its words (`QCIYG{u3ja0kc_r0_q3i41}` is a
 /// Caesar shift of `SEKAI{y0u_f0und_m3}`; `NZFVD{t0p_a0piy_h3}` another, with two words by
 /// chance), and wrong ROT47 and railfence keys make flag-shaped junk out of digits
-/// (`wyv{wxwwwyvvyzyvxvy}`). Contents that are random or hex (`SECCON{7e1b9e3a}`) don't
-/// pass; a crib (`--regex 'SECCON\{'`) finds those.
+/// (`wyv{wxwwwyvvyzyvxvy}`). Contents that are random or hex (`SEKAI{7e1b9e3a}`) don't
+/// pass; a crib (`--regex 'SEKAI\{'`) finds those.
 fn flag_contents_are_words(contents: &str) -> bool {
     let score = word_letters(contents);
     if score * 2 < letters_in(contents) || !has_long_word(contents) {
@@ -331,12 +270,14 @@ impl Check for Checker<LemmeKnow> {
         Checker {
             // TODO: Update fields with proper values
             name: "LemmeKnow Checker",
-            description: "Uses LemmeKnow to check for regex matches",
-            link: "https://swanandx.github.io/lemmeknow-frontend/",
+            description: "Uses pyWhat to check for regex matches",
+            link: "https://github.com/bee-san/pyWhat",
             tags: vec!["lemmeknow", "regex"],
             expected_runtime: 0.01,
             popularity: 1.0,
-            lemmeknow_config: Identifier::default().min_rarity(MIN_RARITY),
+            lemmeknow_config: Identifier::default()
+                .min_rarity(MIN_RARITY)
+                .exclude_tags(&EXCLUDED),
             sensitivity: Sensitivity::Medium, // Default to Medium sensitivity
             _phantom: std::marker::PhantomData,
         }
@@ -364,29 +305,29 @@ impl Check for Checker<LemmeKnow> {
     }
 }
 
-/// LemmeKnow's matches for `text`, leaving out the whitespace around it.
+/// pyWhat's matches for `text`, leaving out the whitespace around it.
 ///
 /// The patterns are anchored (`^...$`), so the line break at the end of a pasted line or a
 /// file hid the format: `192.168.0.1\n` wasn't an IP address, and the search went on to
 /// decode it into `a 3 cry a`.
 pub(crate) fn matches(identifier: &Identifier, text: &str) -> Vec<Match> {
-    identifier.identify(text.trim())
+    identifier.identify_whole(text.trim())
 }
 
-/// What `identifier` (LemmeKnow) or the CTF flag pattern identify `text` as, if anything.
+/// What `identifier` (pyWhat) or the CTF flag pattern identify `text` as, if anything.
 /// Whitespace around the text doesn't count.
 ///
 /// Text with control characters other than tabs and line breaks isn't plaintext of any
 /// format, and is a fifth of what a search checks (wrong decoders' bytes), so it skips
-/// LemmeKnow's hundred-odd regexes.
+/// pyWhat's regexes.
 pub(crate) fn identify(identifier: &Identifier, text: &str) -> Option<String> {
     if has_control_characters(text) {
         return None;
     }
     matches(identifier, text)
         .iter()
-        .map(|found| &found.data)
-        .find(|data| is_trusted_match(data, text))
+        .map(|found| found.regex)
+        .find(|entry| is_trusted_match(entry, text))
         .map(format_data_result)
         .or_else(|| is_ctf_flag(text).then(|| CTF_FLAG.to_string()))
         .or_else(|| identify_idn(text))
@@ -403,32 +344,29 @@ pub(crate) fn has_control_characters(text: &str) -> bool {
             .any(|b| (b < 0x20 && !matches!(b, b'\t' | b'\n' | b'\r')) || b == 0x7F)
 }
 
-/// Whether a LemmeKnow match on `text` says something about it, rather than only that it
+/// Whether a pyWhat match on `text` says something about it, rather than only that it
 /// has the right characters and length.
-fn is_trusted_match(data: &Data, text: &str) -> bool {
-    if EXCLUDED_NAMES.contains(&data.name)
-        || data.tags.iter().any(|tag| EXCLUDED_TAGS.contains(tag))
-    {
-        return false;
-    }
-    if data.name == URL {
+fn is_trusted_match(entry: &RegexEntry, text: &str) -> bool {
+    if entry.name == URL {
         let text = text.trim_start().to_ascii_lowercase();
         return text.contains("://") || text.starts_with("www.");
     }
     // `(?i)^(flag\{.*\}|...)$` takes junk with more braces inside, like
     // `THM{UyLgUqMJU}LjUkM^U}` from a chain of wrong decoders: a flag has one pair
-    if data.tags.contains(&"CTF Flag") {
+    if entry.tags.iter().any(|tag| tag == "CTF Flag") {
         return matches_flag_pattern(text.trim());
     }
-    match data.name {
+    match entry.name.as_str() {
         EC2_INSTANCE_ID => is_ec2_instance_id(text),
         ARN => is_arn(text),
         EMAIL => has_known_tld(text),
+        IPV6 => is_ipv6_in_use(text),
+        SQL_SERVER => names_a_sql_server(text),
         _ => true,
     }
 }
 
-/// LemmeKnow's name for EC2 instance IDs. Its pattern, `(?i)^i-[a-z0-9]{8}$` (or 17), takes
+/// pyWhat's name for EC2 instance IDs. Its pattern, `(?i)^i-[a-z0-9]{8}$` (or 17), takes
 /// `I-NHyontTe`; real IDs are `i-` and 8 or 17 lower-case hex digits.
 const EC2_INSTANCE_ID: &str = "Amazon Web Services EC2 Instance ID";
 
@@ -439,7 +377,40 @@ fn is_ec2_instance_id(text: &str) -> bool {
     })
 }
 
-/// LemmeKnow's name for ARNs. Its pattern is case-insensitive and allows anything between
+/// pyWhat's name for IPv6 addresses. Its pattern takes any groups of hex digits with colons
+/// between them: character codes (`68:65:6c:6c:6f:20:6d:65` is `hello me`), and what a wrong
+/// railfence key makes of them (`911:09:0114::2031:1510`).
+const IPV6: &str = "Internet Protocol (IP) Address Version 6";
+
+/// How the IPv6 addresses in use start: the blocks that IANA has given to the regional
+/// registries, and the ones for documentation, link-local, private and multicast addresses.
+const IPV6_PREFIXES: [&str; 18] = [
+    "2001", "2002", "2003", "240", "241", "260", "261", "262", "263", "280", "2a0", "2a1", "2c0",
+    "3fff", "fe80", "fc", "fd", "ff0",
+];
+
+/// Whether the address `text`, which may have brackets and a port, starts with one of
+/// [`IPV6_PREFIXES`], or is the loopback address or an IPv4 address in IPv6's format.
+fn is_ipv6_in_use(text: &str) -> bool {
+    let text = text.trim().trim_start_matches('[').to_ascii_lowercase();
+    let first_group = text.split(':').next().unwrap_or_default();
+    (first_group.len() == 4 && IPV6_PREFIXES.iter().any(|p| first_group.starts_with(p)))
+        || text == "::1"
+        || text.starts_with("::1]")
+        || text.starts_with("::ffff:")
+}
+
+/// pyWhat's name for SQL Server connection strings. Its pattern takes any three `key=value`
+/// pairs with semicolons between them, so also a Caesar shift or ROT47 of a connection string.
+const SQL_SERVER: &str = "SQL Server Connection String";
+
+/// Whether the connection string `text` has a server: see [`SQL_SERVER`].
+fn names_a_sql_server(text: &str) -> bool {
+    let text = text.to_ascii_lowercase();
+    text.contains("server=") || text.contains("data source=")
+}
+
+/// pyWhat's name for ARNs. Its pattern is case-insensitive and allows anything between
 /// the colons, so decoder junk such as `Arn:?n8A;m:p>oo:...` matches; real ARNs start
 /// with `arn:`, a partition and a service in lower case (`arn:aws:sns:...`).
 const ARN: &str = "Amazon Resource Name (ARN)";
@@ -457,11 +428,11 @@ fn is_arn(text: &str) -> bool {
     fields.next() == Some("arn") && lower_name(fields.next()) && lower_name(fields.next())
 }
 
-/// LemmeKnow's name for email addresses.
+/// pyWhat's name for email addresses.
 const EMAIL: &str = "Email Address";
 
 /// Top-level domains an email address may end in: the common generic ones and the
-/// country codes most used. LemmeKnow takes any, and a Caesar shift of an address is still
+/// country codes most used. pyWhat takes any, and a Caesar shift of an address is still
 /// shaped like one (`uryyb@jbeyq.pbz` is ROT13 of `hello@world.com`), so a shifted address
 /// was taken as plaintext and the search stopped at the ciphertext.
 const EMAIL_TLDS: [&str; 112] = [
@@ -489,19 +460,20 @@ fn has_known_tld(text: &str) -> bool {
         .is_ok()
 }
 
-/// LemmeKnow's name for its phone number pattern.
-const PHONE_NUMBER: &str = "Phone Number";
-
-/// Whether LemmeKnow's phone number pattern matches `text`. The checker ignores that
-/// pattern, which only counts digits (see [`EXCLUDED_TAGS`]); the DTMF decoder uses it
-/// for keys pressed on a telephone keypad, which do make a number.
+/// Whether `text` is a phone number by lemmeknow 0.8's pattern: 10 to 13 digits, which may
+/// be grouped with spaces, dots, dashes or parentheses, with an optional `+` and an
+/// extension. The checker ignores phone numbers, which decoder junk is full of (see
+/// [`EXCLUDED`]); the DTMF decoder uses this for keys pressed on a telephone keypad,
+/// which do make a number. pywhat's own Phone Number pattern needs a `+`, parentheses or
+/// separators, so it doesn't take the plain digits that a keypad gives.
 pub(crate) fn is_phone_number(text: &str) -> bool {
-    !has_control_characters(text)
-        && Checker::<LemmeKnow>::new()
-            .lemmeknow_config
-            .identify(text)
-            .iter()
-            .any(|found| found.data.name == PHONE_NUMBER)
+    static PHONE_NUMBER: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(
+            r"^(\s*(?:\+?(\d{1,3}))?[-. (]*(\d{3})[-. )]*(\d{3})[-. ]*(\d{4})(?: *x(\d+))?\s*)$",
+        )
+        .expect("the phone number pattern compiles")
+    });
+    !has_control_characters(text) && PHONE_NUMBER.is_match(text)
 }
 
 /// Shown for an internationalised domain name such as `bücher.example.com`.
@@ -509,7 +481,7 @@ const IDN: &str = "Internationalized Domain Name (IDN)";
 
 /// What `text` is if it is a domain name or email address with a non-ASCII letter in it,
 /// such as `hello.müller.example.com` or `müller@example.com`: what the Punycode decoder
-/// turns `xn--` labels into. LemmeKnow's patterns are ASCII-only. Like an email address,
+/// turns `xn--` labels into. pyWhat's pattern for them is ASCII-only. Like an email address,
 /// the domain has to end in one of [`EMAIL_TLDS`], which a Caesar shift of it doesn't.
 /// ASCII domains without a scheme aren't URLs (see [`URL`]), so these need a non-ASCII
 /// letter too.
@@ -543,8 +515,8 @@ fn identify_idn(text: &str) -> Option<String> {
 
 /// Formats the data result to a string
 /// This is used to display the result in the UI
-fn format_data_result(input: &Data) -> String {
-    input.name.to_string()
+fn format_data_result(input: &RegexEntry) -> String {
+    input.name.clone()
 }
 
 #[cfg(test)]
@@ -660,36 +632,55 @@ mod tests {
     }
 
     #[test]
-    fn dropping_excluded_tags_after_matching_equals_exclude_tags() {
-        let excluding = lemmeknow::Identifier::default()
-            .min_rarity(MIN_RARITY)
-            .exclude_tags(&EXCLUDED_TAGS.map(String::from));
-        let all = lemmeknow::Identifier::default().min_rarity(MIN_RARITY);
-        for text in [
-            "8888888888",
-            "+1 (555) 123-4567",
-            "4111111111111111",
-            "378282246310005",
-            "5baa61e4c9b93f3f0682250b6cf8331b7ee68fd8",
-            "10000000146",
-            "34ABC123",
-            "192.168.0.1",
-            "https://github.com/bee-san/Ciphey",
-            "bee@skerritt.blog",
-            "736563726574",
+    fn pywhat_has_every_name_and_tag_used_here() {
+        // A pattern that pyWhat renames would no longer be left out, or checked further
+        for label in
+            EXCLUDED
+                .iter()
+                .chain(&[URL, CTF_FLAG, EC2_INSTANCE_ID, ARN, EMAIL, IPV6, SQL_SERVER])
+        {
+            assert!(
+                pywhat::regexes()
+                    .iter()
+                    .any(|entry| entry.name == *label || entry.tags.iter().any(|tag| tag == label)),
+                "{label}"
+            );
+        }
+    }
+
+    #[test]
+    fn encoded_text_is_not_a_format() {
+        for encoded in [
+            // 64 bytes in Base64: "Azure Cosmos DB Key"
+            "MTAyMTIgMTAyMDIgMTEwMDAgMTEwMDAgMTEwMTAgMTAxMiAxMTEwMiAxMTAxMCAxMTAyMCAxMTAwMCAxMDIwMQ==",
+            // `hello me` in hex and in decimal with colons, and `hi mom` in decimal after a
+            // wrong railfence key: IPv6 addresses
+            "68:65:6c:6c:6f:20:6d:65",
+            "104:101:108:108:111:32:109:101",
+            "911:09:0114::2031:1510",
+            // ROT13 of a UUID: "Anypoint Platform Client ID"
+            "550r8400-r29o-41q4-n716-446655440000",
+            // ROT13 of a connection string
+            "Freire=qo1;Qngnonfr=ybtva;Hfre Vq=orr",
         ] {
-            let expected: Vec<&str> = excluding
-                .identify(text)
-                .iter()
-                .map(|m| m.data.name)
-                .collect();
-            let filtered: Vec<&str> = all
-                .identify(text)
-                .iter()
-                .filter(|m| !m.data.tags.iter().any(|tag| EXCLUDED_TAGS.contains(tag)))
-                .map(|m| m.data.name)
-                .collect();
-            assert_eq!(filtered, expected, "{text}");
+            assert_eq!(identify(encoded), None, "{encoded}");
+        }
+        assert_eq!(
+            identify("550e8400-e29b-41d4-a716-446655440000").as_deref(),
+            Some("UUID")
+        );
+        assert_eq!(
+            identify("Server=db1;Database=login;User Id=bee").as_deref(),
+            Some(SQL_SERVER)
+        );
+        for address in [
+            "2001:db8::ff00:42:8329",
+            "[2001:db8::1]:8080",
+            "FE80::1ff:fe23:4567:890a",
+            "::ffff:192.168.0.1",
+            "::1",
+        ] {
+            assert_eq!(identify(address).as_deref(), Some(IPV6), "{address}");
         }
     }
 
@@ -717,7 +708,7 @@ mod tests {
         assert_eq!(
             identify("flag{this_is_the_flag}").as_deref(),
             Some(CTF_FLAG),
-            "LemmeKnow's own flag pattern"
+            "pyWhat's own flag pattern"
         );
     }
 
@@ -755,7 +746,7 @@ mod tests {
 
     #[test]
     fn shape_only_matches_need_the_real_format() {
-        // Matched LemmeKnow's patterns, but are decoder junk or Caesar shifts
+        // Match pyWhat's or lemmeknow's patterns, but are decoder junk or Caesar shifts
         for junk in [
             "I-NHyontTe",                                                       // EC2 ID
             "Arn:?n8A;m:p>oo:o;n?8:<9pr<9<=nm8o899@:<:=>>:;=@@8?<or?@9nm:A9?9", // ARN
@@ -801,7 +792,7 @@ mod tests {
             "dice{sp4rkl3s}",
             "ENO{w3ll_d0ne!}",
             "DEADFACE{d34d_f4c3}",
-            "SECCON{j4p4n3s3_fl4g}",
+            "hxp{j4p4n3s3_fl4g}",
         ] {
             assert_eq!(identify(flag).as_deref(), Some(CTF_FLAG), "{flag}");
         }
@@ -810,16 +801,18 @@ mod tests {
             "NZFVD{t0p_a0piy_h3}",     // another, with two words by chance
             "wyv{wxwwwyvvyzyvxvy}",    // wrong ROT47 and railfence keys on digits
             "spovwuot{my}",
-            "SECCON{7e1b9e3a}", // hex: can't tell it from a shift of it
+            "SEKAI{7e1b9e3a}", // hex: can't tell it from a shift of it
         ] {
             assert_eq!(identify(junk), None, "{junk}");
         }
         // A flag word makes any contents fine
         assert_eq!(identify("flag{7e1b9e3a}").as_deref(), Some(CTF_FLAG));
+        assert!(identify("SECCON{7e1b9e3a}").is_some());
     }
 
     #[test]
     fn marked_and_unmarked_flags() {
+        assert!(is_marked_ctf_flag("SECCON{x}"));
         assert!(is_marked_ctf_flag("picoCTF{b4s3_64_1s_fun}"));
         assert!(is_marked_ctf_flag("flag{x}"));
         assert!(!is_marked_ctf_flag("SEKAI{x}"));
@@ -888,14 +881,15 @@ mod tests {
 
     #[test]
     fn flags_in_any_ctf_format() {
-        for flag in [
-            "picoCTF{b4s3_64_1s_fun}",
-            "DUCTF{d0wn_und3r}",
-            "csawctf{n0t_s0_h4rd}",
-            "uiuctf{rust_is_great}",
-            "picoCTF{the_answer_is_42}\n",
+        // pyWhat has names for the formats of some CTFs
+        for (flag, name) in [
+            ("picoCTF{b4s3_64_1s_fun}", "picoCTF Flag Format"),
+            ("DUCTF{d0wn_und3r}", "DownUnderCTF Flag Format"),
+            ("csawctf{n0t_s0_h4rd}", CTF_FLAG),
+            ("uiuctf{rust_is_great}", "UIUCTF Flag Format"),
+            ("csawctf{the_answer_is_42}\n", CTF_FLAG),
         ] {
-            assert_eq!(identify(flag).as_deref(), Some(CTF_FLAG), "{flag:?}");
+            assert_eq!(identify(flag).as_deref(), Some(name), "{flag:?}");
         }
         for not_a_flag in [
             "{\"key\": \"value\"}",
@@ -942,13 +936,21 @@ mod tests {
     }
 
     #[test]
+    fn jwts_are_left_to_the_jwt_decoder() {
+        // pywhat knows JWTs, which lemmeknow 0.8 couldn't compile; the checker doesn't
+        // take one as plaintext, so the JWT decoder decodes its payload
+        let token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
+        assert_eq!(identify(token), None);
+    }
+
+    #[test]
     fn phone_numbers_are_recognised_but_not_identified() {
         assert!(is_phone_number("18005551234"));
         assert!(!is_phone_number("hello"));
         assert_eq!(identify("18005551234"), None);
     }
 
-    /// Texts LemmeKnow identifies, across rarities and tags, including the slowest
+    /// Texts pyWhat identifies, across rarities and tags, including the slowest
     /// patterns to compile (Discord Webhook, URL, YouTube Video).
     const IDENTIFIABLE: [&str; 11] = [
         "https://google.com",
@@ -964,40 +966,12 @@ mod tests {
         "arn:aws:iam::123456789012:user/bee",
     ];
 
-    /// The texts in [`IDENTIFIABLE`] that LemmeKnow matches only by their characters and
+    /// The texts in [`IDENTIFIABLE`] that pyWhat matches only by their characters and
     /// length (a card number and a phone number), which the checker drops.
     const CHARSET_ONLY: [&str; 2] = ["4111111111111111", "8888888888"];
 
     #[test]
-    fn warm_up_tasks_split_the_checkers_patterns_without_overlap() {
-        // Each pattern the checker can match is selected by exactly one warm-up task, so
-        // the tasks compile every pattern the checker uses, each of them once.
-        let checker = Checker::<LemmeKnow>::new();
-        let tasks = warm_up_tasks();
-        for text in IDENTIFIABLE {
-            let mut expected: Vec<&str> = checker
-                .lemmeknow_config
-                .identify(text)
-                .iter()
-                .map(|m| m.data.name)
-                .collect();
-            assert!(!expected.is_empty(), "LemmeKnow should identify {text:?}");
-            let mut from_tasks: Vec<&str> = tasks
-                .iter()
-                .flat_map(|task| task.identify(text))
-                .map(|m| m.data.name)
-                .collect();
-            expected.sort_unstable();
-            from_tasks.sort_unstable();
-            assert_eq!(from_tasks, expected, "patterns matching {text:?}");
-        }
-    }
-
-    #[test]
-    fn checks_after_warm_up_match_as_before() {
-        warm_up();
-        // A second call does nothing
-        warm_up();
+    fn known_formats_are_identified() {
         let checker = Checker::<LemmeKnow>::new();
         for text in IDENTIFIABLE {
             assert_eq!(

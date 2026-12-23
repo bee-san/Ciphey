@@ -30,7 +30,7 @@
 //!
 //! 1. [`CheckerKind::Regex`](crate::detection::CheckerKind::Regex): a crib, text matching a regular expression;
 //! 2. [`CheckerKind::Wordlist`](crate::detection::CheckerKind::Wordlist): exact matches from a wordlist;
-//! 3. [`CheckerKind::LemmeKnow`](crate::detection::CheckerKind::LemmeKnow): over a hundred formats, from IP addresses to API keys, and CTF flags in any format;
+//! 3. [`CheckerKind::LemmeKnow`](crate::detection::CheckerKind::LemmeKnow): over 350 formats, from IP addresses to API keys, and CTF flags in any format;
 //! 4. [`CheckerKind::Json`](crate::detection::CheckerKind::Json): JSON objects and arrays;
 //! 5. [`CheckerKind::Password`](crate::detection::CheckerKind::Password): a list of common passwords;
 //! 6. [`CheckerKind::English`](crate::detection::CheckerKind::English): English text;
@@ -87,8 +87,8 @@ pub enum CheckerKind {
     /// `Config::wordlist` (`ciphey --wordlist`) in a search.
     #[serde(rename = "wordlist")]
     Wordlist,
-    /// [LemmeKnow](https://github.com/swanandx/lemmeknow), the Rust port of pyWhat: over
-    /// a hundred formats, such as IP and email addresses, URLs, API keys and crypto
+    /// [pyWhat](https://github.com/bee-san/pyWhat)'s Rust crate (before it, LemmeKnow): over
+    /// 350 formats, such as IP and email addresses, URLs, API keys and crypto
     /// wallet addresses, and CTF flags in any format (`picoCTF{...}`). The whole text has
     /// to be the match, except for whitespace around it. Patterns that only check which
     /// characters a text has and how long it is (card and phone numbers) are ignored.
@@ -543,8 +543,8 @@ pub(crate) fn for_accepted_decoding(
 fn lemmeknow_rarity(text: &str, name: &str) -> Option<f32> {
     lemmeknow_checker::matches(&Checker::<LemmeKnow>::new().lemmeknow_config, text)
         .into_iter()
-        .find(|found| found.data.name == name)
-        .map(|found| found.data.rarity)
+        .find(|found| found.regex.name == name)
+        .map(|found| found.regex.rarity as f32)
 }
 
 #[cfg(test)]
@@ -658,9 +658,14 @@ mod tests {
         assert_eq!(code.description, "Source code or shell command");
 
         // Any CTF's flag format, not only flag{...}
-        let flag = detect_plaintext("picoCTF{b4s3_64_1s_fun}", &options).unwrap();
-        assert_eq!(flag.checker, CheckerKind::LemmeKnow);
-        assert_eq!(flag.description, "Capture The Flag (CTF) Flag");
+        for (text, name) in [
+            ("picoCTF{b4s3_64_1s_fun}", "picoCTF Flag Format"),
+            ("csawctf{b4s3_64_1s_fun}", "Capture The Flag (CTF) Flag"),
+        ] {
+            let flag = detect_plaintext(text, &options).unwrap();
+            assert_eq!(flag.checker, CheckerKind::LemmeKnow);
+            assert_eq!(flag.description, name);
+        }
 
         for junk in [
             "",
