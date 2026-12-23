@@ -1758,6 +1758,44 @@ success = true
 input = "Nmbvrj me oa lyfczlxqr qpgarvyk fcbw. Cai ttzq wg proflaxqr bc izqboip hrix mbq tx ffvpw fc jzvw che atog hee rbyi fc ve, auhuzyf mbf lmjvyk fc xysi hup oqm bc ihsa elq qvalqf. Ve wqoenlqg gsvaits qmbl asegvmpq rrnspwarw, ovrnoe snnl ooaompogp xa grp atsgsid wg wsayf wmws Rykxwfs sd anegtsf l ozcjy tmhgpvz ghnl mg ny iyovw eprepwe, oao wfccd atsa tx rwaow eczpxtwar xtog cimrf wmws cweubgpbf. Abdx at gsi fwzp xtwf eewsf wieg gsez o fpgabq, hluqu xewsf tx toaoc rce nebhhci fvr qpmu psexzrykqg, cfdlzr syzhf lrp tbc ezmbyi ivb dxgaowie opcseg n dxdoari ehetrs wa l pau stpq."
 expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
 
+# `uuenview -x data.txt` from UUDeview 0.5.20
+[[case]]
+decoder = "Xxencode"
+size = "medium"
+success = true
+input = '''
+begin 644 data.txt
+hHKJZR0-hNG-VR0-oO4IUPqlY64ldNqVoO4xpQqIUMKNoNL6UPKZYPaZbO5EU
+bMKtY647mOKtb65FcNG-hML+g65FcNG-fNLYUMKtY642UR4xmMqUi
++
+end
+'''
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+decoder = "Xxencode"
+size = "long"
+success = true
+input = '''
+begin 644 data.txt
+hEqZkO4Jt64Zn643i643pR4xhMLFZN0-YNKBjN4ZiNm-oPqxg9W-NPrIUNqZq
+hNG-dR0-ZPaBmSL-oNKEUPr6UNKtXPqFZN0-oNLVo643iN0-dR0-oQaZZQm-o
+hPm-rPr7f64xpR0-rO43o65RVQm-YPqtZ65Fj64Zo90-rOLFcPrJo65ZjRG-c
+hMLNdPaQUR4wUOqtjRm-oO4IUOqJt64xm64JqNKsUR4VZ64BdQ4VZQWsUGLEU
+hQqJVQaBcNLAUR4VmPrJbO0-hMKtt65-jQrBdMalZ64FZMqxYOKtbQmkUMqVZ
+hMqhn64JVMqUUMq3iN4ZYMLFZ65Fj65BZNG-rO4JoO4Jm64Zo64ljPqhn64ld
+hOqIUFKtbP4ZnO0-jQW-hMLFXO4Jn642UOqtjRqsUQ43oR4JmPW-nRKBc643n
+h643i64JhMKZg643YN57ZQrAg643iN0-nR4xkQm-rO4Ji64Zo64NdPaFn65Bj
+hPKJoO4ZiNm-oO43o657ZMKFn64ldOqIUQ4lVOKtoNLVo9W-BPrBo64xa65Fc
+hNG-oOKpZ65FcOLAUR43fNLAUP4JnQm-oO43i642UQqJXPqtY90-rO4ZXO0-h
+hMKhZQm-dR0-cMKtYSG-aPr6UMq3kR5JmNG-oO4IUNalVNm-XO43gP4JiNqJn
+h90-kRLduP4IUO5JiR5AUMKtY64NjQW-VPbZjPaIURqVj65BoRKpWP4Jn643X
+YQaxnQm-V65BoQa3iNqIUQrFmOKtb64Zi642UP4xb64NdP4Ii
++
+end
+'''
+expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
+
 # Bubble Babble inputs come from encode in npm bubble_babble 0.2.0.
 [[case]]
 decoder = "Bubble Babble"
