@@ -450,11 +450,14 @@ mod tests {
                 assert_eq!(decompress(&frame[..length]), None, "{length} bytes");
             }
         }
-        // The checksums notice every wrong bit
+        // The checksums notice every wrong bit, except in the repeat length of the last token:
+        // the last sequence doesn't repeat anything, so `lz4 -d` ignores those 4 bits too
         let mut frame = unhex(WOOD_HEX);
+        let ignored = 53 * 8..53 * 8 + 4;
         for bit in 0..frame.len() * 8 {
             frame[bit / 8] ^= 1 << (bit % 8);
-            assert_eq!(decompress(&frame), None, "bit {bit}");
+            let expected = ignored.contains(&bit).then(|| WOOD.as_bytes().to_vec());
+            assert_eq!(decompress(&frame), expected, "bit {bit}");
             frame[bit / 8] ^= 1 << (bit % 8);
         }
         for frames in [
