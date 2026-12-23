@@ -67,6 +67,8 @@ const ICONS = {
   search: '<circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/>',
   add: '<path d="M8 3v10M3 8h10"/>',
   open: '<path d="M2.5 12.5v-9h4l1.5 2h5.5v7z"/>',
+  // A framed landscape
+  picture: '<path d="M2.5 3.5h11v9h-11zM2.5 11l3-3.5 3 3 2-2 3 2.5"/><circle cx="10.5" cy="6" r=".5"/>',
   download: '<path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M2.5 13.5h11"/>',
   settings: '<path d="M2 4.5h7M12 4.5h2M2 11.5h2M7 11.5h7"/><circle cx="10.5" cy="4.5" r="1.5"/><circle cx="5.5" cy="11.5" r="1.5"/>',
   run: '<path d="M4.5 3l8 5-8 5z"/>',
@@ -177,14 +179,20 @@ globalThis.document?.addEventListener("keydown", (e) => {
   undoLast();
 });
 
-/** Copies `text`, with the old way as a fallback where the Clipboard API isn't allowed. */
-export async function copyText(text: string): Promise<boolean> {
+/**
+ * Copies `text`, with the old way as a fallback where the Clipboard API isn't allowed. Text
+ * that isn't there yet goes in as a promise, since Safari only lets the press itself copy.
+ */
+export async function copyText(text: string | Promise<string>): Promise<boolean> {
   try {
-    await navigator.clipboard.writeText(text);
+    if (typeof text === "string") await navigator.clipboard.writeText(text);
+    else await navigator.clipboard.write([new ClipboardItem({ "text/plain": text.then((t) => new Blob([t], { type: "text/plain" })) })]);
     return true;
   } catch {
+    const value = await Promise.resolve(text).catch(() => null);
+    if (value === null) return false;
     const area = h("textarea", { class: "visually-hidden", "aria-hidden": "true", tabindex: -1 });
-    area.value = text;
+    area.value = value;
     (openDialog() ?? document.body).append(area);
     area.select();
     let ok = false;
@@ -212,7 +220,7 @@ export function responsiveLabel(long: string, short?: string): HTMLElement {
  * what a screen reader hears after a copy ("Plaintext copied"); `short` a label for narrow
  * screens.
  */
-export function copyButton(label: string, get: () => string, options: { spoken?: string; short?: string; icon?: IconName } = {}): HTMLButtonElement {
+export function copyButton(label: string, get: () => string | Promise<string>, options: { spoken?: string; short?: string; icon?: IconName } = {}): HTMLButtonElement {
   const text = responsiveLabel(label, options.short);
   const el = h("button", { type: "button", class: "button", "aria-label": options.short ? label : null }, icon(options.icon ?? "copy"), text);
   const saved = [...text.childNodes];
@@ -225,6 +233,14 @@ export function copyButton(label: string, get: () => string, options: { spoken?:
     timer = window.setTimeout(() => text.replaceChildren(...saved), 2000);
   });
   return el;
+}
+
+/** Has the browser save `text` as a file. It's made here, so nothing is sent anywhere. */
+export function saveFile(name: string, text: string, type: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  h("a", { href: url, download: name }).click();
+  // The browser reads it after the click
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 /** Whether what was read as UTF-8 isn't text: it has a NUL, or many bytes that aren't UTF-8. */
