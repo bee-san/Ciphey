@@ -19,7 +19,7 @@
 //! [Wikipedia](https://en.wikipedia.org/wiki/Trifid_cipher), a full stop in the example above,
 //! `#` for the American Cryptogram Association.
 //!
-//! The key is the cube and the period: 2 to 20, or the whole message. In order:
+//! The key is the cube and the period: 2 to 15, or the whole message. In order:
 //! 1. The cube of the example above, and about 140 keywords that puzzles like.
 //! 2. The 11,800 words of `src/storage/ngrams/english_words.txt`.
 //! 3. From 200 letters, any cube, by simulated annealing over swaps of its letters. The period
@@ -52,7 +52,7 @@ use log::{debug, trace};
 use once_cell::sync::Lazy;
 use std::time::Duration;
 
-/// Fewest letters. Shorter English hardly ever has the evidence it takes.
+/// Fewest letters. Shorter English hardly ever has the evidence that a common keyword takes.
 const MIN_LETTERS: usize = 10;
 
 /// Longer texts are left alone, so the checks before the search stay cheap.
@@ -71,7 +71,7 @@ const FULL_STOP: char = '.';
 const PLUS_SIGN: char = '+';
 
 /// The longest period tried, other than the whole message.
-const MAX_PERIOD: usize = 20;
+const MAX_PERIOD: usize = 15;
 
 /// The plain alphabet, the cube of the example above, which is
 /// [Practical Cryptography's](http://practicalcryptography.com/ciphers/trifid-cipher/), and
@@ -101,15 +101,19 @@ const RANDOM_LETTER: f64 = 1.431_363_764_158_987_3;
 const EXTRA_EVIDENCE: f64 = -0.27;
 
 /// A key is dropped as soon as what it has read is this many powers of ten likelier as random
-/// letters than as English. For most wrong keys the first four letters are enough: four letters
-/// that English never has in a row have 3.83.
-const MAX_DIP: f64 = 3.7;
+/// letters than as English. For three in four wrong keys the first four letters are enough. One in
+/// 200 English texts that start in the middle of a word dips further, and hardly any others.
+const MAX_DIP: f64 = 2.0;
 
 /// The numbers in [`EVIDENCE`] are powers of ten times this.
 const EVIDENCE_SCALE: f64 = 20.0;
 
 /// The keyword search reads this many letters. More don't change which key is best.
 const KEYWORD_SEARCH_LETTERS: usize = 100;
+
+/// The fewest letters for the whole dictionary. Shorter English hardly ever has the evidence it
+/// takes.
+const DICTIONARY_MIN_LETTERS: usize = 14;
 
 /// Minimum [`chi_squared`] of the letter frequencies against English's. More than 99% of Trifid
 /// ciphertexts have more, whatever their length. From 40 letters on, most English texts and
@@ -276,13 +280,14 @@ fn parse(text: &str) -> Option<(Vec<u8>, char)> {
     }
     let extra = extra_symbol(text);
     let mut counts = [0; 27];
-    let (mut others, mut lower_upper) = (0, 0);
+    let (mut others, mut digits, mut lower_upper) = (0, 0, 0);
     let mut previous = ' ';
     for c in text.chars() {
         match letter_of(c, extra) {
             Some(letter) => counts[usize::from(letter)] += 1,
             None => others += usize::from(!c.is_whitespace()),
         }
+        digits += usize::from(c.is_ascii_digit());
         // Where the case is kept, it changes inside a word if a full stop became a letter
         lower_upper += usize::from(previous.is_ascii_lowercase() && c.is_ascii_uppercase());
         previous = c;
@@ -290,6 +295,8 @@ fn parse(text: &str) -> Option<(Vec<u8>, char)> {
     let total: usize = counts.iter().sum();
     if total < MIN_LETTERS
         || others * 5 > total
+        // In Base32 there is one for every four letters
+        || digits * 10 > total
         || lower_upper > 1 + total / 40
         || index_of_coincidence(&counts, total) > MAX_IOC + IOC_SPREAD / total as f64
         || chi_squared(&counts, total) < MIN_CHI_SQUARED
@@ -463,8 +470,12 @@ fn with_layout_of(text: &str, letters: &[u8], extra: char) -> String {
 
 /// Decrypts `ciphertext`, letters that passed [`parse`], if it finds the key.
 fn solve(ciphertext: &[u8]) -> Option<Solution> {
+    let in_dictionary = || {
+        let enough = ciphertext.len() >= DICTIONARY_MIN_LETTERS;
+        enough.then(|| best_keyword(ciphertext, &DICTIONARY))?
+    };
     best_keyword(ciphertext, &COMMON)
-        .or_else(|| best_keyword(ciphertext, &DICTIONARY))
+        .or_else(in_dictionary)
         .or_else(|| solve_by_annealing(ciphertext))
 }
 
@@ -1099,8 +1110,8 @@ mod tests {
         assert!(long > 14.0, "{long}");
         // English never has these letters in a row
         assert_eq!(of("QXZK"), None);
-        // but a sentence can end between them
-        assert!(of("THEFAQ.XENONISAGAS").is_some());
+        // or CABX, but a sentence can end after CAB
+        assert!(of("TAKETHECAB.XRAYSAREBAD") > of("TAKETHECABXRAYSAREBAD"));
         assert!(evidence_of_english(&letters_of(CASTLE.plaintext, '.')) > 14.0);
         assert_eq!(evidence_of_english(&CASTLE.letters()), 0.0);
     }
@@ -1111,7 +1122,7 @@ mod tests {
         assert_eq!(likely_periods(&ciphertext), [7]);
         assert!(likely_periods(&ciphertext[..ANNEALING_MIN_LETTERS - 1]).is_empty());
         let plaintext = letters_of(TALE.plaintext, '.');
-        for period in [6, 9, 12, 15, 18] {
+        for period in [6, 9, 12, 15] {
             let ciphertext = encrypt(&plaintext, &TALE.cube(), period);
             assert_eq!(likely_periods(&ciphertext)[0], period);
         }
