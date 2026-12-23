@@ -261,6 +261,13 @@ expected = "Meet me at the old lighthouse after midnight and bring the map, the 
 
 [[case]]
 kind = "single"
+name = "pig_latin"
+layers = ["Pig Latin"]
+input = "Eetmay emay atway ethay oldway ighthouselay afterway idnightmay andway ingbray ethay apmay, ethay eykay andway away orchtay."
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+kind = "single"
 name = "binary"
 layers = ["Binary"]
 input = "01001101 01100101 01100101 01110100 00100000 01101101 01100101 00100000 01100001 01110100 00100000 01110100 01101000 01100101 00100000 01101111 01101100 01100100 00100000 01101100 01101001 01100111 01101000 01110100 01101000 01101111 01110101 01110011 01100101 00100000 01100001 01100110 01110100 01100101 01110010 00100000 01101101 01101001 01100100 01101110 01101001 01100111 01101000 01110100 00100000 01100001 01101110 01100100 00100000 01100010 01110010 01101001 01101110 01100111 00100000 01110100 01101000 01100101 00100000 01101101 01100001 01110000 00101100 00100000 01110100 01101000 01100101 00100000 01101011 01100101 01111001 00100000 01100001 01101110 01100100 00100000 01100001 00100000 01110100 01101111 01110010 01100011 01101000 00101110"
@@ -1039,6 +1046,14 @@ kind = "multi"
 name = "kenny_code_base64"
 layers = ["Kenny code", "Base64"]
 input = "UHBtbXBwbXBwZm1wIHBwbW1wcCBtbW1mbXAgZm1wbWZwbXBwIHBwZnBtZm1wbSBwbWZtZmZtZm1tZnBmbXBtZnBwcGZmbWZmbW1tcHAgbW1tbXBmZm1wbXBwcGZmIHBwbW1mZm1wbXBwcG1mZm1mbW1mcGZtcCBtbW1wcHBtcG0gbW1wcGZmbWZmcHBwbWZtIGZtcG1mcG1wcCBwcG1tbW1wZm0sIGZtcG1mcG1wcCBwbXBtcHBmZm0gbW1tcHBwbXBtIG1tbSBmbXBwcGZwZmZtbWZtZnAu"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# base64.b64encode of search/single/pig_latin
+kind = "multi"
+name = "pig_latin_base64"
+layers = ["Pig Latin", "Base64"]
+input = "RWV0bWF5IGVtYXkgYXR3YXkgZXRoYXkgb2xkd2F5IGlnaHRob3VzZWxheSBhZnRlcndheSBpZG5pZ2h0bWF5IGFuZHdheSBpbmdicmF5IGV0aGF5IGFwbWF5LCBldGhheSBleWtheSBhbmR3YXkgYXdheSBvcmNodGF5Lg=="
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
