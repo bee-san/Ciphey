@@ -36,7 +36,7 @@ use crate::checkers::lemmeknow_checker::{
 };
 use crate::checkers::CheckerTypes;
 use crate::config::get_config;
-use crate::decoders::freedom::{counted_free_steps, freedom, too_free, Freedom};
+use crate::decoders::freedom::{counted_free_steps, freedom, is_dead_end, too_free, Freedom};
 use crate::detection::CheckerKind;
 use crate::searchers::helper_functions::{
     calculate_string_worth, check_if_string_cant_be_decoded, edge_cost, generate_heuristic,
@@ -361,6 +361,14 @@ fn accepted_by_crib_or_wordlist(step: &crate::CrackResult) -> bool {
     )
 }
 
+/// Whether the search leaves out the paths that are [`too_free`], because
+/// [`result_passes_sanity`] would reject what they find. It keeps what a crib or a wordlist
+/// accepts, and everything in `top_results` mode.
+fn prunes_free_paths() -> bool {
+    let config = get_config();
+    config.regex.is_none() && config.wordlist.is_none() && !config.top_results
+}
+
 /// Whether `text` is evidence of its own that a path of `decoders` with several free steps
 /// (see [`crate::decoders::freedom`]) is right: convincing English, or, when none of them
 /// fitted a key that could have made it, a CTF flag with a flag word in its prefix.
@@ -441,12 +449,7 @@ fn expand_node(
     };
     let last_decoder = current_node.state.path.last();
     let decoders = get_all_decoders();
-    // Without a crib, a wordlist or `top_results`, results of a path that is too free are
-    // rejected (`result_passes_sanity`), so a step that makes the path too free leads nowhere
-    let prune_free = {
-        let config = get_config();
-        config.regex.is_none() && config.wordlist.is_none() && !config.top_results
-    };
+    let prune_free = prunes_free_paths();
     let path_names: Vec<&str> = current_node
         .state
         .path
@@ -507,6 +510,11 @@ fn expand_node(
                     });
                     update_decoder_stats(decoder.get_name(), true);
                 }
+                return children;
+            }
+            // Nothing can follow this step. Its texts aren't marked as seen either: a path that
+            // goes on may reach the same ones
+            if prune_free && is_dead_end(&[path_names.as_slice(), &[decoder.get_name()]].concat()) {
                 return children;
             }
 
@@ -803,10 +811,11 @@ impl AStar {
             let Some(text) = node.state.text.first() else {
                 continue;
             };
-            if !self.seen_results.insert(calculate_hash(text)) {
+            if self.seen_results.contains(&calculate_hash(text)) {
                 debug!("Skipping duplicate result: {:?}", text);
                 continue;
             }
+            // A rejected text isn't marked as seen: a less free path may reach it too
             if !result_passes_sanity(&node, self.input_is_flag) {
                 debug!(
                     "Rejected implausible result {:?} from path {:?}; continuing search",
@@ -817,6 +826,10 @@ impl AStar {
                         .map(|p| p.decoder)
                         .collect::<Vec<_>>()
                 );
+                let names: Vec<&str> = node.state.path.iter().map(|step| step.decoder).collect();
+                if prunes_free_paths() && is_dead_end(&names) {
+                    continue;
+                }
                 if self.seen_strings.insert(calculate_hash(text)) {
                     let heuristic = generate_heuristic(text, &node.state.path, None);
                     self.open_set.push(AStarNode {
@@ -827,6 +840,8 @@ impl AStar {
                 }
                 continue;
             }
+
+            self.seen_results.insert(calculate_hash(text));
 
             if !get_config().top_results {
                 // The first is the answer; the rest are its alternatives

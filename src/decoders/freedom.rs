@@ -108,22 +108,38 @@ pub fn counted_free_steps<'s, 'a: 's>(
         .filter(|&(_, freedom)| freedom != Freedom::Fixed)
 }
 
+/// The [`TRANSFORMS`] people stack on each other. They are cheap to try, too: the search runs
+/// them on every text behind one other transform.
+const STACKED: &[&str] = &[
+    "caesar",
+    "rot47",
+    "rot18",
+    "atbash",
+    "Reverse",
+    "Reverse each word",
+    "railfence",
+];
+
 /// Whether a path of `decoders` (by name) is too free to follow: two or more steps count as
-/// free (see [`counted_free_steps`]), except two transforms with the second one last.
+/// free (see [`counted_free_steps`]), except two [`STACKED`] transforms with the second one
+/// last.
 ///
 /// A path that is too free stays too free, whatever follows, so the search doesn't extend it.
 pub fn too_free(decoders: &[&str]) -> bool {
-    let free: Vec<Freedom> = counted_free_steps(decoders)
-        .map(|(_, freedom)| freedom)
-        .collect();
-    let last_is_free = decoders
-        .last()
-        .is_some_and(|name| freedom(name) != Freedom::Fixed);
+    let free: Vec<&str> = counted_free_steps(decoders).map(|(name, _)| name).collect();
     match free.as_slice() {
         [] | [_] => false,
-        [Freedom::Transform, Freedom::Transform] => !last_is_free,
+        [first, second] => {
+            !STACKED.contains(first) || !STACKED.contains(second) || decoders.last() != Some(second)
+        }
         _ => true,
     }
+}
+
+/// Whether every step after a path of `decoders` (by name) would make it [`too_free`].
+pub fn is_dead_end(decoders: &[&str]) -> bool {
+    // An encoding is the least free step there is
+    too_free(&[decoders, &["Base64"]].concat())
 }
 
 #[cfg(test)]
@@ -193,8 +209,12 @@ mod tests {
         ] {
             assert!(!too_free(path), "{path:?}");
         }
+        assert!(!is_dead_end(&["Base64", "caesar"]));
+        assert!(is_dead_end(&["Reverse", "Base64", "caesar"]));
+        assert!(is_dead_end(&["Vigenere", "Reverse"]));
         for path in [
             &["atbash", "Vigenere"][..],
+            &["Reverse", "Affine"],
             &["Reverse", "caesar", "Base64"],
             &["Reverse", "caesar", "Reverse"],
         ] {
