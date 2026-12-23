@@ -81,7 +81,7 @@ pub fn chain(history: &[HistoryStep], text: &str) -> Result<DecodeGraph, String>
         add_step(
             &mut graph,
             GraphNode {
-                decoder: Some(name.to_string()).filter(|name| !name.is_empty()),
+                decoder: (!name.is_empty()).then(|| name.to_string()),
                 key: step.key.clone(),
                 ..start_of(&step.text)
             },

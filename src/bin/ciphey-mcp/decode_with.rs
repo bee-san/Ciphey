@@ -167,7 +167,7 @@ impl DecodeWithParams {
             text: self.text,
             key,
             regex: check_regex(self.regex)?,
-            graph: Some(graph).filter(|_| self.include_svg.unwrap_or(true)),
+            graph: self.include_svg.unwrap_or(true).then_some(graph),
         })
     }
 }

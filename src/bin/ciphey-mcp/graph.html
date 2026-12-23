@@ -225,20 +225,21 @@ for (const type of ["pointerup", "pointercancel"]) {
   view.addEventListener(type, (event) => held.delete(event.pointerId));
 }
 
-const KEYS = {
-  "+": () => zoom(1.5),
-  "=": () => zoom(1.5),
-  "-": () => zoom(1 / 1.5),
-  0: fit,
-  ArrowLeft: () => move(40, 0),
-  ArrowRight: () => move(-40, 0),
-  ArrowUp: () => move(0, 40),
-  ArrowDown: () => move(0, -40),
-};
+const KEYS = new Map([
+  ["+", () => zoom(1.5)],
+  ["=", () => zoom(1.5)],
+  ["-", () => zoom(1 / 1.5)],
+  ["0", fit],
+  ["ArrowLeft", () => move(40, 0)],
+  ["ArrowRight", () => move(-40, 0)],
+  ["ArrowUp", () => move(0, 40)],
+  ["ArrowDown", () => move(0, -40)],
+]);
 document.addEventListener("keydown", (event) => {
-  if (!picture || event.ctrlKey || event.metaKey || event.altKey || !KEYS[event.key]) return;
+  const action = KEYS.get(event.key);
+  if (!picture || !action || event.ctrlKey || event.metaKey || event.altKey) return;
   event.preventDefault();
-  KEYS[event.key]();
+  action();
 });
 
 // ---- The host: the chat app, which talks JSON-RPC with this page ----
@@ -274,11 +275,11 @@ function adapt({ theme, styles, safeAreaInsets: insets }) {
   }
 }
 
-const NOTIFICATIONS = {
-  "ui/notifications/tool-result": show,
-  "ui/notifications/tool-cancelled": () => say("The call was cancelled."),
-  "ui/notifications/host-context-changed": adapt,
-};
+const NOTIFICATIONS = new Map([
+  ["ui/notifications/tool-result", show],
+  ["ui/notifications/tool-cancelled", () => say("The call was cancelled.")],
+  ["ui/notifications/host-context-changed", adapt],
+]);
 
 globalThis.addEventListener("message", (event) => {
   const message = event.data;
@@ -292,7 +293,7 @@ globalThis.addEventListener("message", (event) => {
     if (message.error) reject?.(new Error(message.error.message));
     else resolve?.(message.result);
   } else if (id === undefined) {
-    NOTIFICATIONS[method]?.(params ?? {});
+    NOTIFICATIONS.get(method)?.(params ?? {});
   } else if (method === "ping" || method === "ui/resource-teardown") {
     send({ id, result: {} });
   } else {
