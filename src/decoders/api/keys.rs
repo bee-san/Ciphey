@@ -4,15 +4,20 @@
 use super::{decrypted, name_of, Decoded, KeySupport};
 use crate::decoders::affine_decoder::{self, AffineDecoder};
 use crate::decoders::beaufort_decoder::{self, BeaufortDecoder};
+use crate::decoders::bifid_decoder::{self, BifidDecoder};
 use crate::decoders::caesar_decoder::{self, CaesarDecoder};
+use crate::decoders::four_square_decoder::{self, FourSquareDecoder};
 use crate::decoders::hill_decoder::{self, HillDecoder, KeyError};
 use crate::decoders::interface::{bytes_to_string, Crack, Decoder};
 use crate::decoders::monoalphabetic_substitution_decoder::{
     self, MonoalphabeticSubstitutionDecoder,
 };
+use crate::decoders::nihilist_substitution_decoder::{self, NihilistSubstitutionDecoder};
 use crate::decoders::playfair_decoder::{self, PlayfairDecoder};
 use crate::decoders::railfence_decoder::{self, RailfenceDecoder};
 use crate::decoders::rot47_decoder::{self, ROT47Decoder};
+use crate::decoders::trifid_decoder::{self, TrifidDecoder};
+use crate::decoders::two_square_decoder::{self, Layout, TwoSquareDecoder};
 use crate::decoders::vigenere_autokey_decoder::{self, VigenereAutokeyDecoder};
 use crate::decoders::vigenere_decoder::{self, VigenereDecoder};
 use crate::decoders::xor_repeating_key_decoder::{self, XorRepeatingKeyDecoder};
@@ -405,6 +410,214 @@ pub fn playfair_with_key(text: &str, key: &str) -> Result<Decoded, CipheyError> 
     ))
 }
 
+/// Decrypts the Bifid cipher with a known key.
+///
+/// `keyword` is the keyword the square was made from, such as `CIPHEY`, or the square itself,
+/// its 25 letters row by row. A keyword's square starts with its letters, each once and with J
+/// as I, and goes on with the rest of the alphabet. `period` is the length of the blocks, or
+/// `None` if the whole message is one.
+///
+/// The letters of the text are decrypted with J read as I, and everything else stays where it
+/// is. Spaces that only split the text into groups are dropped.
+///
+/// ```
+/// // Wikipedia's example
+/// let square = "BGWKZQPNDSIOAXEFCLUMTHYVR";
+/// let decoded = ciphey::decoders::bifid_with_key("UAEOLWRINS", square, None)?;
+/// assert_eq!(decoded.candidates[0].text, "FLEEATONCE");
+///
+/// let decoded = ciphey::decoders::bifid_with_key("YYMZZ DCHXZ DTATK", "ciphey", Some(5))?;
+/// assert_eq!(decoded.candidates[0].text, "DEFENDTHEEASTWA");
+/// assert_eq!(decoded.candidates[0].key.as_deref(), Some("CIPHEY, period=5"));
+/// # Ok::<(), ciphey::CipheyError>(())
+/// ```
+///
+/// # Errors
+///
+/// [`CipheyError::InvalidKey`] if the keyword has no letters, or anything but letters and
+/// spaces, or if the period is 0.
+pub fn bifid_with_key(
+    text: &str,
+    keyword: &str,
+    period: Option<usize>,
+) -> Result<Decoded, CipheyError> {
+    let decryption = bifid_decoder::decrypt_with_keyword(text, keyword, period);
+    let decryption = decryption.ok_or_else(|| {
+        invalid_key::<BifidDecoder>(format!(
+            "{keyword:?} with period {period:?} isn't a key: it must be a keyword in letters, \
+             such as CIPHEY, or the 25 letters of the square, and a period of 1 or more, or none"
+        ))
+    })?;
+    Ok(decrypted::<BifidDecoder>(vec![decryption]))
+}
+
+/// Decrypts the Trifid cipher with a known key.
+///
+/// `keyword` is the keyword the cube was made from, such as `CIPHEY`, or the cube itself, its 27
+/// symbols layer by layer. A keyword's cube starts with its letters, each once, and goes on with
+/// the rest of the alphabet and the 27th symbol. That is one of `+#_*&@$%.` that the text has, or a
+/// full stop. If `keyword` has a symbol that isn't a letter, it is that one, and it stays where it
+/// is among the letters. `period` is the length of the blocks, or `None` if the whole message is
+/// one.
+///
+/// Everything but the letters and the 27th symbol stays where it is. Spaces that only split the
+/// text into groups are dropped.
+///
+/// ```
+/// // Wikipedia's example
+/// let keyword = "FELIX MARIE DELASTELLE";
+/// let decoded = ciphey::decoders::trifid_with_key("FMJFV OISSU FTFPU FEQQC", keyword, Some(5))?;
+/// assert_eq!(decoded.candidates[0].text, "AIDETOILECIELTAIDERA");
+///
+/// let decoded = ciphey::decoders::trifid_with_key("BOJN+", "A", None)?;
+/// assert_eq!(decoded.candidates[0].text, "HELLO");
+/// # Ok::<(), ciphey::CipheyError>(())
+/// ```
+///
+/// # Errors
+///
+/// [`CipheyError::InvalidKey`] if the keyword has no letters, a digit, or two different symbols
+/// that aren't letters, or if the period is 0.
+pub fn trifid_with_key(
+    text: &str,
+    keyword: &str,
+    period: Option<usize>,
+) -> Result<Decoded, CipheyError> {
+    let Some(decryption) = trifid_decoder::decrypt_with_keyword(text, keyword, period) else {
+        return Err(invalid_key::<TrifidDecoder>(format!(
+            "{keyword:?} with period {period:?} isn't a key: it must be a keyword, such as \
+             CIPHEY, or the 27 symbols of the cube, and a period of 1 or more, or none"
+        )));
+    };
+    Ok(decrypted::<TrifidDecoder>(vec![decryption]))
+}
+
+/// Decrypts the Nihilist substitution cipher with a known key.
+///
+/// `square` is the keyword the 5×5 square was made from, such as `ZEBRAS`, or the square itself,
+/// its 25 letters row by row. A keyword's square starts with its letters, each once, and goes on
+/// with the rest of the alphabet without J, which is written as I. `key` is the word whose numbers
+/// were added to those of the plaintext.
+///
+/// The numbers can have separators or not, and those above 99 can be written without the hundred.
+/// Text with anything else, or with numbers that this key can't make, gives no candidates. If the
+/// digits can be split into numbers in two ways, there are two.
+///
+/// ```
+/// // dCode's example, with a square that has no W
+/// let square = "ABCDEFGHIJKLMNOPQRSTUVXYZ";
+/// let decoded = ciphey::decoders::nihilist_substitution_with_key("83782964437669", square, "VODKA")?;
+/// assert_eq!(decoded.candidates[0].text, "KREMLIN");
+/// # Ok::<(), ciphey::CipheyError>(())
+/// ```
+///
+/// # Errors
+///
+/// [`CipheyError::InvalidKey`] if `square` or `key` is empty or has anything but ASCII letters and
+/// spaces, or if `key` has a letter that the square doesn't have.
+pub fn nihilist_substitution_with_key(
+    text: &str,
+    square: &str,
+    key: &str,
+) -> Result<Decoded, CipheyError> {
+    let decryptions = nihilist_substitution_decoder::decrypt_with_key(text, square, key);
+    let decryptions = decryptions.ok_or_else(|| {
+        invalid_key::<NihilistSubstitutionDecoder>(format!(
+            "{square:?} and {key:?} aren't the keyword of a square, or its 25 letters, and a key \
+             made of its letters, such as ZEBRAS and RUSSIAN"
+        ))
+    })?;
+    Ok(decrypted::<NihilistSubstitutionDecoder>(decryptions))
+}
+
+/// Decrypts the four-square cipher with a known key.
+///
+/// The key is the keywords the two keyed squares were made from, `top_right` and
+/// `bottom_left`, or the squares themselves, their 25 letters row by row. A keyword's square
+/// starts with its letters, each once, and goes on with the rest of the alphabet.
+///
+/// The letters of the text are decrypted in pairs, and everything else is dropped. The squares
+/// have no J (written as I) or no Q. If neither the text nor the key tells which, there are
+/// two candidates, with the one that reads more like English first. Text with both letters, or
+/// with an odd number of letters, isn't four-square ciphertext and gives none.
+///
+/// ```
+/// let decoded = ciphey::decoders::four_square_with_key("FYGMKYHOBXMFKKKIMD", "example", "keyword")?;
+/// assert_eq!(decoded.candidates[0].text, "HELPMEOBIWANKENOBI");
+/// assert_eq!(decoded.candidates[0].key.as_deref(), Some("EXAMPLE KEYWORD"));
+/// # Ok::<(), ciphey::CipheyError>(())
+/// ```
+///
+/// # Errors
+///
+/// [`CipheyError::InvalidKey`] if a keyword is empty or has anything but ASCII letters.
+pub fn four_square_with_key(
+    text: &str,
+    top_right: &str,
+    bottom_left: &str,
+) -> Result<Decoded, CipheyError> {
+    let keywords = [top_right, bottom_left];
+    check_squares::<FourSquareDecoder>(keywords)?;
+    Ok(decrypted::<FourSquareDecoder>(
+        four_square_decoder::decrypt_with_keywords(text, keywords),
+    ))
+}
+
+/// An error if one of `keywords` can't be made into a square: it is empty or has anything but
+/// ASCII letters.
+fn check_squares<T>(keywords: [&str; 2]) -> Result<(), CipheyError>
+where
+    Decoder<T>: Crack,
+{
+    for keyword in keywords {
+        if keyword.is_empty() || !keyword.bytes().all(|byte| byte.is_ascii_alphabetic()) {
+            return Err(invalid_key::<T>(format!(
+                "{keyword:?} isn't a keyword in letters, such as EXAMPLE, or the 25 letters of \
+                 a square"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Decrypts the two-square cipher with a known key.
+///
+/// The key is the keywords of the first (top or left) and the second square, or their 25 letters
+/// row by row. The squares can be one above the other or side by side, and the letters of a pair
+/// in either order, so there are up to four candidates, or eight if nothing tells whether J or Q
+/// is missing from the squares. The one that reads most like English is the first. The key of a
+/// candidate ends with its layout, such as `vertical`, and
+/// [`decode_with`](super::decode_with) takes that as well.
+///
+/// The plaintext comes back upper case and without spaces. Text with both J and Q, or with an
+/// odd number of letters, isn't two-square ciphertext and gives none.
+///
+/// ```
+/// let decoded = ciphey::decoders::two_square_with_key("HEDLXWSDJYANHOTKDG", "example", "keyword")?;
+/// assert_eq!(decoded.candidates[0].text, "HELPMEOBIWANKENOBI");
+/// assert_eq!(decoded.candidates[0].key.as_deref(), Some("EXAMPLE KEYWORD, vertical"));
+/// # Ok::<(), ciphey::CipheyError>(())
+/// ```
+///
+/// # Errors
+///
+/// [`CipheyError::InvalidKey`] if a keyword is empty or has anything but ASCII letters.
+pub fn two_square_with_key(text: &str, first: &str, second: &str) -> Result<Decoded, CipheyError> {
+    two_square_with_layout(text, [first, second], None)
+}
+
+/// [`two_square_with_key`], with only one layout if there is a `layout`.
+fn two_square_with_layout(
+    text: &str,
+    keywords: [&str; 2],
+    layout: Option<Layout>,
+) -> Result<Decoded, CipheyError> {
+    check_squares::<TwoSquareDecoder>(keywords)?;
+    Ok(decrypted::<TwoSquareDecoder>(
+        two_square_decoder::decrypt_with_keywords(text, keywords, layout),
+    ))
+}
+
 /// Caesar's key for [`decode_with`](super::decode_with).
 pub(super) const CAESAR: KeySupport = KeySupport {
     format: "A whole number, the shift that decodes the text (taken mod 26), as the cracker \
@@ -487,6 +700,45 @@ pub(super) const PLAYFAIR: KeySupport = KeySupport {
     decrypt: playfair_with_key,
 };
 
+/// Bifid's key for [`decode_with`](super::decode_with).
+pub(super) const BIFID: KeySupport = KeySupport {
+    format: "The keyword, or the 25 letters of the square row by row, and the period if the \
+             message is split into blocks, as the cracker reports them: CIPHEY, period=5 (or \
+             CIPHEY 5).",
+    decrypt: bifid_key,
+};
+
+/// Trifid's key for [`decode_with`](super::decode_with).
+pub(super) const TRIFID: KeySupport = KeySupport {
+    format: "The keyword, or the 27 symbols of the cube layer by layer, and the period if the \
+             message is split into blocks, as the cracker reports them: CIPHEY, period=5 (or \
+             CIPHEY 5).",
+    decrypt: trifid_key,
+};
+
+/// Nihilist substitution's key for [`decode_with`](super::decode_with).
+pub(super) const NIHILIST_SUBSTITUTION: KeySupport = KeySupport {
+    format: "The keyword of the square, or its 25 letters row by row, and the key, as the cracker \
+             reports them: square=ZEBRAS, key=RUSSIAN (or ZEBRAS RUSSIAN).",
+    decrypt: nihilist_substitution_key,
+};
+
+/// Four-square's key for [`decode_with`](super::decode_with).
+pub(super) const FOUR_SQUARE: KeySupport = KeySupport {
+    format: "The keywords of the top right and bottom left squares, as the cracker reports \
+             them: EXAMPLE KEYWORD. Or the 25 letters of each square, row by row.",
+    decrypt: four_square_key,
+};
+
+/// Two-square's key for [`decode_with`](super::decode_with).
+pub(super) const TWO_SQUARE: KeySupport = KeySupport {
+    format: "The keywords of the first (top or left) and the second square, or the 25 letters of \
+             each square, row by row: EXAMPLE KEYWORD. The layout can follow, as the cracker \
+             reports it: vertical or horizontal, then pairs reversed if they are. Without it \
+             every layout is tried.",
+    decrypt: two_square_key,
+};
+
 /// [`caesar_with_key`] with the key written as [`CAESAR`] says.
 fn caesar_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
     Ok(caesar_with_key(text, parse_integer::<CaesarDecoder>(key)?))
@@ -510,6 +762,79 @@ fn vigenere_autokey_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
 /// [`beaufort_with_key`] with the key written as [`BEAUFORT`] says.
 fn beaufort_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
     beaufort_with_key(text, key.trim())
+}
+
+/// [`bifid_with_key`] with the key written as [`BIFID`] says.
+fn bifid_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
+    let (keyword, period) = keyword_and_period(key);
+    bifid_with_key(text, keyword, period)
+}
+
+/// [`trifid_with_key`] with the key written as [`TRIFID`] says.
+fn trifid_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
+    let (keyword, period) = keyword_and_period(key);
+    trifid_with_key(text, keyword, period)
+}
+
+/// Splits a key like `CIPHEY, period=5`, `CIPHEY 5` or `CIPHEY`.
+fn keyword_and_period(key: &str) -> (&str, Option<usize>) {
+    let key = key.trim_end();
+    let keyword = key.trim_end_matches(|c: char| c.is_ascii_digit());
+    let period = match &key[keyword.len()..] {
+        "" => None,
+        // Too many digits for a number are too many for a message as well
+        digits => Some(digits.parse().unwrap_or(usize::MAX)),
+    };
+    let keyword = keyword.trim_end_matches(|c: char| c.is_whitespace() || c == '=');
+    let keyword = keyword.strip_suffix("period").unwrap_or(keyword);
+    let keyword = keyword.trim_matches(|c: char| c.is_whitespace() || c == ',');
+    (keyword, period)
+}
+
+/// [`nihilist_substitution_with_key`] with the key written as [`NIHILIST_SUBSTITUTION`] says.
+fn nihilist_substitution_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
+    match key_words(key)[..] {
+        [square, key] => nihilist_substitution_with_key(
+            text,
+            square.strip_prefix("square=").unwrap_or(square),
+            key.strip_prefix("key=").unwrap_or(key),
+        ),
+        _ => Err(invalid_key::<NihilistSubstitutionDecoder>(format!(
+            "{key:?} isn't the keyword of a square and a key, as in ZEBRAS RUSSIAN"
+        ))),
+    }
+}
+
+/// [`four_square_with_key`] with the key written as [`FOUR_SQUARE`] says: two words separated
+/// by spaces, commas or slashes.
+fn four_square_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
+    match key_words(key)[..] {
+        [top_right, bottom_left] => four_square_with_key(text, top_right, bottom_left),
+        _ => Err(invalid_key::<FourSquareDecoder>(format!(
+            "{key:?} isn't two keywords, as in EXAMPLE KEYWORD"
+        ))),
+    }
+}
+
+/// The words of a key, which are separated by spaces, commas or slashes.
+fn key_words(key: &str) -> Vec<&str> {
+    key.split(|c: char| c.is_whitespace() || matches!(c, ',' | '/'))
+        .filter(|word| !word.is_empty())
+        .collect()
+}
+
+/// [`two_square_with_key`] with the key written as [`TWO_SQUARE`] says.
+fn two_square_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
+    let words = key_words(key);
+    if let [first, second, name @ ..] = &words[..] {
+        let layout = Layout::from_words(name);
+        if name.is_empty() || layout.is_some() {
+            return two_square_with_layout(text, [first, second], layout);
+        }
+    }
+    Err(invalid_key::<TwoSquareDecoder>(format!(
+        "{key:?} isn't two keywords and maybe a layout, as in EXAMPLE KEYWORD, vertical"
+    )))
 }
 
 /// [`affine_with_key`] with the key written as [`AFFINE`] says.

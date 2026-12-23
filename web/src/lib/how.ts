@@ -1,0 +1,87 @@
+// How a decoder turned one text into the next: a one-line rule for the common ones (the
+// others use the engine's own description), and the first few pieces matched up.
+
+const RULES: Readonly<Record<string, (key: string | null) => string>> = {
+  Base64: () => "Every 4 Base64 characters hold 3 bytes of text.",
+  Base32: () => "Every 8 Base32 characters hold 5 bytes of text.",
+  Hexadecimal: () => "Every 2 hex digits are one byte.",
+  Binary: () => "Every 8 bits are one byte.",
+  "Morse Code": () => "Each group of dots and dashes is one letter. A slash is a space.",
+  URL: () => "Each % and the 2 hex digits after it are one byte.",
+  Decimal: () => "Each number is one character code.",
+  a1z26: () => "Each number is a letter’s place in the alphabet.",
+  caesar: (key) =>
+    key && /^\d+$/.test(key)
+      ? `Every letter moves back ${key} ${key === "1" ? "place" : "places"} in the alphabet. Ciphey tried all 25 keys.`
+      : "Every letter moves the same number of places in the alphabet. Ciphey tried all 25 keys.",
+  atbash: () => "The alphabet is flipped, so A swaps with Z and B with Y.",
+  Reverse: () => "The text is read backwards, so the last character comes first.",
+  rot47: () => "Every printable character moves the same number of places along the ASCII table.",
+  JWT: () => "The middle part of the token is Base64 for its contents. The last part is a signature, which isn’t checked here.",
+};
+
+/** The rule in a sentence, or null for a decoder without one here. */
+export function rule(decoder: string, key: string | null): string | null {
+  return RULES[decoder]?.(key) ?? null;
+}
+
+export interface Pair {
+  from: string;
+  to: string;
+}
+const MAX_PAIRS = 6;
+
+/** The first distinct pieces of a step: what went in and what it became. Empty if they don't line up. */
+export function pairs(decoder: string, before: string, after: string): Pair[] {
+  const out: Pair[] = [];
+  const to = Array.from(after);
+  const put = (from: string | undefined, became: string | undefined) => {
+    if (out.length < MAX_PAIRS && from && became && !out.some((p) => p.from === from)) out.push({ from, to: became === " " ? "space" : became });
+  };
+  // Fixed-size blocks line up only while every byte is one character
+  const blocks = (text: string, size: number, bytes: number) => {
+    if (!/^[\x20-\x7e]*$/.test(after.slice(0, MAX_PAIRS * 8 * bytes))) return;
+    for (let i = 0; i * size < text.length && i < MAX_PAIRS * 8; i++) put(text.slice(i * size, (i + 1) * size), after.slice(i * bytes, (i + 1) * bytes));
+  };
+  const packed = before.replace(/\s/g, "");
+  switch (decoder) {
+    case "Base64":
+      blocks(packed, 4, 3);
+      break;
+    case "Base32":
+      blocks(packed, 8, 5);
+      break;
+    case "Binary":
+      if (/^[01]+$/.test(packed)) blocks(packed, 8, 1);
+      break;
+    case "Hexadecimal": {
+      const digits = before.replace(/0x|\\x|[\s:]/gi, "");
+      if (/^[0-9a-f]+$/i.test(digits)) blocks(digits, 2, 1);
+      break;
+    }
+    case "Morse Code": {
+      const letters = to.filter((c) => !/\s/.test(c));
+      before.trim().split(/\s+/).filter((c) => /^[.\-−–·]+$/.test(c)).forEach((c, i) => put(c, letters[i]));
+      break;
+    }
+    case "Decimal":
+      if (/^[\d\s,]+$/.test(before)) before.trim().split(/[\s,]+/).forEach((n, i) => put(n, to[i]));
+      break;
+    case "URL":
+      for (const code of before.match(/(?:%[0-9a-f]{2})+/gi) ?? []) {
+        try {
+          put(code, decodeURIComponent(code));
+        } catch {
+          // Not UTF-8: nothing to show for it
+        }
+      }
+      break;
+    case "caesar":
+    case "atbash":
+    case "rot47":
+    case "rot18":
+      Array.from(before).slice(0, 400).forEach((c, i) => c !== to[i] && put(c, to[i]));
+      break;
+  }
+  return out;
+}

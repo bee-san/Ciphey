@@ -28,7 +28,7 @@ pub type Found = (DecoderResult, Vec<DecoderResult>);
 pub const MAX_ALTERNATIVES: usize = 5;
 /// This module provides access to the A* search algorithm
 /// which uses a heuristic to prioritize decoders.
-mod astar;
+pub(crate) mod astar;
 /// This module provides access to the breadth first search
 /// which searches for the plaintext.
 #[cfg(not(target_family = "wasm"))]

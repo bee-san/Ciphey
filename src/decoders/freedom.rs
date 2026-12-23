@@ -46,6 +46,11 @@ pub const TRANSFORMS: &[&str] = &[
     "Leetspeak",
     "Route Transposition",
     "Pollux",
+    "Reverse each word",
+    "Trithemius",
+    "Skip",
+    "Bitwise rotate / NOT",
+    "Burrows-Wheeler Transform",
 ];
 
 /// The decoders that are [`Freedom::Fitting`] crackers.
@@ -63,6 +68,16 @@ pub const FITTING: &[&str] = &[
     "T9",
     "Multi-tap",
     "Polybius Square",
+    "Porta",
+    "Bifid",
+    "Trifid",
+    "Two-square",
+    "Four-square",
+    "Nihilist Substitution",
+    "Columnar Transposition",
+    "Redefence",
+    "Morbit",
+    "Soundex",
 ];
 
 /// How much freedom the decoder called `name` has, see [`Freedom`].
@@ -114,6 +129,35 @@ mod tests {
             assert_ne!(freedom(name), Freedom::Fixed);
         }
         assert_eq!(freedom("Base64"), Freedom::Fixed);
+    }
+
+    #[test]
+    fn every_cipher_has_a_freedom() {
+        // A new cipher that nobody sorted would count as an encoding, and its answers to text
+        // that says nothing would get through
+        const CIPHER_TAGS: &[&str] = &[
+            "cipher",
+            "classic",
+            "classical",
+            "crypto",
+            "cryptogram",
+            "decryption",
+            "reciprocal",
+            "transposition",
+        ];
+        // They only read text in symbols of their own, which has one reading
+        const ENCODINGS: &[&str] = &["Baconian", "ROT8000", "Upside-down Text"];
+        for info in list_decoders() {
+            let is_cipher = info.tags.iter().any(|tag| CIPHER_TAGS.contains(tag));
+            if is_cipher && !ENCODINGS.contains(&info.name) {
+                assert_ne!(
+                    freedom(info.name),
+                    Freedom::Fixed,
+                    "add {} to TRANSFORMS or FITTING",
+                    info.name
+                );
+            }
+        }
     }
 
     #[test]

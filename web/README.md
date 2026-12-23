@@ -1,0 +1,398 @@
+# The Ciphey website
+
+The site at <https://bee-san.github.io/Ciphey/>: Ciphey, pyWhat and gibberish-or-not in the
+browser. The home page tells you what a text is and decodes it if it's encoded; the other two
+pages go deeper into one tool each:
+
+| Page | Path | Runs |
+| --- | --- | --- |
+| Home | `/Ciphey/` | Ciphey's search, through its browser API (`wasm/`, [docs/wasm.md](../docs/wasm.md)), and pyWhat |
+| Identify | `/Ciphey/identify/` | [pyWhat](https://github.com/bee-san/pyWhat)'s `wasm` feature |
+| Is it language? | `/Ciphey/language/` | [gibberish-or-not](https://github.com/bee-san/gibberish-or-not)'s `wasm` feature |
+
+The privacy policy, `/Ciphey/privacy.html`, is a page of text. It covers the site, the MCP server
+and the command-line program, and the listings of Ciphey's Claude plugin link to it
+([claude/](../claude/README.md)): keep its address, and change it when what they store or send
+changes.
+
+Everything runs in the browser. There's no server, no analytics and no cookies: fonts are the
+system's (the Tron themes' two are files of the site), icons are inline SVG, and the pages'
+Content Security Policy only allows the site's own files, and word lists from GitHub. There are
+two ways out, and both have to be pressed. Importing a word list in Settings asks GitHub for
+that file, and sends it nothing else. And some of pyWhat's formats come with a lookup link
+(Shodan for an IP address, a block explorer for a wallet), which sends that match to the site it
+names.
+
+## The home page
+
+A text is identified first, and decoded only if nobody knows what it is:
+
+1. **The page's own table** (`src/lib/hashes.ts`, `src/lib/identity.ts`) knows hashes by their
+   length, alphabet and prefix, and JSON Web Tokens by their header. It answers at once. The
+   hash formats and hashcat modes are written from
+   [hashcat's list](https://hashcat.net/wiki/doku.php?id=example_hashes): it does what
+   Name That Hash does, but has none of its code or data, which is GPL-3.0 (this site is MIT).
+2. **pyWhat** names formats. A match of the whole text with a rarity of 0.9 or more settles
+   what the text is, and Ciphey is never asked: an AWS access key is an AWS access key, even
+   if some decoder can turn it into letters that look like words. (With a required text set
+   in Settings, the reader is after something else, so the search runs anyway.) Below that,
+   formats are loose enough to match ordinary Base64, so they're only listed as possibilities.
+3. **Ciphey** searches what pyWhat didn't know. Its plaintext is the answer.
+
+An example runs as soon as it's pressed.
+
+On the page it's all one tool, Ciphey. The parts it's made of are named only in the credits,
+the footer and on the Identify page, never in a result. What comes back is always worded the
+same way, by what was done: "Identified: Email Address", "Decoded: English words". Each thing
+done is a box under Steps. Another engine, such as a translator, would add its own verb
+("Translated: French") and its own boxes, and nothing else would change.
+
+The result is a tree of boxes: the way to the plaintext in one straight row, the other texts
+Ciphey tried around it. Selecting a box opens a panel with the text before and after, how the
+decoder works (`src/lib/how.ts`), and what to do next: run Ciphey from that text, or choose a
+decoder, each shown with what it makes of the text. `src/lib/session.ts` keeps one tree per
+text checked, which searches and hand-made steps both add to; the sidebar's history is the
+list of those.
+
+Pressing the answer's card (or its Details button, or the one in a box's panel) opens a dialog
+with everything known about that box: its whole text, how it was made, every format found in it
+with the format's entry in pyWhat, the hashes it could be, the steps to it, and the search's
+settings and time. It's the one place on the page where the names of the checkers show.
+`src/lib/details.ts` makes one object of all that. The dialog and Copy Details are both written
+from it by `sections()`, so a new field goes there; Copy JSON copies the object as it is, which
+the dialog also shows as Raw Data. Copy Details is Markdown that makes sense on its own, to paste
+into a chat with a language model: texts are in code blocks with a longer fence than any they
+contain. The history doesn't keep a search's settings, its time or its checkers, so for a text
+from before the page was loaded, the details say that those are unknown.
+
+Download SVG and Copy SVG, over the steps and in the details, make a picture of the steps that
+shows without the site: a file for any browser or image viewer. Ciphey's module draws it
+(`src/graph_svg.rs`, which the MCP server can use too) from every text of the session,
+whatever is unfolded or hidden on the page, and it says how many it had no room for. A box's
+tooltip has the first 1,000 characters of its text. `src/lib/picture.ts` chooses what goes in
+and names the file after the answer. With no answer and nothing decoded by hand there's
+nothing to draw, so the buttons are off, and their tooltip says why.
+
+Settings has the themes (light and dark, the command line's Capptucin, Darcula and Girly Pop,
+and [tron-ui](https://github.com/bee-san/tron-ui)'s Tron Legacy, CLU and ENCOM), word lists,
+the search's options, and what pyWhat should leave out.
+
+### Word lists
+
+A search stops when a whole decoded text is a line of a word list that's switched on. Words
+can be typed, read from a file, or imported from GitHub (`src/decode/github.ts`):
+
+- **A link** to a text file in a public repository: its page
+  (`github.com/<owner>/<repo>/blob/<ref>/<path>`), its Raw button's link (`/raw/`), or the raw
+  file (`raw.githubusercontent.com/<owner>/<repo>/<ref>/<path>`). The browser fetches the raw
+  file itself, with no server between.
+- **Common lists** from [SecLists](https://github.com/danielmiessler/SecLists), one click each
+  (`src/decode/common-lists.ts`), pinned to a SecLists release so the paths and word counts
+  stay right.
+
+Lines are trimmed, and empty or repeated ones dropped. All the lists together hold 1,500,000
+characters (`MAX_LIST_CHARS`; a line break counts as one), since they're kept in
+`localStorage`. A file from GitHub that's bigger than the room left isn't added: the page says
+how big it is, and offers the first words that fit. At most 5,000,000 characters of a file are
+read. A list from GitHub is called `<repo>/<file>`, and importing the same file again replaces
+it.
+
+## Design
+
+The pages follow the [KDE Human Interface Guidelines](https://develop.kde.org/hig/), so they
+look and read like one application rather than a web page of its own invention:
+
+- **Looks.** Breeze Light and Breeze Dark colours (moved only as far as contrast needs),
+  Kirigami's units (spacing of 4, 6 and 8 px, an 18 px grid, 5 px corners, 36 px controls and
+  44 px on touch screens), flat surfaces with one-pixel frames, one highlight colour, and
+  one-pixel line icons on a 16-unit grid. Headings are larger, not bold.
+- **Layout.** History in a sidebar at the left, the content in the middle, and the panel of
+  the selected box at the right; on a narrow window the sidebar becomes a toolbar. Settings
+  is a form with each label in front of its control.
+- **Controls.** Every text button has an icon and no two visible ones share one; a button
+  with only an icon has a tooltip on hover and on keyboard focus. Switches are for settings
+  that apply at once, radio buttons for up to three choices. A button says what a press
+  does (Show Path Only, then Show All Texts) instead of looking pressed. The pointing hand is
+  for links only.
+- **Words.** Title case on buttons and headings, sentence case and a colon on the labels in
+  front of controls, an ellipsis on a button that asks for more before it acts (Share…,
+  Open File…), typographic apostrophes, whole words for units, and no “you”.
+- **Undo instead of asking.** Removing a history entry, a branch or a word list, clearing the
+  history and restoring the defaults happen at once, and a notification at the bottom offers
+  Undo for ten seconds (also Ctrl+Z). The share dialog stays: it warns of something that
+  can't be undone.
+- **Progress.** A bar while searching, since the time limit is known; a spinner only while
+  Ciphey downloads.
+
+### The Tron themes
+
+They change shapes and fonts as well as colours: cut corners, glowing lines, scanlines and a
+grid, in tron-ui's look. The markup is the same for every theme.
+
+- `src/styles/tron-ui/` is tron-ui's stylesheet and fonts, as in its release 0.1.0. To update
+  them, replace the files with the ones in the new package's `dist/`; don't edit them.
+- `scripts/tron.ts` puts the site's class names in that stylesheet at build time (`.tr-btn`
+  becomes `.button`), limits every rule to the Tron themes, and leaves out the components the
+  site doesn't have. A new control needs a line in its table, and a unit test says so when a
+  name in it is gone from either side.
+- `src/styles/tron.css` has what only this site needs, such as the grid and the logo's colour,
+  and `base.css` fills the site's tokens from tron-ui's.
+
+The browser only downloads the fonts in a Tron theme, since nothing else uses them.
+
+## Working on it
+
+You need Node.js 22.18 or later (the end-to-end test imports a TypeScript file, which needs Node's type stripping), and for the WebAssembly modules a Rust toolchain with the
+`wasm32-unknown-unknown` target, `wasm-bindgen-cli` 0.2.130 (the version the crates pin) and
+binaryen's `wasm-opt`:
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.130 --locked
+# wasm-opt: https://github.com/WebAssembly/binaryen/releases
+
+cd web
+npm ci                 # the dev dependencies, pinned in package-lock.json
+npm run wasm           # builds the three modules into src/wasm/ (git-ignored)
+npm run dev            # http://localhost:5173/Ciphey/, reloads as you edit
+```
+
+The dev server serves the pages without their Content Security Policy (it injects inline
+scripts), so check changes in a production build too:
+
+```sh
+npm run build          # type-checks, then builds dist/
+npm run preview        # serves dist/ as GitHub Pages does, at http://127.0.0.1:4173/Ciphey/
+```
+
+| Command | What it does |
+| --- | --- |
+| `npm test` | Unit tests (Vitest): the pages' logic in `src/lib/` and `src/decode/` |
+| `npm run e2e` | End-to-end test in headless Chrome (see below). Needs `CHROME` and a build |
+| `npm run measure` | Transfer sizes and load times on a cold cache, throttled. Needs `CHROME` and a build |
+| `npm run screenshots` | The screenshots in `screenshots/`. Needs `CHROME` and a build |
+| `npm run typecheck` | TypeScript, for the pages, the workers, the tests and the build config |
+
+`CHROME` is the path to a Chrome or Chromium binary, for example
+`CHROME=$(command -v google-chrome) npm run e2e`.
+
+## How it fits together
+
+```
+index.html, identify/index.html, language/index.html   the pages; the header and footer come
+                                                        from scripts/shell.ts at build time
+src/decode/, src/identify/, src/language/               each page's code (main.ts)
+src/workers/*.worker.ts                                  one Web Worker per tool: loads its
+                                                        WebAssembly module and does the work
+src/lib/                                                 logic without the DOM (unit-tested)
+src/shell/                                               what every page shares: theme, DOM
+                                                        helpers, the worker client
+src/styles/                                              the pages' stylesheet and the home
+                                                        page's (app.css); tokens in base.css
+src/styles/tron-ui/, scripts/tron.ts                     the Tron themes' stylesheet and fonts,
+                                                        and what fits them to the site
+engine/                                                  the Rust crates for pyWhat's and
+                                                        gibberish-or-not's modules
+scripts/build-wasm.sh                                    builds the three modules
+tests/unit/, tests/e2e/                                  the tests
+```
+
+- **The stack** is vanilla TypeScript and Vite, with no framework. The most
+  involved part, the live search tree, redraws many times a second, which is simplest as
+  direct DOM updates batched per frame. A framework
+  would add a dependency to keep up to date and kilobytes to load for little gain. Vite builds
+  the three pages, bundles each worker with its module, and fingerprints every file.
+- **Workers.** Every WebAssembly call runs in a worker, so the page never freezes. The home
+  page runs Ciphey's `Search` a step (40 ms) at a time and posts the tree's new nodes after each,
+  and the page draws them once per frame. Stop tells the worker to stop between two steps;
+  if a step doesn't end within 300 ms (a slow decoder on a big input), the page terminates
+  the worker and starts a new one, which also takes any search that was waiting behind the
+  stuck step. A search with no plaintext keeps queueing texts to try, about 1 KB each for a
+  short input and some 150 MB a second, and at 4 GiB a 32-bit module aborts (after 23 to 39
+  s, in the audit's runs). So the page gives each search a memory budget (`memoryBudget()`
+  in `src/decode/words.ts`: a quarter of the device's memory where the browser says, between
+  512 MiB and 2 GiB; else 2 GiB on desktops and 512 MiB on phones and tablets, iPads
+  included), and the worker stops the search when the next step could take the module past
+  it (it tracks the largest step so far), and says why. On a budget of 1 GiB or less, the page
+  takes up to 16,000 characters, since one step on a 65,536-character input can add 0.5 to
+  0.8 GiB. The page replaces the worker after any search, stopped or not, that left it
+  holding more than 512 MiB, since WebAssembly memory is never given back. An abort is
+  reported as running out of memory, unless Ciphey's panic hook wrote "panicked" to the
+  console first, which makes it a bug. A second Ciphey worker, started the first time a box
+  is selected, runs single decoders for the panel (`Bench` in `src/decode/engines.ts`), so
+  the previews never wait for a search and a slow decoder can be dropped with its worker. It
+  also makes a text again when the page only has its first 160 characters, and draws the
+  steps as an SVG. Identify and Is it language? run as you type: one
+  request is with the worker at a time, and only the newest text waits behind it
+  (`LatestRequest` in `src/shell/engine.ts`); a text that crashes their module isn't sent
+  again until it changes. pyWhat's output repeats each format's whole entry for every match
+  (about 11 KB of JSON per match, 41 KB per URL), so Identify sends a long text to pyWhat in
+  pieces of about 10,000 characters (`src/lib/pieces.ts`: cut at line ends, else at spaces
+  or punctuation, never inside a PEM or PGP block), and stops at 5,000 matches; it takes up
+  to 100,000 characters.
+- **One module per tool.** The home page loads Ciphey's right away and pyWhat's with the
+  first text; the others load their own. Measured with `wasm-opt -Oz`:
+
+  | Module | Raw | gzip -9 |
+  | --- | ---: | ---: |
+  | Home (Ciphey) | 4,481,496 B | 2,297,507 B |
+  | Identify (pyWhat) | 1,529,257 B | 525,903 B |
+  | Is it language? (gibberish-or-not) | 1,255,545 B | 1,029,302 B |
+
+  `scripts/build-wasm.sh` writes the source paths the modules embed (in panic messages)
+  relative to the cargo home, the repository and the target directory, so a build is the same
+  on every machine with the same toolchain: GitHub's runner builds these three byte for byte.
+
+  With one module, Identify would load 3.9 MB instead of 0.5 MB, and every page would wait
+  for the biggest one. Separate modules cost a visitor who opens all three pages about
+  0.5 MB more in total.
+- **The search tree.** Ciphey reports the nodes it *expands* (runs every decoder on), each
+  with its parent, so the tree is always connected. The page draws the first 60 (more
+  when asked) and every node on the way to a plaintext, folds a parent's outputs from one decoder (Caesar's 25
+  shifts) into a group once there are three, and counts what it leaves out. `src/lib/layout.ts`
+  places the boxes, and is tested without a DOM.
+- **Highlights.** pyWhat returns each match's text but not where it is, so the page finds it
+  again (`src/lib/spans.ts`). Its n-th match of a text gets the text's n-th occurrence, and
+  a match pyWhat found after dropping control characters (as its Python version does) is
+  mapped back across them. The marks sit in a layer behind the textarea, laid out exactly
+  like it.
+- **Share links** keep the input in the URL's fragment (`#input=...`), which browsers don't
+  send to the server. The page only makes one when asked, shows a warning about secrets
+  first, and removes the fragment from the address bar as soon as
+  another text is shown. A link's options are used for its text only: they don't become
+  settings.
+  Identify reads `identify/#text=...` links the same way (it makes none itself). Moving text
+  between the tools (See every match, decode it with Ciphey) goes through
+  `sessionStorage`, never the URL.
+
+## Security and privacy
+
+- The production pages carry this policy (in a `<meta>` tag: GitHub Pages can't send
+  headers):
+  `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'`.
+  On the home page, `connect-src` also has `https://raw.githubusercontent.com`, for importing
+  word lists. There are no inline scripts or styles (`public/theme.js`, which applies the saved
+  theme before the first paint, is a file for this reason), and the pages can't send anything
+  anywhere but the site itself, which only serves static files, and that one host, which gets
+  the address of the file asked for, without cookies or a referrer. A `<meta>` policy doesn't
+  reach into the workers, which do the WebAssembly work: their own code is what keeps them on
+  the site (they fetch only their `.wasm` file), and the end-to-end test checks it.
+- Everything the engines return is data: the pages insert it with `textContent`, never as
+  HTML. pyWhat's descriptions are Rich markup (`[link=...]`), parsed in `src/lib/markup.ts`,
+  where only `http(s)` links become links. The links in pyWhat's results open in a new tab
+  with `rel="noopener noreferrer"`, and every page sets `referrer: no-referrer`.
+- What the site stores, all of it in this browser: in `localStorage`, `ciphey-theme`,
+  `ciphey-settings`, `ciphey-word-lists` and `ciphey-history`; in `sessionStorage`, the
+  hand-off between tools. The history holds the texts checked, their plaintexts and the start
+  of the other texts tried, for the newest 100 texts or 2 million characters. Each can be
+  removed on its own, Settings clears them all, and "Keep a history in this browser" turns it
+  off. A word list from GitHub is kept with the repository and path it came from. Whatever is read back is checked field by field (`parseHistory`, `parseSettings`).
+- Identify's lookup links say which site they open and that the match goes there, and
+  formats tagged as credentials, tokens or keys get none. The home page's details show the same
+  links as text only, since that page promises that no text leaves it.
+- The site shares its origin, `https://bee-san.github.io`, with bee-san's other Pages sites:
+  they can read this site's storage, the history included. A meta policy
+  can't set `frame-ancestors` and Pages sends no framing headers, so any site can frame these
+  pages; there's no account or action to take over. A custom domain would give the site an
+  origin of its own.
+- The data inside the modules: pyWhat's file signatures come from Wikipedia (CC BY-SA 4.0),
+  credited in every page's footer; pyWhat's
+  [data sources](https://github.com/bee-san/pyWhat/blob/main/docs/data-sources.md) and
+  gibberish-or-not's NOTICE have the rest.
+- The end-to-end test fails if any request (WebSockets included, from the pages or the
+  workers) leaves the site's origin, but for the word lists it imports (it answers those
+  itself, so it never asks GitHub), if a built page's policy isn't exactly this one and its
+  first element, if the policy blocks anything, if hostile input becomes markup, or if the
+  console shows an error.
+
+## Accessibility
+
+The target is WCAG 2.2 AA.
+
+- Every control has a label; hints and errors are tied to their fields with
+  `aria-describedby` and `aria-invalid`. Results, errors and status changes are announced
+  through a polite live region; the Identify panel is `aria-busy` while a newer text is on
+  its way.
+- Keyboard: a skip link, a visible focus ring on everything (2 px), Ctrl+Enter (⌘+Enter) to identify, and Escape to stop a search or close the
+  panel, and Ctrl+Z (⌘+Z) to undo a removal. The tree is one Tab stop: arrow keys move between its boxes, and closing the panel
+  puts focus back on the box. The details and the share dialog are native `<dialog>`s: Escape
+  closes the one in front, and the focus goes back to the button that opened it. What is
+  announced while the details are open is said by a live region inside them, since the page
+  behind a dialog can't be heard. A press anywhere on the answer's card opens its details, but
+  the keyboard has one stop for it, the Details button, and the card has a focus ring with it.
+- Colour: the tokens are in `src/styles/base.css`. Text is at least 4.5:1 on every surface
+  it's used on, and the frames of controls and focus rings at least 3:1, in every theme.
+  Colour is never the only sign: a plaintext has a tick, what removes something a red ×:
+
+  | Pair | Light | Dark | Capptucin | Darcula | Girly Pop | Tron Legacy | Tron CLU | Tron ENCOM |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+  | text on window, view, button | 13.3, 15.2, 14.8 | 15.3, 17.6, 13.6 | 10.8, 9.9, 7.5 | 14.8, 13.3, 11.0 | 13.5, 12.7, 11.1 | 19.0, 18.2, 16.7 | 18.6, 17.9, 16.8 | 17.8, 17.1, 15.2 |
+  | muted text on window, view, button | 5.2, 6.0, 5.8 | 7.8, 9.0, 6.9 | 7.8, 7.1, 5.4 | 8.0, 7.2, 6.0 | 8.7, 8.1, 7.1 | 8.5, 8.1, 7.4 | 8.0, 7.7, 7.3 | 7.9, 7.5, 6.7 |
+  | links on window, view | 4.7, 5.4 | 5.1, 5.9 | 12.2, 11.1 | 11.4, 10.2 | 9.0, 8.5 | 15.7, 15.0 | 9.5, 9.2 | 14.8, 14.2 |
+  | text on highlights (lowest of six) | 10.8 | 8.4 | 5.8 | 8.0 | 6.4 | 8.8 | 8.6 | 5.7 |
+  | text on a selected item, the plaintext | 11.4, 12.6 | 8.8, 13.6 | 6.5, 7.3 | 8.8, 10.2 | 8.8, 9.6 | 14.3, 15.7 | 9.2, 15.5 | 13.5, 14.9 |
+  | muted text on a hovered item, the plaintext | 5.0, 5.0 | 5.7, 6.9 | 5.0, 5.3 | 4.8, 5.5 | 6.0, 6.1 | 6.8, 7.0 | 6.8, 6.7 | 6.3, 6.6 |
+  | red and green text and icons on view | 5.8 | 7.0 | 5.9 | 7.0 | 12.4 | 8.1 | 6.9 | 19.1 |
+  | green text on view, the plaintext | 5.5, 4.5 | 6.3, 4.8 | 9.1, 6.8 | 10.3, 7.9 | 12.7, 9.6 | 16.2, 14.0 | 15.6, 13.4 | 14.2, 12.4 |
+  | control frames on window, view | 3.0, 3.4 | 3.4, 3.9 | 5.2, 4.8 | 5.2, 4.7 | 5.1, 4.8 | 4.4, 4.3 | 3.8, 3.7 | 4.6, 4.4 |
+  | highlight frames on window, view, button | 3.0, 3.4, 3.3 | 6.3, 7.2, 5.6 | 11.1, 10.2, 7.7 | 14.1, 12.7, 10.5 | 7.7, 7.2, 6.3 | 15.7, 15.0, 13.8 | 9.5, 9.2, 8.6 | 14.8, 14.2, 12.6 |
+  | focus ring on window, view, button | 3.5, 4.0, 3.9 | 6.3, 7.2, 5.6 | 10.8, 9.9, 7.5 | 11.4, 10.2, 8.5 | 13.2, 12.4, 10.8 | 19.0, 18.2, 16.7 | 18.6, 17.9, 16.8 | 17.8, 17.1, 15.2 |
+
+- `prefers-reduced-motion` turns animation off, and the layout works from 320 px wide.
+- The end-to-end test runs axe-core with the WCAG 2.0 to 2.2 A and AA rules and the best
+  practices, on every page and state it reaches (first visit, searching, results with the
+  panel open, the details, nothing found, settings, the share dialog, the filters), in light and dark, at 1280 and 390 px wide, and fails on any
+  violation; the other six themes get the home page's main states, and the Tron ones all three
+  pages at 320 px too. It also tabs through the pages and checks each stop has a visible focus.
+
+## The end-to-end test
+
+`tests/e2e/e2e.mjs` serves `dist/` the way GitHub Pages does (or tests a live copy with
+`--url https://bee-san.github.io/Ciphey/`) and checks that:
+
+- every example on the home page is identified or decoded as `src/decode/examples.ts` says,
+  and the path shows each layer in one row;
+- a selected box explains its step, can be decoded by hand and searched from, and its branch
+  can be removed; zoom, Fit, Show Path Only and the arrow keys work;
+- the answer's card opens its details with the mouse and the keyboard, without moving the steps;
+  the Markdown has every field, the JSON is the raw data, the link can be shared from there, and
+  a drag over the answer still selects it; any other box has its details too;
+- the steps download as an SVG that opens by itself and has the answer in it, and Copy SVG
+  copies the same, for several steps, one, or none; when nothing was found, both are off;
+- the history survives a reload, can be searched, opened, removed and turned off, opening a
+  text leaves nothing of the last one on the page, and a long text it kept in part is whole
+  again when opened; word lists, themes and settings are kept,
+  and a crib that isn't a valid regex is explained and not used;
+- a Tron theme picked in Settings is on all three pages and after a reload, and its fonts,
+  grid and scanlines aren't there in the other themes;
+- a word list from GitHub is imported once however often Import is pressed, used by the next
+  search, switched off and removed; a missing file, a lost connection and a list too big say
+  so, and the part that fits can be imported;
+- the memory budget: a search on a small device stops on memory, keeps what it found and gets
+  a fresh worker; a phone without `deviceMemory` gets the small budget; and when the browser
+  refuses memory below the budget (V8's `--wasm-max-mem-pages`), the page says Ciphey ran out
+  of memory, not that the crib or Ciphey is wrong;
+- the tree grows while a search runs, a search without a plaintext ends with advice,
+  Escape stops it, Ctrl+Enter identifies, a share link opens and runs its search, a text file
+  opens and a binary one is refused, text that is already plaintext says so, and Find every
+  plaintext lists several;
+- Identify finds and highlights an email address, an IP address, a CTF flag, a Bitcoin
+  wallet and a URL; a busy format gets one card whose chips say where they link, and
+  credentials get no links; 96,000 dense characters stop at 5,000 matches and say so; the
+  limit counts characters; typing is announced once it pauses; and its filters, sorting and
+  `#text=` links work;
+- Is it language? says a sentence is language and a keyboard mash and a Caesar shift aren't;
+- and the accessibility and privacy checks above pass.
+
+The examples' inputs were made without Ciphey (`python3 scripts/make-examples.py` makes
+them with Python's standard library and checks `examples.ts`), and a unit test recomputes
+each one in JavaScript.
+
+## Deploying
+
+`.github/workflows/pages.yml` builds the site, runs the unit and end-to-end tests, and on a
+push to `master` deploys it to GitHub Pages. It runs when `web/`, `wasm/`, Ciphey's sources
+or its manifests change, and on pull requests that change them (build and test only).
+
+To update a module: pyWhat's and gibberish-or-not's versions are in `engine/Cargo.toml`
+(then `cargo update --manifest-path engine/Cargo.toml`); Ciphey's is the repository itself.

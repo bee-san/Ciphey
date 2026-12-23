@@ -4,6 +4,7 @@ use lemmeknow::Identifier;
 
 use crate::checkers::checker_type::{Check, Checker};
 use crate::checkers::english::is_known_word;
+use crate::decoders::microsoft_script_decoder;
 
 /// Checks if the text is a line or snippet of source code or a shell command, such as
 /// `import os`, `int main() { return 0; }` or `curl -s https://example.com/api`.
@@ -228,6 +229,10 @@ pub(crate) fn is_code(text: &str) -> bool {
         }
         plain += usize::from(b.is_ascii_alphanumeric() || b.is_ascii_whitespace());
         symbols |= CODE_SYMBOLS.as_bytes().contains(&b);
+    }
+    // A web page with an encoded script in it is still to decode
+    if text.contains(microsoft_script_decoder::START) {
+        return false;
     }
     // Brackets and double quotes balance, and the text is mostly identifiers and spaces,
     // like code, not symbol soup

@@ -23,6 +23,7 @@ use once_cell::sync::Lazy;
 use super::crack_results::CrackResult;
 use super::interface::Crack;
 use super::interface::Decoder;
+use super::kenny_code_decoder::is_kenny_code;
 
 use log::{debug, trace};
 
@@ -254,7 +255,9 @@ fn unconfirmed(candidates: &[Candidate]) -> Vec<&Candidate> {
 
 /// Tries every key on `bytes` and returns the candidates, best first, as
 /// `(key, score, plaintext)`. Views under [`MIN_BYTES`] bytes, with fewer than
-/// [`MIN_DISTINCT_BYTES`] distinct byte values, or that are [`numeric_text`] have none.
+/// [`MIN_DISTINCT_BYTES`] distinct byte values, or that are [`numeric_text`] or Kenny code
+/// have none. XOR turns the m, p and f of Kenny code into o, r and d, and the English checker
+/// can accept that.
 ///
 /// Keys are scored on the first [`RANK_BYTES`] bytes, from a byte histogram, and only keys
 /// that pass the score checks are applied to the whole view. A key is a candidate if its
@@ -264,7 +267,7 @@ fn unconfirmed(candidates: &[Candidate]) -> Vec<&Candidate> {
 /// * scores higher than `bytes` itself when `bytes` is already printable text. This stops
 ///   XOR from "improving" text that was fine to begin with, such as Base64 of English.
 fn crack_bytes(bytes: &[u8]) -> Vec<(u8, f32, String)> {
-    if bytes.len() < MIN_BYTES || numeric_text(bytes) {
+    if bytes.len() < MIN_BYTES || numeric_text(bytes) || is_kenny_code(bytes) {
         return Vec::new();
     }
     let histogram = Histogram::new(&bytes[..bytes.len().min(RANK_BYTES)]);
@@ -342,7 +345,7 @@ impl Histogram {
 }
 
 /// Whether `text` has no control characters other than tab, CR and LF.
-fn is_printable(text: &str) -> bool {
+pub(super) fn is_printable(text: &str) -> bool {
     !text
         .chars()
         .any(|c| c.is_control() && !matches!(c, '\t' | '\n' | '\r'))
@@ -360,7 +363,7 @@ fn numeric_text(bytes: &[u8]) -> bool {
 }
 
 /// Whether `bytes` is UTF-8 without control characters other than tab, CR and LF.
-fn is_printable_utf8(bytes: &[u8]) -> bool {
+pub(super) fn is_printable_utf8(bytes: &[u8]) -> bool {
     std::str::from_utf8(bytes).is_ok_and(is_printable)
 }
 
@@ -368,7 +371,7 @@ fn is_printable_utf8(bytes: &[u8]) -> bool {
 /// earlier decoder turned into characters. Views under [`MIN_BYTES`] bytes are dropped.
 ///
 /// Hex digits are Base64 characters too, so text that is hex is never read as Base64.
-fn byte_views(text: &str) -> Vec<Vec<u8>> {
+pub(super) fn byte_views(text: &str) -> Vec<Vec<u8>> {
     let mut views = Vec::new();
     match hex_view(text) {
         Some(bytes) => views.push(bytes),
@@ -595,13 +598,14 @@ mod tests {
 
     #[test]
     fn unidentified_english_is_handed_to_the_search() {
-        // "Affine cipher" XORed with 0x2a, as hex. The checker doesn't take it for English
-        // ("affine" isn't in its dictionary), but it scores like English
-        let result = crack("6b4c4c43444f0a49435a424f58");
+        // "Ciphey rocks" XORed with 0x2a, as hex. The checker doesn't take it for English
+        // (two words need both to be dictionary words, and "ciphey" isn't), but it scores
+        // like English
+        let result = crack("69435a424f530a5845494159");
         assert!(!result.success);
         assert_eq!(
             result.unencrypted_text,
-            Some(vec!["Affine cipher".to_string()])
+            Some(vec!["Ciphey rocks".to_string()])
         );
         assert_eq!(result.key.as_deref(), Some("0x2a"));
     }
@@ -902,6 +906,20 @@ mod tests {
                 b't' ^ key,
                 b'a' ^ key
             ]));
+        }
+    }
+
+    #[test]
+    fn kenny_code_is_not_cracked() {
+        // Base64 of `They killed Kenny` in Kenny code. The English checker accepted it XORed
+        // with 0x02: `Dorodrorrddo"roroddrodrodorroro"Rororrrrrrrrddo`
+        let text = "Rm1wbWZwbXBwZmZtIHBtcG1mZnBtZnBtZm1wcG1wbSBQbXBtcHBwcHBwcHBmZm0=";
+        assert!(!byte_views(text).is_empty());
+        assert!(crack(text).unencrypted_text.is_none());
+        // English doesn't become Kenny code under any key
+        for key in 1..=u8::MAX {
+            let bytes: Vec<u8> = FOX.bytes().map(|byte| byte ^ key).collect();
+            assert!(!is_kenny_code(&bytes), "key {key:#04x}");
         }
     }
 

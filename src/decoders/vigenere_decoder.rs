@@ -617,8 +617,8 @@ mod tests {
             let mut best_key_ch1 = ' ';
             best_fitness = 0;
 
-            for key_ch1 in 0..26 {
-                for key_ch2 in 0..26 {
+            for (key_ch1, _) in ('A'..='Z').enumerate() {
+                for (key_ch2, _) in ('A'..='Z').enumerate() {
                     let mut fitness = 0;
                     for text_idx in (key_idx..(cipher_text.len() - 1)).step_by(key_length) {
                         let clear_ch1 =

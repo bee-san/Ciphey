@@ -1,0 +1,15 @@
+/* One stylesheet for every page (cached once, ~12 KB compressed). */
+@import "./base.css";
+@import "./components.css";
+@import "./identify.css";
+@import "./language.css";
+/* The Tron themes: tron-ui's stylesheet with the site's class names (scripts/tron.ts) */
+@import "./tron-ui/fonts.css";
+@import "./tron-ui/tron.css";
+@import "./tron.css";
+
+/* iOS Safari zooms into a field under 16 px when it gets focus. The highlighter's textarea and
+   its backdrop change together: they must stay the same size. */
+@media (max-width: 720px) {
+  textarea, .highlighter textarea, .highlighter__backdrop, .sort select { font-size: 1rem; }
+}

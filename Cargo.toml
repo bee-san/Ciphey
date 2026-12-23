@@ -5,8 +5,10 @@ version = "0.12.1"
 edition = "2021"
 description = "Automated decoding tool, Ciphey but in Rust"
 license = "MIT"
-# The end-to-end benchmark (its scripts, corpus and baseline) is for this repository, not the crate
-exclude = ["benches/e2e/", "benches/data/e2e/", "fuzz/"]
+# Not in the crate: the end-to-end benchmark (its scripts, corpus and baseline) and the fuzz
+# targets are for this repository, and so are the website (web/, https://bee-san.github.io/Ciphey/)
+# and the plugins for Claude (claude/)
+exclude = ["benches/e2e/", "benches/data/e2e/", "fuzz/", "/web/", "/claude/", "/.claude-plugin/", "/tests/claude_plugin.rs"]
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -31,14 +33,16 @@ required-features = ["mcp"]
 default = []
 # Builds the `ciphey-mcp` binary. Off by default so the `ciphey` CLI and the
 # library don't pull in the MCP SDK or an async runtime.
-mcp = ["dep:memory-stats", "dep:rmcp", "dep:tokio"]
+mcp = ["dep:memory-stats", "dep:png", "dep:resvg", "dep:rmcp", "dep:tokio"]
 
 # Every target, WebAssembly included: see docs/wasm.md before adding one.
 # Please keep this list in alphabetical order
 [dependencies]
 chrono = "0.4.45"
 termcolor = "1.4"
-gibberish-or-not = "5.0.7"
+# Is a text natural language? One feature per language pack: Ciphey compiles in the ones
+# measured in docs/plaintext-detection.md ("Languages"); 6.0 ships English only
+gibberish-or-not = { version = "6", default-features = false, features = ["en"] }
 lazy-regex = "3.6.0"
 lazy_static = "1.4.0"
 lemmeknow = "0.8.0"
@@ -47,8 +51,12 @@ log = "0.4"
 memory-stats = { version = "1.2.0", optional = true }
 num = "0.4"
 once_cell = "1.21.4"
+# Writes the picture that `ciphey-mcp` answers with (feature `mcp`).
+png = { version = "0.18.1", optional = true }
 proc-macro2 = "1.0.106" # Required due to https://github.com/rust-lang/rust/issues/113152
 regex = "1.12.4"
+# Draws that picture from the SVG, in pure Rust (feature `mcp`). `raster-images` is for emoji.
+resvg = { version = "0.51.0", optional = true, default-features = false, features = ["memmap-fonts", "raster-images", "system-fonts", "text"] }
 # Official MCP Rust SDK, only used by `ciphey-mcp` (feature `mcp`). Pinned exactly so
 # `cargo install` (which ignores Cargo.lock) builds against the version we tested.
 rmcp = { version = "=3.8.0", optional = true, default-features = false, features = ["macros", "server", "transport-io"] }
@@ -75,11 +83,17 @@ data-encoding = "2.11.0"
 encoding_rs = "0.8.35"
 html-escape = "0.3.0"
 flate2 = "1.1.10"
-# Only idna::punycode is used. 1.0.3 is the version gibberish-or-not already pulls in.
+# Only idna::punycode is used
 idna = "1.0.3"
 # XZ and .lzma decompression, pure Rust. Only the decoders: no encoder, no lzip, and no
 # `optimization` (it turns on unsafe architecture-specific code paths).
-lzma-rust2 = { version = "0.21.0", default-features = false, features = ["std", "xz"] }
+lzma-rust2 = { version = "0.26.1", default-features = false, features = ["std", "xz"] }
+# Zstandard decompression, pure Rust
+ruzstd = "0.9.1"
+# The checksums in LZ4 frames. ruzstd uses it too.
+twox-hash = { version = "2.1.5", default-features = false, features = ["xxhash32"] }
+# Zalgo text: takes accents off letters
+unicode-normalization = "0.1.26"
 urlencoding = "2.1.3"
 z85 = "3.0.7"
 brainfuck-exe = { version = "0.2.4", default-features = false }
@@ -93,11 +107,9 @@ clap = {version = "4.6.1", features = ["derive"]}
 crossbeam = "0.8"
 dirs = "7.0.0"
 env_logger = "0.11.10"
-half = "=2.3.1"  # Required for candle-core compatibility
 memmap2 = "0.9.10"
-rand = "0.8"  # Required for candle-core compatibility
 rayon = "1.12.0"
-rusqlite = { version = "0.37", features = ["bundled"] }
+rusqlite = { version = "0.41", features = ["bundled"] }
 text_io = "0.1.13"
 # v4 for the IDs of cache and human-rejection rows
 uuid = { version = "1.23.3", features = ["v4"] }
@@ -109,7 +121,9 @@ winapi-util = "0.1.9"
 # Dev dependencies
 [dev-dependencies]
 # The XZ decoder's tests build their own .xz and .lzma files (bombs, size limits)
-lzma-rust2 = { version = "0.21.0", default-features = false, features = ["std", "xz", "encoder"] }
+lzma-rust2 = { version = "0.26.1", default-features = false, features = ["std", "xz", "encoder"] }
+# Checks that the SVG pictures (src/graph_svg.rs) are well-formed XML, and reads them
+roxmltree = "0.21.3"
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 criterion = "0.8.2"
@@ -125,6 +139,14 @@ lto = "fat"
 panic = "abort"
 strip = "symbols"
 codegen-units = 1
+
+# The WebAssembly module of the browser API (wasm/, docs/wasm.md): release, optimised for
+# size, since the module is downloaded. Not stripped: wasm-bindgen and wasm-opt read the
+# module's `target_features` section, and wasm/build.sh strips the rest with wasm-opt.
+[profile.wasm]
+inherits = "release"
+opt-level = "z"
+strip = "none"
 
 # The profile that 'cargo dist' will build with
 [profile.dist]
@@ -162,6 +184,10 @@ harness = false
 name = "plaintext"
 harness = false
 
+[workspace]
+# The browser API: JavaScript bindings for WebAssembly (docs/wasm.md)
+members = ["wasm"]
+
 # Config for 'cargo dist'
 [workspace.metadata.dist]
 # The preferred cargo-dist version to use in CI (Cargo.toml SemVer syntax)
@@ -171,4 +197,4 @@ ci = ["github"]
 # The installers to generate for each app
 installers = []
 # Target platforms to build apps for (Rust target-triple syntax)
-targets = ["x86_64-unknown-linux-gnu", "x86_64-apple-darwin", "x86_64-pc-windows-msvc", "aarch64-apple-darwin"]
+targets = ["x86_64-unknown-linux-gnu", "x86_64-apple-darwin", "x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc", "aarch64-apple-darwin"]

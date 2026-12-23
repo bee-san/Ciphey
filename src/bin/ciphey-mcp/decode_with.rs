@@ -1,12 +1,14 @@
 //! The `list_decoders` and `decode_with` tools: list the decoders, and run one of them,
 //! chosen by name, with [`ciphey::list_decoders`] and [`ciphey::decode_with`].
 
+use ciphey::graph_svg::DecodeGraph;
 use ciphey::{Candidate, DecodeOptions, Decoded};
 use rmcp::schemars;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 use crate::detect::DetectionOutput;
+use crate::graph::{self, HistoryStep, MAX_HISTORY_STEPS};
 use crate::server::{check_length, check_regex, MAX_INPUT_CHARS, MAX_REGEX_CHARS};
 
 /// Longest `decoder` that `decode_with` accepts, in characters. The longest name is far
@@ -97,6 +99,15 @@ pub struct DecodeWithParams {
     /// whose plaintext isn't English.
     #[schemars(length(max = MAX_REGEX_CHARS))]
     pub regex: Option<String>,
+    /// The steps that led to `text`, oldest first, when you decode one layer at a time. The
+    /// picture then shows the whole chain, not only this step. Start with the original text
+    /// (an entry with only `text`), then add one entry per decoder you applied, with the text
+    /// it gave: `[{"text": "NjE="}, {"decoder": "base64", "text": "61"}]`. At most 30.
+    #[schemars(length(max = MAX_HISTORY_STEPS))]
+    pub history: Option<Vec<HistoryStep>>,
+    /// Whether to return the picture of the decode graph (SVG and PNG). Default true. Pass
+    /// false to save tokens, for example while you try out decoders.
+    pub include_svg: Option<bool>,
 }
 
 /// Reads an optional key given as a string or, as models often send a Caesar shift, as a
@@ -150,11 +161,13 @@ impl DecodeWithParams {
             }
             check_length("key", key, MAX_INPUT_CHARS)?;
         }
+        let graph = graph::chain(&self.history.unwrap_or_default(), &self.text)?;
         Ok(DecodeWithRequest {
             decoder: info.function.to_string(),
             text: self.text,
             key,
             regex: check_regex(self.regex)?,
+            graph: self.include_svg.unwrap_or(true).then_some(graph),
         })
     }
 }
@@ -181,18 +194,28 @@ pub struct DecodeWithRequest {
     /// Only accept plaintext that matches this regex. The worker puts it in the library's
     /// config, which the decoders' checks follow.
     pub regex: Option<String>,
+    /// The graph up to `text`, to draw with what the decoder makes of it. `None` for no
+    /// picture.
+    pub graph: Option<DecodeGraph>,
 }
 
 /// Runs the decoder `request` asks for. Called in a worker, which has put `request.regex`
-/// in the library's config.
-pub fn run(request: &DecodeWithRequest) -> Result<DecodeWithOutput, String> {
+/// in the library's config. Returns the graph with the new step as well, if there is one.
+pub fn run(request: DecodeWithRequest) -> Result<(DecodeWithOutput, Option<DecodeGraph>), String> {
     let options = match &request.key {
         Some(key) => DecodeOptions::with_key(key.clone()),
         None => DecodeOptions::default(),
     };
-    ciphey::decode_with(&request.decoder, &request.text, &options)
-        .map(DecodeWithOutput::from_decoded)
-        .map_err(|error| error.to_string())
+    let decoded = ciphey::decode_with(&request.decoder, &request.text, &options)
+        .map_err(|error| error.to_string())?;
+    let graph = request.graph.filter(|_| !decoded.is_empty());
+    let graph = graph.map(|mut graph| {
+        graph::add_candidates(&mut graph, &decoded);
+        graph
+    });
+    let mut output = DecodeWithOutput::from_decoded(decoded);
+    output.svg = graph.as_ref().map(graph::svg);
+    Ok((output, graph))
 }
 
 /// How a `decode_with` call ended.
@@ -224,6 +247,10 @@ pub struct DecodeWithOutput {
     /// to keep the result to 100 candidates and 65536 characters of text (as JSON writes it,
     /// so an escaped control character such as `\u0001` counts as 6).
     pub total_candidates: usize,
+    /// A picture of the steps in `history` and this one, as an SVG file. Left out if there
+    /// are no candidates or `include_svg` is false.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub svg: Option<String>,
 }
 
 /// One decoding of the text.
@@ -259,6 +286,7 @@ impl DecodeWithOutput {
             status,
             candidates: limit_candidates(decoded.candidates.into_iter().map(CandidateOutput::from)),
             total_candidates,
+            svg: None,
         }
     }
 }
@@ -350,7 +378,7 @@ mod tests {
     /// Runs `params` as a worker would, in this process. The tests don't set the library's
     /// config, so there is no crib.
     fn decode(params: DecodeWithParams) -> DecodeWithOutput {
-        run(&params.into_request().unwrap()).unwrap()
+        run(params.into_request().unwrap()).unwrap().0
     }
 
     #[test]
@@ -486,7 +514,7 @@ mod tests {
         let output = decode(with_key("affine", "IHHWVC SWFRCP", "a=5, b=8"));
         assert_eq!(output.candidates[0].text, "AFFINE CIPHER");
 
-        let error = run(&with_key("affine", "IHHWVC", "a=2, b=8")
+        let error = run(with_key("affine", "IHHWVC", "a=2, b=8")
             .into_request()
             .unwrap())
         .unwrap_err();
@@ -507,6 +535,50 @@ mod tests {
         let output = decode(params("base64", "!!!"));
         assert_eq!(output.status, DecodeWithStatus::NoCandidates);
         assert!(output.candidates.is_empty());
+    }
+
+    #[test]
+    fn draws_the_steps_and_what_they_led_to() {
+        let request = |include_svg| {
+            let history = serde_json::json!([
+                { "text": "VXJ5eWIgamJleXE=" },
+                { "decoder": "b64", "text": "Uryyb jbeyq" },
+            ]);
+            let params = DecodeWithParams {
+                history: serde_json::from_value(history).unwrap(),
+                include_svg,
+                ..params("rot13", "Uryyb jbeyq")
+            };
+            params.into_request().unwrap()
+        };
+        let (output, graph) = run(request(None)).unwrap();
+        assert_eq!(graph.unwrap().nodes.len(), 3);
+        let svg = output.svg.unwrap();
+        assert!(svg.contains("Input → Base64 → Caesar (key 13)"), "{svg}");
+
+        let (output, graph) = run(request(Some(false))).unwrap();
+        assert_eq!((output.svg, graph), (None, None));
+
+        // The decoder made nothing of the text, so there is no step to draw
+        let nothing = params("base64", "!!!").into_request().unwrap();
+        let (output, graph) = run(nothing).unwrap();
+        assert_eq!((output.svg, graph), (None, None));
+    }
+
+    #[test]
+    fn into_request_checks_the_history_even_without_a_picture() {
+        let history = vec![HistoryStep::default(), HistoryStep::default()];
+        let error = DecodeWithParams {
+            history: Some(history),
+            include_svg: Some(false),
+            ..params("base64", "aGk=")
+        }
+        .into_request()
+        .unwrap_err();
+        assert!(
+            error.starts_with("`history[1].decoder` is missing"),
+            "{error}"
+        );
     }
 
     #[test]
