@@ -409,7 +409,7 @@ impl CipheyMcp {
         title = "Detect plaintext",
         description = "Check whether text is already plaintext, and identify what it is, \
             without decoding anything. Runs ciphey's plaintext checks: LemmeKnow, which \
-            recognises over 100 formats (IP and email addresses, URLs, API keys and tokens, \
+            recognises over 350 formats (IP and email addresses, URLs, API keys and tokens, \
             crypto wallets, CTF flags in any format, ...), JSON, a list of common passwords, \
             an English checker and a source code checker. Returns `is_plaintext` and the `detection`: which `checker` \
             accepted the text, its `description` (such as `Internet Protocol (IP) Address \

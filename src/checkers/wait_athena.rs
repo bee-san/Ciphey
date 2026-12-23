@@ -4,8 +4,8 @@
 /// Unlike Athena, WaitAthena does not use the human checker and automatically accepts all potential plaintexts.
 use crate::{checkers::checker_result::CheckResult, config::get_config};
 use gibberish_or_not::Sensitivity;
-use lemmeknow::Identifier;
 use log::trace;
+use pywhat::Identifier;
 
 use crate::storage::wait_athena_storage;
 

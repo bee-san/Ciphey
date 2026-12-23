@@ -14,7 +14,7 @@ pub struct DetectParams {
     /// decoded first.
     #[schemars(length(min = 1, max = MAX_INPUT_CHARS))]
     pub text: String,
-    /// The checkers to run, by default all five. `lemmeknow` recognises over 100 formats
+    /// The checkers to run, by default all five. `lemmeknow` recognises over 350 formats
     /// (IP and email addresses, URLs, API keys and tokens, crypto wallets, CTF flags in any
     /// format, ...), `json` accepts JSON objects and arrays, `password` matches common
     /// passwords, `english` accepts English text and `code` source code and shell
