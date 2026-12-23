@@ -97,24 +97,20 @@ const KEYWORD_SEARCH_LETTERS: usize = 100;
 /// Fewest letters for the annealing.
 const ANNEALING_MIN_LETTERS: usize = 60;
 
-/// Lowest index of coincidence of a long ciphertext for the annealing. This cipher has 0.047, or
-/// 0.057 if the plaintext has no spaces, and random letters have 0.038.
-const ANNEALING_MIN_COINCIDENCE: f64 = 0.045;
-
-/// This divided by the number of letters is taken off [`ANNEALING_MIN_COINCIDENCE`], since short
-/// texts vary more.
-const ANNEALING_COINCIDENCE_SPREAD: f64 = 0.7;
-
 /// Pairs of letters have to repeat more often than chance, by one standard deviation for this many
 /// letters, less 1.5. In this cipher many pairs can't occur, because three separators would meet,
 /// and others are common. In transpositions, Bifid and long periodic ciphers no pairs are.
-const LETTERS_PER_REPEAT: f64 = 50.0;
+const LETTERS_PER_REPEAT: f64 = 60.0;
 
 /// Longer texts don't need more repeated pairs than one of this length.
 const MAX_PAIR_LETTERS: f64 = 400.0;
 
+/// Minimum [`chi_squared`] for the annealing after any Caesar shift and Atbash. More than 99% of
+/// ciphertexts have more, and 19 in 20 texts in those ciphers have less.
+const MIN_SHIFTED_CHI_SQUARED: f64 = 0.6;
+
 /// The annealing scores this many letters. More cost time and hardly help it find the key.
-const ANNEALING_LETTERS: usize = 400;
+const ANNEALING_LETTERS: usize = 300;
 
 /// The most annealing runs, times the letters.
 const RUNS_TIMES_LETTERS: usize = 1_400;
@@ -167,13 +163,18 @@ impl Crack for Decoder<FractionatedMorseDecoder> {
     fn crack(&self, text: &str, checker: &CheckerTypes) -> CrackResult {
         trace!("Trying Fractionated Morse with text {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
-        if let Some((plaintext, key)) = parse(text).and_then(|letters| solve(&letters)) {
-            debug!("Fractionated Morse found {plaintext:?} with {key}");
-            let checker = checker.with_sensitivity(Sensitivity::Low);
-            results.update_checker(&checker.check(&plaintext));
-            results.unencrypted_text = Some(vec![plaintext]);
-            results.key = Some(key);
-        }
+        let solution = parse(text).and_then(|letters| solve(&letters));
+        let Some((plaintext, key)) = solution else {
+            return results;
+        };
+        let check = checker.with_sensitivity(Sensitivity::Low).check(&plaintext);
+        debug!(
+            "Fractionated Morse reads {plaintext:?} with {key}, identified: {}",
+            check.is_identified
+        );
+        results.key = Some(key);
+        results.unencrypted_text = Some(vec![plaintext]);
+        results.update_checker(&check);
         results
     }
 
@@ -433,7 +434,7 @@ pub(crate) fn decrypt_with_keyword(text: &str, keyword: &str) -> Option<(String,
 }
 
 /// Lists of keywords with their keys, the most common ones first.
-static KEYWORDS: Lazy<[Vec<(&'static str, Key)>; 3]> = Lazy::new(|| {
+static KEYWORDS: Lazy<[Vec<(&str, Key)>; 3]> = Lazy::new(|| {
     let dictionary = include_str!("../storage/ngrams/english_words.txt").lines();
     let common = COMMON_KEYWORDS.split_ascii_whitespace();
     let with_keys = |words: Vec<&'static str>| -> Vec<(&'static str, Key)> {
@@ -591,23 +592,29 @@ fn cost(letters: &[u8], key: &Key, max_cost: u32) -> Option<u32> {
     })
 }
 
-/// Whether `ciphertext` is worth annealing: it is long enough, and its letters and pairs of letters
-/// repeat like those of this cipher.
+/// Whether `ciphertext` is worth annealing: it is long enough, its pairs of letters repeat like those
+/// of this cipher, and it isn't English in Caesar or Atbash.
 fn can_anneal(ciphertext: &[u8]) -> bool {
-    let length = ciphertext.len() as f64;
     if ciphertext.len() < ANNEALING_MIN_LETTERS {
-        return false;
-    }
-    let coincidence = index_of_coincidence(&counts_of(ciphertext), ciphertext.len());
-    if coincidence < ANNEALING_MIN_COINCIDENCE - ANNEALING_COINCIDENCE_SPREAD / length {
         return false;
     }
     let mut pairs = [0; 26 * 26];
     for pair in ciphertext.windows(2) {
         pairs[usize::from(pair[0]) * 26 + usize::from(pair[1])] += 1;
     }
-    let min_repeats = length.min(MAX_PAIR_LETTERS) / LETTERS_PER_REPEAT - 1.5;
-    excess_repeats([pairs].into_iter(), coincidence.powi(2)) >= min_repeats
+    let mut counts = counts_of(ciphertext);
+    let chance = index_of_coincidence(&counts, ciphertext.len()).powi(2);
+    let min_repeats = (ciphertext.len() as f64).min(MAX_PAIR_LETTERS) / LETTERS_PER_REPEAT - 1.5;
+    if excess_repeats([pairs].into_iter(), chance) < min_repeats {
+        return false;
+    }
+    (0..52).all(|shift| {
+        if shift == 26 {
+            counts.reverse();
+        }
+        counts.rotate_left(1);
+        chi_squared(&counts, ciphertext.len()) >= MIN_SHIFTED_CHI_SQUARED
+    })
 }
 
 /// Looks for the key that decrypts `ciphertext` with simulated annealing from random keys, up to
@@ -635,7 +642,8 @@ fn solve_by_annealing(ciphertext: &[u8]) -> Option<Key> {
         let (evidence, key) = polish(letters, anneal(letters, &present, &mut rng));
         trace!("Fractionated Morse run {run}: evidence {evidence:.1}");
         if evidence >= min_evidence {
-            return Some(key);
+            // Letters that are rare in the scored part can still have the wrong triplets
+            return Some(polish(ciphertext, key).1);
         }
     }
     None
