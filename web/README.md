@@ -366,8 +366,10 @@ The target is WCAG 2.2 AA.
   `aria-describedby` and `aria-invalid`. Results, errors and status changes are announced
   through a polite live region; the Identify panel is `aria-busy` while a newer text is on
   its way.
-- Keyboard: a skip link, a visible focus ring on everything (2 px), Ctrl+Enter (⌘+Enter) to identify, and Escape to stop a search or close the
-  panel, and Ctrl+Z (⌘+Z) to undo a removal. The tree is one Tab stop: arrow keys move between its boxes, and closing the panel
+- Keyboard: a skip link, a visible focus ring on everything (2 px), Enter in the box to
+  identify and Shift+Enter for a new line (Ctrl+Enter, or ⌘+Enter, identifies too), Escape to
+  stop a search or close the panel, and Ctrl+Z (⌘+Z) to undo a removal. An Enter that picks a
+  word in an input method, such as a Japanese one, doesn't identify. The tree is one Tab stop: arrow keys move between its boxes, and closing the panel
   puts focus back on the box. The details and the share dialog are native `<dialog>`s: Escape
   closes the one in front, and the focus goes back to the button that opened it. What is
   announced while the details are open is said by a live region inside them, since the page
@@ -426,7 +428,8 @@ The target is WCAG 2.2 AA.
   refuses memory below the budget (V8's `--wasm-max-mem-pages`), the page says Ciphey ran out
   of memory, not that the crib or Ciphey is wrong;
 - the tree grows while a search runs, a search without a plaintext ends with advice,
-  Escape stops it, Ctrl+Enter identifies, a share link opens and runs its search, a text file
+  Escape stops it, Enter and Ctrl+Enter identify and Shift+Enter makes a new line, a share
+  link opens and runs its search, a text file
   opens and a binary one is refused, text that is already plaintext says so, and Find every
   plaintext lists several;
 - Identify finds and highlights an email address, an IP address, a CTF flag, a Bitcoin
