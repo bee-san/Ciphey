@@ -70,6 +70,7 @@ use crate::decoders::keyboard_layout_decoder::KeyboardLayoutDecoder;
 use crate::decoders::keyboard_shift_decoder::KeyboardShiftDecoder;
 use crate::decoders::leetspeak_decoder::LeetspeakDecoder;
 use crate::decoders::lz4_decoder::Lz4Decoder;
+use crate::decoders::lz_string_decoder::LzStringDecoder;
 use crate::decoders::malbolge_decoder::MalbolgeDecoder;
 use crate::decoders::manchester_decoder::ManchesterDecoder;
 use crate::decoders::microsoft_script_decoder::MicrosoftScriptDecoder;
@@ -881,6 +882,17 @@ decoder_functions! {
     /// assert_eq!(decoded.plaintext().unwrap().text, "Sphinx of black quartz, judge my vow.");
     /// ```
     lz4: Lz4Decoder, aliases [], key None;
+
+    /// Decompresses text from the JavaScript library lz-string, written with its
+    /// `compressToBase64` or `compressToEncodedURIComponent`.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::lz_string(
+    ///     "MoBwFglgdgHgBAewGZwEYBsCGBjA1nARwFdMAnAFwC8AaOAKyIBMBzAUzgFsBPOANwQDuAOiA===",
+    /// );
+    /// assert_eq!(decoded.plaintext().unwrap().text, "Sphinx of black quartz, judge my vow.");
+    /// ```
+    lz_string: LzStringDecoder, aliases [], key None;
 
     /// Runs a program in Malbolge, the language made to be as hard to program in as possible,
     /// and returns what it prints. Programs that read input or run too long are stopped.

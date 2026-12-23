@@ -130,6 +130,7 @@ pub fn is_common_sequence(prev_decoder: &str, current_cipher: &str) -> bool {
         "XZ",
         "Zstandard",
         "LZ4",
+        "LZ-String",
     ];
     STACKABLE.contains(&prev_decoder) && STACKABLE.contains(&current_cipher)
 }
