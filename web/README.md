@@ -60,6 +60,14 @@ into a chat with a language model: texts are in code blocks with a longer fence 
 contain. The history doesn't keep a search's settings, its time or its checkers, so for a text
 from before the page was loaded, the details say that those are unknown.
 
+Download SVG and Copy SVG, over the steps and in the details, make a picture of the steps that
+shows without the site: a file for any browser or image viewer. Ciphey's module draws it
+(`src/graph_svg.rs`, which the MCP server can use too) from every text of the session,
+whatever is unfolded or hidden on the page, and it says how many it had no room for. A box's
+tooltip has the first 1,000 characters of its text. `src/lib/picture.ts` chooses what goes in
+and names the file after the answer. With no answer and nothing decoded by hand there's
+nothing to draw, so the buttons are off, and their tooltip says why.
+
 Settings has the themes (light and dark, the command line's Capptucin, Darcula and Girly Pop,
 and [tron-ui](https://github.com/bee-san/tron-ui)'s Tron Legacy, CLU and ENCOM), word lists,
 the search's options, and what pyWhat should leave out.
@@ -208,7 +216,8 @@ tests/unit/, tests/e2e/                                  the tests
   console first, which makes it a bug. A second Ciphey worker, started the first time a box
   is selected, runs single decoders for the panel (`Bench` in `src/decode/engines.ts`), so
   the previews never wait for a search and a slow decoder can be dropped with its worker. It
-  also makes a text again when the page only has its first 160 characters. Identify and Is it language? run as you type: one
+  also makes a text again when the page only has its first 160 characters, and draws the
+  steps as an SVG. Identify and Is it language? run as you type: one
   request is with the worker at a time, and only the newest text waits behind it
   (`LatestRequest` in `src/shell/engine.ts`); a text that crashes their module isn't sent
   again until it changes. pyWhat's output repeats each format's whole entry for every match
@@ -343,6 +352,8 @@ The target is WCAG 2.2 AA.
 - the answer's card opens its details with the mouse and the keyboard, without moving the steps;
   the Markdown has every field, the JSON is the raw data, the link can be shared from there, and
   a drag over the answer still selects it; any other box has its details too;
+- the steps download as an SVG that opens by itself and has the answer in it, and Copy SVG
+  copies the same, for several steps, one, or none; when nothing was found, both are off;
 - the history survives a reload, can be searched, opened, removed and turned off, opening a
   text leaves nothing of the last one on the page, and a long text it kept in part is whole
   again when opened; word lists, themes and settings are kept,

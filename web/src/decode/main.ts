@@ -4,6 +4,7 @@ import type { SearchFacts } from "../lib/details";
 import { duration, plural, preview } from "../lib/format";
 import { hashList, nameHash } from "../lib/hashes";
 import { acceptedAs, explain, type Identity, identifyByFormat, identifyLocally, insideMatches, LIKELY, wholeMatches } from "../lib/identity";
+import { mainPath, noPicture, pictureName, pictureOf } from "../lib/picture";
 import type { Accepted, DecodeErrorKind, DecodeEvent, DecodeOptions, DecodeRequest, DecoderInfo, Decoding, SearchUpdate } from "../lib/protocol";
 import { SENSITIVITIES } from "../lib/protocol";
 import { activeWords } from "../lib/settings";
@@ -18,6 +19,7 @@ import { EXAMPLES } from "./examples";
 import { Graph } from "./graph";
 import { HistoryView } from "./history-view";
 import { Panel } from "./panel";
+import { type PictureHost, pictureButtons, syncPictureButtons } from "./picture-buttons";
 import { setError, SettingsView } from "./settings-view";
 import { checkInput, CRIB_INVALID, inputLimit, MAX_INPUT_CHARS, memoryBudget, nothingFound } from "./words";
 
@@ -151,6 +153,21 @@ const panel = new Panel(panelBox, {
   },
 });
 
+/** The steps of the text on the page, as an SVG. */
+const picture: PictureHost = {
+  missing: () => shown && noPicture(shown.session, search?.shown === shown || identifying === shown),
+  name: () => pictureName((shown as Shown).session),
+  draw: async () => {
+    const { tree } = shown as Shown;
+    // The page may only have the start of the texts on the way
+    for (const node of mainPath(tree)) await whole(tree, node);
+    const svg = await bench.draw(pictureOf(tree, (node) => accepted.get(node)?.checkerName));
+    if (svg === null) throw new Error("the steps couldn’t be drawn");
+    return svg;
+  },
+};
+byId("path-only").after(...pictureButtons(picture, "button button--flat"));
+
 const details = new DetailsDialog(byId<HTMLDialogElement>("details"), {
   known: (tree, node) => {
     const s = shown as Shown;
@@ -167,6 +184,7 @@ const details = new DetailsDialog(byId<HTMLDialogElement>("details"), {
   },
   whole,
   identify: (text) => identifier.identify(text, settingsView.settings),
+  picture: () => pictureButtons(picture),
   share: () => shareButton(shown as Shown),
   // The box in the panel is the selected one again, if there is one
   closed: () => graph.select(selected),
@@ -483,6 +501,7 @@ function drawResult(): void {
   }
   graph.refresh();
   panel.sync();
+  syncPictureButtons(picture);
 }
 
 function again(s: Shown): void {

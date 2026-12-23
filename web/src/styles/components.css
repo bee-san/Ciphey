@@ -352,6 +352,7 @@ dialog .actions { margin-top: var(--grid); justify-content: flex-end; }
 [data-tip]:focus-visible::after { opacity: 1; visibility: visible; }
 [data-tip-at="left"]::after { top: 50%; left: auto; right: calc(100% + var(--small)); transform: translateY(-50%); }
 [data-tip-at="right"]::after { top: 50%; left: calc(100% + var(--small)); transform: translateY(-50%); }
+[data-tip-at="start"]::after { left: 0; transform: none; }
 [data-tip-at="end"]::after { left: auto; right: 0; transform: none; }
 
 /* --- Drop zone around a textarea --- */

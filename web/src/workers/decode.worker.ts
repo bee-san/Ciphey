@@ -3,9 +3,9 @@
 // step, so the page draws the search as it happens and stays responsive. Between steps it
 // reads its messages, so a "cancel" stops the search; the page terminates the worker if a
 // step takes too long to get there. A second worker of the same kind runs single decoders for
-// the panel beside the tree, so that never waits for a search.
+// the panel beside the tree, and draws the steps as an SVG, so neither waits for a search.
 
-import init, { cipheyVersion, detectPlaintext, listDecoders, Search, type SearchOptions, type SearchProgress, type SearchResult } from "../wasm/decode/ciphey_wasm.js";
+import init, { cipheyVersion, detectPlaintext, listDecoders, renderGraphSvg, Search, type SearchOptions, type SearchProgress, type SearchResult } from "../wasm/decode/ciphey_wasm.js";
 import wasmUrl from "../wasm/decode/ciphey_wasm_bg.wasm?url";
 import {
   type DecodeErrorKind,
@@ -287,6 +287,13 @@ self.onmessage = async (event: MessageEvent<DecodeRequest>) => {
     case "replay":
       try {
         post({ type: "replayed", id: message.id, text: replay(message.input, message.steps, message.options) });
+      } catch (error) {
+        fail(message.id, error);
+      }
+      return;
+    case "draw":
+      try {
+        post({ type: "drawn", id: message.id, svg: renderGraphSvg({ nodes: message.nodes }) });
       } catch (error) {
         fail(message.id, error);
       }
