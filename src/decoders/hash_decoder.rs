@@ -121,11 +121,13 @@ pub fn identify_hash(text: &str) -> Vec<HashCandidate> {
 /// decoder: hashing the words takes microseconds, but the first lookup of the hash types
 /// compiles regexes for up to 0.3 s, which every text written in hex would have to wait for.
 pub(crate) fn is_crackable(text: &str) -> bool {
+    if !may_be_crackable(text) {
+        return false;
+    }
     let target = text.trim().to_ascii_lowercase();
-    may_be_crackable(text)
-        && HashAlgorithm::ALL
-            .into_iter()
-            .any(|algorithm| algorithm.crack(&target).is_some())
+    HashAlgorithm::ALL
+        .into_iter()
+        .any(|algorithm| algorithm.crack(&target).is_some())
 }
 
 /// Whether `text` could be a digest the decoder can crack: hex digits, no more than the
