@@ -17,7 +17,7 @@ and the command-line program, and the listings of Ciphey's Claude plugin link to
 changes.
 
 Everything runs in the browser. The site has no analytics and no cookies: fonts are the
-system's (the Tron, Evangelion, Hatsune Miku and Barbie themes' six are files of the site), icons are inline SVG, and the pages'
+system's (the Tron, Evangelion, Hatsune Miku, Barbie and Lumon themes' seven are files of the site), icons are inline SVG, and the pages'
 Content Security Policy only allows the site's own files, and word lists from GitHub. The AI page
 is the exception: it's there to send texts to an AI service, and says so. Elsewhere there are three
 ways out, and all have to be pressed. Importing a word list in Settings asks GitHub for
@@ -81,8 +81,8 @@ nothing to draw, so the buttons are off, and their tooltip says why.
 
 Settings has the themes (light and dark, the command line's Capptucin, Darcula and Girly Pop,
 [tron-ui](https://github.com/bee-san/tron-ui)'s Tron Legacy, CLU and ENCOM, two after Neon
-Genesis Evangelion, Evangelion and NERV, Hatsune Miku, and Barbie), word lists, the search's
-options, and what pyWhat should leave out.
+Genesis Evangelion, Evangelion and NERV, Hatsune Miku, Barbie, and Lumon, after Severance), word
+lists, the search's options, and what pyWhat should leave out.
 
 ### Word lists
 
@@ -241,8 +241,8 @@ grid, in tron-ui's look. The markup is the same for every theme.
 - `src/styles/tron.css` has what only this site needs, such as the grid and the logo's colour,
   and `base.css` fills the site's tokens from tron-ui's.
 
-The browser only downloads the fonts in a theme that uses them (Evangelion, NERV and
-Hatsune Miku have Share Tech Mono too).
+The browser only downloads the fonts in a theme that uses them (Evangelion, NERV, Hatsune Miku
+and Lumon have Share Tech Mono too).
 
 ### The Evangelion themes
 
@@ -300,8 +300,8 @@ roll is scrolled. What is under way is a level meter.
 
 ### The Barbie theme
 
-Hot pink on white and the palest pink, in the only light theme besides Light itself. The bar with
-the site's name is solid pink with a scalloped edge, and what is chosen in it is a white pill. The
+Hot pink on white and the palest pink, in a light theme. The bar with the site's name is solid
+pink with a scalloped edge, and what is chosen in it is a white pill. The
 box for the text is a vanity mirror with its bulbs on; when there's nothing in it to identify, the
 bulbs go and the frame is red. The way to the plaintext is pink and ends in a filled box with
 sparkles on its corner, a section's title has a sparkle in front of it, and a heart beats while
@@ -335,6 +335,43 @@ them (from 1,250 px on the home page, from 1,500 px on the others).
   pages offers the opposite of what's shown.
 - `tests/unit/themes.test.ts` has its contrast, that boxes and lines show on the hearts behind the
   steps, and that `LIGHT` is right.
+
+### The Lumon theme
+
+The severed floor of Severance. The page is an office with cream walls, thin lines and a green
+partition, which is the home page's sidebar and the other pages' header. What the work is done on
+is a terminal's screen, in pale cyan on navy: the page's title beside a field of numbers, the box
+for a text, the steps, the head of the details and a toast. A screen ends with a line that has the four
+tempers. An answer is a certificate with a double frame, the five parts of Settings are numbered
+like the five bins, and the logo stands on a globe.
+
+- It's a light theme with dark parts, so it has three sets of colours: the page's in `base.css`,
+  and the screens' and the partition's at the top of `src/styles/lumon.css`, which set the same
+  tokens again for everything inside them. Something new that should be on a screen only has to go
+  in that list of selectors.
+- The shapes are in `src/styles/lumon.css` too. The drawings in `src/styles/lumon/` were made for
+  this site, with the outlines of Share Tech Mono for their digits and letters: there's no
+  artwork, logo or font of the series, and none should be added.
+- The numbers behind the steps are in rows of 24 px and columns of 26 px, so that at 100% one of
+  each is in the middle of the gaps between boxes. The row in the middle of the ones beside a
+  title is CIPHEY in decimal, and the end of a screen's last line is CIPHEY in hexadecimal.
+- The typeface is Archivo (SIL Open Font License), its latin letters in two weights, 12 and 11 KB.
+  To make the files again, from
+  [the font](https://github.com/google/fonts/tree/main/ofl/archivo):
+
+  ```sh
+  for w in 400 600; do
+    fonttools varLib.instancer "Archivo[wdth,wght].ttf" wdth=100 wght=$w -o archivo-$w.ttf
+    pyftsubset archivo-$w.ttf --flavor=woff2 --layout-features=kern,liga,mark,mkmk,ccmp,locl,lnum,tnum \
+      --unicodes=U+0020-007E,U+00A0-00FF,U+0131,U+0152-0153,U+2013-2014,U+2018-201A,U+201C-201E,U+2026,U+2190-2193,U+2212 \
+      --output-file=archivo-latin-$w-normal.woff2
+  done
+  ```
+
+- Only the spinner moves, four bins that fill in turn, and not with `prefers-reduced-motion`. With
+  the system's forced colours the drawings go, and the steps' lines are in the system's colours.
+- `tests/unit/themes.test.ts` has the contrast of all three sets, and that the steps' lines show on
+  the numbers.
 
 ## Working on it
 
@@ -397,6 +434,8 @@ src/styles/miku.css, src/styles/miku/                    the Hatsune Miku theme'
                                                         drawings
 src/styles/barbie.css, src/styles/barbie/                the Barbie theme's shapes, fonts and
                                                         drawings
+src/styles/lumon.css, src/styles/lumon/                  the Lumon theme's shapes, font, drawings,
+                                                        and the colours of its dark parts
 engine/                                                  the Rust crates for pyWhat's and
                                                         gibberish-or-not's modules
 scripts/build-wasm.sh                                    builds the three modules
@@ -538,26 +577,26 @@ The target is WCAG 2.2 AA.
   it's used on, and the frames of controls and focus rings at least 3:1, in every theme.
   Colour is never the only sign: a plaintext has a tick, what removes something a red ×:
 
-  | Pair | Light | Dark | Capptucin | Darcula | Girly Pop | Tron Legacy | Tron CLU | Tron ENCOM | Evangelion | NERV | Hatsune Miku | Barbie |
-  | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-  | text on window, view, button | 13.3, 15.2, 14.8 | 15.3, 17.6, 13.6 | 10.8, 9.9, 7.5 | 14.8, 13.3, 11.0 | 13.5, 12.7, 11.1 | 19.0, 18.2, 16.7 | 18.6, 17.9, 16.8 | 17.8, 17.1, 15.2 | 16.6, 14.6, 12.6 | 8.6, 8.2, 7.9 | 16.6, 14.8, 12.5 | 16.4, 18.0, 18.0 |
-  | muted text on window, view, button | 5.2, 6.0, 5.8 | 7.8, 9.0, 6.9 | 7.8, 7.1, 5.4 | 8.0, 7.2, 6.0 | 8.7, 8.1, 7.1 | 8.5, 8.1, 7.4 | 8.0, 7.7, 7.3 | 7.9, 7.5, 6.7 | 8.8, 7.7, 6.7 | 6.6, 6.2, 6.0 | 9.2, 8.2, 6.9 | 7.1, 7.8, 7.8 |
-  | links on window, view | 4.7, 5.4 | 5.1, 5.9 | 12.2, 11.1 | 11.4, 10.2 | 9.0, 8.5 | 15.7, 15.0 | 9.5, 9.2 | 14.8, 14.2 | 8.5, 7.5 | 12.4, 11.8 | 8.3, 7.4 | 5.8, 6.4 |
-  | text on highlights (lowest of six) | 10.8 | 8.4 | 5.8 | 8.0 | 6.4 | 8.8 | 8.6 | 5.7 | 6.3 | 4.8 | 6.1 | 12.0 |
-  | text on a selected item, the plaintext | 11.4, 12.6 | 8.8, 13.6 | 6.5, 7.3 | 8.8, 10.2 | 8.8, 9.6 | 14.3, 15.7 | 9.2, 15.5 | 13.5, 14.9 | 9.5, 10.8 | 6.8, 6.7 | 9.5, 11.9 | 13.3, 15.7 |
-  | muted text on a hovered item, the plaintext | 5.0, 5.0 | 5.7, 6.9 | 5.0, 5.3 | 4.8, 5.5 | 6.0, 6.1 | 6.8, 7.0 | 6.8, 6.7 | 6.3, 6.6 | 5.9, 5.7 | 5.7, 5.1 | 5.5, 6.6 | 6.5, 6.8 |
-  | red and green text and icons on view | 5.8 | 7.0 | 5.9 | 7.0 | 12.4 | 8.1 | 6.9 | 19.1 | 4.6 | 5.1 | 5.6 | 6.1 |
-  | green text on view, the plaintext | 5.5, 4.5 | 6.3, 4.8 | 9.1, 6.8 | 10.3, 7.9 | 12.7, 9.6 | 16.2, 14.0 | 15.6, 13.4 | 14.2, 12.4 | 13.9, 10.3 | 11.1, 9.1 | 7.3, 5.9 | 5.4, 4.7 |
-  | control frames on window, view | 3.0, 3.4 | 3.4, 3.9 | 5.2, 4.8 | 5.2, 4.7 | 5.1, 4.8 | 4.4, 4.3 | 3.8, 3.7 | 4.6, 4.4 | 5.0, 4.4 | 4.0, 3.8 | 5.3, 4.7 | 3.7, 4.1 |
-  | highlight frames on window, view, button | 3.0, 3.4, 3.3 | 6.3, 7.2, 5.6 | 11.1, 10.2, 7.7 | 14.1, 12.7, 10.5 | 7.7, 7.2, 6.3 | 15.7, 15.0, 13.8 | 9.5, 9.2, 8.6 | 14.8, 14.2, 12.6 | 15.8, 13.9, 12.0 | 6.8, 6.5, 6.2 | 8.2, 7.3, 6.1 | 4.0, 4.4, 4.4 |
-  | focus ring on window, view, button | 3.5, 4.0, 3.9 | 6.3, 7.2, 5.6 | 10.8, 9.9, 7.5 | 11.4, 10.2, 8.5 | 13.2, 12.4, 10.8 | 19.0, 18.2, 16.7 | 18.6, 17.9, 16.8 | 17.8, 17.1, 15.2 | 16.6, 14.6, 12.6 | 16.7, 15.9, 15.3 | 16.6, 14.8, 12.5 | 16.4, 18.0, 18.0 |
+  | Pair | Light | Dark | Capptucin | Darcula | Girly Pop | Tron Legacy | Tron CLU | Tron ENCOM | Evangelion | NERV | Hatsune Miku | Barbie | Lumon | Its screens | Its sidebar |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+  | text on window, view, button | 13.3, 15.2, 14.8 | 15.3, 17.6, 13.6 | 10.8, 9.9, 7.5 | 14.8, 13.3, 11.0 | 13.5, 12.7, 11.1 | 19.0, 18.2, 16.7 | 18.6, 17.9, 16.8 | 17.8, 17.1, 15.2 | 16.6, 14.6, 12.6 | 8.6, 8.2, 7.9 | 16.6, 14.8, 12.5 | 16.4, 18.0, 18.0 | 12.7, 14.0, 13.5 | 14.6, 14.6, 12.5 | 7.3, 8.6, 8.6 |
+  | muted text on window, view, button | 5.2, 6.0, 5.8 | 7.8, 9.0, 6.9 | 7.8, 7.1, 5.4 | 8.0, 7.2, 6.0 | 8.7, 8.1, 7.1 | 8.5, 8.1, 7.4 | 8.0, 7.7, 7.3 | 7.9, 7.5, 6.7 | 8.8, 7.7, 6.7 | 6.6, 6.2, 6.0 | 9.2, 8.2, 6.9 | 7.1, 7.8, 7.8 | 5.9, 6.5, 6.3 | 9.1, 9.1, 7.8 | 5.5, 6.4, 6.4 |
+  | links on window, view | 4.7, 5.4 | 5.1, 5.9 | 12.2, 11.1 | 11.4, 10.2 | 9.0, 8.5 | 15.7, 15.0 | 9.5, 9.2 | 14.8, 14.2 | 8.5, 7.5 | 12.4, 11.8 | 8.3, 7.4 | 5.8, 6.4 | 5.0, 5.5 | 10.0, 10.0 | 5.8, 6.8 |
+  | text on highlights (lowest of six) | 10.8 | 8.4 | 5.8 | 8.0 | 6.4 | 8.8 | 8.6 | 5.7 | 6.3 | 4.8 | 6.1 | 12.0 | 9.3 | – | – |
+  | text on a selected item, the plaintext | 11.4, 12.6 | 8.8, 13.6 | 6.5, 7.3 | 8.8, 10.2 | 8.8, 9.6 | 14.3, 15.7 | 9.2, 15.5 | 13.5, 14.9 | 9.5, 10.8 | 6.8, 6.7 | 9.5, 11.9 | 13.3, 15.7 | 11.1, 11.9 | 8.1, 10.0 | 12.7, 12.7 |
+  | muted text on a hovered item, the plaintext | 5.0, 5.0 | 5.7, 6.9 | 5.0, 5.3 | 4.8, 5.5 | 6.0, 6.1 | 6.8, 7.0 | 6.8, 6.7 | 6.3, 6.6 | 5.9, 5.7 | 5.7, 5.1 | 5.5, 6.6 | 6.5, 6.8 | 5.4, 5.5 | 6.2, 6.3 | 8.4, 9.5 |
+  | red and green text and icons on view | 5.8 | 7.0 | 5.9 | 7.0 | 12.4 | 8.1 | 6.9 | 19.1 | 4.6 | 5.1 | 5.6 | 6.1 | 5.2 | 8.1 | 5.7 |
+  | green text on view, the plaintext | 5.5, 4.5 | 6.3, 4.8 | 9.1, 6.8 | 10.3, 7.9 | 12.7, 9.6 | 16.2, 14.0 | 15.6, 13.4 | 14.2, 12.4 | 13.9, 10.3 | 11.1, 9.1 | 7.3, 5.9 | 5.4, 4.7 | 5.8, 4.9 | 10.0, 6.8 | 5.7, 8.4 |
+  | control frames on window, view | 3.0, 3.4 | 3.4, 3.9 | 5.2, 4.8 | 5.2, 4.7 | 5.1, 4.8 | 4.4, 4.3 | 3.8, 3.7 | 4.6, 4.4 | 5.0, 4.4 | 4.0, 3.8 | 5.3, 4.7 | 3.7, 4.1 | 3.4, 3.7 | 4.9, 4.9 | 3.7, 4.3 |
+  | highlight frames on window, view, button | 3.0, 3.4, 3.3 | 6.3, 7.2, 5.6 | 11.1, 10.2, 7.7 | 14.1, 12.7, 10.5 | 7.7, 7.2, 6.3 | 15.7, 15.0, 13.8 | 9.5, 9.2, 8.6 | 14.8, 14.2, 12.6 | 15.8, 13.9, 12.0 | 6.8, 6.5, 6.2 | 8.2, 7.3, 6.1 | 4.0, 4.4, 4.4 | 5.0, 5.5, 5.3 | 10.0, 10.0, 8.5 | 4.8, 5.7, 5.7 |
+  | focus ring on window, view, button | 3.5, 4.0, 3.9 | 6.3, 7.2, 5.6 | 10.8, 9.9, 7.5 | 11.4, 10.2, 8.5 | 13.2, 12.4, 10.8 | 19.0, 18.2, 16.7 | 18.6, 17.9, 16.8 | 17.8, 17.1, 15.2 | 16.6, 14.6, 12.6 | 16.7, 15.9, 15.3 | 16.6, 14.8, 12.5 | 16.4, 18.0, 18.0 | 5.0, 5.5, 5.3 | 15.1, 15.1, 12.9 | 7.3, 8.6, 8.6 |
 
 - `prefers-reduced-motion` turns animation off, and the layout works from 320 px wide.
 - The end-to-end test runs axe-core with the WCAG 2.0 to 2.2 A and AA rules and the best
   practices, on every page and state it reaches (first visit, searching, results with the
   panel open, the details, nothing found, settings, the share dialog, the filters), in light and dark, at 1280 and 390 px wide, and fails on any
-  violation; the other ten themes get the home page's main states, and the Tron, Evangelion,
-  Hatsune Miku and Barbie ones all three pages at 320 px too. It also tabs through the pages and checks each stop has a visible focus.
+  violation; the other eleven themes get the home page's main states, and the Tron, Evangelion,
+  Hatsune Miku, Barbie and Lumon ones all three pages at 320 px too. It also tabs through the pages and checks each stop has a visible focus.
 
 ## The end-to-end test
 
@@ -580,7 +619,8 @@ The target is WCAG 2.2 AA.
 - a Tron theme picked in Settings is on all three pages and after a reload, and its fonts,
   grid and scanlines aren't there in the other themes; the same for Evangelion and NERV, with
   their titles' font, stripes and honeycomb, and for Hatsune Miku, with its font, twin tails
-  and piano roll, and for Barbie, with its fonts, strings of charms and mirror;
+  and piano roll, for Barbie, with its fonts, strings of charms and mirror, and for Lumon, with
+  its font, screens, numbers and tempers;
 - a word list from GitHub is imported once however often Import is pressed, used by the next
   search, switched off and removed; a missing file, a lost connection and a list too big say
   so, and the part that fits can be imported;

@@ -138,6 +138,7 @@ const credits = (base: string): string => `<ul>
         <li>The Evangelion and NERV themes have titles in <a href="${base}fonts/OFL-noto-serif.txt">Noto Serif</a> (SIL Open Font License).</li>
         <li>The Hatsune Miku theme is in <a href="${base}fonts/OFL-m-plus-rounded-1c.txt">M PLUS Rounded 1c</a> (SIL Open Font License).</li>
         <li>The Barbie theme has titles in <a href="${base}fonts/OFL-pacifico.txt">Pacifico</a> and text in <a href="${base}fonts/OFL-figtree.txt">Figtree</a> (SIL Open Font License).</li>
+        <li>The Lumon theme is in <a href="${base}fonts/OFL-archivo.txt">Archivo</a> (SIL Open Font License).</li>
       </ul>`;
 
 function versionsLine(base: string, v: Versions, commit: string | undefined): string {

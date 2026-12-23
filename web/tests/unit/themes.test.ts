@@ -1,18 +1,27 @@
-// The Evangelion, Hatsune Miku and Barbie themes: their colours keep WCAG's contrast, and their
-// rules stay off the others.
+// The Evangelion, Hatsune Miku, Barbie and Lumon themes: their colours keep WCAG's contrast, and
+// their rules stay off the others.
 import { existsSync, readFileSync } from "node:fs";
 import postcss, { type AtRule, type Rule } from "postcss";
 import { describe, expect, it } from "vitest";
 
 const web = new URL("../../", import.meta.url).pathname;
 const read = (path: string) => readFileSync(web + path, "utf8");
-const IDS = ["evangelion", "nerv", "miku", "barbie"] as const;
+const IDS = ["evangelion", "nerv", "miku", "barbie", "lumon"] as const;
 
 /** The colours a theme sets in base.css, by token. */
 function tokens(id: string): Record<string, string> {
   const colours: Record<string, string> = {};
   postcss.parse(read("src/styles/base.css")).walkRules(`[data-theme="${id}"]`, (rule) => {
     rule.walkDecls(/^--/, (d) => void (colours[d.prop.slice(2)] = d.value));
+  });
+  return colours;
+}
+
+/** Lumon's tokens for one of the parts that aren't cream, by a selector in its rule's list. */
+function lumon(part: string): Record<string, string> {
+  const colours: Record<string, string> = {};
+  postcss.parse(read("src/styles/lumon.css")).walkRules((rule) => {
+    if (rule.selector.includes(part) && rule.some((n) => n.type === "decl" && n.prop === "--bg")) rule.walkDecls(/^--/, (d) => void (colours[d.prop.slice(2)] = d.value));
   });
   return colours;
 }
@@ -32,12 +41,13 @@ function contrast(a: string, b: string): number {
 
 const HIGHLIGHTS = ["hl-1", "hl-2", "hl-3", "hl-4", "hl-5", "hl-6"];
 const SURFACES = ["bg", "surface", "button", "surface-sunken"];
+type Pairs = ReadonlyArray<[string, readonly string[], number]>;
 /** What is drawn on what, and the least contrast it needs. */
-const PAIRS: ReadonlyArray<[string, readonly string[], number]> = [
-  ["text", [...SURFACES, "surface-hover", "accent-soft", "success-soft", "danger-soft", "warning-soft", ...HIGHLIGHTS], 4.5],
+const PAIRS: Pairs = [
+  ["text", [...SURFACES, "surface-hover", "accent-soft", "success-soft", "danger-soft", "warning-soft"], 4.5],
   ["text-muted", [...SURFACES, "surface-hover", "accent-soft", "success-soft"], 4.5],
   ["link", ["bg", "surface", "warning-soft"], 4.5],
-  ["on-accent", ["accent", "accent-hover", "success"], 4.5],
+  ["on-accent", ["accent", "accent-hover"], 4.5],
   ["accent-text", ["accent-soft"], 4.5],
   ["danger", ["bg", "surface"], 4.5],
   ["success", ["surface", "success-soft"], 4.5],
@@ -48,14 +58,23 @@ const PAIRS: ReadonlyArray<[string, readonly string[], number]> = [
   ["line-strong", ["surface"], 3],
 ];
 
-describe.each(IDS)("%s", (id) => {
+/** Identify's matches, which are on a page's own background. */
+const MARKED: Pairs = [["text", HIGHLIGHTS, 4.5]];
+/** The plaintext's box, filled, among the steps. */
+const FILLED: Pairs = [["on-accent", ["success"], 4.5]];
+
+describe.each([
+  ...IDS.map((id) => ({ name: id, colours: () => tokens(id), pairs: [...PAIRS, ...MARKED, ...(id === "lumon" ? [] : FILLED)] })),
+  { name: "lumon's screens", colours: () => lumon(".graph"), pairs: [...PAIRS, ...FILLED] },
+  { name: "lumon's sidebar and header", colours: () => lumon(".sidebar"), pairs: PAIRS },
+])("$name", ({ colours, pairs }) => {
   it("has the contrast its texts and controls need", () => {
-    const t = tokens(id);
+    const t = colours();
     const colour = (name: string) => {
       expect(t[name], name).toMatch(/^#[\da-f]{6}$/);
       return t[name] as string;
     };
-    const low = PAIRS.flatMap(([on, under, least]) =>
+    const low = pairs.flatMap(([on, under, least]) =>
       under.map((u) => ({ pair: `${on} on ${u}`, is: contrast(colour(on), colour(u)), least })).filter((p) => p.is < p.least),
     );
     expect(low).toEqual([]);
@@ -66,6 +85,7 @@ describe.each([
   { file: "evangelion", themes: ["evangelion", "nerv"], urls: 2, licences: ["OFL-noto-serif.txt"] },
   { file: "miku", themes: ["miku"], urls: 6, licences: ["OFL-m-plus-rounded-1c.txt"] },
   { file: "barbie", themes: ["barbie"], urls: 8, licences: ["OFL-pacifico.txt", "OFL-figtree.txt"] },
+  { file: "lumon", themes: ["lumon"], urls: 7, licences: ["OFL-archivo.txt"] },
 ])("$file.css", ({ file, themes, urls, licences }) => {
   const css = postcss.parse(read(`src/styles/${file}.css`));
 
@@ -110,6 +130,12 @@ describe("what is drawn behind something", () => {
     const hearts = colours("barbie/hearts.svg");
     expect(hearts).toHaveLength(1);
     expect([edge, frame, way, accent].filter((colour) => hearts.some((h) => contrast(colour, h) < 3))).toEqual([]);
+  });
+  it("is a field of numbers that the steps' lines can be seen on", () => {
+    const { edge = "", "line-strong": way = "" } = lumon(".graph");
+    const numbers = colours("lumon/grid.svg");
+    expect(numbers).toHaveLength(1);
+    expect([edge, way].filter((line) => contrast(line, numbers[0] ?? "") < 3)).toEqual([]);
   });
   it("is a hot pink bar that the focus ring can be seen on, and what is chosen in it can be read", () => {
     const { accent = "", focus = "", surface = "", "accent-text": chosen = "", "accent-soft": settings = "" } = tokens("barbie");

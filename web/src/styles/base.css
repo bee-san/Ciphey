@@ -331,6 +331,48 @@
   --pink: #ff69b4;
 }
 
+/* Lumon, after Severance: the office's cream, mint and blue-green. lumon.css has the shapes, and
+   the colours of what is on a terminal's screen. */
+[data-theme="lumon"] {
+  color-scheme: light;
+  --bg: #f2efe6;
+  --surface: #fbfaf5;
+  --surface-sunken: #e9e6da;
+  --surface-hover: #d6eae3;
+  --button: #f8f6ee;
+  --text: #1c2b2b;
+  --text-muted: #4d5e5c;
+  --border: #cbc8b9;
+  --border-strong: #738481;
+  --edge: #738481;
+  --line-strong: #2e6f6a;
+  --accent: #7fd4c1;
+  --on-accent: #1c2b2b;
+  --accent-hover: #a3e2d4;
+  --accent-border: #2e6f6a;
+  --accent-text: #265e5a;
+  --accent-soft: #c8e7de;
+  --link: #2e6f6a;
+  --focus: #2e6f6a;
+  --focus-soft: #c8e7de;
+  --success: #2c6e4a;
+  --success-soft: #dcecdd;
+  --danger: #c0392b;
+  --danger-soft: #f5dcd5;
+  --warning: #9a6200;
+  --warning-soft: #f6e8c8;
+  --hl-1: #f0dd97;
+  --hl-2: #b4dfd8;
+  --hl-3: #f2c4ba;
+  --hl-4: #c9deb0;
+  --hl-5: #c8d3ec;
+  --hl-6: #e8cba4;
+  --font-sans: "Archivo", "Helvetica Neue", Helvetica, "Liberation Sans", Arial, sans-serif;
+  --font-mono: "Share Tech Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 6px;
+  --radius-s: 3px;
+}
+
 /* tron-ui's three themes: the site's tokens, from tron-ui's own (tron-ui/tron.css) */
 [data-theme^="tron-"] {
   --bg: var(--tr-bg);

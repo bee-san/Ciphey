@@ -1,5 +1,6 @@
 // The colour theme: the device's, light, dark, one of the themes Ciphey's command line has, one
-// of tron-ui's, one of the two Evangelion ones, the Hatsune Miku one, or the Barbie one.
+// of tron-ui's, one of the two Evangelion ones, the Hatsune Miku one, the Barbie one, or the Lumon
+// one.
 // The choice is remembered (localStorage, on this device only); public/theme.js applies it
 // before the first paint.
 
@@ -18,10 +19,11 @@ export const THEMES = [
   { id: "nerv", name: "NERV" },
   { id: "miku", name: "Hatsune Miku" },
   { id: "barbie", name: "Barbie" },
+  { id: "lumon", name: "Lumon" },
 ] as const;
 export type Theme = (typeof THEMES)[number]["id"];
 /** The themes on a light background; the others are dark. */
-export const LIGHT: readonly Theme[] = ["light", "barbie"];
+export const LIGHT: readonly Theme[] = ["light", "barbie", "lumon"];
 
 const system = window.matchMedia("(prefers-color-scheme: dark)");
 export const systemTheme = (): Theme => (system.matches ? "dark" : "light");
