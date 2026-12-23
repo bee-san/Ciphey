@@ -60,6 +60,8 @@ pub struct HashDecoder;
 
 /// A hash type a text can be, from Name That Hash.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "mcp", derive(rmcp::schemars::JsonSchema))]
+#[cfg_attr(feature = "mcp", schemars(crate = "rmcp::schemars"))]
 #[non_exhaustive]
 pub struct HashCandidate {
     /// The hash type's name, such as `MD5` or `bcrypt`.

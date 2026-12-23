@@ -57,6 +57,7 @@ use crate::clock::{Deadline, Instant};
 use crate::config::{self, Config, SearchConfig};
 use crate::detection::{self, CheckerKind, Detection, Sensitivity};
 use crate::searchers::astar::{AStar, Expanded, StepEnd};
+use crate::searchers::Found;
 use crate::{CipheyError, CrackResult, DecodeOptions, Decoded, DecoderResult};
 
 /// Options for one [`Search`].
@@ -471,8 +472,8 @@ impl Search {
         let preview_chars = self.preview_chars;
         loop {
             let mut found = Vec::new();
-            let mut send = |result: Option<DecoderResult>, parent: Option<u64>| {
-                found.extend(result.map(|result| (result, parent)));
+            let mut send = |result: Option<Found>, parent: Option<u64>| {
+                found.extend(result.map(|(result, _)| (result, parent)));
             };
             let mut watch = |node: &Expanded<'_>| {
                 expanded.push(SearchNode::new(node, preview_chars));

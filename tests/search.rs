@@ -182,9 +182,12 @@ fn nothing_to_search_is_exhausted() {
 }
 
 fn a_timeout_is_timed_out() {
-    // `AAAA` has no plaintext: without the timeout the search would go on until memory
-    // runs out
-    let options = SearchOptions::default().timeout(Duration::from_millis(500));
+    // Nothing matches this crib. With a crib the search tries every combination of ciphers,
+    // so it would go on for much longer than the timeout
+    let options = SearchOptions::default()
+        .timeout(Duration::from_millis(500))
+        .regex("^no such plaintext$")
+        .unwrap();
     let (search, steps) = steps("AAAA", options.clone(), Duration::from_millis(50));
     assert_eq!(search.state(), SearchState::TimedOut);
     assert!(

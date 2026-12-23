@@ -83,7 +83,7 @@ impl Crack for Decoder<AtbashDecoder> {
 }
 
 /// Maps atbash to the alphabet
-fn atbash_to_alphabet(text: &str) -> String {
+pub(crate) fn atbash_to_alphabet(text: &str) -> String {
     text.chars()
         .map(|char| match char {
             letter @ 'a'..='z' => (b'a' + b'z' - letter as u8) as char,

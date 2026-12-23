@@ -106,6 +106,19 @@ fn get_db_connection() -> Result<rusqlite::Connection, rusqlite::Error> {
     }
 }
 
+/// The database used when none was chosen: the user's. In the library's unit tests it is
+/// the in-memory one this module's tests use, so that no test writes to the home directory.
+fn default_database_path() -> std::path::PathBuf {
+    if cfg!(test) {
+        std::path::PathBuf::from(TEST_DB_PATH)
+    } else {
+        get_database_path()
+    }
+}
+
+/// The in-memory database of the library's unit tests, shared by their connections.
+pub(crate) const TEST_DB_PATH: &str = "file::memory:?cache=shared";
+
 /// Public wrapper for setting up database
 ///
 /// # Errors
@@ -118,7 +131,7 @@ pub fn setup_database() -> Result<(), rusqlite::Error> {
         Some(_path) => (),
         None => {
             let db_result: Result<(), Option<std::path::PathBuf>> =
-                DB_PATH.set(Some(get_database_path()));
+                DB_PATH.set(Some(default_database_path()));
             match db_result {
                 Ok(_) => (),
                 Err(_e) => {
@@ -483,9 +496,13 @@ mod tests {
         }
     }
 
+    /// Points the cache at the test database and empties it: a connection another test
+    /// holds keeps an in-memory database, and an earlier test's rows, alive.
     fn set_test_db_path() {
-        let path = std::path::PathBuf::from(String::from("file::memory:?cache=shared"));
-        let _ = DB_PATH.set(Some(path));
+        let _ = DB_PATH.set(Some(std::path::PathBuf::from(TEST_DB_PATH)));
+        init_database()
+            .and_then(|conn| conn.execute_batch("DELETE FROM cache; DELETE FROM human_rejection;"))
+            .expect("the test database can be emptied");
     }
 
     /// Helper function for generating a cache row

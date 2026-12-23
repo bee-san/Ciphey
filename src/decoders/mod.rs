@@ -70,7 +70,7 @@
 //! mod.rs file and give it a function in `api/functions.rs`;
 //! you will also need to make it a public module in this file.
 
-mod api;
+pub(crate) mod api;
 pub use api::*;
 pub use hash_decoder::{identify_hash, HashCandidate};
 
@@ -100,6 +100,8 @@ pub mod base32_variants_decoder;
 pub mod base36_decoder;
 /// The base45_decoder module decodes Base45 (RFC 9285)
 pub mod base45_decoder;
+/// What the Base58 decoders share
+mod base58;
 /// The base58_bitcoin_decoder module decodes base58 bitcoin
 pub mod base58_bitcoin_decoder;
 /// The base58_monero_decoder module decodes base58 monero
@@ -134,6 +136,8 @@ pub mod dtmf_decoder;
 pub mod ebcdic_decoder;
 /// The four_square_decoder module cracks the four-square cipher
 pub mod four_square_decoder;
+/// How freely each decoder can bend junk into text the checkers accept
+pub(crate) mod freedom;
 /// The hash_decoder module identifies hashes and cracks unsalted MD5/SHA ones with a wordlist
 pub mod hash_decoder;
 /// The hexadecimal_decoder module decodes hexadecimal

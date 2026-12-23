@@ -251,41 +251,11 @@ pub struct DecodeWithOutput {
     /// Every hash type the text can be, the common ones first, whether or not the hash was
     /// cracked. Only from the `hash` decoder; left out if there are none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub hash_candidates: Vec<HashCandidateOutput>,
+    pub hash_candidates: Vec<HashCandidate>,
     /// A picture of the steps in `history` and this one, as an SVG file. Left out if there
     /// are no candidates or `include_svg` is false.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub svg: Option<String>,
-}
-
-/// A hash type a text can be.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
-pub struct HashCandidateOutput {
-    /// The hash type's name, such as `MD5` or `bcrypt`.
-    pub name: String,
-    /// Its hashcat mode (`hashcat -m`), or null if hashcat has none.
-    pub hashcat: Option<u32>,
-    /// Its John the Ripper format (`john --format`), or null if John has none.
-    pub john: Option<String>,
-    /// What the hash is or where it is used, or null.
-    pub description: Option<String>,
-    /// Whether it is one of the hash types people meet most often.
-    pub popular: bool,
-    /// Whether it is a rarer variant, such as `md5(md5(md5($pass)))`.
-    pub extended: bool,
-}
-
-impl From<HashCandidate> for HashCandidateOutput {
-    fn from(candidate: HashCandidate) -> Self {
-        Self {
-            name: candidate.name,
-            hashcat: candidate.hashcat,
-            john: candidate.john,
-            description: candidate.description,
-            popular: candidate.popular,
-            extended: candidate.extended,
-        }
-    }
 }
 
 /// One decoding of the text.
@@ -321,18 +291,10 @@ impl DecodeWithOutput {
             status,
             candidates: limit_candidates(decoded.candidates.into_iter().map(CandidateOutput::from)),
             total_candidates,
-            hash_candidates: hash_types(decoded.hash_candidates),
+            hash_candidates: decoded.hash_candidates,
             svg: None,
         }
     }
-}
-
-/// The library's hash types as the tools return them.
-pub fn hash_types(candidates: Vec<HashCandidate>) -> Vec<HashCandidateOutput> {
-    candidates
-        .into_iter()
-        .map(HashCandidateOutput::from)
-        .collect()
 }
 
 impl From<Candidate> for CandidateOutput {

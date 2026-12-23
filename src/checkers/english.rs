@@ -611,7 +611,7 @@ pub(crate) fn has_mostly_words(text: &str, min_ratio: f64) -> bool {
             .filter(char::is_ascii_alphabetic)
             .map(|c| c.to_ascii_lowercase())
             .collect();
-        return word_coverage(&letters) >= SPACELESS_MIN_WORD_COVERAGE;
+        return word_coverage(&letters, 1) >= SPACELESS_MIN_WORD_COVERAGE;
     }
     let normalised = normalise_string(text);
     let words: Vec<&str> = normalised.split(' ').collect();
@@ -619,9 +619,47 @@ pub(crate) fn has_mostly_words(text: &str, min_ratio: f64) -> bool {
     known as f64 >= min_ratio * words.len() as f64
 }
 
+/// Letters that the known words of three letters or more in a [convincing](is_convincing)
+/// text have between them.
+const CONVINCING_LETTERS: usize = 6;
+
+/// The share of a [convincing](is_convincing) sentence without spaces that known words of
+/// three letters or more cover. Of the benchmark's plaintexts without their spaces 86%
+/// reach it. With the shorter words, which fit in anywhere, random letters do too.
+const CONVINCING_COVERAGE: f64 = 0.75;
+
+/// Whether `text` has so much English in it that chance is no explanation, though many
+/// readings of the input were tried: at least 60% of its words are known, and those of
+/// three letters or more have [`CONVINCING_LETTERS`] letters or more between them.
+///
+/// The English checker accepts more than that, such as `K\u{1ef2}`, `tend` or `NNOONNONON`.
+/// The search asks this of answers behind several ciphers (see
+/// [`crate::decoders::freedom`]), which find such text in most inputs without a plaintext.
+pub(crate) fn is_convincing(text: &str) -> bool {
+    let normalised = normalise_string(text);
+    let (mut words, mut known, mut letters) = (0, 0, 0);
+    for word in normalised.split(' ') {
+        words += 1;
+        let is_sentence = || {
+            word.len() >= SPACELESS_MIN_LETTERS
+                && word.bytes().all(|b| b.is_ascii_lowercase())
+                && word_coverage(word, 3) >= CONVINCING_COVERAGE
+        };
+        if is_known_word(word) || is_sentence() {
+            known += 1;
+            let length = word.chars().count();
+            if length >= 3 {
+                letters += length;
+            }
+        }
+    }
+    known * 10 >= words * 6 && letters >= CONVINCING_LETTERS
+}
+
 /// The largest share of `letters` (lower case ASCII letters) that a split into English
-/// words and leftover letters can put inside words: 1.0 for `meetmeatnoon`.
-fn word_coverage(letters: &str) -> f64 {
+/// words of `min_length` letters or more and leftover letters can put inside words: 1.0 for
+/// `meetmeatnoon`.
+fn word_coverage(letters: &str, min_length: usize) -> f64 {
     if letters.is_empty() {
         return 0.0;
     }
@@ -634,7 +672,7 @@ fn word_coverage(letters: &str) -> f64 {
             continue;
         }
         uncovered[start + 1] = uncovered[start + 1].min(here + 1);
-        for end in start + 1..=(start + 9).min(letters.len()) {
+        for end in start + min_length..=(start + 9).min(letters.len()) {
             if uncovered[end] > here && is_known_word(&letters[start..end]) {
                 uncovered[end] = here;
             }
@@ -1057,7 +1095,34 @@ mod tests {
             has_mostly_words("picoCTF{b4s3_64_1s_fun}", 0.7),
             "not mostly letters"
         );
-        assert!((word_coverage("meetmeatnoon") - 1.0).abs() < 1e-9);
+        assert!((word_coverage("meetmeatnoon", 1) - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn convincing_text_has_known_words() {
+        for text in [
+            "hello world",
+            "attack at dawn",
+            "darling of my",
+            "He repeated what he had already said.",
+            "THEQUICKBROWNFOXJUMPSOVERTHELAZYDOG",
+            "meetmeattheoldlighthouseaftermidnight",
+        ] {
+            assert!(is_convincing(text), "{text}");
+        }
+        // Answers of the search to random text, Morse code, digits and shuffled words
+        for junk in [
+            "",
+            "K\u{1ef2}",
+            "tend",
+            "OONNOONOOOOOOOOONNONNONNNNNOONOOONNNNOONNNNNNOONONNNNOOOONOON",
+            "A A AASA A AS A A AS A A A SA SHA",
+            "GUNWANCHEGOSOURACEWNWISH",
+            "net i shtrhtprsutr teri oct oe oaekfaheshebre ade reue",
+            "4492837777 a lory we",
+        ] {
+            assert!(!is_convincing(junk), "{junk}");
+        }
     }
 
     /// gibberish-or-not's English pack under another language's code: a stand-in for a
