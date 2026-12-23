@@ -523,6 +523,14 @@ input = "Glgl nt an ins oal chnilabggg goggv alpczyzd pvt napeu fue kia, pkr itf
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# Trifid with the keyword LANTERN and a period of 7
+kind = "single"
+name = "trifid"
+layers = ["Trifid"]
+input = "Ftck fi ea ter bch eggabrcytl fkjae akmhnsfl anx rugti tmv vtg, ngj uoq lmb m pgamx."
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 # Four-square with the keywords LIGHTHOUSE and MIDNIGHT, without Q in the squares
 kind = "single"
 name = "four_square"
@@ -956,6 +964,14 @@ kind = "multi"
 name = "bifid_base64"
 layers = ["Bifid", "Base64"]
 input = "R2xnbCBudCBhbiBpbnMgb2FsIGNobmlsYWJnZ2cgZ29nZ3YgYWxwY3p5emQgcHZ0IG5hcGV1IGZ1ZSBraWEsIHBrciBpdGYgd2RmIHUgcGtkbGgu"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# base64.b64encode of search/single/trifid
+kind = "multi"
+name = "trifid_base64"
+layers = ["Trifid", "Base64"]
+input = "RnRjayBmaSBlYSB0ZXIgYmNoIGVnZ2FicmN5dGwgZmtqYWUgYWttaG5zZmwgYW54IHJ1Z3RpIHRtdiB2dGcsIG5naiB1b3EgbG1iIG0gcGdhbXgu"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
