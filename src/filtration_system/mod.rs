@@ -49,6 +49,7 @@ use crate::decoders::base62_decoder::Base62Decoder;
 
 use crate::decoders::a1z26_decoder::A1Z26Decoder;
 use crate::decoders::aaencode_decoder::AAEncodeDecoder;
+use crate::decoders::adfgx_decoder::AdfgxDecoder;
 use crate::decoders::affine_decoder::AffineDecoder;
 use crate::decoders::base100_decoder::Base100Decoder;
 use crate::decoders::base2048_decoder::Base2048Decoder;
@@ -357,6 +358,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let two_square = Decoder::<TwoSquareDecoder>::new();
     let playfair = Decoder::<PlayfairDecoder>::new();
     let trithemius = Decoder::<TrithemiusDecoder>::new();
+    let adfgx = Decoder::<AdfgxDecoder>::new();
     let porta = Decoder::<PortaDecoder>::new();
     let vigenere_autokey = Decoder::<VigenereAutokeyDecoder>::new();
     let beaufort = Decoder::<BeaufortDecoder>::new();
@@ -576,6 +578,10 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // is `ABC...XYZ`): when two decoders find the same plaintext in the same step, the
             // search reports the one listed first.
             Box::new(trithemius),
+            // Before the Vigenere family for the same reason: a Vigenere key can turn ADFGX
+            // ciphertext into English-looking junk, and ADFGX only answers text made of its
+            // coordinate letters.
+            Box::new(adfgx),
             // Before Vigenere, whose keys can turn a Porta ciphertext into English-looking junk
             // that the English checker accepts. Of the plaintexts found in the same step, the
             // search reports the one listed first, and Porta only answers when its plaintext is
