@@ -122,6 +122,7 @@ use crate::decoders::xz_decoder::XzDecoder;
 use crate::decoders::yenc_decoder::YencDecoder;
 use crate::decoders::yunying_decoder::YunyingDecoder;
 use crate::decoders::z85_decoder::Z85Decoder;
+use crate::decoders::zalgo_text_decoder::ZalgoTextDecoder;
 use crate::decoders::zero_width_decoder::ZeroWidthDecoder;
 use crate::decoders::zlib_decoder::ZlibDecoder;
 use crate::decoders::zstandard_decoder::ZstandardDecoder;
@@ -384,6 +385,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let punycode = Decoder::<PunycodeDecoder>::new();
     let unicode_escape = Decoder::<UnicodeEscapeDecoder>::new();
     let unicode_fancy_text = Decoder::<UnicodeFancyTextDecoder>::new();
+    let zalgo_text = Decoder::<ZalgoTextDecoder>::new();
     let upside_down_text = Decoder::<UpsideDownTextDecoder>::new();
     let backslash_escape = Decoder::<BackslashEscapeDecoder>::new();
     let quoted_printable = Decoder::<QuotedPrintableDecoder>::new();
@@ -677,6 +679,9 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // decoders find plaintext in the same step the search reports the one listed
             // first, and rot47 reads `🄷🄴🄻🄻🄾, 🅆🄾🅁🄻🄳!` as `HELLO= WORLD2`.
             Box::new(unicode_fancy_text),
+            // After Unicode Fancy Text, which reads struck-through text too, and before rot47
+            // for the same reason
+            Box::new(zalgo_text),
             Box::new(rot47decoder),
             // After rot47 and Caesar: when no byte leaves `!` to `~` and there are no
             // spaces, ASCII shift and rot47 give the same text, and on letters alone it can
