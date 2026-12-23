@@ -138,7 +138,8 @@ pub mod ebcdic_decoder;
 pub mod four_square_decoder;
 /// How freely each decoder can bend junk into text the checkers accept
 pub(crate) mod freedom;
-/// The hash_decoder module identifies hashes and cracks unsalted MD5/SHA ones with a wordlist
+/// The hash_decoder module identifies hashes and cracks unsalted MD5, NTLM, MD4 and SHA ones with a
+/// wordlist
 pub mod hash_decoder;
 /// The hexadecimal_decoder module decodes hexadecimal
 pub mod hexadecimal_decoder;

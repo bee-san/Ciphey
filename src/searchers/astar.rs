@@ -11,7 +11,7 @@
 
 use crate::cli_pretty_printing::decoded_how_many_times;
 use crate::clock::Deadline;
-use crate::decoders::hash_decoder::is_crackable;
+use crate::decoders::hash_decoder::crack_listed;
 use crate::decoders::interface::Crack;
 use crate::decoders::modhex_decoder::is_modhex;
 use crate::decoders::reverse_each_word_decoder::reads_backwards;
@@ -296,6 +296,20 @@ fn should_try_decoder(decoder: &(dyn Crack + Sync), last: Option<&crate::CrackRe
     is_common_sequence(last.decoder, name)
 }
 
+/// Runs `decoder` on `text`. `None` if it is the hash cracker and no word in the lists has the
+/// hash `text`: the types a hash can be are no use to the search.
+fn run_decoder(
+    decoder: &(dyn Crack + Sync),
+    text: &str,
+    checker: &CheckerTypes,
+) -> Option<crate::CrackResult> {
+    if decoder.get_name() == "Hash" {
+        crack_listed(text, checker)
+    } else {
+        Some(decoder.crack(text, checker))
+    }
+}
+
 /// Whether the decoder of `step` is tagged `program`: its output can be a tiny part of its
 /// input by design. A steganography decoder (Zero-width) returns the hidden message
 /// without its cover text, which can be any length, an interpreter prints less than its
@@ -483,7 +497,6 @@ fn expand_node(
         .filter(|d| !prune_free || !too_free(&[path_names.as_slice(), &[d.get_name()]].concat()))
         .filter(|d| !is_modhex || matches!(d.get_name(), "Modhex" | "Reverse"))
         .filter(|d| !is_xxencoded_file || d.get_name() == "Xxencode")
-        .filter(|d| d.get_name() != "Hash" || is_crackable(text))
         .flat_map_iter(|decoder| {
             let mut children = Vec::new();
             if stop.load(AtomicOrdering::Relaxed) || deadline.has_passed() {
@@ -492,7 +505,9 @@ fn expand_node(
 
             let checker =
                 CheckerTypes::CheckAthena(Checker::<Athena>::new().with_sensitivity(sensitivity));
-            let mut result = decoder.crack(text, &checker);
+            let Some(mut result) = run_decoder(decoder.as_ref(), text, &checker) else {
+                return children;
+            };
 
             // Taken out so the per-candidate clones below don't copy every candidate.
             let Some(candidates) = result.unencrypted_text.take() else {

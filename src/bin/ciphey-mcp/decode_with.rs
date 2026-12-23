@@ -533,7 +533,7 @@ mod tests {
         assert_eq!(output.hash_candidates[0].name, "MD5");
         assert_eq!(output.hash_candidates[0].hashcat, Some(0));
 
-        // hashcat's example NTLM hash, which Ciphey can't crack
+        // hashcat's example NTLM hash, of a word that isn't in the built-in list ("hashcat")
         let output = decode(params("hash", "b4b9b02e6f09a9bd760f388b67351e2b"));
         assert_eq!(output.status, DecodeWithStatus::NoCandidates);
         assert!(output
