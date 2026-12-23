@@ -155,6 +155,7 @@ fn crackers_with_keys_take_keys() {
         [
             "affine",
             "beaufort",
+            "bifid",
             "caesar",
             "four_square",
             "hill",
@@ -426,6 +427,14 @@ fn bech32_decodes() {
     // The same text in Bech32m
     assert_plaintext(&bech32("ciphey1dpjkcmr0ypmk7unvvsqj97rz"), "hello world");
     assert_eq!(decoder_info("bech32m").unwrap().name, "Bech32");
+}
+
+#[test]
+fn bifid_cracks() {
+    let decoded = bifid("UAEOLWRINS");
+    assert_plaintext(&decoded, "FLEEATONCE");
+    assert_eq!(plaintext_key(&decoded), "BGWKZQPNDSIOAXEFCLUMTHYVR");
+    assert!(bifid("hello world").is_empty());
 }
 
 #[test]
@@ -1670,6 +1679,43 @@ fn playfair_decrypts_with_a_key() {
     for key in ["", "  ", "key1", "café"] {
         assert!(
             key_error("playfair", "BMODZB", key).contains("keyword"),
+            "{key:?}"
+        );
+    }
+}
+
+#[test]
+fn bifid_decrypts_with_a_key() {
+    // pycipher 0.5.2 with the square of CIPHEY and a period of 5
+    for key in [
+        "CIPHEY, period=5",
+        "ciphey 5",
+        "Ciphey,5",
+        "CIPHEYABDFGKLMNOQRSTUVWXZ, period = 5",
+    ] {
+        let decoded = with_key("bifid", "YYMZZDCHXZDTATKLQRGZCISUDREN", key);
+        assert_first(&decoded, "DEFENDTHEEASTWALLOFTHECASTLE");
+    }
+    // CyberChef's test: the whole message is one block, and everything but letters stays
+    let decoded = with_key(
+        "bifid",
+        "Wc snpsigdd cpfrrcxnfi hikdnnp dm crc Fcb-Pdeug vueageacc vtyl sa zxm crebzp lyoeuaiwpv.",
+        "Schrodinger",
+    );
+    assert_plaintext(
+        &decoded,
+        "We recreate conditions similar to the Van-Allen radiation belt in our secure facilities.",
+    );
+    assert_eq!(plaintext_key(&decoded), "SCHRODINGER");
+    // A period longer than the message is the whole message
+    assert_eq!(
+        bifid_with_key("DQBDAXDQPDQH", "A", Some(100)).unwrap(),
+        bifid_with_key("DQBDAXDQPDQH", "A", None).unwrap()
+    );
+    assert!(bifid_with_key("", "A", None).unwrap().is_empty());
+    for key in ["", "5", "CIPHEY, period=0", "k3y", "café"] {
+        assert!(
+            key_error("bifid", "UAEO", key).contains("keyword"),
             "{key:?}"
         );
     }
