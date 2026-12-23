@@ -74,7 +74,7 @@ const TEXTBOOK_SQUARES: [&str; 4] = [
 ];
 
 /// Keywords that puzzles like, many of which are too modern for the dictionary.
-const COMMON_KEYWORDS: &str = "\
+pub(super) const COMMON_KEYWORDS: &str = "\
     ABSCISSA AGENT ALGORITHM ALICE ALPHA AMERICA APPLE BATMAN BERLIN BIFID BLACK BOB BRAVO \
     CAESAR CASTLE CHALLENGE CIPHER CIPHEY CODE CODEBREAKER CODES COMPUTER CRYPTANALYSIS CRYPTO \
     CRYPTOGRAM CRYPTOGRAPHY CRYPTOLOGY CTF CYBERCHEF DARKNESS DARWIN DECRYPT DELASTELLE DELTA \
@@ -517,7 +517,10 @@ fn coincidence(ciphertext: &[u8]) -> f64 {
 /// How far the repeats in some `groups` are above chance, in standard deviations. Each group has
 /// how often each of its things occurs, and two things are the same with a probability of
 /// `chance`.
-fn excess_repeats<const N: usize>(groups: impl Iterator<Item = [usize; N]>, chance: f64) -> f64 {
+pub(super) fn excess_repeats<const N: usize>(
+    groups: impl Iterator<Item = [usize; N]>,
+    chance: f64,
+) -> f64 {
     let couples = |n: usize| (n * n.saturating_sub(1) / 2) as f64;
     let (mut same, mut expected) = (0.0, 0.0);
     for counts in groups {

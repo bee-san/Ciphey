@@ -109,6 +109,7 @@ use crate::decoders::standard_galactic_alphabet_decoder::StandardGalacticAlphabe
 use crate::decoders::substitution_generic_decoder::SubstitutionGenericDecoder;
 use crate::decoders::t9_decoder::T9Decoder;
 use crate::decoders::tap_code_decoder::TapCodeDecoder;
+use crate::decoders::trifid_decoder::TrifidDecoder;
 use crate::decoders::trithemius_decoder::TrithemiusDecoder;
 use crate::decoders::two_square_decoder::TwoSquareDecoder;
 use crate::decoders::unicode_escape_decoder::UnicodeEscapeDecoder;
@@ -1352,6 +1353,21 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "HELLO WORLD");
     /// ```
     tap_code: TapCodeDecoder, aliases ["knock_code", "knock"], key None;
+
+    /// Cracks the Trifid cipher, which mixes up the layers, rows and columns that letters have
+    /// in a keyed 3×3×3 cube. It tries keywords from about 16 letters, and any cube from 200,
+    /// which can take a second or two. The 27th symbol of the cube is one of `+#_*&@$%.` that
+    /// the text has, or a full stop. The key is the keyword, or the cube layer by layer, and the
+    /// period, unless the whole message is one block. To decrypt with a known key, use
+    /// [`trifid_with_key`](super::trifid_with_key).
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::trifid("EYMXV UCRYY YYEAY VYOVV XITDP ATHE");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "TRIFIDSAREFRACTIONATEDCIPHERS");
+    /// assert_eq!(plaintext.key.as_deref(), Some("EXTRAORDINARY, period=10"));
+    /// ```
+    trifid: TrifidDecoder, aliases [], key Some(keys::TRIFID);
 
     /// Cracks the Trithemius cipher, or progressive Caesar, which shifts every letter by one
     /// more than the letter before it. Ciphey tries every start and step, and counts either

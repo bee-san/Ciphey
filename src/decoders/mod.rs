@@ -275,6 +275,8 @@ pub mod nato_phonetic_decoder;
 pub mod caesar_decoder;
 /// The porta_decoder module cracks the Porta cipher, a relative of Vigenère with 13 alphabets
 pub mod porta_decoder;
+/// The trifid_decoder module cracks the Trifid cipher
+pub mod trifid_decoder;
 /// The trithemius_decoder module cracks the Trithemius cipher (progressive Caesar)
 pub mod trithemius_decoder;
 /// The two_square_decoder module cracks the two-square cipher
@@ -475,6 +477,7 @@ use standard_galactic_alphabet_decoder::StandardGalacticAlphabetDecoder;
 use substitution_generic_decoder::SubstitutionGenericDecoder;
 use t9_decoder::T9Decoder;
 use tap_code_decoder::TapCodeDecoder;
+use trifid_decoder::TrifidDecoder;
 use trithemius_decoder::TrithemiusDecoder;
 use two_square_decoder::TwoSquareDecoder;
 use unicode_escape_decoder::UnicodeEscapeDecoder;
@@ -532,6 +535,8 @@ pub enum DecoderType {
     PolybiusDecoder(polybius_decoder::PolybiusDecoder),
     /// Bifid cracker
     BifidDecoder(bifid_decoder::BifidDecoder),
+    /// Trifid cracker
+    TrifidDecoder(trifid_decoder::TrifidDecoder),
     /// Four-square cracker
     FourSquareDecoder(four_square_decoder::FourSquareDecoder),
     /// Two-square cracker
@@ -1013,6 +1018,7 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<PolybiusDecoder>::new()),
         ),
         ("Bifid", DecoderBox::new(Decoder::<BifidDecoder>::new())),
+        ("Trifid", DecoderBox::new(Decoder::<TrifidDecoder>::new())),
         (
             "Four-square",
             DecoderBox::new(Decoder::<FourSquareDecoder>::new()),

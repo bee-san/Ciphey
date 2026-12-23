@@ -163,6 +163,7 @@ fn crackers_with_keys_take_keys() {
             "playfair",
             "railfence",
             "rot47",
+            "trifid",
             "two_square",
             "vigenere",
             "vigenere_autokey",
@@ -1210,6 +1211,17 @@ fn tap_code_decodes() {
 }
 
 #[test]
+fn trifid_cracks() {
+    let decoded = trifid("SUEFE CPHSE GYYJI XIMFO FOCEJ LBSP");
+    assert_plaintext(&decoded, "DEFENDTHEEASTWALLOFTHECASTLE.");
+    assert_eq!(
+        plaintext_key(&decoded),
+        "EPSDUCVWYM.ZLKXNBTFGORIJHAQ, period=5"
+    );
+    assert!(trifid("hello world").is_empty());
+}
+
+#[test]
 fn trithemius_cracks() {
     // Start 3, step 2
     let decoded = trithemius("KJSUZ JDIEY");
@@ -1791,6 +1803,37 @@ fn bifid_decrypts_with_a_key() {
     for key in ["", "5", "CIPHEY, period=0", "k3y", "café"] {
         assert!(
             key_error("bifid", "UAEO", key).contains("keyword"),
+            "{key:?}"
+        );
+    }
+}
+
+#[test]
+fn trifid_decrypts_with_a_key() {
+    for key in [
+        "EPSDUCVWYM.ZLKXNBTFGORIJHAQ, period=5",
+        "epsducvwym.zlkxnbtfgorijhaq 5",
+    ] {
+        let decoded = with_key("trifid", "SUEFECPHSEGYYJIXIMFOFOCEJLBSP", key);
+        assert_first(&decoded, "DEFENDTHEEASTWALLOFTHECASTLE.");
+    }
+    // Online tools' examples with the plain alphabet: dCode's, Tools-Chain's and The Algorithms'
+    for (ciphertext, key, plaintext) in [
+        ("SJLKZT", "A 5", "SECRET"),
+        ("BOJN+", "A", "HELLO"),
+        ("BOJN.", "A", "HELLO"),
+        ("BCDGBQY", "A, period=5", "IAMABOY"),
+    ] {
+        assert_first(&with_key("trifid", ciphertext, key), plaintext);
+    }
+    // A period longer than the message is the whole message
+    assert_eq!(
+        trifid_with_key("BOJN+", "A", Some(100)).unwrap(),
+        trifid_with_key("BOJN+", "A", None).unwrap()
+    );
+    for key in ["", "5", "CIPHEY, period=0", "k3y", "A+B#"] {
+        assert!(
+            key_error("trifid", "SUEFE", key).contains("keyword"),
             "{key:?}"
         );
     }
