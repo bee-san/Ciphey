@@ -5,7 +5,8 @@
 //!
 //! - `new Search(input, options)` and `search.step(budgetMs)` run the search a step at a
 //!   time and report the search tree as it grows, so a page can show it live;
-//! - `search.runDecoder(name, text)` runs one decoder with the search's options;
+//! - `search.runDecoder(name, text, key)` runs one decoder with the search's options, and
+//!   with a key if there is one;
 //! - `decode(input, options)` runs a whole search and returns its answer;
 //! - `listDecoders()` lists the decoders;
 //! - `detectPlaintext(text, options)` says whether a text is plaintext, and what it is;
@@ -27,7 +28,7 @@ use ciphey::graph_svg::{render_svg, DecodeGraph, SvgOptions};
 use ciphey::search::{
     PathStep, Progress, Search, SearchNode, SearchOptions, SearchResult, SearchState,
 };
-use ciphey::{detect_plaintext, list_decoders as decoders, Candidate, DecoderInfo};
+use ciphey::{detect_plaintext, list_decoders as decoders, Candidate, DecodeOptions, DecoderInfo};
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
@@ -336,14 +337,20 @@ impl JsSearch {
 
     /// Runs one decoder on `text`, checking what it makes of it with this search's options.
     /// Returns every decoding (a Caesar shift for each key, say), an accepted one alone. It
-    /// doesn't change the search.
+    /// doesn't change the search. With `key`, written as the decoder's `keyFormat` says, it
+    /// decrypts with that key instead of trying them all.
     ///
     /// # Errors
     ///
-    /// Throws if no decoder has the name `decoder`.
+    /// Throws if no decoder has the name `decoder`, if it takes no key, or if it can't use `key`.
     #[wasm_bindgen(js_name = runDecoder, unchecked_return_type = "Decoding[]")]
-    pub fn run_decoder(&self, decoder: &str, text: &str) -> Result<JsValue, JsError> {
-        to_js(&decodings(&self.search, decoder, text)?)
+    pub fn run_decoder(
+        &self,
+        decoder: &str,
+        text: &str,
+        key: Option<String>,
+    ) -> Result<JsValue, JsError> {
+        to_js(&decodings(&self.search, decoder, text, key)?)
     }
 
     /// The plaintexts found so far, in order.
@@ -714,9 +721,15 @@ impl From<Candidate> for JsDecoding {
 ///
 /// # Errors
 ///
-/// If no decoder has the name `decoder`.
-pub fn decodings(search: &Search, decoder: &str, text: &str) -> Result<Vec<JsDecoding>, Error> {
-    let decoded = search.run_decoder(decoder, text)?;
+/// If no decoder has the name `decoder`, if it takes no key, or if it can't use `key`.
+pub fn decodings(
+    search: &Search,
+    decoder: &str,
+    text: &str,
+    key: Option<String>,
+) -> Result<Vec<JsDecoding>, Error> {
+    let options = key.map_or_else(DecodeOptions::default, DecodeOptions::with_key);
+    let decoded = search.run_decoder_with(decoder, text, &options)?;
     Ok(decoded
         .candidates
         .into_iter()
