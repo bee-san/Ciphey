@@ -389,6 +389,8 @@ What a pack changes besides the feature in `Cargo.toml`:
 - `NOTICE` lists the sources of each pack's data, which can need attribution (Tatoeba is
   CC BY).
 - The size of the binary and of the site's WebAssembly module: up to 400 KB per pack.
+- Short answers behind a cipher: with the Spanish pack, `hi mom` in decimal codes was answered
+  with its Caesar shift `no sus`.
 - The time per check: most of what a search checks is junk, and each junk text that the
   quadgram veto rejects now goes to the other packs' own first test.
 
