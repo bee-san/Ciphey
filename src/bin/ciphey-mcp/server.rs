@@ -925,7 +925,7 @@ mod tests {
             .any(|hash| hash.name == "NTLM"));
 
         assert_eq!(not_found().or_hash_types("not a hash"), not_found());
-        let plaintext = decoded("5f4dcc3b5aa765d61d8327deb882cf99");
+        let plaintext = decoded("5f4dcc3b5aa765d61d8327deb882cf99").output;
         assert_eq!(
             plaintext
                 .clone()
