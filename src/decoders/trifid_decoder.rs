@@ -479,7 +479,7 @@ fn solve_with_keywords(ciphertext: &[u8]) -> Option<Solution> {
     let long_enough = ciphertext.len() >= DICTIONARY_MIN_LETTERS;
     let dictionary = long_enough.then(|| best_keyword(ciphertext, &DICTIONARY));
     // A keyword that is similar to the right one decrypts a part of the text, so one that is on
-    // the short list can still lose to one that isn't. It wins a tie
+    // the short list can still lose to one that isn't
     let found = [dictionary.flatten(), best_keyword(ciphertext, &COMMON)];
     let best = found
         .into_iter()
@@ -516,14 +516,15 @@ fn periods(letters: usize) -> impl Iterator<Item = usize> {
 }
 
 /// The decryption of `ciphertext` with one of `keywords` that has the most evidence of being
-/// English, if that is enough for so many keys, and the evidence.
+/// English, if that is enough for so many keys, and how much more it is than the best of so many
+/// wrong keys has by chance.
 fn best_keyword(ciphertext: &[u8], keywords: &Keywords) -> Option<(f64, Solution)> {
     let letters = ciphertext.len().min(KEYWORD_SEARCH_LETTERS);
     let coordinates: Vec<(usize, Vec<[Coordinate; 3]>)> = periods(ciphertext.len())
         .map(|period| (period, coordinates(ciphertext, period)))
         .collect();
-    let keys = coordinates.len() * keywords.len();
-    let mut min_evidence = ((keys as f64).log10() + MIN_MARGIN + evidence_of_english(ciphertext))
+    let by_chance = ((coordinates.len() * keywords.len()) as f64).log10();
+    let mut min_evidence = (by_chance + MIN_MARGIN + evidence_of_english(ciphertext))
         .max(MIN_EVIDENCE_PER_LETTER * letters as f64);
     let mut best = None;
     // All periods of a keyword in a row, since the cubes don't fit into the processor's cache
@@ -538,7 +539,7 @@ fn best_keyword(ciphertext: &[u8], keywords: &Keywords) -> Option<(f64, Solution
     }
     best.map(|(word, key, period)| {
         let solution = Solution::new(ciphertext, Some(word), key, period);
-        (min_evidence, solution)
+        (min_evidence - by_chance, solution)
     })
 }
 
