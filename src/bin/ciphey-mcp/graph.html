@@ -275,11 +275,20 @@ function adapt({ theme, styles, safeAreaInsets: insets }) {
   }
 }
 
-const NOTIFICATIONS = new Map([
-  ["ui/notifications/tool-result", show],
-  ["ui/notifications/tool-cancelled", () => say("The call was cancelled.")],
-  ["ui/notifications/host-context-changed", adapt],
-]);
+/** Handles a message that needs no answer. Those of no use here are ignored. */
+function handleNotification(method, params) {
+  switch (method) {
+    case "ui/notifications/tool-result":
+      show(params);
+      break;
+    case "ui/notifications/tool-cancelled":
+      say("The call was cancelled.");
+      break;
+    case "ui/notifications/host-context-changed":
+      adapt(params);
+      break;
+  }
+}
 
 globalThis.addEventListener("message", (event) => {
   const message = event.data;
@@ -293,7 +302,7 @@ globalThis.addEventListener("message", (event) => {
     if (message.error) reject?.(new Error(message.error.message));
     else resolve?.(message.result);
   } else if (id === undefined) {
-    NOTIFICATIONS.get(method)?.(params ?? {});
+    handleNotification(method, params ?? {});
   } else if (method === "ping" || method === "ui/resource-teardown") {
     send({ id, result: {} });
   } else {
