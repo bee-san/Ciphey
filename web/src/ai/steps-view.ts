@@ -350,7 +350,7 @@ function several(steps: Steps, step: Step, made: readonly SessionNode[]): HTMLEl
     const { accepted } = steps.search.factsOf(node.id) ?? {};
     return h("li", {}, h("span", { class: "muted" }, steps.label(step, node.id) || `text ${i + 1}`, accepted ? h("strong", {}, ` ✓ ${accepted}`) : null), h("code", {}, oneLine(node)));
   };
-  return h("div", {}, h("h3", {}, title), h("ul", { class: "texts", tabindex: 0, "aria-label": "Texts" }, ...made.map(item)));
+  return h("div", {}, h("h3", {}, title), h("ul", { class: "texts", tabindex: 0, "aria-label": "Texts" }, ...made.map((node, i) => item(node, i))));
 }
 
 function checks(steps: Steps, id: number): HTMLElement {

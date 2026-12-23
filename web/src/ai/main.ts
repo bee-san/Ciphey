@@ -114,7 +114,7 @@ async function goOn(r: Run, known: string): Promise<void> {
   if (outcome.kind === "error") blame(r, outcome);
   draw();
   // The verdict is over the steps: who watched their end would miss it
-  if (watched) byId("run").scrollIntoView({ block: "nearest" });
+  if (watched) verdict.scrollIntoView({ block: "nearest" });
   sayOutcome(r, outcome);
 }
 
