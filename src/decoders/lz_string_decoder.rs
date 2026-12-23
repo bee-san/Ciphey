@@ -299,7 +299,7 @@ mod tests {
     fn reads_characters_outside_ascii() {
         assert_eq!(
             decompress("HYQw9wbgpgBAxiAZgS5oXg3AAezQp6aBpzQeVFA=").unwrap(),
-            "na\u{ef}ve caf\u{e9} \u{1F600} \u{65e5}\u{672c}\u{8a9e}"
+            "naïve café 😀 日本語"
         );
         // Half of an emoji, then " alone"
         assert_eq!(decompress("rwbAIIYDYPYHYKZA"), None);
