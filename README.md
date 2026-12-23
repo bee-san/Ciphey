@@ -258,10 +258,12 @@ The `mcp` feature isn't in a crates.io release yet (0.12.0 is the latest), so un
 
 It provides four tools:
 
-- `decode` decodes `text` when you don't know how it was encoded, and returns the `plaintext` and the `path` of decoders used, with keys such as the Caesar shift. Optional arguments: `timeout_secs` (1 to 30, default 10) and `regex`, a crib the plaintext must match, such as `flag\{`.
-- `decode_with` runs one decoder you choose on `text`: give it the `decoder`'s id, name or an alias (`base64`, `rot13`, `vigenere`, `xor_single_byte`, ...). Without a `key` it decodes the text, or cracks the cipher by trying every key; with one it decrypts, for ciphers that take a key (`13`, `LEMON`, `a=5, b=8`, `rails=3, offset=1`). It returns every candidate decoding and whether each passes Ciphey's plaintext check. `regex` works as for `decode`.
+- `decode` runs the whole search on `text` when you don't know how it was encoded, and returns the `plaintext` and the `path` of decoders used, with keys such as the Caesar shift. Optional arguments: `timeout_secs` (1 to 30, default 10) and `regex`, a crib the plaintext must match, such as `flag\{`.
+- `decode_with` runs one decoder you choose on `text`: give it the `decoder`'s id, name or an alias (`base64`, `rot13`, `vigenere`, `xor_single_byte`, ...). Without a `key` it decodes the text, or cracks the cipher by trying every key; with one it decrypts, for ciphers that take a key (`13`, `LEMON`, `a=5, b=8`, `rails=3, offset=1`). It returns every candidate decoding and whether each passes Ciphey's plaintext check. `regex` works as for `decode`. An assistant that peels the layers itself, one call per layer, passes the earlier steps as `history`.
 - `detect_plaintext` checks whether `text` already is plaintext, without decoding it, and says which checker accepted it, what it took it for and, for LemmeKnow's formats, how sure it is. Optional arguments: `checkers` (any of `lemmeknow`, `json`, `password`, `english` and `code`, by default all five), `sensitivity` of the English checker (`low`, `medium` or `high`) and a `regex` crib.
 - `list_decoders` lists the encodings and ciphers Ciphey supports, with the ids and aliases `decode_with` takes and the key format of each cipher that takes one.
+
+`decode` and `decode_with` also answer with a picture of the decode graph, [described below](#the-decode-graph).
 
 A `decode` result looks like this. `status` is `decoded`, `not_found` or `timed_out`.
 
@@ -271,7 +273,8 @@ A `decode` result looks like this. `status` is `decoded`, `not_found` or `timed_
   "plaintext": "hello there general",
   "path": [{ "decoder": "Base64", "key": null }],
   "checker": "English Checker",
-  "timeout_secs": 10
+  "timeout_secs": 10,
+  "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" ..."
 }
 ```
 
@@ -290,7 +293,8 @@ A `decode` result looks like this. `status` is `decoded`, `not_found` or `timed_
       "detection": { "checker": "english", "description": "Words", "confidence": null }
     }
   ],
-  "total_candidates": 1
+  "total_candidates": 1,
+  "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" ..."
 }
 ```
 
@@ -309,6 +313,31 @@ A `decode` result looks like this. `status` is `decoded`, `not_found` or `timed_
 ```
 
 Every call except `list_decoders` runs in its own short-lived process. Input is limited to 65,536 characters (keys too) and regexes to 1,000. A `decode` searches for at most 30 seconds and may use 1 GiB of memory; a `decode_with` call may run for 30 seconds and a `detect_plaintext` call for 10, with 256 MiB each. At most two decodes and four other calls run at once. The server doesn't read or write `~/.ciphey`, so there's no config file and no cache.
+
+### The decode graph
+
+<img src="images/mcp-decode-graph.png" width="702" alt="Three boxes joined by lines: the input in Base64, then Morse code, then the plaintext CIPHEY DECODES MORSE CODE AS WELL, marked as decoded and accepted by the English Checker.">
+
+Every `decode` and `decode_with` answer that found something shows how, with a box for the input and for the text after each decoder. Chat apps differ in what they can display, so the answer has the graph in three forms:
+
+- a PNG image, for apps that show the images in a tool's answer. It is at most 1,568 pixels wide, so a path of more than seven boxes is cut short in the middle.
+- an SVG file, in the `svg` field and as an embedded resource (`ciphey://graph/<id>.svg`, `image/svg+xml`). Save it as a `.svg` file to keep it. It has every step, and the start of each text in a tooltip.
+- an interactive view, for apps that support [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview). It shows the SVG in the chat, to zoom, move and download. It loads nothing from the internet.
+
+There is no graph when nothing was found. `"include_svg": false` turns all three off, which saves tokens.
+
+The picture above comes from this `decode_with` call. `history` has the original text first, then each decoder that was applied (with its `key`, if it had one) and the text it gave, up to 30 steps. The start of a long text is enough.
+
+```json
+{
+  "decoder": "morse",
+  "text": "-.-. .. .--. .... . -.-- / -.. . -.-. --- -.. . ... / -- --- .-. ... . / -.-. --- -.. . / .- ... / .-- . .-.. .-..",
+  "history": [
+    { "text": "LS4tLiAuLiAuLS0uIC4uLi4gLiAtLi0tIC8gLS4uIC4gLS4tLiAtLS0gLS4uIC4gLi4uIC8gLS0gLS0tIC4tLiAuLi4gLiAvIC0uLS4gLS0tIC0uLiAuIC8gLi0gLi4uIC8gLi0tIC4gLi0uLiAuLS4u" },
+    { "decoder": "base64", "text": "-.-. .. .--. .... . -.-- / -.. . -.-. --- -.. . ... / -- --- .-. ... . / -.-. --- -.. . / .- ... / .-- . .-.. .-.." }
+  ]
+}
+```
 
 ### Claude Desktop
 
