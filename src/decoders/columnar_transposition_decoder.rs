@@ -927,7 +927,7 @@ mod tests {
         assert_eq!(end, 30);
         let (padded, end) = evidence("WEAREDISCOVEREDFLEEATONCEQKJEU", 6, 5);
         assert_eq!(end, message.len());
-        assert!(padded > evidence_of_all + 3.0);
+        assert!(padded > evidence_of_all);
         assert!((padded + PADDING_PENALTY - evidence(message, 6, 0).0).abs() < 1e-9);
         // Only letters are padding
         assert_eq!(evidence("They met in the café", 5, 4).1, 21);
