@@ -7,7 +7,7 @@ import { fetchWords, fitting, type GithubFile, githubFile, listName, MAX_READ_CH
 import { bytes, count, plural } from "../lib/format";
 import { SENSITIVITIES } from "../lib/protocol";
 import { addWords, DEFAULTS, listChars, loadLists, loadSettings, MAX_LIST_CHARS, parseTags, roomFor, saveLists, saveSettings, type Settings, type WordList, wordChars, wordsOf } from "../lib/settings";
-import { announce, byId, h, icon, notify, readTextFile, wireFileInput } from "../shell/dom";
+import { announce, byId, h, icon, notify, readTextFile, setError, wireFileInput } from "../shell/dom";
 import { chosenTheme, setTheme, systemTheme, THEMES } from "../shell/theme";
 
 const FULL = "The browser has no room to save this list. Remove another one first.";
@@ -292,11 +292,4 @@ export class SettingsView {
       }),
     );
   }
-}
-
-export function setError(field: HTMLElement, error: HTMLElement, message: string | null): void {
-  error.textContent = message ?? "";
-  error.hidden = message === null;
-  if (message === null) field.removeAttribute("aria-invalid");
-  else field.setAttribute("aria-invalid", "true");
 }

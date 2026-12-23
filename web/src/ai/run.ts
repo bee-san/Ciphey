@@ -21,8 +21,12 @@ export type AiEvent =
   | { type: "action"; action: Action }
   /** Decoders tried, while it runs them all. */
   | { type: "progress"; done: number; of: number }
-  /** What came of the action: the texts it made, which can be ones already in the tree. `error` is in words for the model. */
-  | { type: "result"; action: Action; made: number[]; error: string | null }
+  /**
+   * What came of the action: the texts it made, which can be ones already in the tree, and how
+   * many there are in all. `error` is why there are none: in words for the model, unless
+   * `failed`, when the decoder was right to try and didn't get through.
+   */
+  | { type: "result"; action: Action; made: number[]; of: number; error: string | null; failed: boolean }
   /** A call that made no sense. The model is told, and goes on. */
   | { type: "misstep"; error: string };
 
@@ -215,12 +219,12 @@ class Calls {
     const again = this.before.has(same) ? "\n(This was the same call as before. Do something else next.)" : "";
     this.before.add(same);
     try {
-      const { said, made } = await this.search.act(action, this.signal, (done, of) => this.onEvent({ type: "progress", done, of }));
-      this.onEvent({ type: "result", action, made, error: null });
+      const { said, made, of } = await this.search.act(action, this.signal, (done, all) => this.onEvent({ type: "progress", done, of: all }));
+      this.onEvent({ type: "result", action, made, of, error: null, failed: false });
       return said + again;
     } catch (error) {
       if (!(error instanceof BenchError) || error.fatal) throw error;
-      this.onEvent({ type: "result", action, made: [], error: error.message });
+      this.onEvent({ type: "result", action, made: [], of: 0, error: error.message, failed: error.failed });
       return `Error: ${error.message}${again}`;
     }
   }

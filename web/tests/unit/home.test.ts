@@ -93,8 +93,9 @@ describe("identity", () => {
 
 describe("how a step was decoded", () => {
   it("gives a rule, with the key where there is one", () => {
-    expect(rule("caesar", "13")).toMatch(/back 13 places/);
-    expect(rule("caesar", "1")).toMatch(/back 1 place /);
+    expect(rule("caesar", "13")).toMatch(/on 13 places in the alphabet\. Ciphey tried/);
+    expect(rule("caesar", "13", true)).not.toMatch(/tried/);
+    expect(rule("caesar", "1")).toMatch(/on 1 place /);
     expect(rule("Hill", null)).toBeNull();
   });
   it("matches up the first pieces", () => {

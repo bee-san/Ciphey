@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { social, type PageId } from "../../scripts/shell.ts";
 
 const web = new URL("../../", import.meta.url).pathname;
-const PAGES: Record<PageId, string> = { decode: "index.html", identify: "identify/index.html", language: "language/index.html", privacy: "privacy.html" };
+const PAGES: Record<PageId, string> = { decode: "index.html", identify: "identify/index.html", language: "language/index.html", ai: "ai/index.html", privacy: "privacy.html" };
 
 describe("the tags for link previews", () => {
   it.each(Object.entries(PAGES))("are in the page %s, in its head", (_, file) => {
@@ -20,7 +20,7 @@ describe("the tags for link previews", () => {
       expect(tags).toContain('<meta name="twitter:title" content="A Title — Ciphey">');
       return /og:description" content="([^"]+)"/.exec(tags)?.[1] ?? "";
     });
-    expect(new Set(descriptions).size).toBe(4);
+    expect(new Set(descriptions).size).toBe(5);
     for (const d of descriptions) expect(d.length, d).toBeLessThanOrEqual(125);
   });
 });

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AiError, ask, askPatiently, buildRequest, type Question, type Reply, RETRY_MS } from "../../src/ai/client";
+import { AiError, ask, askPatiently, buildRequest, listModels, type Question, type Reply, RETRY_MS, tryOut } from "../../src/ai/client";
 import { AI_DEFAULTS, type AiSettings, checkAiSettings, endpoint, forgetAiSettings, loadAiSettings, parseAiSettings, saveAiSettings } from "../../src/ai/settings";
 import { TOOLS } from "../../src/ai/tools";
 
@@ -407,5 +407,45 @@ describe("asking again", () => {
     await expect(asked).rejects.toThrow("stopped by hand");
     await vi.runAllTimersAsync();
     expect(mock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the list of models", () => {
+  it("has the ones that can call tools, or all where the service doesn’t say", async () => {
+    const mock = stubFetch(json({ data: [{ id: "b/tools", supported_parameters: ["tools"] }, { id: "a/none", supported_parameters: ["top_p"] }, { id: "a/unknown" }, { name: "no id" }, null] }));
+    expect(await listModels(SETTINGS, signal())).toEqual(["a/unknown", "b/tools"]);
+    const [url, init] = mock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://ai.example/v1/models");
+    expect(init).toMatchObject({ headers: { authorization: `Bearer ${KEY}` }, redirect: "error", credentials: "omit", referrerPolicy: "no-referrer" });
+    expect(init.body).toBeUndefined();
+  });
+  it("is empty if it can’t be had", async () => {
+    stubFetch(json({ error: {} }, 401), new TypeError("Failed to fetch"), json([1]), new Response("<p>"));
+    for (let i = 0; i < 4; i++) expect(await listModels(SETTINGS, signal())).toEqual([]);
+    const mock = stubFetch(json({}));
+    expect(await listModels({ ...SETTINGS, baseUrl: "x" }, signal())).toEqual([]);
+    expect(mock).not.toHaveBeenCalled();
+  });
+});
+
+describe("checking a connection", () => {
+  it("hangs up at the first word", async () => {
+    let hungUp = false;
+    const mock = stubFetch((_url, init) => {
+      init.signal?.addEventListener("abort", () => (hungUp = true));
+      return Promise.resolve(stream(chunk({ content: "O" }), chunk({ content: "K" }), chunk({}, "stop"), DONE));
+    });
+    expect(await tryOut(SETTINGS, TOOLS, signal())).toBeGreaterThanOrEqual(0);
+    expect(hungUp).toBe(true);
+    expect(JSON.parse(mock.mock.calls[0]?.[1].body as string)).toMatchObject({ model: "some-model", tools: expect.arrayContaining([expect.anything()]) });
+  });
+  it("is content with a reply without words, and passes on what went wrong", async () => {
+    stubFetch(stream(chunk({ tool_calls: [{ index: 0, id: "a", function: { name: "give_up", arguments: "{}" } }] }), chunk({}, "tool_calls"), DONE));
+    expect(await tryOut(SETTINGS, TOOLS, signal())).toBeGreaterThanOrEqual(0);
+    stubFetch(json({ error: { message: "No endpoints found that support tool use.", code: 404 } }, 404));
+    expect((await failed(tryOut(SETTINGS, TOOLS, signal()))).kind).toBe("no_tools");
+    const stop = new AbortController();
+    stop.abort(new Error("changed"));
+    await expect(tryOut(SETTINGS, TOOLS, stop.signal)).rejects.toThrow("changed");
   });
 });
