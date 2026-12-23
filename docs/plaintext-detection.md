@@ -61,17 +61,24 @@ is the one that has to be fast.
 
 ### LemmeKnow and CTF flags
 
-`src/checkers/lemmeknow_checker.rs`. [LemmeKnow](https://github.com/swanandx/lemmeknow) 0.8
-(the Rust port of pyWhat) matches the text against about 130 anchored regexes; those with
-a rarity below 0.1, which match by chance (timestamps, `key:value` pairs), are skipped.
+`src/checkers/lemmeknow_checker.rs`. The [pywhat](https://github.com/bee-san/pyWhat) crate
+(pyWhat's own Rust crate, which replaced [LemmeKnow](https://github.com/swanandx/lemmeknow)
+0.8; the checker keeps its name) matches the text, without the whitespace around it, against
+pyWhat's regexes; those with a rarity below 0.1, which match by chance (timestamps,
+`key:value` pairs), are skipped.
 Many of the others only check which characters a string has and how long it is, so
 decoder junk matches them. Ignored:
 
-- every pattern tagged `Credit Card`, `Phone`, `Bitly`, `Visual Studio` or `Turkish`;
-- by name: ASIN, the Bitcoin Cash, Litecoin, Ripple and Dogecoin wallets, the Google
-  ReCaptcha key, and two letters followed by a character class of fixed length: Facebook
-  Access Token (`EA` and 190+), Twilio Account and Application SIDs (`AC`/`AP` and 32) and
-  the AWS Organization ID (`o-` and 10 to 32);
+- every pattern pyWhat tags `Charset Only` (SHA-1-like keys, ASINs, Turkish ID numbers, …)
+  or `Credit Card`;
+- by name: phone numbers, the Azure Cosmos DB key (any 64 bytes in Base64), the Anypoint
+  Platform client ID (any UUID, and Caesar shifts of one), the Bitcoin Cash, Litecoin,
+  Ripple and Dogecoin wallets, and two characters followed by a character class: the Google
+  ReCaptcha key (`6L` and 38), the Facebook Access Token (`EA` and 190+) and the AWS
+  Organization ID (`o-` and 10 to 32); and JSON Web Tokens, which the JWT decoder decodes;
+- IPv6 addresses that don't start with a block in use (`IPV6_PREFIXES`): character codes
+  with colons between them look like one (`68:65:6c:6c:6f:20:6d:65` is `hello me`);
+- SQL Server connection strings without a `Server` or `Data Source`: any `a=1;b=2;c=3` matches;
 - URLs without `://` or a leading `www.`;
 - EC2 instance IDs that aren't `i-` and 8 or 17 lower-case hex digits (the pattern is
   case-insensitive alphanumeric);
@@ -80,23 +87,23 @@ decoder junk matches them. Ignored:
   an IP in brackets. A Caesar shift of an address is still shaped like one
   (`uryyb@jbeyq.pbz`);
 - any text with a control character other than tab and line breaks: it isn't a format,
-  and it is a fifth of what a search checks, so LemmeKnow's regexes are skipped for it;
-- LemmeKnow's own flag formats (`flag{.*}`, `thm{.*}` …) with more braces inside, like
+  and it is a fifth of what a search checks, so pyWhat's regexes are skipped for it;
+- pyWhat's own flag formats (`flag{.*}`, `thm{.*}` …) with more braces inside, like
   `THM{UyLgUqMJU}LjUkM^U}` from a chain of wrong decoders: a flag has one pair.
 
-LemmeKnow's patterns are ASCII-only, so the checker also identifies a **domain name or
+pyWhat's pattern for domains is ASCII-only, so the checker also identifies a **domain name or
 email address with a non-ASCII letter** (`hello.müller.example.com`, `müller@example.com`),
 what the Punycode decoder makes of `xn--` labels, if it ends in one of `EMAIL_TLDS`. The
-DTMF decoder still takes keys that LemmeKnow's phone number pattern matches for the number
+DTMF decoder still takes keys that lemmeknow 0.8's phone number pattern matches for the number
 dialled (`18005551234`), with the human checker's agreement.
 
-When LemmeKnow finds nothing, the checker looks for a **CTF flag** in any format,
+When pyWhat finds nothing, the checker looks for a **CTF flag** in any format,
 `^[A-Za-z][A-Za-z0-9_]{1,19}\{[^{}\n]{1,200}\}$` (matched by hand: the regex crate compiles
 the bounded repeat into hundreds of states). Caesar shifts, Atbash and Vigenère keep a
 flag's shape, so:
 
 - A prefix with a **flag word** (ending in `ctf` or `flag`, starting with `flag`, or `htb`,
-  `thm`, `hackthebox`, `tryhackme`) makes any contents a flag: `picoCTF{7e1b9e3a}`.
+  `thm`, `hackthebox`, `tryhackme`, `seccon`) makes any contents a flag: `picoCTF{7e1b9e3a}`.
 - A prefix that is a shift or an Atbash of a flag word (`synt`, `uozt`, `cvpbPGS`) is an
   encoded flag, not a flag.
 - A prefix without a flag word (`SEKAI`, `dice`, `ENO`) needs contents of letters, digits
@@ -391,7 +398,7 @@ In `benches/data/plaintext/`, all checked in, so runs are comparable:
 - `curated.tsv` (`category<TAB>split<TAB>text`): single words, short phrases, sentences in
   several registers (chat, technical, formal and news, CTF messages, verse), paragraphs,
   CTF flags in 35 formats, JSON, code and shell commands, URLs, emails and IPs, pyWhat's
-  own examples of the formats LemmeKnow knows, common passwords, and the #1031 harness's
+  own examples of the formats it knows, common passwords, and the #1031 harness's
   lists. Also informational categories, reported but left out of every total because
   Ciphey doesn't claim to accept them: other languages, and formats ignored on purpose
   (card and phone numbers, URLs without a scheme).
@@ -456,19 +463,19 @@ From `cargo bench --bench plaintext -- --e2e=3` on a shared 64-core Linux host (
 
 | checker | train: precision / recall / F1 | heldout: precision / recall / F1 | false positives (train + heldout) |
 |---|---|---|---|
-| Athena@Low | 97.7% / 96.1% / 0.969 | 98.5% / 96.6% / 0.976 | 26 + 21 |
-| Athena@Medium | 96.7% / 96.8% / 0.968 | 97.5% / 97.5% / 0.975 | 38 + 37 |
-| Athena@High | 94.7% / 97.0% / 0.958 | 95.5% / 97.5% / 0.965 | 62 + 68 |
+| Athena@Low | 97.7% / 96.6% / 0.971 | 98.6% / 96.6% / 0.976 | 26 + 20 |
+| Athena@Medium | 96.7% / 97.3% / 0.970 | 97.5% / 97.5% / 0.975 | 38 + 36 |
+| Athena@High | 94.7% / 97.5% / 0.961 | 95.5% / 97.5% / 0.965 | 62 + 67 |
 | English@Medium | 96.8% / 82.9% / 0.893 | 97.7% / 89.8% / 0.936 | 31 + 31 |
 | gibberish-or-not@Medium (alone) | 95.6% / 84.8% / 0.899 | 96.3% / 91.1% / 0.936 | 45 + 51 |
-| LemmeKnow | 99.2% / 11.3% / 0.203 | 94.2% / 6.7% / 0.125 | 1 + 6 |
+| LemmeKnow | 99.3% / 11.9% / 0.213 | 95.1% / 6.7% / 0.125 | 1 + 5 |
 | JSON | 100% / 1.9% | 100% / 0.5% | 0 |
 | Password | 85.7% / 3.2% | 100% / 1.7% | 6 + 0 |
 | Code | 100% / 2.2% | 100% / 1.3% | 0 |
 
 The format checkers' recall is low by design: they only accept their own formats. Athena's
-F1 per family at Medium: english 0.979, flag 1.000, json 1.000, code 0.947, net 0.932,
-lemmeknow 0.910, password 0.884. Most remaining false positives are partly decrypted
+F1 per family at Medium: english 0.978, flag 1.000, json 1.000, code 0.947, net 0.962,
+lemmeknow 0.931, password 0.884. Most remaining false positives are partly decrypted
 Vigenère (4% of them are accepted at Medium; the Vigenère decoder itself filters them),
 wrong railfence keys (0.5%) and reversed common passwords. Other languages are accepted 31%
 of the time at Medium.
@@ -476,7 +483,8 @@ of the time at Medium.
 **Time per check** over all samples (median / p99 / mean, three runs): Athena@Medium
 4.6–5.2 µs / 24–29 µs / 5.3–6.0 µs, the English checker 0.84–0.88 µs / 19–21 µs /
 1.9–2.1 µs, gibberish-or-not alone 0.8 µs / 18 µs / 1.9 µs, LemmeKnow 2.4 µs / 7.0 µs /
-2.7 µs, JSON 21 ns, the password list 26 ns, code 295 ns.
+2.7 µs (with lemmeknow 0.8; pywhat's median is about 10% higher), JSON 21 ns, the password
+list 26 ns, code 295 ns.
 
 **Decoders** (`crack()` with Athena), held-out split, right / wrong plaintext / nothing:
 Caesar 92% / 0.2% / 8%, ROT47 95% / 0% / 5%, Atbash 95% / 0% / 5%, railfence 86% / 0.9%
@@ -514,11 +522,11 @@ it). The one missed: `SEKAI{...}` under Caesar.
 - **Partly decrypted Vigenère** (a key with one wrong letter) is accepted by the English
   checker 4% of the time at Medium; only the Vigenère decoder's own word-ratio rule keeps
   it out of results.
-- **Flags without a flag word** whose contents aren't words (`SECCON{7e1b9e3a}`) and any
+- **Flags without a flag word** whose contents aren't words (`SEKAI{7e1b9e3a}`) and any
   such flag under Caesar, ROT13 or Atbash need a crib.
-- **Formats**: IPv6, Bitcoin, JWT, dates of birth and social security numbers are among
-  the patterns LemmeKnow 0.8 drops because the regex crate can't compile them; and the
-  `lemmeknow_*` config keys have no effect.
+- **Formats**: dates of birth, social security numbers and AWS keys are among the patterns
+  that are ignored because they only check characters and length; and the `lemmeknow_*`
+  config keys have no effect.
 - **Words**: rare words and names count as unknown unless gibberish-or-not's word list has
   them (`cryptography`) or, for 10+ letters, they score well (`decompresses`): `Ciphey
   rocks` is two words that aren't both words.

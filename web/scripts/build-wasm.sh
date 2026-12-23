@@ -28,7 +28,7 @@ bindgen=$(wasm-bindgen --version | awk '{print $2}')
 # The modules embed source paths in their panic messages: write them relative to the cargo
 # home and the repository, so a build is the same, byte for byte, on any machine
 cargo_home=${CARGO_HOME:-$HOME/.cargo}
-# (the target directory too: a build script's OUT_DIR, such as lemmeknow's, ends up in them; it comes
+# (the target directory too: a dependency's build script writes there, and its paths end up in them; it comes
 # last because rustc applies the last prefix that matches, and the target may be in the repository)
 export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$cargo_home=/cargo --remap-path-prefix=$repo=/ciphey --remap-path-prefix=$CARGO_TARGET_DIR=/target"
 

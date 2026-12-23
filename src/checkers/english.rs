@@ -5,8 +5,8 @@ use crate::decoders::pig_latin_decoder::is_pig_latin;
 use crate::decoders::xxencode_decoder::is_xxencoded_file;
 use crate::storage::ngrams::{is_short_word, quadgram_score, quadgram_score_and_letters};
 use gibberish_or_not::{is_word, Detector, Lang, Sensitivity};
-use lemmeknow::Identifier;
 use once_cell::sync::Lazy;
+use pywhat::Identifier;
 
 use crate::checkers::checker_type::{Check, Checker};
 

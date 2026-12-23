@@ -44,6 +44,7 @@ fn search_api() {
 
     layered_plaintext_is_found_and_the_tree_reported();
     plaintext_input_is_found_in_the_first_step();
+    a_format_is_found_despite_the_whitespace_around_it();
     nothing_to_search_is_exhausted();
     a_timeout_is_timed_out();
     each_search_has_its_own_options();
@@ -149,6 +150,28 @@ fn plaintext_input_is_found_in_the_first_step() {
     let again = search.step(Duration::from_secs(1));
     assert_eq!(again.state, SearchState::Found);
     assert!(again.found.is_empty() && again.expanded.is_empty());
+}
+
+fn a_format_is_found_despite_the_whitespace_around_it() {
+    const IPV4: &str = "Internet Protocol (IP) Address Version 4";
+    // Pasted with its line break, this was decoded to `a 3 cry a` (ROT47, then T9)
+    for input in ["192.168.0.1\n", "192.168.0.1\r\n", " 192.168.0.1 "] {
+        let (search, _) = steps(input, options(), Duration::from_secs(1));
+        let found = search.result().unwrap();
+        assert_eq!(found.plaintext, input, "the input as it was given");
+        assert!(found.path.is_empty(), "{input:?}: {:?}", found.path);
+        let detection = found.detection.as_ref().unwrap();
+        assert_eq!(detection.checker, CheckerKind::LemmeKnow);
+        assert_eq!(detection.description, IPV4);
+        assert_eq!(detection.confidence, Some(0.7));
+    }
+    // What a decoder makes is checked the same way
+    let (search, _) = steps(&base64("192.168.0.1\n"), options(), Duration::from_secs(1));
+    let found = search.result().unwrap();
+    assert_eq!(found.plaintext, "192.168.0.1\n");
+    let path: Vec<&str> = found.path.iter().map(|step| step.decoder).collect();
+    assert_eq!(path, ["Base64"]);
+    assert_eq!(found.detection.as_ref().unwrap().description, IPV4);
 }
 
 fn nothing_to_search_is_exhausted() {

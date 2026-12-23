@@ -18,8 +18,8 @@ use crate::checkers::CheckerTypes;
 use crate::config::get_config;
 use base64::{engine::general_purpose, Engine as _};
 use gibberish_or_not::Sensitivity;
-use lemmeknow::Identifier;
 use log::trace;
+use pywhat::Identifier;
 use serde_json::{Map, Value};
 
 use super::crack_results::CrackResult;
