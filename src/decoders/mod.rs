@@ -202,6 +202,8 @@ pub mod jwt_decoder;
 pub mod keyboard_shift_decoder;
 /// The leetspeak_decoder module decodes leetspeak (1337)
 pub mod leetspeak_decoder;
+/// The lz4_decoder module decompresses LZ4 frames
+pub mod lz4_decoder;
 /// The malbolge_decoder module runs Malbolge programs
 pub mod malbolge_decoder;
 /// The manchester_decoder module decodes Manchester code
@@ -417,6 +419,7 @@ use kenny_code_decoder::KennyCodeDecoder;
 use keyboard_layout_decoder::KeyboardLayoutDecoder;
 use keyboard_shift_decoder::KeyboardShiftDecoder;
 use leetspeak_decoder::LeetspeakDecoder;
+use lz4_decoder::Lz4Decoder;
 use malbolge_decoder::MalbolgeDecoder;
 use manchester_decoder::ManchesterDecoder;
 use microsoft_script_decoder::MicrosoftScriptDecoder;
@@ -606,6 +609,8 @@ pub enum DecoderType {
     XzDecoder(xz_decoder::XzDecoder),
     /// zstandard decoder
     ZstandardDecoder(zstandard_decoder::ZstandardDecoder),
+    /// lz4 decoder
+    Lz4Decoder(lz4_decoder::Lz4Decoder),
     /// Hill cipher cracker
     HillDecoder(hill_decoder::HillDecoder),
     /// url decoder
@@ -883,6 +888,7 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             "Zstandard",
             DecoderBox::new(Decoder::<ZstandardDecoder>::new()),
         ),
+        ("LZ4", DecoderBox::new(Decoder::<Lz4Decoder>::new())),
         ("URL", DecoderBox::new(Decoder::<URLDecoder>::new())),
         (
             "Punycode",

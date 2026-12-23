@@ -751,6 +751,14 @@ fn leetspeak_decodes() {
 }
 
 #[test]
+fn lz4_decompresses() {
+    assert_plaintext(
+        &lz4("BCJNGGhAJQAAAAAAAACOJQAAgENpcGhleSBkZWNvbXByZXNzZXMgbHo0IGZpbGVzIGZvciB5b3UAAAAA"),
+        "Ciphey decompresses lz4 files for you",
+    );
+}
+
+#[test]
 fn malbolge_runs() {
     // Prints `42` in the original interpreter
     assert_first(

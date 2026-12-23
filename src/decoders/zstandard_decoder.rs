@@ -32,7 +32,7 @@ use super::raw_deflate_decoder::{base64_view, hex_digits, hex_view, latin1_bytes
 use log::{debug, trace};
 
 /// Decompressed output above this many bytes is rejected, not truncated.
-const MAX_OUTPUT: usize = 1024 * 1024;
+pub(super) const MAX_OUTPUT: usize = 1024 * 1024;
 
 /// Output the checker doesn't accept is only passed on for more decoding up to this many
 /// bytes, as in the Gzip decoder: a few bytes can decompress to a megabyte, and every
@@ -91,33 +91,9 @@ impl Crack for Decoder<ZstandardDecoder> {
     /// to decode further, up to [`MAX_CANDIDATE`] bytes.
     fn crack(&self, text: &str, checker: &CheckerTypes) -> CrackResult {
         trace!("Trying Zstandard with text {:?}", text);
-        let mut results = CrackResult::new(self, text.to_string());
-
-        let Some(output) = zstandard_bytes(text)
-            .and_then(|compressed| decompress(&compressed))
-            .filter(|output| !output.is_empty())
-        else {
-            debug!("Failed to decode Zstandard: no complete frame with content");
-            return results;
-        };
-        let is_short = output.len() <= MAX_CANDIDATE;
-        let decompressed = match as_plaintext(output) {
-            Ok(plaintext) => {
-                results.update_checker(&checker.check(&plaintext));
-                plaintext
-            }
-            // One character per byte, which this decoder, Zlib, Gzip, Bzip2 and XZ read as raw
-            // bytes
-            Err(binary) if is_compressed(&binary) => latin1_to_string(&binary),
-            Err(_) => {
-                debug!("Failed to decode Zstandard: the output is binary");
-                return results;
-            }
-        };
-        if results.success || is_short {
-            results.unencrypted_text = Some(vec![decompressed]);
-        }
-        results
+        let results = CrackResult::new(self, text.to_string());
+        let output = zstandard_bytes(text).and_then(|compressed| decompress(&compressed));
+        check_output(results, output, checker)
     }
 
     /// Gets all tags for this decoder
@@ -140,6 +116,41 @@ impl Crack for Decoder<ZstandardDecoder> {
     fn get_link(&self) -> &str {
         self.link
     }
+}
+
+/// Puts what a Zstandard or LZ4 decoder decompressed, if anything, in `results`: text, which
+/// `checker` checks, or data that is compressed again. Output that the checker doesn't accept
+/// is left out if it is over [`MAX_CANDIDATE`] bytes.
+pub(super) fn check_output(
+    mut results: CrackResult,
+    output: Option<Vec<u8>>,
+    checker: &CheckerTypes,
+) -> CrackResult {
+    let Some(output) = output.filter(|output| !output.is_empty()) else {
+        debug!(
+            "Failed to decode {}: no complete frame with content",
+            results.decoder
+        );
+        return results;
+    };
+    let is_short = output.len() <= MAX_CANDIDATE;
+    let decompressed = match as_plaintext(output) {
+        Ok(plaintext) => {
+            results.update_checker(&checker.check(&plaintext));
+            plaintext
+        }
+        // One character per byte, which Zstandard, LZ4, Zlib, Gzip, Bzip2 and XZ read as raw
+        // bytes
+        Err(binary) if is_compressed(&binary) => latin1_to_string(&binary),
+        Err(_) => {
+            debug!("Failed to decode {}: the output is binary", results.decoder);
+            return results;
+        }
+    };
+    if results.success || is_short {
+        results.unencrypted_text = Some(vec![decompressed]);
+    }
+    results
 }
 
 /// The bytes `text` stands for, if it is Base64, hex or raw bytes that start with the magic

@@ -85,6 +85,8 @@ idna = "1.0.3"
 lzma-rust2 = { version = "0.26.1", default-features = false, features = ["std", "xz"] }
 # Zstandard decompression, pure Rust
 ruzstd = "0.9.1"
+# The checksums in LZ4 frames. ruzstd uses it too.
+twox-hash = { version = "2.1.5", default-features = false, features = ["xxhash32"] }
 # Zalgo text: takes accents off letters
 unicode-normalization = "0.1.26"
 urlencoding = "2.1.3"

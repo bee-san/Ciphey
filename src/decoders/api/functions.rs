@@ -68,6 +68,7 @@ use crate::decoders::kenny_code_decoder::KennyCodeDecoder;
 use crate::decoders::keyboard_layout_decoder::KeyboardLayoutDecoder;
 use crate::decoders::keyboard_shift_decoder::KeyboardShiftDecoder;
 use crate::decoders::leetspeak_decoder::LeetspeakDecoder;
+use crate::decoders::lz4_decoder::Lz4Decoder;
 use crate::decoders::malbolge_decoder::MalbolgeDecoder;
 use crate::decoders::manchester_decoder::ManchesterDecoder;
 use crate::decoders::microsoft_script_decoder::MicrosoftScriptDecoder;
@@ -855,6 +856,17 @@ decoder_functions! {
     /// assert_eq!(decoded.plaintext().unwrap().text, "leet speak is elite");
     /// ```
     leetspeak: LeetspeakDecoder, aliases ["leet", "1337"], key None;
+
+    /// Decompresses LZ4 frames written as Base64 (`BCJNG…`), as hex (`04224d18…`) or as raw
+    /// bytes, including data with several frames.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::lz4(
+    ///     "BCJNGGhAJQAAAAAAAACOJQAAgFNwaGlueCBvZiBibGFjayBxdWFydHosIGp1ZGdlIG15IHZvdy4AAAAA",
+    /// );
+    /// assert_eq!(decoded.plaintext().unwrap().text, "Sphinx of black quartz, judge my vow.");
+    /// ```
+    lz4: Lz4Decoder, aliases [], key None;
 
     /// Runs a program in Malbolge, the language made to be as hard to program in as possible,
     /// and returns what it prints. Programs that read input or run too long are stopped.
