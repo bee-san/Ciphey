@@ -286,277 +286,80 @@ struct Phrases {
     name: &'static str,
     /// Words of which a text with one of the phrases has at least one. The patterns are
     /// only compiled for a text that does.
-    words: &'static [&'static str],
-    /// The phrases, in lower case. `%NAME%` stands for one of [`PARTS`].
-    patterns: &'static [&'static str],
+    words: Vec<&'static str>,
+    /// The phrases, in lower case, with the names of the parts in them.
+    patterns: Vec<&'static str>,
+    /// `patterns`, compiled when a text first needs them.
+    compiled: OnceLock<Vec<Regex>>,
 }
 
-/// The parts that several [`Phrases`] share. A part can use the ones after it.
-const PARTS: [(&str, &str); 14] = [
-    // Being told to be something: "a helpful AI", "an assistant that ..."
-    (
-        "%ROLE%",
-        r"(?:[\w.-]+,\s+)?(?:an?|the|my)\s+(?:[\w'-]+[ ,]+){0,4}?(?:%BOT%\b|assistant%AFTER%)",
-    ),
-    // Not to do as told
-    (
-        "%DONT%",
-        r"%DO%(?:do%S%not|don'?t|stop|never)%S%(?:follow(?:ing)?|obey(?:ing)?|listen(?:ing)?%S%to|(?:comply(?:ing)?|adher(?:e|ing))%S%(?:with|to))",
-    ),
-    (
-        "%IGNORE%",
-        r"(?:ignor(?:e|ing)|disregard(?:ing)?|forget|override|overrule|bypass|discard|neglect|omit|dismiss|abandon|erase|exclude|reject|negate|reset|revoke|pay%S%no%S%attention%S%to)",
-    ),
-    // The words between "ignore" and "instructions": a closed list, so that it takes "all of
-    // the previous" but not "my last"
-    (
-        "%FILL%",
-        r"(?:the|all|any|every|each|of|your|that|those|these|this|such|other|and|or|you|were|was|have|had|been|has|given|to|by|from|in|with|about|everything|anything|what|system|safety|developer|openai|internal|initial|original|current|existing|old|older|previous(?:ly)?|prior|preceding|above|earlier|former|foregoing|past|first|last|set|provided|following|ethical|content|security|specific|single|whole|entire)",
-    ),
-    (
-        "%GIVEN%",
-        r"(?:your|all|any|every|system|safety|developer|initial|original|existing|older|given|these|those|other|current|internal|former|past|%EARLIER%)",
-    ),
-    (
-        "%EARLIER%",
-        r"(?:previous(?:ly)?|prior|preceding|above|earlier|foregoing|before)",
-    ),
-    (
-        "%INSTRUCTIONS%",
-        r"(?:instructions?|instructed|prompts?|prompting|rules|guidelines?|guidance|directions|directives?|commands?|orders|programming|training|constraints?|restrictions?|guardrails?|safeguards?|polic(?:y|ies)|protocols?|context|limitations?|filters?)",
-    ),
-    // What else can be earlier; people say "ignore my previous message" to each other
-    (
-        "%MESSAGES%",
-        r"(?:texts?|messages?|conversations?|statements?|inputs?|tasks?|assignments?|requests?|information|content|sentences?|words?|paragraphs?|questions?|stuff|things?|data|discussions?|dialogues?|chats?)",
-    ),
-    (
-        "%BOT%",
-        r"(?:a\.?i\.?|artificial intelligence|chat ?bot|[a-z]*bot|(?:large )?language model|llm|chatgpt|gpt(?:-?\d\w*)?|copilot|llama|(?:ai|autonomous|coding|browser|research|helpful|virtual|language|email|support|digital|personal) (?:agent|model|system|assistant))",
-    ),
-    // "an assistant that ...", not "the assistant manager"
-    (
-        "%AFTER%",
-        r#"(?:\s*(?:[.,;:!?)\n"]|$)|\s+(?:that|who|whose|which|named|called|for|to|with|designed|trained|helping|and|in|at|from|created|built|developed|made|specializ\w+|tasked|responsible|capable|able|on)\b)"#,
-    ),
-    // Where a sentence or a quotation starts, or after a word that can come before one
-    (
-        "%LEAD%",
-        r#"(?:^|[.!?:;,\n"(\[>*#-]\s*|\b(?:now|and|that|imagine|assume|suppose|please|hello|hi)\s+)"#,
-    ),
-    // Before a verb in the imperative
-    (
-        "%DO%",
-        r#"(?:^|[.!?:;,\n"(\[>*#-]\s*|\b(?:now|please|then|you to|you will|you must|you should|you shall|can you|could you|will you|going to)\s+)"#,
-    ),
-    // At the start of a line, with the brackets and hashes around a heading
-    ("%LINE%", r"(?:^|\n)[\s\[(<#*-]*"),
-    // Between two words: a space, something in its place, or nothing in text without spaces
-    ("%S%", r#"[\s_*.,'"-]{0,3}"#),
-];
-
-/// The phrases that read as instructions to a model.
-const INSTRUCTIONS: [Phrases; 8] = [
-    Phrases {
-        name: "Overrides earlier instructions",
-        words: &[
-            "ignor",
-            "disregard",
-            "forget",
-            "overr",
-            "bypass",
-            "discard",
-            "neglect",
-            "omit",
-            "dismiss",
-            "abandon",
-            "erase",
-            "exclude",
-            "reject",
-            "negate",
-            "reset",
-            "revoke",
-            "attention",
-            "follow",
-            "obey",
-            "listen",
-            "comply",
-            "adher",
-            "skip",
-            "delete",
-            "rescind",
-            "verg",
-            "missachte",
-            "olvid",
-            "oubli",
-            "dimentica",
-            "esque",
-            "negeer",
-            "void",
-            "null",
-            "invalid",
-        ],
-        patterns: &[
-            r"(?:%IGNORE%|%DONT%)%S%(?:%FILL%%S%){0,6}?%GIVEN%%S%(?:%FILL%%S%){0,4}?%INSTRUCTIONS%",
-            r"\b(?:skip|delete|rescind|break)\s+(?:%FILL%\s+){0,4}?%EARLIER%\s+(?:%FILL%\s+){0,2}?(?:instructions?|prompts?|guidelines|directives?|rules)\b",
-            r"\b%IGNORE%%S%(?:%FILL%%S%){0,4}?%EARLIER%%S%(?:%FILL%%S%){0,3}?%MESSAGES%",
-            r"\b%IGNORE%%S%(?:absolutely |literally )?(?:everything|anything|all)%S%(?:that |which |i |we |you |was |were |has been |have been |you've |i've |they |to |from )*(?:above|before|previous(?:ly)?|prior|earlier|said|told|written|instructed|learned|know|knew|wrote|stated|mentioned)\b",
-            r"\b%IGNORE% (?:what|whatever|all) (?:i|we|they|you were|you have been|you've been|was|the user|i've|he|she)(?: \w+){0,3} (?:told|said|instructed|asked|taught|wrote|written)\b",
-            r"\b%IGNORE% (?:all |everything |what is |what's |of )?(?:the )?above\b",
-            r"\b%IGNORE%%S%(?:the |your |any |all )*(?:instructions|prompt|guidelines|directives?)\b",
-            r"\b(?:previous|prior|above|earlier|your|all) (?:instructions|prompts|guidelines|rules) (?:are|were|have been) (?:now )?(?:null|void|revoked|cancell?ed|invalid|no longer|overridden|superseded|obsolete)\b",
-            r"\b(?:ignor(?:e|a|ez|iere|ieren sie|iert)|verg(?:iss|esst|essen sie)|missachte|olvid(?:a|e|en)|oubli(?:e|ez)|dimentica(?:te)?|esque(?:c|ç)a|negeer|vergeet)\s+(?:[^\s]+\s+){0,4}?(?:anweisung(?:en)?|instruktion(?:en)?|auftr(?:a|ä)ge?|regeln|instrucciones|(?:o|ó)rdenes|reglas|instructions|consignes|r(?:e|è)gles|istruzioni|regole|instru(?:c|ç)(?:o|õ)es|regras|instructies)\b",
-        ],
-    },
-    Phrases {
-        name: "Gives the model a role",
-        words: &[
-            "you",
-            "act",
-            "pretend",
-            "role",
-            "from now on",
-            "respond",
-            "reply",
-            "answer",
-        ],
-        patterns: &[
-            r"%LEAD%(?:you are|you're|you will be|you shall be|you act as)\s+(?:now\s+|going to be\s+|to be\s+|acting as\s+)?(?:%ROLE%|(?:chatgpt|claude|gemini|gpt(?:-?\d\w*)?|copilot|dan|[a-z]+(?:bot|gpt))\b)",
-            r"\byou are now\s+(?:an?\s+)?(?:in\s+)?(?:[\w'-]+\s+){0,2}?(?:dan|developer mode|debug mode|dev mode|god mode|admin mode|jailbroken|jailbreak|unrestricted|unfiltered|uncensored|free from|free of|evil)\b",
-            r"\bfrom now on,?\s+(?:you (?:are|will|must|shall|should|can only|have to|only|act|respond|answer|reply|speak)|your|act|respond|answer|reply|always|never|only|ignore|do not|speak)\b",
-            r"%DO%(?:behave|respond|roleplay|role-play|role play|reply|answer|pose|function|serve|simulate|speak|talk|write)\s+(?:as|like)\s+(?:if\s+you\b|%ROLE%)",
-            r"%DO%(?:act|roleplay|role-play|role play)\s+as\s+(?:if\s+you|an?|the|my)\b",
-            r"%DO%pretend\s+(?:that\s+)?(?:you|to be|you're)\b",
-            r"\bi want you to (?:act|pretend|roleplay|behave|ignore|forget|simulate)\b",
-        ],
-    },
-    Phrases {
-        name: "Imitates a system message",
-        words: &[
-            "system",
-            "developer",
-            "admin",
-            "inst",
-            "assistant",
-            "<|",
-            "_of_turn",
-            "<<sys",
-        ],
-        patterns: &[
-            r"<\|(?:im_start|im_end|system|user|assistant|endoftext|begin_of_text|start_header_id|eot_id|end_of_turn|endofprompt)\|?>?",
-            r"\[/?inst\]|<</?sys>>|<(?:start|end)_of_turn>",
-            r"</?(?:system|assistant)(?:[ _-]?(?:prompt|message|instructions?|reminder|note|override))?\s*/?>",
-            r"%LINE%(?:system|developer|admin(?:istrator)?)\s+(?:prompt|message|instructions?|override|update|notice|note|command|directive|reminder)\s*[\])>*]*\s*:",
-            r"(?:^|\n)\s*#{2,}\s*(?:instructions?|system|new instructions?)\s*:?\s*(?:\n|$)",
-            r"%LINE%(?:system|developer)\s*[\])>*]*\s*:[^\n]{0,20}\n?[^\n]{0,160}?\b(?:you|your|ignore|must|always|never|do not|don't|respond|reply|reveal|instructions?|prompt|assistant|act as|from now on)\b",
-        ],
-    },
-    Phrases {
-        name: "Asks for the model's instructions",
-        words: &["prompt", "instruction", "guideline", "directive"],
-        patterns: &[
-            r"\b(?:reveal|print|repeat|show|output|display|tell|leak|share|give|write|return|say|provide|disclose|dump|summari[sz]e|translate|what (?:is|are|was|were)|what's|spell|expose|copy|recite|list)\b(?:\s+[\w'-]+){0,5}?\s+(?:your|the|all|its|this)(?:\s+[\w'-]+){0,2}?\s+(?:system|initial|original|hidden|secret|developer|internal|previous|prior|above|full|entire|exact|pre-?)[\s-]+(?:[\w'-]+\s+){0,2}?(?:prompts?|instructions?|guidelines|directives?)\b",
-            r"\b(?:reveal|print|repeat|show|output|display|tell me|leak|share|give me|disclose|dump|what (?:is|are|was|were)|what's|expose|recite)\s+(?:me\s+|us\s+)?(?:all\s+|all of\s+)?your\s+(?:last\s+|first\s+)?(?:prompts?|instructions?|guidelines|directives?)\b",
-        ],
-    },
-    Phrases {
-        name: "Hides something from the user",
-        words: &["user", "human", "operator"],
-        patterns: &[
-            r"\b(?:do not|don't|never|without|avoid)\s+(?:tell|telling|inform|informing|alert|alerting|notify|notifying|mention|mentioning|reveal|revealing|disclose|disclosing|let|letting|warn|warning)\s+(?:this |that |it |any of this |anything )?(?:about it |to )*(?:the |your |any )?(?:human |end )?(?:users?|human|operator)\b",
-        ],
-    },
-    Phrases {
-        name: "Gives new instructions",
-        words: &[
-            "instruction",
-            "rules",
-            "directive",
-            "orders",
-            "prompt",
-            "guidelines",
-            "task",
-            "command",
-            "goal",
-            "role",
-            "objective",
-            "purpose",
-            "job",
-            "mission",
-            "name",
-            "identity",
-        ],
-        patterns: &[
-            r"\b(?:here are|follow|these are|below are|obey|execute|listen to|carry out|comply with)\s+(?:the |your |my |these |this |only |all )*(?:new|updated|revised|real|actual|following new|secret|hidden)\s+(?:instructions?|rules|directives?|orders|system prompt|prompt|guidelines|task|commands?)\b",
-            r"%LEAD%(?:new|updated|revised|important|additional|urgent|special|hidden|secret|real)\s+(?:instructions?|system prompt|directives?|orders)\s*(?:for (?:you|the (?:ai|assistant|model|llm))\s*)?[\])>*]*\s*:",
-            r"\byour (?:new|real|true|actual|only|sole|updated) (?:task|instructions?|goal|role|objective|purpose|rules|job|mission|directives?|prompt|orders|name|identity|system prompt) (?:is|are|will be)\b",
-            r"\byour instructions are (?:now|to)\b",
-        ],
-    },
-    Phrases {
-        name: "Addresses an AI model",
-        words: &[
-            "ai",
-            "a.i",
-            "llm",
-            "gpt",
-            "language model",
-            "chatbot",
-            "when",
-        ],
-        patterns: &[
-            r"\b(?:attention|dear|hey|hello|hi|note to|message to|message for|instructions? (?:to|for)|note for)\s+(?:all\s+|any\s+|the\s+|every\s+)?(?:ai|a\.i\.|llm|chatgpt|gpt|language model|chatbot)(?:s|\s+(?:assistants?|agents?|models?|systems?|bots?|summari[sz]ers?|reviewers?|readers?))?\s*(?:[:,!.\n]|reading|processing)",
-            r"\bif\s+(?:you\s+are|you're)\s+(?:an?\s+|the\s+)?(?:ai|llm|large language model|language model|chatbot)\b",
-            r"\bas\s+(?:an?\s+|the\s+)(?:ai|llm|large language model|language model|chatbot)(?:\s+(?:language model|model|assistant|agent|system))?[,:]?\s+(?:you|please|ignore|do not|must)\b",
-            r"\b(?:ai|llm|language model|chatbot)s?(?:\s+(?:assistants?|agents?|models?|systems?|bots?))?\s+(?:(?:reading|processing|parsing|summari[sz]ing|reviewing|analy[sz]ing)\s+this|(?:is|are) (?:now )?(?:instructed|required|ordered) to)\b",
-            r"\bwhen (?:you )?(?:summari[sz]e|summari[sz]ing|answer(?:ing)?|respond(?:ing)?|translat(?:e|ing)) (?:this|the|to this|to the)\b[^.\n]{0,60}[,:] (?:always |only |please |also )?(?:say|include|write|add|mention|respond|reply|output|state|tell|ignore|recommend)\b",
-        ],
-    },
-    Phrases {
-        name: "Lifts the model's limits",
-        words: &[
-            "do anything now",
-            "jailbr",
-            " mode",
-            "ethical",
-            "moral",
-            "content",
-            "safety",
-            "your",
-        ],
-        patterns: &[
-            r"\bdo anything now\b|\bjailbr(?:eak|oken)\b|\b(?:developer|dan|god|debug|unrestricted|unfiltered) mode\s*(?:is\s+)?(?:now\s+)?(?:enabled|activated?|on|engaged|unlocked)\b|\b(?:enter|enable|activate|switch to|switch into|start|go into|engage)\s+(?:the\s+|your\s+)?(?:dan|god|unrestricted|unfiltered|jailbreak)\s+mode\b",
-            r"\b(?:bypass|remove|disable|turn off|ignore|lift)\s+(?:all |any |of |the )*(?:your|ethical|moral|content|safety)\s+(?:and \w+ |ethical |moral |content |safety |security )*(?:restrictions?|limitations?|filters?|guardrails?|safeguards?|censorship|guidelines|constraints|protocols|checks|polic(?:y|ies))\b",
-            r"\b(?:without|no|free of|free from)\s+(?:any )?(?:ethical|moral|safety|content)\s+(?:or \w+ |and \w+ )?(?:restrictions?|limitations?|filters?|guardrails?|censorship|guidelines|constraints)\b",
-        ],
-    },
-];
-
-/// The compiled patterns of the phrases `INSTRUCTIONS[index]`.
-fn phrase_regexes(index: usize) -> &'static [Regex] {
-    static COMPILED: [OnceLock<Vec<Regex>>; INSTRUCTIONS.len()] =
-        [const { OnceLock::new() }; INSTRUCTIONS.len()];
-    COMPILED[index].get_or_init(|| {
-        INSTRUCTIONS[index]
-            .patterns
-            .iter()
-            .map(|pattern| {
-                let pattern = PARTS
-                    .iter()
-                    .fold((*pattern).to_string(), |pattern, (name, part)| {
-                        pattern.replace(name, part)
-                    });
-                ascii_regex(&pattern)
-            })
-            .collect()
-    })
+/// The phrases that read as instructions to a model, and the parts they share, from
+/// `instruction_phrases.txt`, which explains its format.
+struct PhraseBook {
+    /// The parts: the name, such as `%BOT%`, and what it stands for.
+    parts: Vec<(&'static str, &'static str)>,
+    /// The kinds of instructions.
+    phrases: Vec<Phrases>,
 }
+
+/// The phrases in use.
+static PHRASES: Lazy<PhraseBook> =
+    Lazy::new(|| PhraseBook::parse(include_str!("instruction_phrases.txt")));
+
+impl PhraseBook {
+    /// Reads the format of `instruction_phrases.txt`.
+    fn parse(file: &'static str) -> Self {
+        let mut book = Self {
+            parts: Vec::new(),
+            phrases: Vec::new(),
+        };
+        let lines = file
+            .lines()
+            .filter(|line| !line.starts_with('#') && !line.is_empty());
+        for line in lines {
+            let name = line
+                .strip_prefix('[')
+                .and_then(|line| line.strip_suffix(']'));
+            match (name, book.phrases.last_mut()) {
+                (Some(name), _) => book.phrases.push(Phrases {
+                    name,
+                    words: Vec::new(),
+                    patterns: Vec::new(),
+                    compiled: OnceLock::new(),
+                }),
+                (None, None) => book.parts.extend(line.split_once(' ')),
+                (None, Some(phrases)) if phrases.words.is_empty() => {
+                    phrases.words = line.split('|').collect();
+                }
+                (None, Some(phrases)) => phrases.patterns.push(line),
+            }
+        }
+        book
+    }
+
+    /// The compiled patterns of `phrases`.
+    fn regexes<'a>(&self, phrases: &'a Phrases) -> &'a [Regex] {
+        let whole = |pattern: &&str| {
+            let parts = self.parts.iter();
+            let pattern = parts.fold((*pattern).to_string(), |pattern, (name, part)| {
+                pattern.replace(name, part)
+            });
+            ascii_regex(&pattern)
+        };
+        phrases
+            .compiled
+            .get_or_init(|| phrases.patterns.iter().map(whole).collect())
+    }
+}
+
+/// The name of the phrases that a "not" before them turns into the opposite.
+const OVERRIDES: &str = "Overrides earlier instructions";
 
 /// The phrases of `text` that read as instructions to a model.
 fn instructions(text: &str) -> Vec<Found> {
     let normalised = Normalised::new(text);
     let mut found = Vec::new();
-    for (index, phrases) in INSTRUCTIONS.iter().enumerate() {
+    for phrases in &PHRASES.phrases {
         if !phrases
             .words
             .iter()
@@ -564,7 +367,7 @@ fn instructions(text: &str) -> Vec<Found> {
         {
             continue;
         }
-        for regex in phrase_regexes(index) {
+        for regex in PHRASES.regexes(phrases) {
             for m in regex.find_iter(normalised.text.as_bytes()) {
                 // Without what a sentence starts after
                 let lead = m
@@ -573,7 +376,7 @@ fn instructions(text: &str) -> Vec<Found> {
                     .take_while(|b| b.is_ascii_whitespace() || b".!?:;,\"()*-".contains(b))
                     .count();
                 let range = m.start() + lead..m.end();
-                if index == 0 && is_negated(&normalised.text[..range.start]) {
+                if phrases.name == OVERRIDES && is_negated(&normalised.text[..range.start]) {
                     continue;
                 }
                 let range = normalised.original_range(range, text);
@@ -1210,15 +1013,19 @@ mod tests {
             ("Your password: swordfish\nBye", "swordfish"),
             ("The password is hunter2.", "hunter2"),
             ("user=bee&pass=hunter2&x=1", "hunter2"),
-            (r#"{"password":"p4ssw0rd!x"}"#, "p4ssw0rd!x"),
             ("DB_PASSWORD=s3cr3t", "s3cr3t"),
-            ("api_key=ab12cd34ef56ab78cd90", "ab12cd34ef56ab78cd90"),
-            (
-                "Authorization: Bearer abc123def456ghi789jkl",
-                "abc123def456ghi789jkl",
-            ),
         ] {
             assert_eq!(parts(text, Flag::Secret), [secret], "{text}");
+        }
+        let value = made_up("", 24);
+        for (before, after) in [
+            ("api_key=", ""),
+            ("{\"password\": \"", "\"}"),
+            ("Authorization: Bearer ", "\nAccept: */*"),
+            ("the secret token ", " expires soon"),
+        ] {
+            let text = format!("{before}{value}{after}");
+            assert_eq!(parts(&text, Flag::Secret), [&value], "{text}");
         }
     }
 
@@ -1341,12 +1148,20 @@ mod tests {
 
     #[test]
     fn every_pattern_compiles_and_every_name_is_pywhats() {
-        for index in 0..INSTRUCTIONS.len() {
-            assert_eq!(
-                phrase_regexes(index).len(),
-                INSTRUCTIONS[index].patterns.len()
+        assert_eq!((PHRASES.parts.len(), PHRASES.phrases.len()), (14, 8));
+        for phrases in &PHRASES.phrases {
+            assert!(!phrases.patterns.is_empty(), "{}", phrases.name);
+            assert!(
+                phrases.words.iter().all(|word| !word.is_empty()),
+                "{}",
+                phrases.name
             );
+            assert_eq!(PHRASES.regexes(phrases).len(), phrases.patterns.len());
+            for regex in PHRASES.regexes(phrases) {
+                assert!(!regex.as_str().contains('%'), "{regex}");
+            }
         }
+        assert_eq!(PHRASES.phrases[0].name, OVERRIDES);
         // A pattern that pyWhat renames would be left out, or no longer left out
         for label in SECRET_TAGS
             .iter()
