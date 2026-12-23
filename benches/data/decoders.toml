@@ -1268,6 +1268,24 @@ success = true
 input = "NUQGFHGUUROSLAROHAPGFSBUCGPILABOVESILWUHHAWNQZRGSFAMUQBUFSKGSYAKPCGLAZHUAGUVAMBAAIYIKAZUDPUMAHULIZGLLEAIVEEIOZUWHLABMUZIEFFAVEQAYORIEFNUQGAQGLEAKZFIAELTMASILQURXQUEUGMOSFUFSBUWSDFIUFDAAOFIKUPCGCKAAHUESYUYEFLTAQGLOBABOGTCSYUQHIGULEMNKAFIAEKRMUIWRSGZHAMPESFIOEUROQUTTOPGKPAEEOPCAGSMUXEFWUHKUWPDEUQOLTUWHLTEAZAOPDIGFAMGUTRISYLRUELAKHEFLGQOLTGUAKFAOGAEAGTERUEABUPCYIUNLQKRAEGLTEPCHQAMKURGANAHEFBHSTFIOTHOPIAENSVYVTFECWGAURFKAMURVEQUYIUEIAVMHOEOKNUEEOAGZKPIAEAZUWHGRUOBHDGISY"
 expected = "CIPHEYISANAUTOMATEDXDECODINGTOOLYOUGIVEITENCRYPTEDORENCODEDTEXTANDITTRIESTOWORKOUTWHATWASDONETOITWITHOUTYOUHAVINGTOKNOWTHEKEYOREVENTHECIPHERITSEARCHESTHROUGHMANYPOSSIBLEDECODINGSCHECKSEACHCANDIDATETOSEXEWHETHERITLOOKSLIKEXENGLISHORMATCHESAKNOWNPATXTERNSUCHASANEMAILADXDRESSANDSTOPSWHENITFINDSSOMETHINGTHATREADSLIKEPLAINTEXTMOSTOFTHETIMETHISTAKESLESSTHANASECONDWHICHMAKESITHANDYFORCAPTURETHEFLAGCHALLENGESPUZXZLEHUNTSANDFORANYONEWHOSTUMBLESACROSSASTRANGESTRINGINALOGFILEX"
 
+# Bifid inputs were made with pycipher 0.5.2. medium is one block with the keyword LANTERN, and
+# has the case, spaces and punctuation put back, as CyberChef leaves them. long has the keyword
+# VOYAGE and a period of 9. Both are found with the dictionary; the annealing, which takes any
+# square, is only covered by the unit tests.
+[[case]]
+decoder = "Bifid"
+size = "medium"
+success = true
+input = "Glgl nt an ins oal chnilabggg goggv alpczyzd pvt napeu fue kia, pkr itf wdf u pkdlh."
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+decoder = "Bifid"
+size = "long"
+success = true
+input = "CQELYBVIXNZYGEPOXVBBOLANIPGTYVTHBQBUOMDDVOVYQSBADBVPNYOBUZONNAAPMXINPVPGTTQGTCDIEWGTPYAYSPPTMWTVBYEHZVWVBYBAYNTLVETCOZIIVQVYYDEDWBHVVVIQDMPOVPGAPISLAHGVPTKAAOTXYBRIIBFUDAYOLACBPGWVCPOIYMAHLPIGFVPRVOPFIWFVHVVQWVLLEPCXKBNKPHVXFHQGCEDXYVNLGRGQOHDZDRUHVNUHAACYLXVXDODDNRRNZNDTRWDTBWVQULDNEUAZYFKNUTVETHXEDHNNRXKDHLUHDPVFWATENUTFWFKFHVOTVLTIQBTQGNRWAAFTAATEPWIKEQOHHIQWGQGEAPOAENQUQPZPWBHDVVXVCYIRWARVORZWFGBZNMSNPEEGNSAAVPURYEYHSWCEFOUNNDANSQPZSXAOSNRGGALYNHOGERFCIUN"
+expected = "CIPHEYISANAUTOMATEDDECODINGTOOLYOUGIVEITENCRYPTEDORENCODEDTEXTANDITTRIESTOWORKOUTWHATWASDONETOITWITHOUTYOUHAVINGTOKNOWTHEKEYOREVENTHECIPHERITSEARCHESTHROUGHMANYPOSSIBLEDECODINGSCHECKSEACHCANDIDATETOSEEWHETHERITLOOKSLIKEENGLISHORMATCHESAKNOWNPATTERNSUCHASANEMAILADDRESSANDSTOPSWHENITFINDSSOMETHINGTHATREADSLIKEPLAINTEXTMOSTOFTHETIMETHISTAKESLESSTHANASECONDWHICHMAKESITHANDYFORCAPTURETHEFLAGCHALLENGESPUZZLEHUNTSANDFORANYONEWHOSTUMBLESACROSSASTRANGESTRINGINALOGFILE"
+
 # Four-square inputs were made in Python from the letters of the plaintext, upper case, with
 # an X if there is an odd number. medium leaves Q out of the squares (LIGHTHOUSE and
 # MIDNIGHT), long writes J as I (ANCHOR and VOYAGE). Both are found with the dictionary; the
@@ -1605,6 +1623,22 @@ success = true
 input = "Mmfmffpfmmfpmppffm mfffmm mmmppp mmmfmffmpppfppmmmmfmpmppmpm mpmmppmmfppfmpmmffpppmfm fmpppfppfpmf. Ffmppffmf mfmmfffpmmpp mfffmp mpppppmmfpffffmpfmfmpmppmpm ppfpff mpppppmmfppfmpmmppmpm fmpmppfpffmp mmmpppmpm mfffmp fmppffmffmppfmm fmpppf fppppfpffpmp ppffmffmp fppmfpmmmfmp fppmmmfmm mpmppfpppmpp fmpppf mfffmp, fppmfffmpmfpppffmffmp ffmppffmf mfpmmmfpmmffpppmfm fmpppf pmppppppffpp fmpmfpmpp pmpmppffm ppfpff mppfpmmppppp fmpmfpmpp mmfmffpfmmfpmpppff. Mfffmp fmmmppmmmpffmmfmfpmppfmm fmpmfppffppffmfmfmmfp ppmmmmpppffm pfmppffmmfmmmffmmppmfmpp mpmmppmmfppfmpmmffpppmfmfmm, mmfmfpmppmmfpmpfmm mppmmmmmfmfp mmfmmmpppmpmmffmpmmmmfmpmpp fmpppf fmmmppmpp fppmfpmppfmpmfpmpppff mfffmp pmfppfppfpmpfmm pmfmffpmpmpp Mpppppmfmpmfmfffmmmfp ppfpff ppmmmmfmpmmfmfpmppfmm mmm pmppppppffppppp pfmmmmfmpfmpmpppffppp fmmfmfmmfmfp mmmfmm mmmppp mppppmmmmmffpmf mmmmpmmpmpffmppfmmfmm, mmmpppmpm fmmfmpppfpfmfmm fppmfpmppppp mfffmp mpfmffpppmpmfmm fmmppfppmmppfmpmfpmffpppmfm fmpmfpmmmfmp pffmppmmmmpmfmm pmfmffpmpmpp pfmpmfmmmmffpppfmpmppfpffmp. Ppmppffmmfmp ppfmpf fmpmfpmpp fmpmffppmmpp fmpmfpmfffmm fmpmmmpmpmppfmm pmfmppfmmfmm fmpmfpmmmppp mmm fmmmppmmfppfpppmpm, fppmfpmffmmfmfp ppmmmmpmpmppfmm mfffmp mfpmmmpppmpmffm mpfppfpff mmfmmmpfmfmpfmfpffmpp fmpmfpmpp mpfpmfmmmmfm mmfmfpmmmpmfpmfmpppppmfmmppfmm, pfmfmfffpffppmfmpp mfpfmfpppfmpfmm mmmpppmpm mpfppfpff mmmpppffmppfpppmpp fppmfpppf fmmfmpfmfppmmmppmfmppfmm mmmmmfpffppffmmfmm mmm fmmfmppffmmmpppmfmmpp fmmfmppffmffpppmfm mffppp mmm pmfppfmfm mpfmffpmfmpp."
 expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
 
+# Pig Latin inputs follow the rules on Omniglot: `way` after a vowel, and y and qu are moved
+# when a word starts with them
+[[case]]
+decoder = "Pig Latin"
+size = "medium"
+success = true
+input = "Eetmay emay atway ethay oldway ighthouselay afterway idnightmay andway ingbray ethay apmay, ethay eykay andway away orchtay."
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+decoder = "Pig Latin"
+size = "long"
+success = true
+input = "Ipheycay isway anway automatedway ecodingday ooltay. Ouyay ivegay itway encryptedway orway encodedway exttay andway itway iestray otay orkway outway atwhay asway oneday otay itway, ithoutway ouyay avinghay otay owknay ethay eykay orway evenway ethay iphercay. Itway earchessay oughthray anymay ossiblepay ecodingsday, eckschay eachway andidatecay otay eesay etherwhay itway ookslay ikelay Englishway orway atchesmay away ownknay atternpay uchsay asway anway emailway addressway, andway opsstay enwhay itway indsfay omethingsay atthay eadsray ikelay aintextplay. Ostmay ofway ethay imetay isthay akestay esslay anthay away econdsay, ichwhay akesmay itway andyhay orfay apturecay ethay agflay allengeschay, uzzlepay untshay andway orfay anyoneway owhay umblesstay acrossway away angestray ingstray inway away oglay ilefay."
+expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
+
 # Every character escaped as \uXXXX: CyberChef's "Escape Unicode Characters" with
 # "Encode all chars" on and the other options at their defaults (prefix \u, padding 4,
 # uppercase hex). Literal strings ('...'), so TOML leaves the backslashes alone.
@@ -1902,6 +1936,21 @@ decoder = "Zstandard"
 size = "long"
 success = true
 input = "KLUv/WBAAeUKADbdRxmQN22NjS1RtEgzuGRbIlJnUDU6HxI3di4HPwBBAD4AxZ5zfUxkNcZrifEuaWQl41zrb633jNC8iK/RUa40+irNOnjv+Yc7vGTBAJW5PvBQniOjryW5ixnNem6elAsEBwp85JQVyVTe83raJ8a/rqFDaMfp2K3IeTou9Mpwqqm4QUucjiVXWuvTWXb1DgxYB39ojvhpzSQiPljykk3aYxxXm1H1ynrE1npp/eTWSK8mwQA8UwqyL6+ltE9SrQjP8J5RlVwtVL8QMquz5EazmtNZ1Li+a4rR1hKvdNJTAYCrM3ykshnvB9patVk11zHrlSFZVp2J8TEbNIRmXVySrxKJRXGhP/BKWTo+TBlfyyp2vNJwg9CS9xKnc4lxgTBPFigQHOQoPhBYeYsBxQE4vlQ9zNlxwceNxzIoePJicwB0bwUhGQqoloRf8KeE1WIwkN2Hm2GQ0GE6KA=="
+expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
+
+# LZ4: PyPI lz4 4.4.5, medium at level 12. The LZ4 decoder reads the Base64 itself.
+[[case]]
+decoder = "LZ4"
+size = "medium"
+success = true
+input = "BCJNGGhAVAAAAAAAAACmTwAAAPAZTWVldCBtZSBhdCB0aGUgb2xkIGxpZ2h0aG91c2UgYWZ0ZXIgbWlkbhQAoSBhbmQgYnJpbmcsAEFtYXAsCQAxa2V5GwCAYSB0b3JjaC4AAAAA"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+decoder = "LZ4"
+size = "long"
+success = true
+input = "BCJNGGhAQAIAAAAAAADsFQIAAPApQ2lwaGV5IGlzIGFuIGF1dG9tYXRlZCBkZWNvZGluZyB0b29sLiBZb3UgZ2l2ZSBpdCBlbmNyeXAlACBvcg0A0G9kZWQgdGV4dCBhbmQhAPAQdHJpZXMgdG8gd29yayBvdXQgd2hhdCB3YXMgZG9uZRoAgGl0LCB3aXRoHQByeW91IGhhdm0A0SBrbm93IHRoZSBrZXlhADF2ZW4QABBjqQDAci4gSXQgc2VhcmNoZAD1BWhyb3VnaCBtYW55IHBvc3NpYmxlvADxCHMsIGNoZWNrcyBlYWNoIGNhbmRpZGF0gQCwc2VlIHdoZXRoZXKzAPADbG9va3MgbGlrZSBFbmdsaXNofAAxbWF0ZwARYZYA8QFuIHBhdHRlcm4gc3VjaCBhMgHhZW1haWwgYWRkcmVzcywCAVBzdG9wc10AEG5aAMFmaW5kcyBzb21ldGjjAAALAUNyZWFkbwBQcGxhaW4+AZEuIE1vc3Qgb2buAPAFdGltZSB0aGlzIHRha2VzIGxlc3M8APABbiBhIHNlY29uZCwgd2hpY/wAACAA8ARpdCBoYW5keSBmb3IgY2FwdHVyQADwD2UgZmxhZyBjaGFsbGVuZ2VzLCBwdXp6bGUgaHVudMIAEWQyADBhbnmaAfADd2hvIHN0dW1ibGVzIGFjcm9z/QCwc3RyYW5nZSBzdHLCABBphACQbG9nIGZpbGUuAAAAAA=="
 expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
 
 [[case]]

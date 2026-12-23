@@ -152,7 +152,9 @@ IFukwKGsFW8MOq3IRFqrxE1hxTNEbUPR`. Then:
      `\^[]{}|~=<>%*+` or a backtick: `!%TOO(NO`;
    - *brackets*: square or curly brackets that don't balance: `[bede 'cab'  'ea`;
    - *NATO code words*: text the NATO phonetic decoder reads as letters
-     (`Hotel-Echo-Lima-Lima-Oscar`) is words, but not the plaintext.
+     (`Hotel-Echo-Lima-Lima-Oscar`) is words, but not the plaintext;
+   - *Pig Latin*: most words of three letters or more end in `ay` and aren't in the
+     dictionary (`Is-thay is e-thay end-yay of it`).
 
    Words of 12+ letters that change case only between runs of two letters or more are
    cased like writing too: alternating-case words run together, `hiTHEREwelcomeTOlinear`.
