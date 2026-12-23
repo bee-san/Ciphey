@@ -226,8 +226,8 @@ fn parse(text: &str) -> Option<Vec<u8>> {
     let spread = COINCIDENCE_SPREAD / letters.len() as f64;
     if chi_squared(&counts, letters.len()) < MIN_CHI_SQUARED
         || index_of_coincidence(&counts, letters.len()) > MAX_COINCIDENCE + spread
-        // `ABCABCABC` has a key that reads it as a word again and again
-        || (1..=letters.len() / 2).any(|length| letters.starts_with(&letters[length..]))
+        // `ABCDEABCDEABC` has a key that reads it as a word again and again
+        || (1..=letters.len() * 2 / 3).any(|length| letters.starts_with(&letters[length..]))
     {
         return None;
     }
