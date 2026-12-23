@@ -297,10 +297,46 @@ pub fn check_if_string_cant_be_decoded(text: &str) -> bool {
     non_printable_ratio > 0.3
 }
 
+/// Whether `text`, which a checker accepted, is too short or has too many unprintable
+/// characters to be an answer. Unlike in [`check_if_string_cant_be_decoded`], the letters and
+/// digits of every script are printable: with that rule nothing written in Cyrillic, Chinese or
+/// Japanese was ever an answer, not even if a crib matched it.
+pub(crate) fn is_unprintable_answer(text: &str) -> bool {
+    let letters = text
+        .chars()
+        .filter(|c| !c.is_ascii() && c.is_alphanumeric())
+        .count();
+    text.len() <= 2
+        || calculate_non_printable_ratio(text) - letters as f32 / text.len() as f32 > 0.3
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::Decoder;
+
+    #[test]
+    fn answers_can_be_in_any_script() {
+        for text in [
+            "Завтра утром мы поедем на поезде в Москву.",
+            "我们明天早上八点在火车站见面。",
+            "明日の朝、駅で友達に会います。",
+            "내일 아침에 기차역에서 친구를 만날 거예요.",
+            "Yarın sabah erkenden işe gitmem gerekiyor.",
+            "Hello World",
+        ] {
+            assert!(!is_unprintable_answer(text), "{text}");
+        }
+        for text in [
+            "",
+            "ab",
+            "abc\u{0}\u{1}\u{2}",
+            "\u{fffd}\u{fffd}\u{fffd}",
+            "«»«»«»a",
+        ] {
+            assert!(is_unprintable_answer(text), "{text:?}");
+        }
+    }
 
     #[test]
     fn test_generate_heuristic() {
