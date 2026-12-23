@@ -33,7 +33,7 @@ use crate::checkers::english::EnglishChecker;
 use crate::checkers::lemmeknow_checker::{is_ctf_flag_shaped, is_unmarked_ctf_flag};
 use crate::checkers::CheckerTypes;
 use crate::config::get_config;
-use crate::decoders::freedom::{counted_free_steps, free_steps, freedom, Freedom};
+use crate::decoders::freedom::{freedom, too_free, Freedom};
 use crate::detection::CheckerKind;
 use crate::searchers::helper_functions::{
     calculate_string_worth, check_if_string_cant_be_decoded, edge_cost, generate_heuristic,
@@ -293,17 +293,6 @@ fn should_try_decoder(decoder: &(dyn Crack + Sync), last: Option<&crate::CrackRe
     is_common_sequence(last.decoder, name)
 }
 
-/// Whether the path of decoders `path` followed by `decoder` has two or more free steps
-/// (see [`crate::decoders::freedom`]). Nothing below it can pass the free-step rule: every
-/// step but a final Reverse counts once another follows it, so the count never goes down.
-fn too_free(path: &[&str], decoder: &str) -> bool {
-    let mut extended = Vec::with_capacity(path.len() + 1);
-    extended.extend_from_slice(path);
-    extended.push(decoder);
-    let free = counted_free_steps(&extended).count();
-    free >= 2
-}
-
 /// Whether the decoder of `step` is tagged `program`: its output can be a tiny part of its
 /// input by design. A steganography decoder (Zero-width) returns the hidden message
 /// without its cover text, which can be any length, an interpreter prints less than its
@@ -369,9 +358,8 @@ fn accepted_by_crib_or_wordlist(step: &crate::CrackResult) -> bool {
     )
 }
 
-/// Reject results that two or more free steps produced (see [`crate::decoders::freedom`]),
-/// unless a crib or wordlist accepted them: on inputs with no plaintext those were nearly
-/// every wrong answer, and no right answer of the end-to-end benchmark had them.
+/// Reject results of a path that is too free (see [`too_free`]), unless a crib or wordlist
+/// accepted them: on inputs with no plaintext those were nearly every wrong answer.
 ///
 /// Reject results no correct answer could look like: under 3 chars, mostly non-printable,
 /// from a step that shrank its text too much (see [`shrinks_too_much`]), an English-checker
@@ -386,7 +374,8 @@ fn result_passes_sanity(node: &AStarNode, input_is_flag: bool) -> bool {
     if check_if_string_cant_be_decoded(text) {
         return false;
     }
-    if free_steps(&node.state.path) >= 2
+    let names: Vec<&str> = node.state.path.iter().map(|step| step.decoder).collect();
+    if too_free(&names)
         && !node
             .state
             .path
@@ -436,8 +425,8 @@ fn expand_node(
     };
     let last_decoder = current_node.state.path.last();
     let decoders = get_all_decoders();
-    // Without a crib or a wordlist, results of two or more free steps are rejected
-    // (`result_passes_sanity`), so a step that makes the path that free leads nowhere
+    // Without a crib or a wordlist, results of a path that is too free are rejected
+    // (`result_passes_sanity`), so a step that makes the path too free leads nowhere
     let prune_free = {
         let config = get_config();
         config.regex.is_none() && config.wordlist.is_none()
@@ -458,7 +447,7 @@ fn expand_node(
         .components
         .par_iter()
         .filter(|d| should_try_decoder(d.as_ref(), last_decoder))
-        .filter(|d| !prune_free || !too_free(&path_names, d.get_name()))
+        .filter(|d| !prune_free || !too_free(&[path_names.as_slice(), &[d.get_name()]].concat()))
         .filter(|d| !is_modhex || matches!(d.get_name(), "Modhex" | "Reverse"))
         .filter(|d| !is_xxencoded_file || d.get_name() == "Xxencode")
         .flat_map_iter(|decoder| {
@@ -1142,16 +1131,6 @@ mod tests {
         let mut last = crate::CrackResult::new(&crate::Decoder::default(), String::new());
         last.decoder = "Quoted-Printable";
         assert!(should_try_decoder(quoted_printable.as_ref(), Some(&last)));
-    }
-
-    #[test]
-    fn steps_that_make_a_path_too_free_are_not_tried() {
-        assert!(!too_free(&[], "Vigenere"));
-        assert!(!too_free(&["Base64"], "caesar"));
-        assert!(too_free(&["Vigenere"], "caesar"));
-        // A final Reverse after a key-fitting step doesn't count, until a step follows it
-        assert!(!too_free(&["Vigenere"], "Reverse"));
-        assert!(too_free(&["Vigenere", "Reverse"], "Base64"));
     }
 
     /// Reports the thread it is dropped on.

@@ -203,7 +203,8 @@ pub fn looks_like_known_encoding(text: &str) -> bool {
         &|c| matches!(c, '0' | '1') || c.is_whitespace(),
         // Morse
         &|c| {
-            matches!(c, '.' | '-' | '/')
+            // '-', '.' and '/'
+            matches!(c, '-'..='/')
                 || crate::decoders::morse_code::DASHES.contains(&c)
                 || crate::decoders::morse_code::DOTS.contains(&c)
                 || c.is_whitespace()

@@ -15,8 +15,6 @@
 //! a transform it isn't exempt: `rot47 → Reverse` is as good as `Reverse → rot47`, which
 //! the search also tries, and it found junk that way.
 
-use crate::decoders::crack_results::CrackResult;
-
 /// How a decoder can turn text that says nothing into text that passes the checks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Freedom {
@@ -52,6 +50,9 @@ pub const TRANSFORMS: &[&str] = &[
     "Bitwise rotate / NOT",
     "Burrows-Wheeler Transform",
 ];
+
+/// The [`TRANSFORMS`] without a key: they have one reading of a text.
+pub const KEYLESS: &[&str] = &["Reverse", "Reverse each word", "atbash"];
 
 /// The decoders that are [`Freedom::Fitting`] crackers.
 pub const FITTING: &[&str] = &[
@@ -109,10 +110,23 @@ pub fn counted_free_steps<'s, 'a: 's>(
         .filter(|&(_, freedom)| freedom != Freedom::Fixed)
 }
 
-/// How many steps of `path` count as free, see [`counted_free_steps`].
-pub fn free_steps(path: &[CrackResult]) -> usize {
-    let names: Vec<&str> = path.iter().map(|step| step.decoder).collect();
-    counted_free_steps(&names).count()
+/// Whether a path of `decoders` (by name) is so free that its result says nothing about the
+/// input: two or more steps count as free (see [`counted_free_steps`]), except two
+/// transforms, the second one last, of which one is [`KEYLESS`].
+///
+/// A path that is too free stays too free, whatever follows, so the search doesn't extend it.
+pub fn too_free(decoders: &[&str]) -> bool {
+    let free: Vec<(&str, Freedom)> = counted_free_steps(decoders).collect();
+    let last_is_free = decoders
+        .last()
+        .is_some_and(|name| freedom(name) != Freedom::Fixed);
+    match free.as_slice() {
+        [] | [_] => false,
+        [(first, Freedom::Transform), (second, Freedom::Transform)] if last_is_free => {
+            !KEYLESS.contains(first) && !KEYLESS.contains(second)
+        }
+        _ => true,
+    }
 }
 
 #[cfg(test)]
@@ -162,20 +176,32 @@ mod tests {
 
     #[test]
     fn a_final_reverse_after_a_fitting_step_is_not_counted() {
-        use crate::decoders::interface::{Crack, Decoder};
-        use crate::decoders::reverse_decoder::ReverseDecoder;
-        use crate::decoders::rot47_decoder::ROT47Decoder;
-        use crate::decoders::vigenere_decoder::VigenereDecoder;
-        let reverse = CrackResult::new(&Decoder::<ReverseDecoder>::new(), String::new());
-        let vigenere = CrackResult::new(&Decoder::<VigenereDecoder>::new(), String::new());
-        let rot47 = CrackResult::new(&Decoder::<ROT47Decoder>::new(), String::new());
-        assert_eq!(free_steps(&[vigenere.clone(), reverse.clone()]), 1);
-        assert_eq!(free_steps(&[reverse.clone(), vigenere.clone()]), 2);
-        assert_eq!(free_steps(&[reverse.clone(), vigenere, reverse.clone()]), 2);
-        // After a transform a final Reverse counts: rot47 → Reverse found junk
-        assert_eq!(free_steps(&[rot47, reverse.clone()]), 2);
-        assert_eq!(free_steps(&[reverse]), 1);
+        assert!(!too_free(&["Vigenere", "Reverse"]));
+        assert!(too_free(&["Reverse", "Vigenere"]));
+        assert!(too_free(&["Reverse", "Vigenere", "Reverse"]));
+        assert!(too_free(&["Vigenere", "Reverse", "Base64"]));
         let counted: Vec<_> = counted_free_steps(&["Base64", "Vigenere", "Reverse"]).collect();
         assert_eq!(counted, [("Vigenere", Freedom::Fitting)]);
+    }
+
+    #[test]
+    fn one_free_step_or_two_transforms_with_one_key_are_allowed() {
+        for path in [
+            &[][..],
+            &["Base64", "Vigenere"],
+            &["caesar", "Base64", "Base64"],
+            &["atbash", "Reverse each word"],
+            &["Reverse", "Base64", "caesar"],
+        ] {
+            assert!(!too_free(path), "{path:?}");
+        }
+        for path in [
+            &["rot47", "Affine"][..],
+            &["atbash", "Vigenere"],
+            &["Reverse", "caesar", "Base64"],
+            &["Reverse", "caesar", "Reverse"],
+        ] {
+            assert!(too_free(path), "{path:?}");
+        }
     }
 }

@@ -875,9 +875,23 @@ mod tests {
 
     #[test]
     fn crypt_formats_are_named() {
-        let bcrypt = identify("$2b$12$KIXQJmJMkW8M1o9Q5Ue9U.2nOqU3ULE1sQ0wF3bCzhY8m8bE6CsiS");
-        assert_eq!(bcrypt.guesses[0].name, "bcrypt");
-        assert!(bcrypt.guesses[0].confidence > 0.9);
+        // Made up, and put together here: a scanner can't tell one from a real password's hash
+        let digits = |count: usize| "./Az09".chars().cycle().take(count).collect::<String>();
+        for (hash, name) in [
+            (format!("$2b$12${}", digits(53)), "bcrypt"),
+            (format!("$1$salt${}", digits(22)), "md5crypt"),
+            (format!("$6$rounds=5000$salt${}", digits(86)), "sha512crypt"),
+            (format!("$y$j9T$salt${}", digits(43)), "yescrypt"),
+            (format!("*{}", "2A".repeat(20)), "MySQL 4.1+ password"),
+        ] {
+            let found = identify(&hash);
+            assert_eq!(found.guesses[0].name, name, "{hash}: {:?}", names(&found));
+            assert_eq!(found.guesses[0].kind, "hash");
+            assert!(found.guesses[0].confidence > 0.9);
+        }
+        // One digit short
+        let short = identify(&format!("$2b$12${}", digits(52)));
+        assert!(!names(&short).contains(&"bcrypt"), "{:?}", names(&short));
     }
 
     #[test]
