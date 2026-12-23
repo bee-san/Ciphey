@@ -60,6 +60,7 @@ use crate::decoders::double_transposition_decoder::DoubleTranspositionDecoder;
 use crate::decoders::dtmf_decoder::DtmfDecoder;
 use crate::decoders::ebcdic_decoder::EbcdicDecoder;
 use crate::decoders::four_square_decoder::FourSquareDecoder;
+use crate::decoders::fractionated_morse_decoder::FractionatedMorseDecoder;
 use crate::decoders::gzip_decoder::GzipDecoder;
 use crate::decoders::hash_decoder::HashDecoder;
 use crate::decoders::hexadecimal_decoder::HexadecimalDecoder;
@@ -784,6 +785,20 @@ decoder_functions! {
     /// assert_eq!(plaintext.key.as_deref(), Some("EXAMPLE KEYWORD"));
     /// ```
     four_square: FourSquareDecoder, aliases [], key Some(keys::FOUR_SQUARE);
+
+    /// Cracks Fractionated Morse, Morse code with a letter for every three dots, dashes and
+    /// separators. It tries keywords from 10 letters, and any alphabet from 60, which can take a
+    /// few tenths of a second. The key is the keyword, or the 26 letters of the triplets from
+    /// `...` to `xx-`. To decrypt with a known key, use
+    /// [`fractionated_morse_with_key`](super::fractionated_morse_with_key).
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::fractionated_morse("ESOAVVLJRSSTRX");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "DEFEND THE EAST");
+    /// assert_eq!(plaintext.key.as_deref(), Some("ROUNDTABLE"));
+    /// ```
+    fractionated_morse: FractionatedMorseDecoder, aliases [], key Some(keys::FRACTIONATED_MORSE);
 
     /// Decompresses gzip written as Base64 or hex. The key is the file name stored in the
     /// archive, if it has one.
