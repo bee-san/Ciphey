@@ -1,0 +1,51 @@
+# The Python package `ciphey` (docs/python.md): the extension module of python/, built by
+# maturin. It's here and not in python/ so that the package gets LICENSE and NOTICE, and so
+# that `pip install git+https://github.com/bee-san/Ciphey` works.
+[build-system]
+requires = ["maturin>=1.15,<2"]
+build-backend = "maturin"
+
+[project]
+name = "ciphey"
+# The version in python/Cargo.toml
+dynamic = ["version"]
+description = "Decode or decrypt text without knowing how it was encoded: Base64, hex, Caesar, Vigenère and 130 more, several layers deep"
+authors = [{ name = "Bee", email = "github@skerritt.blog" }]
+# Ciphey is MIT; name-that-hash, which is compiled in, is GPL-3.0-or-later (NOTICE)
+license = "MIT AND GPL-3.0-or-later"
+license-files = ["LICENSE", "NOTICE"]
+readme = "python/README.md"
+requires-python = ">=3.9"
+keywords = ["base64", "caesar", "cipher", "crypto", "ctf", "decode", "decrypt", "encoding", "hash"]
+classifiers = [
+    "Environment :: Console",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Programming Language :: Rust",
+    "Topic :: Security :: Cryptography",
+    "Typing :: Typed",
+]
+
+[project.scripts]
+ciphey = "ciphey.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/bee-san/Ciphey"
+Documentation = "https://github.com/bee-san/Ciphey/blob/master/docs/python.md"
+Issues = "https://github.com/bee-san/Ciphey/issues"
+"Try it in your browser" = "https://bee-san.github.io/Ciphey/"
+
+[tool.maturin]
+manifest-path = "python/Cargo.toml"
+module-name = "ciphey._ciphey"
+python-source = "python"
+# Tests are for this repository
+exclude = ["python/tests/**"]
+# Like release, but a panic is a Python exception (Cargo.toml)
+profile = "python"
+editable-profile = "dev"
+locked = true

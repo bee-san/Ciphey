@@ -29,8 +29,11 @@
 ## Install
 
 ```bash
-cargo install ciphey
+pip install ciphey      # the ciphey command, and a Python module
+cargo install ciphey    # or with Rust
 ```
+
+On PyPI, Ciphey 6 replaces the Ciphey 5 that was written in Python: [what changed](docs/python.md#coming-from-ciphey-5).
 
 Prebuilt binaries for Linux (x86_64), macOS (Intel and Apple silicon) and Windows (x86_64 and ARM64/aarch64) are on the [releases page](https://github.com/bee-san/Ciphey/releases/latest), each with a `.sha256` checksum.
 
@@ -265,6 +268,22 @@ let crib = DetectOptions::new().regex(r"^flag\{")?;
 - The config is global to the process. The first call's `Config` is used for every later call, and the single decoders follow it too (a `regex` crib, a wordlist). They never prompt.
 - The API is documented on [docs.rs](https://docs.rs/ciphey).
 
+### From Python
+
+`pip install ciphey` has the same library as a Python module. Its functions are the [tools of the MCP server](#tools), and return their answers as dictionaries:
+
+```python
+import ciphey
+
+answer = ciphey.decode("aGVsbG8gdGhlcmUgZ2VuZXJhbA==")
+answer["plaintext"]                              # 'hello there general'
+[step["decoder"] for step in answer["path"]]     # ['Base64']
+
+ciphey.decode_with("vigenere", "Rijvs uyvjn", key="KEY")["candidates"][0]["text"]   # 'Hello world'
+```
+
+[docs/python.md](docs/python.md) has every function, and what changed since the Python Ciphey 5.
+
 ## Use Ciphey from AI assistants
 
 <a href="https://cdn.jsdelivr.net/gh/bee-san/Ciphey@5aa9760b2912611755d037c01b9d2ed14fd3bf81/media/mcp-video/out/ciphey-mcp.mp4"><img src="https://cdn.jsdelivr.net/gh/bee-san/Ciphey@5aa9760b2912611755d037c01b9d2ed14fd3bf81/media/mcp-video/out/ciphey-mcp.gif" alt="An AI assistant (Kiro CLI) is asked to decode a Base64 string from a CTF challenge. It calls ciphey's decode tool over MCP, which returns the plaintext flag{ciphey_speaks_mcp} and the decoders it used, Base64 → Hexadecimal → caesar with key 13. The assistant then answers with the flag. Click to watch the 30-second video."></a>
@@ -460,7 +479,7 @@ The picture above comes from this `decode_with` call. `history` has the original
 
 ## Documentation
 
-- [API docs on docs.rs](https://docs.rs/ciphey)
+- [API docs on docs.rs](https://docs.rs/ciphey), and [Ciphey for Python](docs/python.md)
 - [The `docs/` folder](docs/), including an [overview](docs/ares_overview.md), the [architecture](docs/ares_architecture.md), [how the A* search works](docs/astar.md) and [how plaintext is detected](docs/plaintext-detection.md)
 - [Ciphey 2 documentation](https://broadleaf-angora-7db.notion.site/Ciphey2-32d5eea5d38b40c5b95a9442b4425710) on Notion
 - [Introducing Ares](https://skerritt.blog/introducing-ares/), the blog post about the Rust rewrite (it was called Ares before it became Ciphey)

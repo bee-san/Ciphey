@@ -6,9 +6,9 @@ edition = "2021"
 description = "Automated decoding tool, Ciphey but in Rust"
 license = "MIT"
 # Not in the crate: the end-to-end benchmark (its scripts, corpus and baseline) and the fuzz
-# targets are for this repository, and so are the website (web/, https://bee-san.github.io/Ciphey/)
-# and the plugins for Claude (claude/)
-exclude = ["benches/e2e/", "benches/data/e2e/", "fuzz/", "/web/", "/claude/", "/.claude-plugin/", "/tests/claude_plugin.rs"]
+# targets are for this repository, and so are the website (web/, https://bee-san.github.io/Ciphey/),
+# the plugins for Claude (claude/) and the Python package (python/)
+exclude = ["benches/e2e/", "benches/data/e2e/", "fuzz/", "/web/", "/claude/", "/.claude-plugin/", "/tests/claude_plugin.rs", "/python/", "/pyproject.toml"]
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -160,6 +160,12 @@ inherits = "release"
 opt-level = "z"
 strip = "none"
 
+# The Python package (python/, docs/python.md): release, but a panic in a decoder has to be a
+# Python exception, not the end of the Python process.
+[profile.python]
+inherits = "release"
+panic = "unwind"
+
 [[test]]
 name = "mcp_stdio"
 path = "tests/mcp_stdio.rs"
@@ -193,5 +199,6 @@ name = "plaintext"
 harness = false
 
 [workspace]
-# The browser API: JavaScript bindings for WebAssembly (docs/wasm.md)
-members = ["wasm"]
+# The browser API: JavaScript bindings for WebAssembly (docs/wasm.md); and the Python package's
+# extension module (docs/python.md)
+members = ["wasm", "python"]
