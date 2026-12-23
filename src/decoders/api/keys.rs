@@ -15,6 +15,7 @@ use crate::decoders::monoalphabetic_substitution_decoder::{
 use crate::decoders::playfair_decoder::{self, PlayfairDecoder};
 use crate::decoders::railfence_decoder::{self, RailfenceDecoder};
 use crate::decoders::rot47_decoder::{self, ROT47Decoder};
+use crate::decoders::trifid_decoder::{self, TrifidDecoder};
 use crate::decoders::vigenere_autokey_decoder::{self, VigenereAutokeyDecoder};
 use crate::decoders::vigenere_decoder::{self, VigenereDecoder};
 use crate::decoders::xor_repeating_key_decoder::{self, XorRepeatingKeyDecoder};
@@ -463,6 +464,46 @@ pub fn bifid_with_key(
     Ok(decrypted::<BifidDecoder>(vec![decryption]))
 }
 
+/// Decrypts the Trifid cipher with a known key.
+///
+/// `keyword` is the keyword the cube was made from, such as `CIPHEY`, or the cube itself, its 27
+/// symbols layer by layer. A keyword's cube starts with its letters, each once, and goes on with
+/// the rest of the alphabet and the 27th symbol. That is the one symbol in `keyword` that isn't
+/// a letter, or else one of `+#_*&@$%.` that the text has, or a full stop. `period` is the length
+/// of the blocks, or `None` if the whole message is one.
+///
+/// Everything but the letters and the 27th symbol stays where it is. Spaces that only split the
+/// text into groups are dropped.
+///
+/// ```
+/// // Wikipedia's example
+/// let keyword = "FELIX MARIE DELASTELLE +";
+/// let decoded = ciphey::decoders::trifid_with_key("FMJFV OISSU FTFPU FEQQC", keyword, Some(5))?;
+/// assert_eq!(decoded.candidates[0].text, "AIDETOILECIELTAIDERA");
+///
+/// let decoded = ciphey::decoders::trifid_with_key("BOJN+", "A", None)?;
+/// assert_eq!(decoded.candidates[0].text, "HELLO");
+/// # Ok::<(), ciphey::CipheyError>(())
+/// ```
+///
+/// # Errors
+///
+/// [`CipheyError::InvalidKey`] if the keyword has no letters, a digit, or two different symbols
+/// that aren't letters, or if the period is 0.
+pub fn trifid_with_key(
+    text: &str,
+    keyword: &str,
+    period: Option<usize>,
+) -> Result<Decoded, CipheyError> {
+    let Some(decryption) = trifid_decoder::decrypt_with_keyword(text, keyword, period) else {
+        return Err(invalid_key::<TrifidDecoder>(format!(
+            "{keyword:?} with period {period:?} isn't a key: it must be a keyword, such as \
+             CIPHEY, or the 27 symbols of the cube, and a period of 1 or more, or none"
+        )));
+    };
+    Ok(decrypted::<TrifidDecoder>(vec![decryption]))
+}
+
 /// Decrypts the four-square cipher with a known key.
 ///
 /// The key is the keywords the two keyed squares were made from, `top_right` and
@@ -593,6 +634,14 @@ pub(super) const BIFID: KeySupport = KeySupport {
     decrypt: bifid_key,
 };
 
+/// Trifid's key for [`decode_with`](super::decode_with).
+pub(super) const TRIFID: KeySupport = KeySupport {
+    format: "The keyword, or the 27 symbols of the cube layer by layer, and the period if the \
+             message is split into blocks, as the cracker reports them: CIPHEY, period=5 (or \
+             CIPHEY 5).",
+    decrypt: trifid_key,
+};
+
 /// Four-square's key for [`decode_with`](super::decode_with).
 pub(super) const FOUR_SQUARE: KeySupport = KeySupport {
     format: "The keywords of the top right and bottom left squares, as the cracker reports \
@@ -627,6 +676,18 @@ fn beaufort_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
 
 /// [`bifid_with_key`] with the key written as [`BIFID`] says.
 fn bifid_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
+    let (keyword, period) = keyword_and_period(key);
+    bifid_with_key(text, keyword, period)
+}
+
+/// [`trifid_with_key`] with the key written as [`TRIFID`] says.
+fn trifid_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
+    let (keyword, period) = keyword_and_period(key);
+    trifid_with_key(text, keyword, period)
+}
+
+/// Splits a key like `CIPHEY, period=5`, `CIPHEY 5` or `CIPHEY`.
+fn keyword_and_period(key: &str) -> (&str, Option<usize>) {
     let key = key.trim_end();
     let keyword = key.trim_end_matches(|c: char| c.is_ascii_digit());
     let period = match &key[keyword.len()..] {
@@ -637,7 +698,7 @@ fn bifid_key(text: &str, key: &str) -> Result<Decoded, CipheyError> {
     let keyword = keyword.trim_end_matches(|c: char| c.is_whitespace() || c == '=');
     let keyword = keyword.strip_suffix("period").unwrap_or(keyword);
     let keyword = keyword.trim_matches(|c: char| c.is_whitespace() || c == ',');
-    bifid_with_key(text, keyword, period)
+    (keyword, period)
 }
 
 /// [`four_square_with_key`] with the key written as [`FOUR_SQUARE`] says: two words separated
