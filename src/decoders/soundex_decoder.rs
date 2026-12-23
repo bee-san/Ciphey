@@ -73,6 +73,9 @@ const UNKNOWN_WORD: f64 = 1e-7;
 /// How much the word before counts. The rest is how frequent the word is anywhere.
 const PAIR_WEIGHT: f64 = 0.9;
 
+/// The marks after which the word before doesn't count
+const SENTENCE_ENDS: [char; 5] = ['.', '!', '?', ':', ';'];
+
 /// The first entry of [`Model::words`], which isn't a word. As the word before, it is the start
 /// of a sentence. In a sentence, it is a code that no word has.
 const NO_WORD: usize = 0;
@@ -230,6 +233,8 @@ struct Path {
 struct Model {
     /// The words, the most frequent first, after [`NO_WORD`]
     words: Vec<&'static str>,
+    /// Where each word is in `words`
+    index: HashMap<&'static str, usize>,
     /// The words that each code can stand for
     by_code: HashMap<Code, Vec<usize>>,
     /// log10 of the probability of the second word after the first
@@ -266,6 +271,7 @@ impl Model {
         }
         Model {
             words,
+            index,
             by_code,
             pairs,
         }
@@ -291,7 +297,7 @@ impl Model {
         }];
         let mut steps: Vec<Vec<Path>> = Vec::with_capacity(codes.len());
         for (gap, code) in codes {
-            let is_new_sentence = gap.contains(['.', '!', '?', ':', ';']);
+            let is_new_sentence = gap.contains(SENTENCE_ENDS);
             let words = self.by_code.get(code).map_or(&[NO_WORD][..], Vec::as_slice);
             let before = steps.last().map_or(&start[..], Vec::as_slice);
             let mut beam = Vec::with_capacity(before.len() * words.len());
@@ -310,6 +316,29 @@ impl Model {
         }
         steps
     }
+}
+
+/// log10 of the probability that the words of `text` follow each other, for decoders that have to
+/// choose between two orders of the same words
+pub(super) fn word_order_score(text: &str) -> f64 {
+    let mut score = 0.0;
+    let mut previous = NO_WORD;
+    for token in text.split_whitespace() {
+        let word = token
+            .trim_matches(|c: char| !c.is_alphanumeric())
+            .to_lowercase()
+            .replace('’', "'");
+        if word.is_empty() {
+            continue;
+        }
+        let word = MODEL.index.get(word.as_str()).copied().unwrap_or(NO_WORD);
+        score += MODEL.score(previous, word);
+        let ends_sentence = token
+            .trim_end_matches(|c: char| !c.is_alphanumeric() && !SENTENCE_ENDS.contains(&c))
+            .ends_with(SENTENCE_ENDS);
+        previous = if ends_sentence { NO_WORD } else { word };
+    }
+    score
 }
 
 /// How frequent the word with this index is, by Zipf's law. One in ten words starts a sentence.

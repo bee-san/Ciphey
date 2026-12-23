@@ -258,6 +258,10 @@ pub mod interface;
 /// It is public as we use it in some tests.
 pub mod reverse_decoder;
 
+/// The reverse_each_word_decoder module decodes text with each word reversed
+/// (`olleh dlrow`)
+pub mod reverse_each_word_decoder;
+
 /// The morse_code module decodes morse code
 /// It is public as we use it in some tests.
 pub mod morse_code;
@@ -454,6 +458,7 @@ use railfence_decoder::RailfenceDecoder;
 use raw_deflate_decoder::RawDeflateDecoder;
 use redefence_decoder::RedefenceDecoder;
 use reverse_decoder::ReverseDecoder;
+use reverse_each_word_decoder::ReverseEachWordDecoder;
 use rot18_decoder::Rot18Decoder;
 use rot47_decoder::ROT47Decoder;
 use rot8000_decoder::ROT8000Decoder;
@@ -657,6 +662,8 @@ pub enum DecoderType {
     XxencodeDecoder(xxencode_decoder::XxencodeDecoder),
     /// reverse decoder
     ReverseDecoder(reverse_decoder::ReverseDecoder),
+    /// Reverse each word decoder
+    ReverseEachWordDecoder(reverse_each_word_decoder::ReverseEachWordDecoder),
     /// morse decoder
     MorseCode(morse_code::MorseCodeDecoder),
     /// multi-tap decoder
@@ -965,6 +972,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<XxencodeDecoder>::new()),
         ),
         ("Reverse", DecoderBox::new(Decoder::<ReverseDecoder>::new())),
+        (
+            "Reverse each word",
+            DecoderBox::new(Decoder::<ReverseEachWordDecoder>::new()),
+        ),
         (
             "Morse Code",
             DecoderBox::new(Decoder::<MorseCodeDecoder>::new()),

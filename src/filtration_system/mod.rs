@@ -99,6 +99,7 @@ use crate::decoders::railfence_decoder::RailfenceDecoder;
 use crate::decoders::raw_deflate_decoder::RawDeflateDecoder;
 use crate::decoders::redefence_decoder::RedefenceDecoder;
 use crate::decoders::reverse_decoder::ReverseDecoder;
+use crate::decoders::reverse_each_word_decoder::ReverseEachWordDecoder;
 use crate::decoders::rot18_decoder::Rot18Decoder;
 use crate::decoders::rot47_decoder::ROT47Decoder;
 use crate::decoders::rot8000_decoder::ROT8000Decoder;
@@ -410,6 +411,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let yenc = Decoder::<YencDecoder>::new();
     let bubble_babble = Decoder::<BubbleBabbleDecoder>::new();
     let reversedecoder = Decoder::<ReverseDecoder>::new();
+    let reverse_each_word = Decoder::<ReverseEachWordDecoder>::new();
     let morsecodedecoder = Decoder::<MorseCodeDecoder>::new();
     let tap_code = Decoder::<TapCodeDecoder>::new();
     let nato_phonetic = Decoder::<NatoPhoneticDecoder>::new();
@@ -508,6 +510,10 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // they can turn into English-looking junk. Most other text is rejected at one of its
             // first characters.
             Box::new(modhex),
+            // Before Reverse, which reads the same words in the opposite order: when two decoders
+            // find plaintext in the same step, the search reports the one listed first. Reverse
+            // each word only answers when the words are in a likelier order than Reverse has them.
+            Box::new(reverse_each_word),
             // Before the key-searching ciphers: when two decoders find plaintext in the same
             // step, the search reports the one listed first, and reversed text is also one
             // of Route Transposition's readings, which reads part of it backwards (`ekam yalp
