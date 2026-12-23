@@ -155,8 +155,8 @@ impl Crack for Decoder<DtmfDecoder> {
 }
 
 /// The checkers don't take a run of digits for a phone number, as decoder junk is full of
-/// them (#1031). Keys pressed on a telephone keypad are different: when LemmeKnow's phone
-/// number pattern matches them, they are the number dialled, as long as the human
+/// them (#1031). Keys pressed on a telephone keypad are different: when they are
+/// shaped like a phone number, they are the number dialled, as long as the human
 /// checker agrees. Without a crib only: with one, the crib decides.
 fn dialled_number(keys: &str) -> Option<CheckResult> {
     if !is_phone_number(keys) {

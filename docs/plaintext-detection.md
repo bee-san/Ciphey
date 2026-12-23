@@ -83,17 +83,17 @@ decoder junk matches them. Ignored:
   an IP in brackets. A Caesar shift of an address is still shaped like one
   (`uryyb@jbeyq.pbz`);
 - any text with a control character other than tab and line breaks: it isn't a format,
-  and it is a fifth of what a search checks, so LemmeKnow's regexes are skipped for it;
-- LemmeKnow's own flag formats (`flag{.*}`, `thm{.*}` …) with more braces inside, like
+  and it is a fifth of what a search checks, so pyWhat's regexes are skipped for it;
+- pyWhat's own flag formats (`flag{.*}`, `thm{.*}` …) with more braces inside, like
   `THM{UyLgUqMJU}LjUkM^U}` from a chain of wrong decoders: a flag has one pair.
 
-LemmeKnow's patterns are ASCII-only, so the checker also identifies a **domain name or
+pyWhat's pattern for domains is ASCII-only, so the checker also identifies a **domain name or
 email address with a non-ASCII letter** (`hello.müller.example.com`, `müller@example.com`),
 what the Punycode decoder makes of `xn--` labels, if it ends in one of `EMAIL_TLDS`. The
-DTMF decoder still takes keys that LemmeKnow's phone number pattern matches for the number
+DTMF decoder still takes keys that lemmeknow 0.8's phone number pattern matches for the number
 dialled (`18005551234`), with the human checker's agreement.
 
-When LemmeKnow finds nothing, the checker looks for a **CTF flag** in any format,
+When pyWhat finds nothing, the checker looks for a **CTF flag** in any format,
 `^[A-Za-z][A-Za-z0-9_]{1,19}\{[^{}\n]{1,200}\}$` (matched by hand: the regex crate compiles
 the bounded repeat into hundreds of states). Caesar shifts, Atbash and Vigenère keep a
 flag's shape, so:
@@ -394,7 +394,7 @@ In `benches/data/plaintext/`, all checked in, so runs are comparable:
 - `curated.tsv` (`category<TAB>split<TAB>text`): single words, short phrases, sentences in
   several registers (chat, technical, formal and news, CTF messages, verse), paragraphs,
   CTF flags in 35 formats, JSON, code and shell commands, URLs, emails and IPs, pyWhat's
-  own examples of the formats LemmeKnow knows, common passwords, and the #1031 harness's
+  own examples of the formats it knows, common passwords, and the #1031 harness's
   lists. Also informational categories, reported but left out of every total because
   Ciphey doesn't claim to accept them: other languages, and formats ignored on purpose
   (card and phone numbers, URLs without a scheme).
@@ -519,9 +519,9 @@ it). The one missed: `SEKAI{...}` under Caesar.
   it out of results.
 - **Flags without a flag word** whose contents aren't words (`SECCON{7e1b9e3a}`) and any
   such flag under Caesar, ROT13 or Atbash need a crib.
-- **Formats**: IPv6, Bitcoin, JWT, dates of birth and social security numbers are among
-  the patterns LemmeKnow 0.8 drops because the regex crate can't compile them; and the
-  `lemmeknow_*` config keys have no effect.
+- **Formats**: dates of birth, social security numbers and AWS keys are among the patterns
+  that are ignored because they only check characters and length; and the `lemmeknow_*`
+  config keys have no effect.
 - **Words**: rare words and names count as unknown unless gibberish-or-not's word list has
   them (`cryptography`) or, for 10+ letters, they score well (`decompresses`): `Ciphey
   rocks` is two words that aren't both words.

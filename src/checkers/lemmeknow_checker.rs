@@ -31,22 +31,22 @@ pub fn warm_up() {
     }
 }
 
-/// The LemmeKnow Checker checks if the text matches a known Regex pattern.
+/// The LemmeKnow Checker checks if the text matches a known Regex pattern: one of pyWhat's,
+/// through its Rust crate. It is named after lemmeknow, the Rust port of pyWhat it used first.
 /// This is the struct for it.
 pub struct LemmeKnow;
 
-/// LemmeKnow tags whose patterns only check which characters the text uses and how long
+/// pyWhat tags whose patterns only check which characters the text uses and how long
 /// it is, so they match decoder junk: every 10 to 13 digit number is a "Phone Number",
 /// every SHA-1 hash a "Bitly Secret Key" and a "Visual Studio App Center API Token", and
 /// digit strings are card numbers and Turkish ID numbers.
 /// See <https://github.com/bee-san/Ciphey/issues/1031>.
 ///
 /// Matches with these tags are dropped after matching. That is what
-/// `Identifier::exclude_tags` does too, but lemmeknow compares every excluded tag with
-/// every pattern's tags on each call, which made each check about 1 µs slower.
+/// `Identifier::exclude_tags` does too.
 const EXCLUDED_TAGS: [&str; 5] = ["Credit Card", "Phone", "Bitly", "Visual Studio", "Turkish"];
 
-/// LemmeKnow patterns that only check the character set and length but share a tag with
+/// pyWhat patterns that only check the character set and length but share a tag with
 /// patterns worth keeping, so they are dropped by name instead. For example the ASIN
 /// pattern (`B` and 9 capitals or digits) is tagged "Amazon" like the SNS topic ARN, and
 /// matches Caesar shifts such as `BYFFIQILFX`. A match is only dropped if no other
@@ -70,15 +70,15 @@ const EXCLUDED_NAMES: [&str; 11] = [
     "JSON Web Token (JWT)",
 ];
 
-/// LemmeKnow's name for its URL pattern. It also matches anything shaped like a domain,
+/// pyWhat's name for its URL pattern. It also matches anything shaped like a domain,
 /// such as `L.bo?>HoPMP` or `flag{...}`, so a URL is only accepted with a scheme or `www.`.
 const URL: &str = "Uniform Resource Locator (URL)";
 
-/// Shown for the generic CTF flag pattern; the same name as LemmeKnow's own flag pattern.
+/// Shown for the generic CTF flag pattern; the same name as pyWhat's own flag pattern.
 const CTF_FLAG: &str = "Capture The Flag (CTF) Flag";
 
 /// Whether `text` is a flag in any CTF's format, such as `picoCTF{...}` or `DUCTF{...}`:
-/// `^[A-Za-z][A-Za-z0-9_]{1,19}\{[^{}\n]{1,200}\}$`. LemmeKnow only knows `flag{}`,
+/// `^[A-Za-z][A-Za-z0-9_]{1,19}\{[^{}\n]{1,200}\}$`. pyWhat only knows `flag{}`,
 /// `ctf{}`, `htb{}` and `thm{}`.
 ///
 /// Written out by hand because the regex crate compiles a bounded repeat of a Unicode
@@ -296,8 +296,8 @@ impl Check for Checker<LemmeKnow> {
         Checker {
             // TODO: Update fields with proper values
             name: "LemmeKnow Checker",
-            description: "Uses LemmeKnow to check for regex matches",
-            link: "https://swanandx.github.io/lemmeknow-frontend/",
+            description: "Uses pyWhat to check for regex matches",
+            link: "https://github.com/bee-san/pyWhat",
             tags: vec!["lemmeknow", "regex"],
             expected_runtime: 0.01,
             popularity: 1.0,
@@ -329,11 +329,11 @@ impl Check for Checker<LemmeKnow> {
     }
 }
 
-/// What `identifier` (LemmeKnow) or the CTF flag pattern identify `text` as, if anything.
+/// What `identifier` (pyWhat) or the CTF flag pattern identify `text` as, if anything.
 ///
 /// Text with control characters other than tabs and line breaks isn't plaintext of any
 /// format, and is a fifth of what a search checks (wrong decoders' bytes), so it skips
-/// LemmeKnow's hundred-odd regexes.
+/// pyWhat's regexes.
 pub(crate) fn identify(identifier: &Identifier, text: &str) -> Option<String> {
     if has_control_characters(text) {
         return None;
@@ -359,7 +359,7 @@ pub(crate) fn has_control_characters(text: &str) -> bool {
             .any(|b| (b < 0x20 && !matches!(b, b'\t' | b'\n' | b'\r')) || b == 0x7F)
 }
 
-/// Whether a LemmeKnow match on `text` says something about it, rather than only that it
+/// Whether a pyWhat match on `text` says something about it, rather than only that it
 /// has the right characters and length.
 fn is_trusted_match(entry: &RegexEntry, text: &str) -> bool {
     // pywhat tags the patterns that only check which characters a text uses and how
@@ -395,7 +395,7 @@ fn has_excluded_tag(entry: &RegexEntry) -> bool {
         .any(|tag| EXCLUDED_TAGS.contains(&tag.as_str()))
 }
 
-/// LemmeKnow's name for EC2 instance IDs. Its pattern, `(?i)^i-[a-z0-9]{8}$` (or 17), takes
+/// pyWhat's name for EC2 instance IDs. Its pattern, `(?i)^i-[a-z0-9]{8}$` (or 17), takes
 /// `I-NHyontTe`; real IDs are `i-` and 8 or 17 lower-case hex digits.
 const EC2_INSTANCE_ID: &str = "Amazon Web Services EC2 Instance ID";
 
@@ -406,7 +406,7 @@ fn is_ec2_instance_id(text: &str) -> bool {
     })
 }
 
-/// LemmeKnow's name for ARNs. Its pattern is case-insensitive and allows anything between
+/// pyWhat's name for ARNs. Its pattern is case-insensitive and allows anything between
 /// the colons, so decoder junk such as `Arn:?n8A;m:p>oo:...` matches; real ARNs start
 /// with `arn:`, a partition and a service in lower case (`arn:aws:sns:...`).
 const ARN: &str = "Amazon Resource Name (ARN)";
@@ -424,11 +424,11 @@ fn is_arn(text: &str) -> bool {
     fields.next() == Some("arn") && lower_name(fields.next()) && lower_name(fields.next())
 }
 
-/// LemmeKnow's name for email addresses.
+/// pyWhat's name for email addresses.
 const EMAIL: &str = "Email Address";
 
 /// Top-level domains an email address may end in: the common generic ones and the
-/// country codes most used. LemmeKnow takes any, and a Caesar shift of an address is still
+/// country codes most used. pyWhat takes any, and a Caesar shift of an address is still
 /// shaped like one (`uryyb@jbeyq.pbz` is ROT13 of `hello@world.com`), so a shifted address
 /// was taken as plaintext and the search stopped at the ciphertext.
 const EMAIL_TLDS: [&str; 112] = [
@@ -477,7 +477,7 @@ const IDN: &str = "Internationalized Domain Name (IDN)";
 
 /// What `text` is if it is a domain name or email address with a non-ASCII letter in it,
 /// such as `hello.müller.example.com` or `müller@example.com`: what the Punycode decoder
-/// turns `xn--` labels into. LemmeKnow's patterns are ASCII-only. Like an email address,
+/// turns `xn--` labels into. pyWhat's pattern for them is ASCII-only. Like an email address,
 /// the domain has to end in one of [`EMAIL_TLDS`], which a Caesar shift of it doesn't.
 /// ASCII domains without a scheme aren't URLs (see [`URL`]), so these need a non-ASCII
 /// letter too.
@@ -648,7 +648,7 @@ mod tests {
         assert_eq!(
             identify("flag{this_is_the_flag}").as_deref(),
             Some(CTF_FLAG),
-            "LemmeKnow's own flag pattern"
+            "pyWhat's own flag pattern"
         );
     }
 
@@ -686,7 +686,7 @@ mod tests {
 
     #[test]
     fn shape_only_matches_need_the_real_format() {
-        // Matched LemmeKnow's patterns, but are decoder junk or Caesar shifts
+        // Match pyWhat's or lemmeknow's patterns, but are decoder junk or Caesar shifts
         for junk in [
             "I-NHyontTe",                                                       // EC2 ID
             "Arn:?n8A;m:p>oo:o;n?8:<9pr<9<=nm8o899@:<:=>>:;=@@8?<or?@9nm:A9?9", // ARN
@@ -887,7 +887,7 @@ mod tests {
         assert_eq!(identify("18005551234"), None);
     }
 
-    /// Texts LemmeKnow identifies, across rarities and tags, including the slowest
+    /// Texts pyWhat identifies, across rarities and tags, including the slowest
     /// patterns to compile (Discord Webhook, URL, YouTube Video).
     const IDENTIFIABLE: [&str; 11] = [
         "https://google.com",
@@ -903,7 +903,7 @@ mod tests {
         "arn:aws:iam::123456789012:user/bee",
     ];
 
-    /// The texts in [`IDENTIFIABLE`] that LemmeKnow matches only by their characters and
+    /// The texts in [`IDENTIFIABLE`] that pyWhat matches only by their characters and
     /// length (a card number and a phone number), which the checker drops.
     const CHARSET_ONLY: [&str; 2] = ["4111111111111111", "8888888888"];
 

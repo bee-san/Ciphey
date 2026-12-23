@@ -86,7 +86,7 @@ pub enum CheckerKind {
     /// `Config::wordlist` (`ciphey --wordlist`) in a search.
     #[serde(rename = "wordlist")]
     Wordlist,
-    /// [LemmeKnow](https://github.com/swanandx/lemmeknow), the Rust port of pyWhat: over
+    /// [pyWhat](https://github.com/bee-san/pyWhat)'s Rust crate (before it, LemmeKnow): over
     /// a hundred formats, such as IP and email addresses, URLs, API keys and crypto
     /// wallet addresses, and CTF flags in any format (`picoCTF{...}`). The whole text has
     /// to be the match. Patterns that only check which characters a text has and how
