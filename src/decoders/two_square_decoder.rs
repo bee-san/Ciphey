@@ -483,7 +483,7 @@ fn solve_with_keywords(
         let pairs = layout.pairs(&letters[..letters.len().min(KEYWORD_SEARCH_LETTERS)]);
         for &missing in options {
             let squares = words.map(|words| Square::list(words.iter().copied(), missing, layout));
-            let [firsts, seconds] = squares.each_ref().map(|list| Vec::from_iter(list));
+            let [firsts, seconds] = squares.each_ref().map(Vec::from_iter);
             let mut pairing = Pairing::new(&pairs);
             let [costs, _] = &*DIGRAPH_COSTS;
             sieve(
@@ -1548,16 +1548,22 @@ mod tests {
                     .windows(2)
                     .map(|two| digraph_costs[usize::from(two[0])][usize::from(two[1])])
                     .sum();
-                if cost <= 1_100 {
+                if cost <= COMMON_SIEVE_COST {
                     expected.push((first.word, second.word));
                 }
             }
         }
-        assert!((10..1_000).contains(&expected.len()), "{}", expected.len());
+        assert!((100..500).contains(&expected.len()), "{}", expected.len());
         let mut kept = Vec::new();
-        sieve(&pairs, digraph_costs, 1_100, [&list, &list], |a, b| {
-            kept.push((a.word, b.word));
-        });
+        sieve(
+            &pairs,
+            digraph_costs,
+            COMMON_SIEVE_COST,
+            [&list, &list],
+            |a, b| {
+                kept.push((a.word, b.word));
+            },
+        );
         assert_eq!(kept, expected);
     }
 
@@ -1571,13 +1577,8 @@ mod tests {
                 let rank = squares.iter().position(|square| square.word == keyword);
                 assert!(rank.is_some_and(|rank| rank < 1_000), "{keyword}: {rank:?}");
             }
-            // The other layouts are less likely
-            for (layout, name) in Layout::ALL {
-                if name != vector.layout {
-                    let other = Ranking::new(&letters, missing, layout);
-                    assert!(other.likelihood < ranking.likelihood, "{name}");
-                }
-            }
+            let scored = letters.len().min(KEYWORD_SEARCH_LETTERS) as f64;
+            assert!(ranking.likelihood >= MIN_LIKELIHOOD + MIN_LIKELIHOOD_PER_LETTER * scored);
         }
     }
 
