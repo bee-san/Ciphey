@@ -81,7 +81,7 @@ describe("evangelion.css", () => {
   });
   it("has the files it names, and the font its licence", () => {
     const files = [...css.toString().matchAll(/url\("(\.[^"]+)"\)/g)].map((m) => m[1]);
-    expect(files.length).toBe(2);
+    expect(files).toHaveLength(2);
     expect(files.filter((f) => !existsSync(`${web}src/styles/${f}`))).toEqual([]);
     expect(read("src/styles/evangelion/fonts/OFL-noto-serif.txt")).toMatch(/SIL Open Font License, Version 1\.1/);
   });

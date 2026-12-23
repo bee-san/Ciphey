@@ -42,7 +42,7 @@
   /* The default button of a view is filled, like the lamp that's lit */
   .button--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
   .button--primary:is(:hover, :active):not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
-  input.switch, input.switch::after { border-radius: 0; }
+  input.switch, input.switch::after, .highlighter__backdrop mark { border-radius: 0; }
 
   /* The way to the plaintext, and the plaintext as a filled block */
   .box--path { border-color: var(--line-strong); }
