@@ -560,21 +560,26 @@ fn evidence_of_english(ciphertext: &[u8]) -> f64 {
 /// the ratio, times [`EVIDENCE_SCALE`]. `D` after `ABC` is at `((0 * 27 + 1) * 27 + 2) * 27 + 3`.
 /// A sentence or a word ends at a 27th symbol, so the letters before it don't matter.
 static EVIDENCE: Lazy<Vec<i8>> = Lazy::new(|| {
-    let letters_of = |index: usize| [19_683, 729, 27, 1].map(|place| (index / place % 27) as u8);
-    let evidence = |letters: [u8; 4]| {
+    let after = |three_letters: usize| {
         let mut run = LetterRun::default();
-        letters.into_iter().fold(0.0, |_, letter| {
+        for letter in [729, 27, 1].map(|place| (three_letters / place % 27) as u8) {
             if letter == EXTRA {
                 run = LetterRun::default();
+            } else {
+                run.push(b'A' + letter);
+            }
+        }
+        (0..=EXTRA).map(move |letter| {
+            let mut run = run;
+            let evidence = if letter == EXTRA {
                 EXTRA_EVIDENCE
             } else {
                 run.push(b'A' + letter) + RANDOM_LETTER
-            }
+            };
+            (evidence * EVIDENCE_SCALE).round() as i8
         })
     };
-    (0..27usize.pow(4))
-        .map(|index| (evidence(letters_of(index)) * EVIDENCE_SCALE).round() as i8)
-        .collect()
+    (0..19_683).flat_map(after).collect()
 });
 
 /// The [`EVIDENCE`] of each of `letters` after the ones before it.
