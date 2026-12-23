@@ -512,7 +512,7 @@ await check("home: the steps can be kept as an SVG, which opens by itself and ha
 
     // Three steps, then none
     const { path } = await run(example("base64x3").input);
-    const three = await openSvg(await download(".graph-tools", "ciphey-ciphey-peels-back-every-layer-of-encoding.svg"));
+    const three = await openSvg(await download(".graph-tools", "ciphey-ciphey-peels-back-every-layer-of.svg"));
     assert(three.boxes.slice(0, 4).map((b) => b.name).join(" > ") === path && three.boxes[3].tooltip === `Base64\n${example("base64x3").plaintext}`, `the way is ${JSON.stringify(three.boxes.slice(0, 4))}`);
     await run("hello there general kenobi");
     const none = await openSvg(await download(".graph-tools", "ciphey-hello-there-general-kenobi.svg"));
