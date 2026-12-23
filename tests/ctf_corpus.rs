@@ -62,7 +62,6 @@ const LEET: &str = "needs leetspeak (#969)";
 const OOK: &str = "needs Ook! (#984)";
 const AUTOKEY: &str = "needs Vigenère Autokey (#1003)";
 const HILL: &str = "needs Hill, key given in the challenge (#1011)";
-const COLUMNAR: &str = "needs columnar transposition (#1014)";
 const LONG_TO_BYTES: &str = "needs big integer to bytes (#952)";
 const ASCII_SHIFT: &str = "needs ASCII shift (#994)";
 const HEXDUMP: &str = "needs od / hexdump parsing (#946)";
@@ -183,7 +182,6 @@ const KNOWN_FAILURES: &[(&str, &str)] = &[
     ("pragyan-ctf-2016-k", OOK),
     ("utctf-2025-autokey-cipher", AUTOKEY),
     ("jerseyctf-2023-jack-and-jill", HILL),
-    ("jerseyctf-2023-roko-cipher-in-the-console", COLUMNAR),
     ("thm-ctf-collection-vol1-small-bases", LONG_TO_BYTES),
     ("encryptctf-2019-julius", ASCII_SHIFT),
     ("internetwache-ctf-2016-the-hidden-message", HEXDUMP),
