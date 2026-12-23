@@ -119,31 +119,24 @@ impl Crack for Decoder<DoubleTranspositionDecoder> {
         let reading = ciphertext(text)
             .and_then(|chars| best_reading(&chars))
             .filter(|reading| check_string_success(&reading.plaintext, text));
-        if let Some(reading) = reading {
-            debug!("Double transposition reads {:?}", reading.plaintext);
-            let check = checker
-                .with_sensitivity(Sensitivity::Low)
-                .check(&reading.plaintext);
-            if check.is_identified {
-                results.update_checker(&check);
-                results.key = Some(reading.key.to_string());
-                results.unencrypted_text = Some(vec![reading.plaintext]);
-            }
+        let Some(reading) = reading else {
+            return results;
+        };
+        debug!("Double transposition reads {:?}", reading.plaintext);
+        let check = checker
+            .with_sensitivity(Sensitivity::Low)
+            .check(&reading.plaintext);
+        if check.is_identified {
+            results.update_checker(&check);
+            results.key = Some(reading.key.to_string());
+            results.unencrypted_text = Some(vec![reading.plaintext]);
         }
         results
     }
 
-    /// Gets all tags for this decoder
-    fn get_tags(&self) -> &Vec<&str> {
-        &self.tags
-    }
     /// Gets the name for the current decoder
     fn get_name(&self) -> &str {
         self.name
-    }
-    /// Gets the popularity for the current decoder
-    fn get_popularity(&self) -> f32 {
-        self.popularity
     }
     /// Gets the description for the current decoder
     fn get_description(&self) -> &str {
@@ -152,6 +145,14 @@ impl Crack for Decoder<DoubleTranspositionDecoder> {
     /// Gets the link for the current decoder
     fn get_link(&self) -> &str {
         self.link
+    }
+    /// Gets all tags for this decoder
+    fn get_tags(&self) -> &Vec<&str> {
+        &self.tags
+    }
+    /// Gets the popularity for the current decoder
+    fn get_popularity(&self) -> f32 {
+        self.popularity
     }
 }
 
