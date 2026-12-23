@@ -86,11 +86,12 @@ mod tests {
             });
         }
         let svg = crate::graph::svg(&graph);
-        let colors = regex::Regex::new(r##"(?:fill|stroke)="#[0-9a-f]{6}""##).unwrap();
-        let colors: BTreeSet<&str> = colors.find_iter(&svg).map(|found| found.as_str()).collect();
-        assert_eq!(colors.len(), 9, "{colors:?}");
+        let colors = regex::Regex::new(r##"(?:fill|stroke)="(#[0-9a-f]{6})""##).unwrap();
+        let colors = colors.captures_iter(&svg).map(|found| found[1].to_string());
+        let colors: BTreeSet<String> = colors.collect();
+        assert_eq!(colors.len(), 8, "{colors:?}");
         for color in colors {
-            assert!(HTML.contains(&format!("[{color}]")), "{color}");
+            assert!(HTML.contains(&format!(r#"["{color}", "#)), "{color}");
         }
     }
 }
