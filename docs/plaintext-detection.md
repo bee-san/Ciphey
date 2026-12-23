@@ -23,8 +23,9 @@ microseconds.
    rules](#decoder-side-rules)).
 4. **The A\* search** (`src/searchers/astar.rs`): candidates a decoder's checker accepted
    become result nodes. When several turn up in one step, they are ordered by
-   `result_confidence` (strict English hits and format hits first, then cheaper paths;
-   results that still tie keep the order of the decoder list in
+   `result_confidence` (strict English hits and format hits first, then reversed text whose
+   words aren't in the wrong order, then cheaper paths; results that still tie keep the
+   order of the decoder list in
    `filter_and_get_decoders`, whose comments say why each decoder is where it is), and
    `result_passes_sanity` rejects results no answer could look like: under 3 characters,
    mostly unprintable, under 5% of the input's length, an English hit that is more than a
@@ -152,7 +153,9 @@ IFukwKGsFW8MOq3IRFqrxE1hxTNEbUPR`. Then:
      `\^[]{}|~=<>%*+` or a backtick: `!%TOO(NO`;
    - *brackets*: square or curly brackets that don't balance: `[bede 'cab'  'ea`;
    - *NATO code words*: text the NATO phonetic decoder reads as letters
-     (`Hotel-Echo-Lima-Lima-Oscar`) is words, but not the plaintext.
+     (`Hotel-Echo-Lima-Lima-Oscar`) is words, but not the plaintext;
+   - *Pig Latin*: most words of three letters or more end in `ay` and aren't in the
+     dictionary (`Is-thay is e-thay end-yay of it`).
 
    Words of 12+ letters that change case only between runs of two letters or more are
    cased like writing too: alternating-case words run together, `hiTHEREwelcomeTOlinear`.

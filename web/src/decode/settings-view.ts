@@ -118,6 +118,8 @@ export class SettingsView {
   private showRarity(): void {
     const r = this.settings.minRarity;
     byId("rarity-value").textContent = r === 0 ? "Off" : `Below ${r.toFixed(1)}`;
+    // The Tron themes light the slider up to its value
+    this.rarity.style.setProperty("--tr-value", String(r));
   }
 
   /** Only a crib Ciphey can read is saved, so a search never fails because of it. */

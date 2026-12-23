@@ -8,18 +8,19 @@
 // Home: every example is identified or decoded; the tree grows while a search runs; a search
 // can be stopped, and one with no plaintext ends with advice; a selected box says how it was
 // made and can be decoded further; the answer's card opens everything known about it, to copy
-// or share; the history, the word lists and the themes are kept; a bad
+// or share; the steps can be saved as an SVG; the history, the word lists and the themes are kept; a bad
 // crib is reported at the crib; a share link opens and runs its search. Identify: a few strings are
 // identified and highlighted, and the filters and sorting work. Is it language?: a sentence
 // is language, a keyboard mash isn't. On every page: axe-core finds no WCAG 2.2 A/AA or
-// best-practice violations, in both themes, at desktop and phone widths; keyboard focus is
+// best-practice violations, in every theme, at desktop and phone widths; keyboard focus is
 // visible; nothing is requested from another origin, but for the word lists a test imports from
 // GitHub (which this test answers itself); no CSP violations or console errors.
 // Prints PASS/FAIL per check; exits 1 if any failed.
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import puppeteer from "puppeteer-core";
 import { COMMON_LISTS } from "../../src/decode/common-lists.ts";
 import { EXAMPLES } from "../../src/decode/examples.ts";
@@ -29,7 +30,7 @@ import { serve } from "../../scripts/serve.mjs";
 const RAW_GITHUB = "https://raw.githubusercontent.com";
 const policy = (connect) =>
   `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src ${connect}; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'`;
-const CSP = { "": policy(`'self' ${RAW_GITHUB}`), "identify/": policy("'self'"), "language/": policy("'self'") };
+const CSP = { "": policy(`'self' ${RAW_GITHUB}`), "identify/": policy("'self'"), "language/": policy("'self'"), "privacy.html": policy("'self'") };
 
 const require = createRequire(import.meta.url);
 const AXE = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
@@ -99,8 +100,9 @@ function assert(condition, message) {
  * A fresh page (own cache and storage), recording requests, console errors and CSP violations.
  * `github` answers the page's requests to GitHub: raw URLs and what to respond, or a function
  * that returns it. A request to any other URL there counts as one that left the site.
+ * `theme` is the device's, and `saved` one picked in the settings before.
  */
-async function open(path, { width = 1280, height = 900, theme = "light", reducedMotion = false, deviceMemory, userAgent, on = browser, github } = {}) {
+async function open(path, { width = 1280, height = 900, theme = "light", saved, reducedMotion = false, deviceMemory, userAgent, on = browser, github } = {}) {
   const context = await on.createBrowserContext();
   const page = await context.newPage();
   if (userAgent) await page.setUserAgent(userAgent);
@@ -108,6 +110,7 @@ async function open(path, { width = 1280, height = 900, theme = "light", reduced
   if (deviceMemory !== undefined) {
     await page.evaluateOnNewDocument((m) => Object.defineProperty(Navigator.prototype, "deviceMemory", { get: () => m ?? undefined }), deviceMemory);
   }
+  if (saved) await page.evaluateOnNewDocument((t) => localStorage.setItem("ciphey-theme", t), saved);
   await page.setViewport({ width, height, deviceScaleFactor: 1 });
   await page.emulateMediaFeatures([
     { name: "prefers-color-scheme", value: theme },
@@ -432,6 +435,99 @@ await check("home: the answer’s card opens everything known about it, to copy 
     assert(dragged[0] !== "" && plaintext.startsWith(dragged[0]) && !dragged[1], `after a drag: ${dragged}`);
     return `${labels.length} fields, ${md.length} characters of Markdown, ${json.length} of JSON`;
   } finally {
+    await page.closeAll();
+  }
+});
+
+/** Opens an SVG file by itself, as from a folder: what it says, box by box, and its size. */
+async function openSvg(file) {
+  const context = await browser.createBrowserContext();
+  try {
+    const page = await context.newPage();
+    const asked = [];
+    page.on("request", (r) => asked.push(r.url()));
+    await page.goto(pathToFileURL(file).href, { waitUntil: "load" });
+    const svg = await page.evaluate(() => ({
+      root: document.documentElement.nodeName,
+      error: document.querySelector("parsererror")?.textContent ?? null,
+      about: document.querySelector("svg > desc")?.textContent,
+      boxes: [...document.querySelectorAll("svg > g")].map((g) => ({ name: g.querySelector("text").textContent, tooltip: g.querySelector("title").textContent, all: g.textContent })),
+      width: document.documentElement.getBoundingClientRect().width,
+    }));
+    assert(svg.root === "svg" && svg.error === null && svg.width > 300, `not a picture: ${JSON.stringify(svg).slice(0, 200)}`);
+    assert(asked.length === 1, `the file asked for ${asked}`);
+    return svg;
+  } finally {
+    await context.close();
+  }
+}
+
+await check("home: the steps can be kept as an SVG, which opens by itself and has the answer", async () => {
+  const page = await open("");
+  const dir = mkdtempSync(join(tmpdir(), "ciphey-svg-"));
+  try {
+    await page.browserContext().overridePermissions(origin, ["clipboard-read", "clipboard-sanitized-write"]);
+    const client = await page.createCDPSession();
+    await client.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: dir, browserContextId: page.browserContext().id });
+    await page.bringToFront();
+    await engineReady(page);
+    const run = async (input) => {
+      await submit(page, input);
+      return decodeResult(page);
+    };
+    const download = async (where, name) => {
+      const file = join(dir, name);
+      await page.click(`${where} [data-picture="download"]`);
+      const end = Date.now() + 30_000;
+      // Chrome writes it under another name first
+      while (!existsSync(file) && Date.now() < end) await new Promise((r) => setTimeout(r, 50));
+      assert(existsSync(file), `no ${name}, but ${readdirSync(dir)}`);
+      return file;
+    };
+    const copy = async (where) => {
+      const button = await page.waitForSelector(`${where} [data-picture="copy"]:not(:disabled)`);
+      await button.click();
+      await page.waitForFunction((el) => el.textContent === "Copied", { timeout: 30_000 }, button);
+      return page.evaluate(() => navigator.clipboard.readText());
+    };
+    const example = (id) => EXAMPLES.find((e) => e.id === id);
+
+    // One step
+    const morse = example("morse");
+    await run(morse.input);
+    const file = await download(".graph-tools", "ciphey-ciphey-decodes-morse-code-as-well.svg");
+    await page.waitForFunction(() => document.getElementById("announcer").textContent === "SVG downloaded", { timeout: 5_000 });
+    const one = await openSvg(file);
+    assert(one.boxes[0].tooltip === `Input\n${morse.input}` && one.boxes[1].tooltip === `Morse Code\n${morse.plaintext}`, `boxes ${JSON.stringify(one.boxes.slice(0, 2))}`);
+    assert(one.boxes[1].all.includes("✓ Decoded") && one.boxes[1].all.includes("Accepted by English Checker"), `the answer’s box says ${one.boxes[1].all}`);
+    const source = readFileSync(file, "utf8");
+    assert((await copy(".graph-tools")) === source, "Copy SVG copied something else");
+
+    // The same from the details
+    await page.click("#details-open");
+    await detailsReady(page);
+    assert((await copy("#details")) === source, "Copy SVG in the details copied something else");
+    await page.waitForFunction(() => document.querySelector("#details [role=status]").textContent === "SVG copied", { timeout: 5_000 });
+    rmSync(file);
+    assert(readFileSync(await download("#details", "ciphey-ciphey-decodes-morse-code-as-well.svg"), "utf8") === source, "the details download something else");
+    await page.keyboard.press("Escape");
+
+    // Three steps, then none
+    const { path } = await run(example("base64x3").input);
+    const three = await openSvg(await download(".graph-tools", "ciphey-ciphey-peels-back-every-layer-of.svg"));
+    assert(three.boxes.slice(0, 4).map((b) => b.name).join(" > ") === path && three.boxes[3].tooltip === `Base64\n${example("base64x3").plaintext}`, `the way is ${JSON.stringify(three.boxes.slice(0, 4))}`);
+    await run("hello there general kenobi");
+    const none = await openSvg(await download(".graph-tools", "ciphey-hello-there-general-kenobi.svg"));
+    assert(none.boxes[0].all.includes("✓ Identified") && /^Input\. Accepted by .+: hello there general kenobi$/.test(none.about), `plaintext: ${none.about}`);
+
+    // Nothing found
+    await settings(page, { timeout: 1, crib: NEVER });
+    await run(HARD);
+    const off = await page.$$eval("[data-picture]", (els) => els.map((el) => `${el.dataset.picture}: ${el.disabled}, ${el.dataset.tip}`));
+    assert(off.join("; ") === ["download", "copy"].map((b) => `${b}: true, No answer was found`).join("; "), `with no answer: ${off}`);
+    return `${one.boxes.length}, ${three.boxes.length} and ${none.boxes.length} boxes, ${source.length} characters for the first`;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
     await page.closeAll();
   }
 });
@@ -832,10 +928,10 @@ await check("settings: every theme changes the colours, and the choice is rememb
     await button.click();
     seen.add(await decode.evaluate(() => getComputedStyle(document.body).backgroundColor));
   }
-  assert(seen.size === 5, `${seen.size} different backgrounds (Match device is Light here)`);
+  assert(seen.size === 8, `${seen.size} different backgrounds (Match device is Light here)`);
   await decode.reload({ waitUntil: "load" });
   const kept = await decode.evaluate(() => document.documentElement.dataset.theme);
-  assert(kept === "girly", `after a reload: ${kept}`);
+  assert(kept === "tron-encom", `after a reload: ${kept}`);
   await decode.click("#open-settings");
   await decode.click("#themes .theme");
   assert((await decode.evaluate(() => document.documentElement.dataset.theme)) === undefined, "Match device keeps a theme");
@@ -1149,8 +1245,8 @@ await check("home: a failed download says so, offers Try again, and recovers", a
  * Tabs through `path` from the skip link, and checks that every stop looks different focused
  * (a ring of 2 px or more, or another change) from how it looks unfocused.
  */
-async function keyboardPass(path, tabs) {
-  const page = await open(path);
+async function keyboardPass(path, tabs, saved) {
+  const page = await open(path, { saved });
   try {
     await engineReady(page);
     await page.keyboard.press("Tab");
@@ -1284,6 +1380,51 @@ await check("identify and language: keyboard focus is visible on every stop", as
   for (const id of ["text", "open-file"]) assert(a.includes(id), `identify: ${id} isn’t reachable: ${a.join(" > ")}`);
   assert(b.includes("text") && b.includes("sens-medium"), `language: ${b.join(" > ")}`);
   return `${a.length} + ${b.length} stops`;
+});
+
+await check("tron: keyboard focus is visible on every stop", async () => {
+  const stops = [];
+  for (const path of ["", "identify/", "language/"]) stops.push(...(await keyboardPass(path, 10, "tron-legacy")));
+  return `${stops.length} stops`;
+});
+
+await check("tron: picked in the settings, it’s on every page and after a reload, and its fonts load only then", async () => {
+  const page = await open("");
+  const look = () =>
+    page.evaluate(async () => {
+      await document.fonts.ready;
+      return {
+        theme: document.documentElement.dataset.theme,
+        font: getComputedStyle(document.body).fontFamily.includes("Chakra Petch"),
+        scanlines: getComputedStyle(document.body, "::after").content !== "none",
+        grid: getComputedStyle(document.body, "::before").content !== "none",
+        files: performance.getEntriesByType("resource").filter((r) => r.name.endsWith(".woff2")).length,
+      };
+    });
+  const isTron = (s) => s.theme === "tron-legacy" && s.font && s.scanlines && s.grid && s.files > 0;
+  try {
+    await engineReady(page);
+    await page.click("#open-settings");
+    // The samples of the Tron themes are on the page now
+    const plain = await look();
+    assert(!plain.theme && !plain.font && !plain.scanlines && !plain.grid && plain.files === 0, `before: ${JSON.stringify(plain)}`);
+    await page.click('#themes input[value="tron-legacy"]');
+    const picked = await look();
+    assert(isTron(picked), `picked: ${JSON.stringify(picked)}`);
+    for (const path of ["", "identify/", "language/"]) {
+      await page.goto(base + path, { waitUntil: "load" });
+      const s = await look();
+      assert(isTron(s), `${path || "home"}: ${JSON.stringify(s)}`);
+    }
+    await page.goto(base, { waitUntil: "load" });
+    await page.click("#open-settings");
+    await page.click('#themes input[value="dark"]');
+    const after = await look();
+    assert(after.theme === "dark" && !after.font && !after.scanlines && !after.grid, `Dark after it: ${JSON.stringify(after)}`);
+    return `${picked.files} font files`;
+  } finally {
+    await page.closeAll();
+  }
 });
 
 await check("theme: the button switches theme and the choice is remembered", async () => {
@@ -1578,7 +1719,7 @@ await language.closeAll();
 
 // --- The pages' policy ----------------------------------------------------------------------
 
-for (const path of ["", "identify/", "language/"]) {
+for (const path of ["", "identify/", "language/", "privacy.html"]) {
   await check(`csp: ${path || "home"} carries exactly the policy, as its first element after the charset`, async () => {
     const html = await sourceHtml(path);
     const head = html.slice(0, html.indexOf("</head>"));
@@ -1654,13 +1795,11 @@ await axeEverywhere("home (share dialog)", "", async (page) => {
   await page.click("#share");
   await page.waitForSelector("#share-dialog[open]");
 });
-for (const theme of ["capptucin", "darcula", "girly"]) {
+const TRON = ["tron-legacy", "tron-clu", "tron-encom"];
+for (const theme of ["capptucin", "darcula", "girly", ...TRON]) {
   await check(`axe home ${theme}: the box, a result with a box selected, its details, and the settings`, async () => {
-    const page = await open("");
+    const page = await open("", { saved: theme });
     try {
-      await engineReady(page);
-      await page.evaluate((t) => localStorage.setItem("ciphey-theme", t), theme);
-      await page.reload({ waitUntil: "load" });
       await engineReady(page);
       await axe(page, `${theme} box`);
       await submit(page, EXAMPLES.find((e) => e.id === "base64x3").input);
@@ -1681,6 +1820,40 @@ for (const theme of ["capptucin", "darcula", "girly"]) {
     }
   });
 }
+// The Tron themes change more than the colours: the other pages too, and a phone's width
+for (const theme of TRON) {
+  await check(`axe tools ${theme}: identify with its filters open, language, and no page scrolls sideways at 320 px`, async () => {
+    for (const [path, prepare] of [
+      ["", async (p) => {
+        await submit(p, EXAMPLES.find((e) => e.id === "base64x3").input);
+        await decodeResult(p);
+        await p.click("#open-settings");
+      }],
+      ["identify/", async (p) => {
+        await p.click("#filters summary");
+        await p.click("#examples .chip");
+        await p.waitForSelector("#matches:not([hidden]) .match");
+      }],
+      ["language/", async (p) => {
+        await p.click("#examples .chip:nth-child(3)");
+        await p.waitForFunction(() => document.getElementById("verdict-title").textContent === "Not language");
+      }],
+    ]) {
+      const page = await open(path, { saved: theme, width: 320, height: 640 });
+      try {
+        await engineReady(page);
+        await prepare(page);
+        await axe(page, `${theme} ${path || "home"}`);
+        axeRuns++;
+        const { overflow, out } = await sideways(page);
+        assert(overflow <= 0, `${path || "home"} scrolls sideways by ${overflow} px (${out})`);
+      } finally {
+        await page.closeAll();
+      }
+    }
+    return "0 violations";
+  });
+}
 await axeEverywhere("identify (matches, filters open)", "identify/", async (page) => {
   await engineReady(page);
   await page.click("#filters summary");
@@ -1696,6 +1869,9 @@ await axeEverywhere("language (verdict)", "language/", async (page) => {
   await engineReady(page);
   await page.click("#examples .chip");
   await page.waitForFunction(() => document.getElementById("verdict-title").textContent !== "Type some text");
+});
+await axeEverywhere("privacy policy", "privacy.html", async (page) => {
+  await page.waitForFunction(() => /^Privacy Policy$/.test(document.querySelector("h1").textContent));
 });
 
 await check("narrow screens: no page scrolls sideways at 320 px", async () => {
@@ -1743,12 +1919,13 @@ await check("narrow screens: no page scrolls sideways at 320 px", async () => {
 
 await check("every page’s footer states the privacy promise and its one exception", async () => {
   assert(/Everything runs in the browser\. Text and files are never sent to a server\./.test(await sourceHtml("")), "home: the promise");
-  for (const path of ["", "identify/", "language/"]) {
+  for (const path of ["", "identify/", "language/", "privacy.html"]) {
     const html = await sourceHtml(path);
+    assert(html.includes(`href="${new URL(base).pathname}privacy.html"`), `${path || "home"}: no link to the privacy policy`);
     assert(!path || /Pasted text stays on this page, except that opening one of Identify’s lookup links/.test(html), `${path || "home"}: footer`);
     assert(/Tatoeba/.test(html) && /CC BY-SA 4\.0/.test(html), `${path || "home"}: data credits`);
   }
-  return "3 pages";
+  return "4 pages";
 });
 
 if (!only) {

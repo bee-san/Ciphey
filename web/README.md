@@ -10,12 +10,18 @@ pages go deeper into one tool each:
 | Identify | `/Ciphey/identify/` | [pyWhat](https://github.com/bee-san/pyWhat)'s `wasm` feature |
 | Is it language? | `/Ciphey/language/` | [gibberish-or-not](https://github.com/bee-san/gibberish-or-not)'s `wasm` feature |
 
+The privacy policy, `/Ciphey/privacy.html`, is a page of text. It covers the site, the MCP server
+and the command-line program, and the listings of Ciphey's Claude plugin link to it
+([claude/](../claude/README.md)): keep its address, and change it when what they store or send
+changes.
+
 Everything runs in the browser. There's no server, no analytics and no cookies: fonts are the
-system's, icons are inline SVG, and the pages' Content Security Policy only allows the site's
-own files, and word lists from GitHub. There are two ways out, and both have to be pressed.
-Importing a word list in Settings asks GitHub for that file, and sends it nothing else. And
-some of pyWhat's formats come with a lookup link (Shodan for an IP address, a block explorer
-for a wallet), which sends that match to the site it names.
+system's (the Tron themes' two are files of the site), icons are inline SVG, and the pages'
+Content Security Policy only allows the site's own files, and word lists from GitHub. There are
+two ways out, and both have to be pressed. Importing a word list in Settings asks GitHub for
+that file, and sends it nothing else. And some of pyWhat's formats come with a lookup link
+(Shodan for an IP address, a block explorer for a wallet), which sends that match to the site it
+names.
 
 ## The home page
 
@@ -59,8 +65,17 @@ into a chat with a language model: texts are in code blocks with a longer fence 
 contain. The history doesn't keep a search's settings, its time or its checkers, so for a text
 from before the page was loaded, the details say that those are unknown.
 
-Settings has the themes (the command line's Capptucin, Darcula and Girly Pop as well as light
-and dark), word lists, the search's options, and what pyWhat should leave out.
+Download SVG and Copy SVG, over the steps and in the details, make a picture of the steps that
+shows without the site: a file for any browser or image viewer. Ciphey's module draws it
+(`src/graph_svg.rs`, which the MCP server can use too) from every text of the session,
+whatever is unfolded or hidden on the page, and it says how many it had no room for. A box's
+tooltip has the first 1,000 characters of its text. `src/lib/picture.ts` chooses what goes in
+and names the file after the answer. With no answer and nothing decoded by hand there's
+nothing to draw, so the buttons are off, and their tooltip says why.
+
+Settings has the themes (light and dark, the command line's Capptucin, Darcula and Girly Pop,
+and [tron-ui](https://github.com/bee-san/tron-ui)'s Tron Legacy, CLU and ENCOM), word lists,
+the search's options, and what pyWhat should leave out.
 
 ### Word lists
 
@@ -108,6 +123,22 @@ look and read like one application rather than a web page of its own invention:
   can't be undone.
 - **Progress.** A bar while searching, since the time limit is known; a spinner only while
   Ciphey downloads.
+
+### The Tron themes
+
+They change shapes and fonts as well as colours: cut corners, glowing lines, scanlines and a
+grid, in tron-ui's look. The markup is the same for every theme.
+
+- `src/styles/tron-ui/` is tron-ui's stylesheet and fonts, as in its release 0.1.0. To update
+  them, replace the files with the ones in the new package's `dist/`; don't edit them.
+- `scripts/tron.ts` puts the site's class names in that stylesheet at build time (`.tr-btn`
+  becomes `.button`), limits every rule to the Tron themes, and leaves out the components the
+  site doesn't have. A new control needs a line in its table, and a unit test says so when a
+  name in it is gone from either side.
+- `src/styles/tron.css` has what only this site needs, such as the grid and the logo's colour,
+  and `base.css` fills the site's tokens from tron-ui's.
+
+The browser only downloads the fonts in a Tron theme, since nothing else uses them.
 
 ## Working on it
 
@@ -158,6 +189,8 @@ src/shell/                                               what every page shares:
                                                         helpers, the worker client
 src/styles/                                              the pages' stylesheet and the home
                                                         page's (app.css); tokens in base.css
+src/styles/tron-ui/, scripts/tron.ts                     the Tron themes' stylesheet and fonts,
+                                                        and what fits them to the site
 engine/                                                  the Rust crates for pyWhat's and
                                                         gibberish-or-not's modules
 scripts/build-wasm.sh                                    builds the three modules
@@ -188,7 +221,8 @@ tests/unit/, tests/e2e/                                  the tests
   console first, which makes it a bug. A second Ciphey worker, started the first time a box
   is selected, runs single decoders for the panel (`Bench` in `src/decode/engines.ts`), so
   the previews never wait for a search and a slow decoder can be dropped with its worker. It
-  also makes a text again when the page only has its first 160 characters. Identify and Is it language? run as you type: one
+  also makes a text again when the page only has its first 160 characters, and draws the
+  steps as an SVG. Identify and Is it language? run as you type: one
   request is with the worker at a time, and only the newest text waits behind it
   (`LatestRequest` in `src/shell/engine.ts`); a text that crashes their module isn't sent
   again until it changes. pyWhat's output repeats each format's whole entry for every match
@@ -290,25 +324,26 @@ The target is WCAG 2.2 AA.
   it's used on, and the frames of controls and focus rings at least 3:1, in every theme.
   Colour is never the only sign: a plaintext has a tick, what removes something a red ×:
 
-  | Pair | Light | Dark | Capptucin | Darcula | Girly Pop |
-  | --- | ---: | ---: | ---: | ---: | ---: |
-  | text on window, view, button | 13.3, 15.2, 14.8 | 15.3, 17.6, 13.6 | 10.8, 9.9, 7.5 | 14.8, 13.3, 11.0 | 15.3, 17.6, 13.6 |
-  | muted text on window, view, button | 5.2, 6.0, 5.8 | 7.8, 9.0, 6.9 | 7.8, 7.1, 5.4 | 8.0, 7.2, 6.0 | 7.8, 9.0, 6.9 |
-  | links on window, view | 4.7, 5.4 | 5.1, 5.9 | 12.2, 11.1 | 11.4, 10.2 | 5.1, 5.9 |
-  | text on highlights (lowest of six) | 10.8 | 8.4 | 5.8 | 8.0 | 8.4 |
-  | text on a selected item, the plaintext | 11.4, 12.6 | 8.8, 13.6 | 6.5, 7.3 | 8.8, 10.2 | 8.8, 13.6 |
-  | muted text on a hovered item, the plaintext | 5.0, 5.0 | 5.7, 6.9 | 5.0, 5.3 | 4.8, 5.5 | 5.7, 6.9 |
-  | red and green text and icons on view | 5.8 | 7.0 | 5.9 | 7.0 | 7.0 |
-  | green text on view, the plaintext | 5.5, 4.5 | 6.3, 4.8 | 9.1, 6.8 | 10.3, 7.9 | 6.3, 4.8 |
-  | control frames on window, view | 3.0, 3.4 | 3.4, 3.9 | 5.2, 4.8 | 5.2, 4.7 | 3.4, 3.9 |
-  | highlight frames on window, view, button | 3.0, 3.4, 3.3 | 6.3, 7.2, 5.6 | 11.1, 10.2, 7.7 | 14.1, 12.7, 10.5 | 6.3, 7.2, 5.6 |
-  | focus ring on window, view, button | 3.5, 4.0, 3.9 | 6.3, 7.2, 5.6 | 10.8, 9.9, 7.5 | 11.4, 10.2, 8.5 | 6.3, 7.2, 5.6 |
+  | Pair | Light | Dark | Capptucin | Darcula | Girly Pop | Tron Legacy | Tron CLU | Tron ENCOM |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+  | text on window, view, button | 13.3, 15.2, 14.8 | 15.3, 17.6, 13.6 | 10.8, 9.9, 7.5 | 14.8, 13.3, 11.0 | 13.5, 12.7, 11.1 | 19.0, 18.2, 16.7 | 18.6, 17.9, 16.8 | 17.8, 17.1, 15.2 |
+  | muted text on window, view, button | 5.2, 6.0, 5.8 | 7.8, 9.0, 6.9 | 7.8, 7.1, 5.4 | 8.0, 7.2, 6.0 | 8.7, 8.1, 7.1 | 8.5, 8.1, 7.4 | 8.0, 7.7, 7.3 | 7.9, 7.5, 6.7 |
+  | links on window, view | 4.7, 5.4 | 5.1, 5.9 | 12.2, 11.1 | 11.4, 10.2 | 9.0, 8.5 | 15.7, 15.0 | 9.5, 9.2 | 14.8, 14.2 |
+  | text on highlights (lowest of six) | 10.8 | 8.4 | 5.8 | 8.0 | 6.4 | 8.8 | 8.6 | 5.7 |
+  | text on a selected item, the plaintext | 11.4, 12.6 | 8.8, 13.6 | 6.5, 7.3 | 8.8, 10.2 | 8.8, 9.6 | 14.3, 15.7 | 9.2, 15.5 | 13.5, 14.9 |
+  | muted text on a hovered item, the plaintext | 5.0, 5.0 | 5.7, 6.9 | 5.0, 5.3 | 4.8, 5.5 | 6.0, 6.1 | 6.8, 7.0 | 6.8, 6.7 | 6.3, 6.6 |
+  | red and green text and icons on view | 5.8 | 7.0 | 5.9 | 7.0 | 12.4 | 8.1 | 6.9 | 19.1 |
+  | green text on view, the plaintext | 5.5, 4.5 | 6.3, 4.8 | 9.1, 6.8 | 10.3, 7.9 | 12.7, 9.6 | 16.2, 14.0 | 15.6, 13.4 | 14.2, 12.4 |
+  | control frames on window, view | 3.0, 3.4 | 3.4, 3.9 | 5.2, 4.8 | 5.2, 4.7 | 5.1, 4.8 | 4.4, 4.3 | 3.8, 3.7 | 4.6, 4.4 |
+  | highlight frames on window, view, button | 3.0, 3.4, 3.3 | 6.3, 7.2, 5.6 | 11.1, 10.2, 7.7 | 14.1, 12.7, 10.5 | 7.7, 7.2, 6.3 | 15.7, 15.0, 13.8 | 9.5, 9.2, 8.6 | 14.8, 14.2, 12.6 |
+  | focus ring on window, view, button | 3.5, 4.0, 3.9 | 6.3, 7.2, 5.6 | 10.8, 9.9, 7.5 | 11.4, 10.2, 8.5 | 13.2, 12.4, 10.8 | 19.0, 18.2, 16.7 | 18.6, 17.9, 16.8 | 17.8, 17.1, 15.2 |
 
 - `prefers-reduced-motion` turns animation off, and the layout works from 320 px wide.
 - The end-to-end test runs axe-core with the WCAG 2.0 to 2.2 A and AA rules and the best
   practices, on every page and state it reaches (first visit, searching, results with the
   panel open, the details, nothing found, settings, the share dialog, the filters), in light and dark, at 1280 and 390 px wide, and fails on any
-  violation; the other three themes get the home page's main states. It also tabs through the pages and checks each stop has a visible focus.
+  violation; the other six themes get the home page's main states, and the Tron ones all three
+  pages at 320 px too. It also tabs through the pages and checks each stop has a visible focus.
 
 ## The end-to-end test
 
@@ -322,10 +357,14 @@ The target is WCAG 2.2 AA.
 - the answer's card opens its details with the mouse and the keyboard, without moving the steps;
   the Markdown has every field, the JSON is the raw data, the link can be shared from there, and
   a drag over the answer still selects it; any other box has its details too;
+- the steps download as an SVG that opens by itself and has the answer in it, and Copy SVG
+  copies the same, for several steps, one, or none; when nothing was found, both are off;
 - the history survives a reload, can be searched, opened, removed and turned off, opening a
   text leaves nothing of the last one on the page, and a long text it kept in part is whole
   again when opened; word lists, themes and settings are kept,
   and a crib that isn't a valid regex is explained and not used;
+- a Tron theme picked in Settings is on all three pages and after a reload, and its fonts,
+  grid and scanlines aren't there in the other themes;
 - a word list from GitHub is imported once however often Import is pressed, used by the next
   search, switched off and removed; a missing file, a lost connection and a list too big say
   so, and the part that fits can be imported;

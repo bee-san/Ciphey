@@ -425,7 +425,7 @@ fn parse(text: &str) -> Result<Vec<u8>, Reason> {
 
 /// The χ² statistic of the letter `counts` against English letter frequencies, divided by
 /// the number of letters, `total`.
-fn chi_squared(counts: &[usize; 26], total: usize) -> f64 {
+pub(super) fn chi_squared(counts: &[usize], total: usize) -> f64 {
     counts
         .iter()
         .zip(ENGLISH_FREQS)
@@ -437,7 +437,7 @@ fn chi_squared(counts: &[usize; 26], total: usize) -> f64 {
 }
 
 /// Index of coincidence: the chance that two letters picked at random are the same.
-fn index_of_coincidence(counts: &[usize; 26], total: usize) -> f64 {
+pub(super) fn index_of_coincidence(counts: &[usize], total: usize) -> f64 {
     let pairs: usize = counts.iter().map(|&n| n * n.saturating_sub(1)).sum();
     pairs as f64 / (total * (total - 1)) as f64
 }
@@ -973,11 +973,11 @@ fn parse_quadgrams(data: &str) -> Box<[f32]> {
 }
 
 /// xorshift64*, seeded from the letters so a text is always cracked the same way.
-struct Rng(u64);
+pub(super) struct Rng(u64);
 
 impl Rng {
     /// A generator seeded with `seed`.
-    fn new(seed: u64) -> Rng {
+    pub(super) fn new(seed: u64) -> Rng {
         // splitmix64 spreads the seed's bits; xorshift needs a non-zero state
         let mut z = seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
         z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
@@ -994,28 +994,28 @@ impl Rng {
     }
 
     /// A number in `0..n`.
-    fn below(&mut self, n: usize) -> usize {
+    pub(super) fn below(&mut self, n: usize) -> usize {
         (((self.next_u64() >> 32) * n as u64) >> 32) as usize
     }
 
     /// A number in `[0, 1)`.
-    fn unit(&mut self) -> f64 {
+    pub(super) fn unit(&mut self) -> f64 {
         (self.next_u64() >> 11) as f64 / (1u64 << 53) as f64
     }
 }
 
 /// 64-bit FNV-1a. Unlike `DefaultHasher` it hashes the same in every Rust version, so a
 /// text is always cracked the same way.
-struct Fnv(u64);
+pub(super) struct Fnv(u64);
 
 impl Fnv {
     /// An empty hash.
-    fn new() -> Fnv {
+    pub(super) fn new() -> Fnv {
         Fnv(0xCBF2_9CE4_8422_2325)
     }
 
     /// Adds `value` to the hash.
-    fn write(&mut self, value: u32) {
+    pub(super) fn write(&mut self, value: u32) {
         for byte in value.to_le_bytes() {
             self.0 ^= u64::from(byte);
             self.0 = self.0.wrapping_mul(0x0100_0000_01B3);
@@ -1023,7 +1023,7 @@ impl Fnv {
     }
 
     /// The hash.
-    fn finish(&self) -> u64 {
+    pub(super) fn finish(&self) -> u64 {
         self.0
     }
 }

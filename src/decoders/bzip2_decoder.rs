@@ -72,6 +72,12 @@ const GZIP_MAGIC: [u8; 3] = [0x1f, 0x8b, 0x08];
 /// The magic of an xz stream.
 const XZ_MAGIC: [u8; 6] = [0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00];
 
+/// The magic of a Zstandard frame.
+const ZSTANDARD_MAGIC: [u8; 4] = [0x28, 0xb5, 0x2f, 0xfd];
+
+/// The magic of an LZ4 frame.
+const LZ4_MAGIC: [u8; 4] = [0x04, 0x22, 0x4d, 0x18];
+
 /// The Bzip2 decoder, call:
 /// `let bzip2_decoder = Decoder::<Bzip2Decoder>::new()` to create a new instance
 /// And then call:
@@ -396,11 +402,14 @@ fn bunzip_stream(input: &[u8], output: &mut Vec<u8>) -> Option<usize> {
 
 /// Whether binary output is itself compressed, in a form one of the decoders reads from
 /// raw bytes: another bzip2 stream, a gzip member, a zlib stream with a `78` header (as
-/// the Zlib decoder's raw view expects) or an xz stream.
+/// the Zlib decoder's raw view expects), an xz stream, or a Zstandard or LZ4
+/// frame.
 pub(super) fn is_compressed(bytes: &[u8]) -> bool {
     has_stream_header(bytes)
         || bytes.starts_with(&GZIP_MAGIC)
         || bytes.starts_with(&XZ_MAGIC)
+        || bytes.starts_with(&ZSTANDARD_MAGIC)
+        || bytes.starts_with(&LZ4_MAGIC)
         || has_zlib_header(bytes)
 }
 

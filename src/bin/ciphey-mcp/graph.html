@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<!-- The interactive view of the decode graph (app.rs). It speaks MCP Apps, version 2026-01-26:
+     https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps.mdx
+     It loads nothing: hosts block that, and the graph shouldn't leave the user's machine. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ciphey’s decode graph</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    color: var(--color-text-primary, light-dark(#232629, #fcfcfc));
+    font: 14px/1.4 var(--font-sans, system-ui, sans-serif);
+  }
+  body { margin: 0; }
+  #view {
+    overflow: hidden;
+    border-radius: 5px;
+    background: light-dark(#ffffff, #141618);
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+    /* The chat still scrolls when a finger moves up or down here */
+    touch-action: pan-y;
+  }
+  #view.zoomed { touch-action: none; }
+  #view:active { cursor: grabbing; }
+  #picture { display: block; max-width: none; transform-origin: 0 0; }
+  #tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; }
+  #status { display: block; padding: 8px; }
+  #status:empty { display: none; }
+  [hidden] { display: none !important; }
+  button {
+    min-height: 32px;
+    padding: 0 12px;
+    border: 1px solid light-dark(#898a8b, #737577);
+    border-radius: 5px;
+    background: light-dark(#fcfcfc, #292c30);
+    color: light-dark(#232629, #fcfcfc);
+    font: inherit;
+    cursor: pointer;
+  }
+  button:hover { background: light-dark(#d8effb, #1e3c4c); }
+  button:focus-visible { outline: 2px solid light-dark(#2f86b3, #3daee9); outline-offset: 1px; }
+  @media (pointer: coarse) { button { min-height: 44px; } }
+</style>
+</head>
+<body>
+<main>
+  <div id="graph" hidden>
+    <div id="view"><img id="picture" alt="" draggable="false"></div>
+    <div id="tools">
+      <button type="button" id="zoom-in">Zoom In</button>
+      <button type="button" id="zoom-out">Zoom Out</button>
+      <button type="button" id="fit">Fit</button>
+      <button type="button" id="download">Download SVG</button>
+    </div>
+  </div>
+  <output id="status">Decoding…</output>
+</main>
+<script>
+"use strict";
+const byId = (id) => document.getElementById(id);
+const view = byId("view");
+const picture = byId("picture");
+
+// ---- The graph ----
+
+const HEIGHT = { min: 150, max: 480 };
+const MAX_SCALE = 16;
+/** The SVG has the light colors of Ciphey's website. These are the dark ones. */
+const DARK = new Map([
+  ["#ffffff", "#141618"],
+  ["#fcfcfc", "#292c30"],
+  ["#d8f0e2", "#173125"],
+  ["#232629", "#fcfcfc"],
+  ["#616364", "#b6b7b8"],
+  ["#1b7842", "#27ae60"],
+  ["#898a8b", "#737577"],
+  ["#3392c4", "#3daee9"],
+]);
+/** The characters that are escaped in the SVG's texts. */
+const ESCAPED = new Map([
+  ["&amp;", "&"],
+  ["&lt;", "<"],
+  ["&gt;", ">"],
+  ["&quot;", '"'],
+  ["&#39;", "'"],
+  ["&#13;", " "],
+]);
+
+/** The SVG file, and the size of its graph, which is null while none is shown. */
+let file = "";
+let graph = null;
+/** The graph's point at the top left of the view, and the pixels per unit of the graph. */
+let camera = { x: 0, y: 0, scale: 1 };
+/** Whether the view shows the whole graph, and goes on doing so when it is resized. */
+let fits = true;
+/** The theme of the host, "light" or "dark", if it said so. */
+let theme = "";
+const systemIsDark = matchMedia("(prefers-color-scheme: dark)");
+
+function say(text) {
+  byId("status").textContent = text;
+}
+
+/** Shows the graph in a tool's result. */
+function show(result) {
+  const attached = result.content?.find((block) => block.resource?.mimeType === "image/svg+xml");
+  file = result.structuredContent?.svg ?? attached?.resource.text ?? "";
+  graph = null;
+  byId("graph").hidden = true;
+  if (!file) {
+    say(result.isError ? "Ciphey couldn’t decode this." : "This answer has no graph.");
+    return;
+  }
+  const description = /<desc>([^<]*)/.exec(file)?.[1] ?? "The decode graph";
+  picture.alt = description.replace(/&#?\w+;/g, (code) => ESCAPED.get(code) ?? code);
+  paint();
+}
+
+/** Loads the SVG in the colors of the theme. As an image, because those can't run scripts. */
+function paint() {
+  if (!file) return;
+  const isDark = theme ? theme === "dark" : systemIsDark.matches;
+  picture.src = `data:image/svg+xml,${encodeURIComponent(isDark ? darken(file) : file)}`;
+}
+
+/** The SVG in dark colors. Texts stay as they are: their quotes are escaped. */
+function darken(svg) {
+  return svg.replace(/"(#[0-9a-f]{6})"/g, (_, color) => `"${DARK.get(color) ?? color}"`);
+}
+systemIsDark.addEventListener("change", paint);
+
+picture.addEventListener("load", () => {
+  // Otherwise only the colors are new
+  if (graph) return;
+  graph = { width: picture.naturalWidth, height: picture.naturalHeight };
+  byId("graph").hidden = false;
+  say("");
+  layOut();
+  fit();
+});
+picture.addEventListener("error", () => say("The graph couldn’t be shown."));
+
+/** Makes the view as high as the graph needs. */
+function layOut() {
+  const height = graph.height * Math.min(1, view.clientWidth / graph.width);
+  view.style.height = `${Math.min(Math.max(height, HEIGHT.min), HEIGHT.max)}px`;
+}
+
+function draw() {
+  const { scale } = camera;
+  const width = view.clientWidth / scale;
+  const height = view.clientHeight / scale;
+  // The middle of the view stays on the graph
+  const clamp = (value, size, max) => Math.min(Math.max(value, -size / 2), max - size / 2);
+  camera.x = clamp(camera.x, width, graph.width);
+  camera.y = clamp(camera.y, height, graph.height);
+  picture.style.width = `${graph.width * scale}px`;
+  picture.style.transform = `translate(${-camera.x * scale}px, ${-camera.y * scale}px)`;
+  view.classList.toggle("zoomed", !fits);
+}
+
+/** The scale at which the whole graph is in view. */
+function fittingScale() {
+  return Math.min(1, view.clientWidth / graph.width, view.clientHeight / graph.height);
+}
+
+function fit() {
+  const scale = fittingScale();
+  camera = {
+    x: (graph.width - view.clientWidth / scale) / 2,
+    y: (graph.height - view.clientHeight / scale) / 2,
+    scale,
+  };
+  fits = true;
+  draw();
+}
+
+/** Zooms by `factor` around a point of the view, its middle by default. */
+function zoom(factor, x = view.clientWidth / 2, y = view.clientHeight / 2) {
+  const scale = Math.min(Math.max(camera.scale * factor, fittingScale() / 2), MAX_SCALE);
+  camera.x += x / camera.scale - x / scale;
+  camera.y += y / camera.scale - y / scale;
+  camera.scale = scale;
+  fits = false;
+  draw();
+}
+
+/** Moves the graph by a number of pixels. */
+function move(x, y) {
+  camera.x -= x / camera.scale;
+  camera.y -= y / camera.scale;
+  fits = false;
+  draw();
+}
+
+byId("zoom-in").addEventListener("click", () => zoom(1.5));
+byId("zoom-out").addEventListener("click", () => zoom(1 / 1.5));
+byId("fit").addEventListener("click", fit);
+
+new ResizeObserver(() => {
+  if (!graph || !view.clientWidth) return;
+  layOut();
+  if (fits) fit();
+  else draw();
+}).observe(view);
+
+// Trackpads send a pinch as the wheel with Ctrl. The wheel alone scrolls the chat.
+view.addEventListener(
+  "wheel",
+  (event) => {
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    const { left, top } = view.getBoundingClientRect();
+    const factor = Math.exp(-Math.max(-50, Math.min(50, event.deltaY)) / 100);
+    zoom(factor, event.clientX - left, event.clientY - top);
+  },
+  { passive: false },
+);
+
+/** The fingers, or the mouse button, that hold the graph: their last events. */
+const held = new Map();
+view.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0) return;
+  view.setPointerCapture(event.pointerId);
+  held.set(event.pointerId, event);
+});
+view.addEventListener("pointermove", (event) => {
+  const last = held.get(event.pointerId);
+  if (!last) return;
+  held.set(event.pointerId, event);
+  const other = [...held.values()].find((finger) => finger.pointerId !== event.pointerId);
+  if (other) {
+    const distance = (finger) =>
+      Math.hypot(finger.clientX - other.clientX, finger.clientY - other.clientY) || 1;
+    const { left, top } = view.getBoundingClientRect();
+    zoom(distance(event) / distance(last), other.clientX - left, other.clientY - top);
+  } else {
+    move(event.clientX - last.clientX, event.clientY - last.clientY);
+  }
+});
+for (const type of ["pointerup", "pointercancel"]) {
+  view.addEventListener(type, (event) => held.delete(event.pointerId));
+}
+
+const KEYS = new Map([
+  ["+", () => zoom(1.5)],
+  ["=", () => zoom(1.5)],
+  ["-", () => zoom(1 / 1.5)],
+  ["0", fit],
+  ["ArrowLeft", () => move(40, 0)],
+  ["ArrowRight", () => move(-40, 0)],
+  ["ArrowUp", () => move(0, 40)],
+  ["ArrowDown", () => move(0, -40)],
+]);
+document.addEventListener("keydown", (event) => {
+  const action = KEYS.get(event.key);
+  if (!graph || !action || event.ctrlKey || event.metaKey || event.altKey) return;
+  event.preventDefault();
+  action();
+});
+
+// ---- The host: the chat app, which talks JSON-RPC with this page ----
+
+const host = globalThis.parent;
+/** Unknown until the host's first message. Nothing before that has any content. */
+let hostOrigin = "*";
+let canDownload = false;
+let nextId = 1;
+/** The requests to the host that it hasn't answered. */
+const pending = new Map();
+
+function send(message) {
+  host.postMessage({ jsonrpc: "2.0", ...message }, hostOrigin);
+}
+
+function request(method, params) {
+  const id = nextId++;
+  send({ id, method, params });
+  return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
+}
+
+/** Takes on the theme and the safe area of the host. */
+function adapt({ theme: hostTheme, styles, safeAreaInsets: insets }) {
+  const { style } = document.documentElement;
+  if (hostTheme && hostTheme !== theme) {
+    theme = hostTheme;
+    style.colorScheme = theme;
+    paint();
+  }
+  for (const [name, value] of Object.entries(styles?.variables ?? {})) {
+    if (name.startsWith("--") && value) style.setProperty(name, value);
+  }
+  if (insets) {
+    const sides = [insets.top, insets.right, insets.bottom, insets.left];
+    document.body.style.padding = sides.map((side) => `${side}px`).join(" ");
+  }
+}
+
+/** Handles a message that needs no answer. Those of no use here are ignored. */
+function handleNotification(method, params) {
+  switch (method) {
+    case "ui/notifications/tool-result":
+      show(params);
+      break;
+    case "ui/notifications/tool-cancelled":
+      say("The call was cancelled.");
+      break;
+    case "ui/notifications/host-context-changed":
+      adapt(params);
+      break;
+  }
+}
+
+globalThis.addEventListener("message", (event) => {
+  const message = event.data;
+  if (event.source !== host || message?.jsonrpc !== "2.0") return;
+  // A sandboxed host has the origin "null", which postMessage doesn't take
+  if (event.origin !== "null") hostOrigin = event.origin;
+  const { id, method, params } = message;
+  if (!method) {
+    const { resolve, reject } = pending.get(id) ?? {};
+    pending.delete(id);
+    if (message.error) reject?.(new Error(message.error.message));
+    else resolve?.(message.result);
+  } else if (id === undefined) {
+    handleNotification(method, params ?? {});
+  } else if (method === "ping" || method === "ui/resource-teardown") {
+    send({ id, result: {} });
+  } else {
+    send({ id, error: { code: -32601, message: "Method not found" } });
+  }
+});
+
+byId("download").addEventListener("click", async () => {
+  const name = "ciphey-graph.svg";
+  const mimeType = "image/svg+xml";
+  if (!canDownload) {
+    // Most hosts that can't save files block this as well, without saying so
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([file], { type: mimeType }));
+    link.download = name;
+    link.click();
+    say("If no file was saved, this app blocks downloads. Ask for the SVG in the chat instead.");
+    return;
+  }
+  const resource = { uri: `file:///${name}`, mimeType, text: file };
+  try {
+    const contents = [{ type: "resource", resource }];
+    const { isError } = await request("ui/download-file", { contents });
+    say(isError ? "The SVG wasn’t saved." : "");
+  } catch {
+    say("The SVG wasn’t saved.");
+  }
+});
+
+async function connect() {
+  const { hostCapabilities, hostContext } = await request("ui/initialize", {
+    protocolVersion: "2026-01-26",
+    appInfo: { name: "ciphey-graph", version: "1.0.0" },
+    appCapabilities: { availableDisplayModes: ["inline"] },
+  });
+  canDownload = Boolean(hostCapabilities?.downloadFile);
+  adapt(hostContext ?? {});
+  send({ method: "ui/notifications/initialized" });
+  new ResizeObserver(() => {
+    const params = { width: globalThis.innerWidth, height: document.body.offsetHeight };
+    send({ method: "ui/notifications/size-changed", params });
+  }).observe(document.body);
+}
+connect().catch((error) => say(`Couldn’t connect to the chat app: ${error.message}`));
+</script>
+</body>
+</html>

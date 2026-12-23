@@ -20,6 +20,7 @@ Welcome to the ciphey documentation! This repository contains comprehensive docu
 
 - [Invisible Characters Detection](invisible_characters.md) - Information about ciphey's capability to detect and handle invisible Unicode characters
 - [Package Managers](package-managers.md) - Guidelines for packaging ciphey for different package managers
+- [Claude's Directory](mcp-directory-submission.md) - The listing texts, answers and steps to submit Ciphey's plugin to Anthropic's directory
 
 ## About ciphey
 

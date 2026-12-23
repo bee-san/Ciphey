@@ -1,13 +1,15 @@
-// Build-time HTML for the three pages: the header and footer Identify and Is it language?
-// share, the home page's smaller footer, and the Content Security Policy. The pages are plain
+// Build-time HTML for the pages: the header and footer Identify, Is it language? and the
+// privacy policy share, the home page's smaller footer, and the Content Security Policy. The pages are plain
 // HTML files with <!--shell:header-->, <!--shell:footer--> and <!--shell:home-footer--> placeholders, so the shell is in the HTML from the first byte (no JavaScript needed to see
 // it) and written once, here.
 
 import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Plugin } from "vite";
 
-export type PageId = "decode" | "identify" | "language";
+export type PageId = "decode" | "identify" | "language" | "privacy";
 
+/** The tools, in the header's order. */
 const PAGES: ReadonlyArray<{ id: PageId; path: string; label: string }> = [
   { id: "decode", path: "", label: "Home" },
   { id: "identify", path: "identify/", label: "Identify" },
@@ -72,28 +74,29 @@ export function header(base: string, page: PageId): string {
 </header>`;
 }
 
-const CREDITS = `<ul>
+const credits = (base: string): string => `<ul>
         <li>Formats identified with <a href="https://github.com/bee-san/pyWhat">pyWhat</a> (MIT). Some of its regexes are based on <a href="https://regex101.com/library">regex101</a> community library entries, and on Dora (Siddharth Dushantha, MIT) and gf (Tom Hudson, MIT).</li>
         <li>pyWhat’s file signatures come from Wikipedia’s <a href="https://en.wikipedia.org/wiki/List_of_file_signatures">List of file signatures</a> (CC BY-SA 4.0).</li>
         <li>gibberish-or-not’s English model is built from <a href="https://tatoeba.org">Tatoeba</a> sentences (CC BY 2.0 FR, by the Tatoeba contributors), public-domain Project Gutenberg books and the public-domain Moby word lists.</li>
         <li>The rest is in pyWhat’s <a href="https://github.com/bee-san/pyWhat/blob/main/docs/data-sources.md">data sources</a> and gibberish-or-not’s <a href="https://github.com/bee-san/gibberish-or-not/blob/main/NOTICE">NOTICE</a>.</li>
+        <li>The Tron themes are <a href="https://github.com/bee-san/tron-ui">tron-ui</a>’s (MIT), with the typefaces <a href="${base}fonts/OFL-chakra-petch.txt">Chakra Petch</a> and <a href="${base}fonts/OFL-share-tech-mono.txt">Share Tech Mono</a> (SIL Open Font License).</li>
       </ul>`;
 
-function versionsLine(v: Versions, commit: string | undefined): string {
+function versionsLine(base: string, v: Versions, commit: string | undefined): string {
   const built = commit
     ? ` · built from <a href="https://github.com/bee-san/Ciphey/commit/${esc(commit)}"><code>${esc(commit.slice(0, 8))}</code></a>`
     : "";
-  return `<a href="https://github.com/bee-san/Ciphey">Ciphey</a> ${esc(v.ciphey)} · <a href="https://github.com/bee-san/pyWhat">pyWhat</a> ${esc(v.pywhat)} · <a href="https://github.com/bee-san/gibberish-or-not">gibberish-or-not</a> ${esc(v.gibberish)} · MIT licence${built}`;
+  return `<a href="https://github.com/bee-san/Ciphey">Ciphey</a> ${esc(v.ciphey)} · <a href="https://github.com/bee-san/pyWhat">pyWhat</a> ${esc(v.pywhat)} · <a href="https://github.com/bee-san/gibberish-or-not">gibberish-or-not</a> ${esc(v.gibberish)} · MIT licence${built} · <a href="${base}privacy.html">Privacy Policy</a>`;
 }
 
-export function footer(v: Versions, commit: string | undefined): string {
+export function footer(base: string, v: Versions, commit: string | undefined): string {
   return `<footer class="site-footer">
   <div class="site-footer__inner">
     <p class="site-footer__privacy">Everything runs in the browser: no server, no analytics, no cookies. Pasted text stays on this page, except that opening one of Identify’s lookup links sends that match to the site it names.</p>
-    <p class="site-footer__meta">${versionsLine(v, commit)}</p>
+    <p class="site-footer__meta">${versionsLine(base, v, commit)}</p>
     <details class="site-footer__credits">
       <summary>Credits & Data Licences</summary>
-      ${CREDITS}
+      ${credits(base)}
     </details>
   </div>
 </footer>`;
@@ -103,16 +106,19 @@ export function footer(v: Versions, commit: string | undefined): string {
 export function homeFooter(base: string, v: Versions, commit: string | undefined): string {
   return `<footer class="home-footer">
     <p>More tools: <a href="${base}identify/">every match in a long text</a> and <a href="${base}language/">is it language?</a></p>
-    <p>${versionsLine(v, commit)}</p>
+    <p>${versionsLine(base, v, commit)}</p>
     <details>
       <summary>Credits & Data Licences</summary>
-      ${CREDITS}
+      ${credits(base)}
     </details>
   </footer>`;
 }
 
-/** Fills the placeholders of each page, and adds the CSP to production builds. */
-export function shell(options: { versionsFile: string; commit?: string }): Plugin {
+/**
+ * Fills the placeholders of each page, and adds the CSP to production builds. `fonts` has the
+ * licences that must go with the Tron themes' fonts.
+ */
+export function shell(options: { versionsFile: string; fonts: string; commit?: string }): Plugin {
   let base = "/";
   let build = false;
   return {
@@ -121,12 +127,17 @@ export function shell(options: { versionsFile: string; commit?: string }): Plugi
       base = config.base;
       build = config.command === "build";
     },
+    generateBundle() {
+      for (const name of ["OFL-chakra-petch.txt", "OFL-share-tech-mono.txt"]) {
+        this.emitFile({ type: "asset", fileName: `fonts/${name}`, source: readFileSync(join(options.fonts, name)) });
+      }
+    },
     transformIndexHtml(html, ctx) {
-      const page: PageId = ctx.path.includes("/identify/") ? "identify" : ctx.path.includes("/language/") ? "language" : "decode";
+      const page: PageId = ctx.path.endsWith("/privacy.html") ? "privacy" : ctx.path.includes("/identify/") ? "identify" : ctx.path.includes("/language/") ? "language" : "decode";
       const versions = readVersions(options.versionsFile);
       let out = html
         .replace("<!--shell:header-->", header(base, page))
-        .replace("<!--shell:footer-->", footer(versions, options.commit))
+        .replace("<!--shell:footer-->", footer(base, versions, options.commit))
         .replace("<!--shell:home-footer-->", homeFooter(base, versions, options.commit));
       // Vite's dev server injects inline scripts, which the policy (rightly) forbids
       if (build) out = out.replace("<!--shell:csp-->", `<meta http-equiv="Content-Security-Policy" content="${csp(page)}">`);

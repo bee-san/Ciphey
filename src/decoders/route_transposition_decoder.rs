@@ -112,7 +112,7 @@ static QUADGRAMS: Lazy<Box<[f32]>> =
     Lazy::new(|| parse_quadgrams(include_str!("../storage/ngrams/english_quadgrams.txt")));
 
 /// Upper-case English words.
-static DICTIONARY: Lazy<Dictionary> =
+pub(super) static DICTIONARY: Lazy<Dictionary> =
     Lazy::new(|| Dictionary::parse(include_str!("../storage/ngrams/english_words.txt")));
 
 /// log10 of the English frequency of each letter A to Z.
@@ -784,11 +784,11 @@ fn parse_quadgrams(data: &str) -> Box<[f32]> {
 }
 
 /// Upper-case English words, for telling which readings without spaces read as English.
-struct Dictionary {
+pub(super) struct Dictionary {
     /// The words.
     words: HashSet<&'static str>,
     /// Length of the longest word.
-    longest: usize,
+    pub(super) longest: usize,
 }
 
 impl Dictionary {
@@ -804,7 +804,7 @@ impl Dictionary {
     }
 
     /// Whether the upper-case ASCII letters `word` are a word.
-    fn contains(&self, word: &[u8]) -> bool {
+    pub(super) fn contains(&self, word: &[u8]) -> bool {
         word.len() <= self.longest
             && std::str::from_utf8(word).is_ok_and(|word| self.words.contains(word))
     }

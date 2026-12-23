@@ -28,7 +28,7 @@
 //!    column order up to length 7.
 //!
 //! The key is reported as `square=<square>; key=<keyword>`. The keyword is the canonical
-//! one: column `c` gets the letter of its rank, so `DECFAGB` sorts to the same column
+//! one: column `c` gets the letter of its rank, so `DECFABG` sorts to the same column
 //! order as the Wikipedia example's `PRIVACY`. The square is the recovered one; cells the
 //! plaintext doesn't use are filled with the remaining characters in alphabetical order.
 //!
@@ -836,7 +836,7 @@ mod tests {
 
     #[test]
     fn spaces_between_groups_are_ignored() {
-        // Wikipedia writes the ciphertext in groups of five
+        // Wikipedia writes the ciphertext in groups of four
         assert_eq!(
             first("DGDD DAGD DGAF ADDF DADV DVFA ADVX"),
             "ATTACKAT1200AM"

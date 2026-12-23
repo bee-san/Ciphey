@@ -1,12 +1,14 @@
 //! Drives the `ciphey-mcp` binary over stdio with raw JSON-RPC, the way an MCP client does:
 //! initialize → tools/list → tools/call. Only built with `--features mcp`.
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Cursor, Write};
 use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::Engine;
 use serde_json::{json, Value};
 
 /// Generous, because debug builds and shared CI machines are slow.
@@ -135,7 +137,13 @@ fn initialized_client() -> McpClient {
         env!("CARGO_PKG_VERSION"),
         "{response}"
     );
-    assert!(result["capabilities"]["tools"].is_object(), "{response}");
+    let capabilities = &result["capabilities"];
+    assert!(capabilities["tools"].is_object(), "{response}");
+    assert!(capabilities["resources"].is_object(), "{response}");
+    assert!(
+        capabilities["extensions"]["io.modelcontextprotocol/ui"].is_object(),
+        "{response}"
+    );
     assert!(result["instructions"].is_string(), "{response}");
     client.notify("notifications/initialized");
     client
@@ -159,6 +167,7 @@ fn initialize_list_tools_and_decode() {
         ["decode", "decode_with", "detect_plaintext", "list_decoders"]
     );
     for tool in tools {
+        assert!(tool["title"].is_string(), "{tool}");
         assert_eq!(tool["annotations"]["readOnlyHint"], true, "{tool}");
         assert!(tool["outputSchema"].is_object(), "{tool}");
         assert!(tool["description"].is_string(), "{tool}");
@@ -181,9 +190,180 @@ fn initialize_list_tools_and_decode() {
         json!([{ "decoder": "Base64", "key": null }]),
         "{result}"
     );
-    // Clients without structured output support read the same JSON from the text block.
+    assert_text_matches(&result);
+
+    assert_eq!(client.shut_down().code(), Some(0));
+}
+
+/// Checks that clients without structured output support can read the same JSON from the text
+/// block, except for the SVG, which is in a block of its own.
+fn assert_text_matches(result: &Value) {
+    let mut output = result["structuredContent"].clone();
+    output.as_object_mut().unwrap().remove("svg");
     let text: Value = serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
-    assert_eq!(&text, output);
+    assert_eq!(text, output);
+}
+
+/// The Morse code example from Ciphey's website, and its plaintext.
+const MORSE: (&str, &str) = (
+    "-.-. .. .--. .... . -.-- / -.. . -.-. --- -.. . ... / -- --- .-. ... . / -.-. --- -.. . / \
+     .- ... / .-- . .-.. .-..",
+    "CIPHEY DECODES MORSE CODE AS WELL",
+);
+
+/// Checks that `result` has the picture of the graph in every form: the SVG, as a field and as
+/// a file, and a PNG that isn't larger than chat apps show. Returns the SVG.
+fn assert_picture(result: &Value) -> String {
+    let svg = result["structuredContent"]["svg"].as_str().unwrap();
+    let content = result["content"].as_array().unwrap();
+    let [_, note, image, file] = &content[..] else {
+        panic!("{} blocks in {result}", content.len());
+    };
+
+    assert_eq!(file["type"], "resource", "{file}");
+    let resource = &file["resource"];
+    assert_eq!(resource["mimeType"], "image/svg+xml", "{file}");
+    assert_eq!(resource["text"], svg, "{file}");
+    let uri = resource["uri"].as_str().unwrap();
+    assert!(
+        uri.starts_with("ciphey://graph/") && uri.ends_with(".svg"),
+        "{uri}"
+    );
+    assert!(note["text"].as_str().unwrap().contains(uri), "{note}");
+
+    assert_eq!(image["type"], "image");
+    assert_eq!(image["mimeType"], "image/png");
+    let png = BASE64.decode(image["data"].as_str().unwrap()).unwrap();
+    let mut png = png::Decoder::new(Cursor::new(png)).read_info().unwrap();
+    let (width, height) = png.info().size();
+    assert!((400..=1568).contains(&width), "{width}");
+    assert!((100..=1568).contains(&height), "{height}");
+    let mut pixels = vec![0; png.output_buffer_size().unwrap()];
+    png.next_frame(&mut pixels).unwrap();
+
+    svg.to_string()
+}
+
+/// The boxes of an SVG of the graph: the text of each one's tooltip, below its name.
+fn boxes(svg: &str) -> Vec<String> {
+    let svg = roxmltree::Document::parse(svg).unwrap();
+    let boxes = svg.descendants().filter(|node| node.has_tag_name("g"));
+    boxes
+        .map(|node| {
+            let tooltip = node.first_element_child().unwrap().text().unwrap();
+            tooltip.split_once('\n').unwrap().1.to_string()
+        })
+        .collect()
+}
+
+#[test]
+fn decode_shows_the_graph() {
+    let mut client = initialized_client();
+    let (text, plaintext) = MORSE;
+
+    let result = client.call_tool("decode", json!({ "text": text }));
+    assert_eq!(result["structuredContent"]["status"], "decoded", "{result}");
+    assert_eq!(result["structuredContent"]["plaintext"], plaintext);
+    assert_text_matches(&result);
+    assert_eq!(boxes(&assert_picture(&result)), [text, plaintext]);
+
+    let without = client.call_tool("decode", json!({ "text": text, "include_svg": false }));
+    assert_eq!(without["structuredContent"]["plaintext"], plaintext);
+    assert_eq!(without["structuredContent"].get("svg"), None, "{without}");
+    assert_eq!(without["content"].as_array().unwrap().len(), 1);
+
+    // Nothing was found, so there is no graph
+    let nothing = client.call_tool(
+        "decode",
+        json!({ "text": "aGk=", "regex": "^impossible$", "timeout_secs": 1 }),
+    );
+    assert_ne!(nothing["structuredContent"]["status"], "decoded");
+    assert_eq!(nothing["structuredContent"].get("svg"), None, "{nothing}");
+    assert_eq!(nothing["content"].as_array().unwrap().len(), 1);
+
+    assert_eq!(client.shut_down().code(), Some(0));
+}
+
+#[test]
+fn decode_with_shows_the_steps_so_far() {
+    let mut client = initialized_client();
+    let (text, plaintext) = MORSE;
+    let base64 = BASE64.encode(text);
+    let arguments = json!({
+        "decoder": "morse",
+        "text": text,
+        "history": [{ "text": base64 }, { "decoder": "base64", "text": text }],
+    });
+
+    let result = client.call_tool("decode_with", arguments.clone());
+    assert_eq!(result["structuredContent"]["status"], "plaintext_found");
+    assert_text_matches(&result);
+    let svg = assert_picture(&result);
+    assert_eq!(boxes(&svg), [base64.as_str(), text, plaintext]);
+    assert!(svg.contains("Input → Base64 → Morse Code"), "{svg}");
+
+    let mut without = arguments.clone();
+    without["include_svg"] = json!(false);
+    let result = client.call_tool("decode_with", without);
+    assert_eq!(result["structuredContent"].get("svg"), None, "{result}");
+    assert_eq!(result["content"].as_array().unwrap().len(), 1);
+
+    let step = |text: &str| json!({ "decoder": "hex", "text": text });
+    for (history, expected) in [
+        (vec![step("61"); 31], "`history` has 31 steps"),
+        (
+            vec![step(&"a".repeat(65_537))],
+            "`history[0].text` is 65537 characters long; the limit is 65536",
+        ),
+    ] {
+        let mut arguments = arguments.clone();
+        arguments["history"] = json!(history);
+        let result = client.call_tool("decode_with", arguments);
+        assert_eq!(result["isError"], true, "{expected}");
+        let message = result["content"][0]["text"].as_str().unwrap();
+        assert!(message.contains(expected), "{message}");
+    }
+
+    assert_eq!(client.shut_down().code(), Some(0));
+}
+
+#[test]
+fn view_of_the_graph_is_a_resource() {
+    let mut client = initialized_client();
+
+    let tools = client.request("tools/list", json!({}));
+    let tools = tools["result"]["tools"].as_array().unwrap();
+    let uri = "ui://ciphey/graph.html";
+    for tool in tools {
+        let expected = match tool["name"].as_str().unwrap() {
+            "decode" | "decode_with" => json!({ "ui": { "resourceUri": uri } }),
+            _ => Value::Null,
+        };
+        assert_eq!(tool["_meta"], expected, "{tool}");
+    }
+
+    let list = client.request("resources/list", json!({}));
+    let resources = list["result"]["resources"].as_array().unwrap();
+    assert_eq!(resources.len(), 1, "{list}");
+    assert_eq!(resources[0]["uri"], uri);
+    assert_eq!(resources[0]["mimeType"], "text/html;profile=mcp-app");
+
+    let read = client.request("resources/read", json!({ "uri": uri }));
+    let view = &read["result"]["contents"][0];
+    assert_eq!(view["uri"], uri);
+    assert_eq!(view["mimeType"], "text/html;profile=mcp-app");
+    let html = view["text"].as_str().unwrap();
+    assert!(html.starts_with("<!doctype html>"));
+    // It has everything it needs: chat apps don't let it load more
+    for loads in ["src=", "<link", "url(", "@import"] {
+        assert!(!html.contains(loads), "{loads}");
+    }
+
+    let missing = client.request(
+        "resources/read",
+        json!({ "uri": "ciphey://graph/0123456789abcdef.svg" }),
+    );
+    assert_eq!(missing["error"]["code"], -32002, "{missing}");
 
     assert_eq!(client.shut_down().code(), Some(0));
 }
@@ -303,14 +483,15 @@ fn detect(client: &mut McpClient, arguments: Value) -> Value {
     successful_call(client, "detect_plaintext", arguments)
 }
 
-/// Calls `tool`, checks that it succeeded, and returns its structured result.
+/// Calls `tool`, checks that it succeeded, and returns its structured result, without the
+/// picture.
 fn successful_call(client: &mut McpClient, tool: &str, arguments: Value) -> Value {
     let result = client.call_tool(tool, arguments);
     assert_eq!(result["isError"], false, "{result}");
-    // Clients without structured output support read the same JSON from the text block.
-    let text: Value = serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
-    assert_eq!(text, result["structuredContent"]);
-    text
+    assert_text_matches(&result);
+    let mut output = result["structuredContent"].clone();
+    output.as_object_mut().unwrap().remove("svg");
+    output
 }
 
 #[test]
@@ -656,6 +837,7 @@ fn worker_stops_when_over_its_memory_budget() {
             "tool": "decode",
             "text": random_looking_text(512),
             "timeout_secs": 20,
+            "include_svg": true,
             "regex": "^impossible crib [0-9]{40}$",
         },
         "max_memory_bytes": 1,
@@ -705,6 +887,7 @@ fn worker_exits_when_the_server_goes_away() {
             "tool": "decode",
             "text": random_looking_text(512),
             "timeout_secs": 30,
+            "include_svg": true,
             "regex": "^impossible crib [0-9]{40}$",
         },
         "max_memory_bytes": 1u64 << 30,

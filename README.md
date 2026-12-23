@@ -20,7 +20,7 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="#features">Features</a> ·
   <a href="#use-it-as-a-library">Library</a> ·
-  <a href="#mcp-server-ai-assistants">MCP</a> ·
+  <a href="#use-ciphey-from-ai-assistants">MCP</a> ·
   <a href="#documentation">Docs</a> ·
   <a href="http://discord.skerritt.blog">Discord</a>
   <br><sub>▶ <a href="https://cdn.jsdelivr.net/gh/bee-san/Ciphey@d41d19946234477346fede14dadf8c351cc469e6/media/tui-video/out/ciphey-tui-promo.mp4">Watch the one-minute tour</a> (MP4, 61 s)</sub>
@@ -240,28 +240,106 @@ let crib = DetectOptions::new().regex(r"^flag\{")?;
 - The config is global to the process. The first call's `Config` is used for every later call, and the single decoders follow it too (a `regex` crib, a wordlist). They never prompt.
 - The API is documented on [docs.rs](https://docs.rs/ciphey).
 
-## MCP server (AI assistants)
+## Use Ciphey from AI assistants
 
 <a href="https://cdn.jsdelivr.net/gh/bee-san/Ciphey@5aa9760b2912611755d037c01b9d2ed14fd3bf81/media/mcp-video/out/ciphey-mcp.mp4"><img src="https://cdn.jsdelivr.net/gh/bee-san/Ciphey@5aa9760b2912611755d037c01b9d2ed14fd3bf81/media/mcp-video/out/ciphey-mcp.gif" alt="An AI assistant (Kiro CLI) is asked to decode a Base64 string from a CTF challenge. It calls ciphey's decode tool over MCP, which returns the plaintext flag{ciphey_speaks_mcp} and the decoders it used, Base64 → Hexadecimal → caesar with key 13. The assistant then answers with the flag. Click to watch the 30-second video."></a>
 
 <sub>▶ <a href="https://cdn.jsdelivr.net/gh/bee-san/Ciphey@5aa9760b2912611755d037c01b9d2ed14fd3bf81/media/mcp-video/out/ciphey-mcp.mp4">Watch the video</a> (29.5 s). The chat replays a real Kiro CLI session with ciphey-mcp.</sub>
 
-`ciphey-mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server, so AI assistants such as Claude Desktop and Kiro can decode text with Ciphey. It's behind the `mcp` feature, so the normal `ciphey` build doesn't include it:
+`ciphey-mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server, so AI assistants such as Claude and Codex can decode text with Ciphey. It runs on your computer.
+
+> The downloads below come with the next release: 0.12.1 doesn't have them yet. Until then, [build `ciphey-mcp` from git](#install-ciphey-mcp) and add it to your assistant by hand.
+
+### Claude Desktop
+
+Download `ciphey.mcpb` from the [latest release](https://github.com/bee-san/Ciphey/releases/latest) and open it with Claude Desktop, or drag it into the window. It has everything in it, for macOS and Windows.
+
+To use a `ciphey-mcp` you installed yourself, open Settings → Developer → Edit Config, add it to `claude_desktop_config.json`, then restart Claude Desktop. Use the full path printed by `which ciphey-mcp` (`where ciphey-mcp` on Windows, for example `C:\\Users\\you\\.cargo\\bin\\ciphey-mcp.exe`), because Claude Desktop may not see your shell's `PATH`.
+
+```json
+{
+  "mcpServers": {
+    "ciphey": {
+      "command": "/Users/you/.cargo/bin/ciphey-mcp"
+    }
+  }
+}
+```
+
+### Claude Code
+
+This plugin has everything in it too, for Linux, macOS and Windows:
+
+```
+/plugin install ciphey --marketplace bee-san/Ciphey
+```
+
+Or, with a `ciphey-mcp` you installed yourself, in your shell:
+
+```sh
+claude mcp add --scope user ciphey -- ciphey-mcp
+```
+
+### Codex
+
+[Install `ciphey-mcp`](#install-ciphey-mcp), then:
+
+```sh
+codex mcp add ciphey -- ciphey-mcp
+```
+
+That adds the lines below to `~/.codex/config.toml`, which the Codex CLI, its IDE extension and the ChatGPT desktop app share.
+
+```toml
+[mcp_servers.ciphey]
+command = "ciphey-mcp"
+```
+
+### Kiro
+
+[Install `ciphey-mcp`](#install-ciphey-mcp), then:
+
+```sh
+kiro-cli mcp add --name ciphey --command ciphey-mcp
+```
+
+Or add the entry below to `~/.kiro/settings/mcp.json` (all projects) or `.kiro/settings/mcp.json` (one project).
+
+### Other clients
+
+Most MCP clients take the same `mcpServers` entry: a stdio server started by `ciphey-mcp` with no arguments. If the client doesn't find it, use the full path.
+
+```json
+{
+  "mcpServers": {
+    "ciphey": {
+      "command": "ciphey-mcp",
+      "args": []
+    }
+  }
+}
+```
+
+### Install `ciphey-mcp`
+
+Download it for your system from the [latest release](https://github.com/bee-san/Ciphey/releases/latest) (`ciphey-mcp-linux-x86_64.tar.gz`, `ciphey-mcp-macos-aarch64.tar.gz`, ...), unpack it and move `ciphey-mcp` to a folder on your `PATH`. Or build it with Cargo. It's behind the `mcp` feature, so the normal `ciphey` build doesn't include it:
 
 ```sh
 cargo install ciphey --features mcp --bin ciphey-mcp
-# or, from a clone of this repository:
-cargo install --path . --features mcp --bin ciphey-mcp
+# until the next release, which is the first with this feature:
+cargo install --git https://github.com/bee-san/Ciphey ciphey --features mcp --bin ciphey-mcp
 ```
 
-The `mcp` feature isn't in a crates.io release yet (0.12.0 is the latest), so until the next one, install from git: `cargo install --git https://github.com/bee-san/Ciphey ciphey --features mcp --bin ciphey-mcp`.
+### Tools
 
-It provides four tools:
+There are four:
 
-- `decode` decodes `text` when you don't know how it was encoded, and returns the `plaintext` and the `path` of decoders used, with keys such as the Caesar shift. Optional arguments: `timeout_secs` (1 to 30, default 10) and `regex`, a crib the plaintext must match, such as `flag\{`.
-- `decode_with` runs one decoder you choose on `text`: give it the `decoder`'s id, name or an alias (`base64`, `rot13`, `vigenere`, `xor_single_byte`, ...). Without a `key` it decodes the text, or cracks the cipher by trying every key; with one it decrypts, for ciphers that take a key (`13`, `LEMON`, `a=5, b=8`, `rails=3, offset=1`). It returns every candidate decoding and whether each passes Ciphey's plaintext check. `regex` works as for `decode`.
+- `decode` runs the whole search on `text` when you don't know how it was encoded, and returns the `plaintext` and the `path` of decoders used, with keys such as the Caesar shift. Optional arguments: `timeout_secs` (1 to 30, default 10) and `regex`, a crib the plaintext must match, such as `flag\{`.
+- `decode_with` runs one decoder you choose on `text`: give it the `decoder`'s id, name or an alias (`base64`, `rot13`, `vigenere`, `xor_single_byte`, ...). Without a `key` it decodes the text, or cracks the cipher by trying every key; with one it decrypts, for ciphers that take a key (`13`, `LEMON`, `a=5, b=8`, `rails=3, offset=1`). It returns every candidate decoding and whether each passes Ciphey's plaintext check. `regex` works as for `decode`. An assistant that peels the layers itself, one call per layer, passes the earlier steps as `history`.
 - `detect_plaintext` checks whether `text` already is plaintext, without decoding it, and says which checker accepted it, what it took it for and, for LemmeKnow's formats, how sure it is. Optional arguments: `checkers` (any of `lemmeknow`, `json`, `password`, `english` and `code`, by default all five), `sensitivity` of the English checker (`low`, `medium` or `high`) and a `regex` crib.
 - `list_decoders` lists the encodings and ciphers Ciphey supports, with the ids and aliases `decode_with` takes and the key format of each cipher that takes one.
+
+`decode` and `decode_with` also answer with a picture of the decode graph, [described below](#the-decode-graph).
 
 A `decode` result looks like this. `status` is `decoded`, `not_found` or `timed_out`.
 
@@ -271,7 +349,8 @@ A `decode` result looks like this. `status` is `decoded`, `not_found` or `timed_
   "plaintext": "hello there general",
   "path": [{ "decoder": "Base64", "key": null }],
   "checker": "English Checker",
-  "timeout_secs": 10
+  "timeout_secs": 10,
+  "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" ..."
 }
 ```
 
@@ -290,7 +369,8 @@ A `decode` result looks like this. `status` is `decoded`, `not_found` or `timed_
       "detection": { "checker": "english", "description": "Words", "confidence": null }
     }
   ],
-  "total_candidates": 1
+  "total_candidates": 1,
+  "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" ..."
 }
 ```
 
@@ -310,42 +390,34 @@ A `decode` result looks like this. `status` is `decoded`, `not_found` or `timed_
 
 Every call except `list_decoders` runs in its own short-lived process. Input is limited to 65,536 characters (keys too) and regexes to 1,000. A `decode` searches for at most 30 seconds and may use 1 GiB of memory; a `decode_with` call may run for 30 seconds and a `detect_plaintext` call for 10, with 256 MiB each. At most two decodes and four other calls run at once. The server doesn't read or write `~/.ciphey`, so there's no config file and no cache.
 
-### Claude Desktop
+### The decode graph
 
-Open Settings → Developer → Edit Config, add the server to `claude_desktop_config.json`, then restart Claude Desktop. Use the full path printed by `which ciphey-mcp` (`where ciphey-mcp` on Windows, for example `C:\\Users\\you\\.cargo\\bin\\ciphey-mcp.exe`), because Claude Desktop may not see your shell's `PATH`.
+<img src="images/mcp-decode-graph.png" width="702" alt="Three boxes joined by lines: the input in Base64, then Morse code, then the plaintext CIPHEY DECODES MORSE CODE AS WELL, marked as decoded and accepted by the English Checker.">
 
-```json
-{
-  "mcpServers": {
-    "ciphey": {
-      "command": "/Users/you/.cargo/bin/ciphey-mcp"
-    }
-  }
-}
-```
+Every `decode` and `decode_with` answer that found something shows how, with a box for the input and for the text after each decoder. Chat apps differ in what they can display, so the answer has the graph in three forms:
 
-### Kiro
+- a PNG image, for apps that show the images in a tool's answer. It is at most 1,568 pixels wide, so a path of more than seven boxes is cut short in the middle.
+- an SVG file, in the `svg` field and as an embedded resource (`ciphey://graph/<id>.svg`, `image/svg+xml`). Save it as a `.svg` file to keep it. It has every step, and the start of each text in a tooltip.
+- an interactive view, for apps that support [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview). It shows the SVG in the chat, to zoom, move and download. It loads nothing from the internet.
 
-```sh
-kiro-cli mcp add --name ciphey --command ciphey-mcp
-```
+There is no graph when nothing was found. `"include_svg": false` turns all three off, which saves tokens.
 
-Or add the entry below to `~/.kiro/settings/mcp.json` (all projects) or `.kiro/settings/mcp.json` (one project).
-
-### Other clients
-
-Most MCP clients take the same `mcpServers` entry: a stdio server started by `ciphey-mcp` with no arguments.
+The picture above comes from this `decode_with` call. `history` has the original text first, then each decoder that was applied (with its `key`, if it had one) and the text it gave, up to 30 steps. The start of a long text is enough.
 
 ```json
 {
-  "mcpServers": {
-    "ciphey": {
-      "command": "ciphey-mcp",
-      "args": []
-    }
-  }
+  "decoder": "morse",
+  "text": "-.-. .. .--. .... . -.-- / -.. . -.-. --- -.. . ... / -- --- .-. ... . / -.-. --- -.. . / .- ... / .-- . .-.. .-..",
+  "history": [
+    { "text": "LS4tLiAuLiAuLS0uIC4uLi4gLiAtLi0tIC8gLS4uIC4gLS4tLiAtLS0gLS4uIC4gLi4uIC8gLS0gLS0tIC4tLiAuLi4gLiAvIC0uLS4gLS0tIC0uLiAuIC8gLi0gLi4uIC8gLi0tIC4gLi0uLiAuLS4u" },
+    { "decoder": "base64", "text": "-.-. .. .--. .... . -.-- / -.. . -.-. --- -.. . ... / -- --- .-. ... . / -.-. --- -.. . / .- ... / .-- . .-.. .-.." }
+  ]
 }
 ```
+
+### Privacy Policy
+
+`ciphey-mcp` makes no network connections, writes no files and collects nothing. The text goes from your assistant to a process on your computer, and the answer goes back. The full [privacy policy](https://bee-san.github.io/Ciphey/privacy.html) also covers the website and the command-line program.
 
 ## Good to know
 
