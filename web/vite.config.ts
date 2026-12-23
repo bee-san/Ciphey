@@ -19,12 +19,14 @@ export default defineConfig({
   css: { postcss: { plugins: [tronThemes()] } },
   build: {
     target: "es2022",
-    // Three pages, each a tool with its own worker and WebAssembly module, loaded only there
+    // Three tools, each a page with its own worker and WebAssembly module, loaded only there,
+    // and the privacy policy
     rollupOptions: {
       input: {
         decode: resolve(import.meta.dirname, "index.html"),
         identify: resolve(import.meta.dirname, "identify/index.html"),
         language: resolve(import.meta.dirname, "language/index.html"),
+        privacy: resolve(import.meta.dirname, "privacy.html"),
       },
     },
     // No data: URLs (the CSP has no data: source); every asset is a file
