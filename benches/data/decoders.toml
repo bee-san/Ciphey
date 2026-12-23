@@ -1449,6 +1449,21 @@ success = true
 input = ".elif gol a ni gnirts egnarts a ssorca selbmuts ohw enoyna rof dna stnuh elzzup ,segnellahc galf eht erutpac rof ydnah ti sekam hcihw ,dnoces a naht ssel sekat siht emit eht fo tsoM .txetnialp ekil sdaer taht gnihtemos sdnif ti nehw spots dna ,sserdda liame na sa hcus nrettap nwonk a sehctam ro hsilgnE ekil skool ti rehtehw ees ot etadidnac hcae skcehc ,sgnidoced elbissop ynam hguorht sehcraes tI .rehpic eht neve ro yek eht wonk ot gnivah uoy tuohtiw ,ti ot enod saw tahw tuo krow ot seirt ti dna txet dedocne ro detpyrcne ti evig uoY .loot gnidoced detamotua na si yehpiC"
 expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
 
+# Python: " ".join(word[::-1] for word in text.split(" "))
+[[case]]
+decoder = "Reverse each word"
+size = "medium"
+success = true
+input = "teeM em ta eht dlo esuohthgil retfa thgindim dna gnirb eht ,pam eht yek dna a .hcrot"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+decoder = "Reverse each word"
+size = "long"
+success = true
+input = "yehpiC si na detamotua gnidoced .loot uoY evig ti detpyrcne ro dedocne txet dna ti seirt ot krow tuo tahw saw enod ot ,ti tuohtiw uoy gnivah ot wonk eht yek ro neve eht .rehpic tI sehcraes hguorht ynam elbissop ,sgnidoced skcehc hcae etadidnac ot ees rehtehw ti skool ekil hsilgnE ro sehctam a nwonk nrettap hcus sa na liame ,sserdda dna spots nehw ti sdnif gnihtemos taht sdaer ekil .txetnialp tsoM fo eht emit siht sekat ssel naht a ,dnoces hcihw sekam ti ydnah rof erutpac eht galf ,segnellahc elzzup stnuh dna rof enoyna ohw selbmuts ssorca a egnarts gnirts ni a gol .elif"
+expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
+
 # rot18 only tries text with digits, and the standard texts have none, so these are the
 # texts with " Room 101." appended, encrypted with ROT18 (ROT13 on the letters, ROT5 on the
 # digits: 101 is 656). Athena identifies both decodings.
@@ -1512,6 +1527,22 @@ decoder = "Route Transposition"
 size = "long"
 success = true
 input = "C ad.eyeetots oakkepstabicc h khhwn   s mh ioeil ,aachh,h nurriliati  pnx    iuvnenhehnlnkatele en aaa fealns sea knaea ufemoanopnenYitcttwwdttioy earyegsnoto os sndnwittittt s wedp lpno bsnggh dgoteo roho, nw trro  s d hoEr pu ddhnh ke itsshsytflutrwlsg  ea  u ddairan yg oh.cupd,eisekn aacer edirexoma ei  ulezs he eifyudt e enektewo tre hgoe adersgm thmesnsne tfektccifranz aosa ni teognodds   iuth  Iehscccae  lakt ast  gap.  ehohtoegglan   s liocoicr   owtt oeects sohht ilitneaisois dl ttsan  r  eenysastaesmolvr tituaohh  vi  mide ewtiscorsl,ptotsaMhh ndmh tcs dotctr ."
+expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
+
+# Burrows-Wheeler transform: sorted rotations in Python, of the text with $ at its end (medium)
+# and of the text alone (long).
+[[case]]
+decoder = "Burrows-Wheeler Transform"
+size = "medium"
+success = true
+input = "deytededetre,gta.ph$    m  rnnlismhhhMtekaniicttttggmnlr o    aaid thaeobuheaf   h oe"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+decoder = "Burrows-Wheeler Transform"
+size = "long"
+success = true
+input = "e...snnsslssst,rhnhrg,edessnrtrgtedyutuegyensrdoeoasssathhrtdyhkney,ttaosdaeonsdsgnewfeseegesgtttse,e,otsssdtrtle.        e  elmlmthh     chrm ce whhmdmp him  uai  tr eneeeanennenenia  onoo dannkhlhlvhkgrmhntenl rshddsttds hv  lhhthlkkhiglrhm tthko     aonnnnnnu nncccgsct tw ttttcwtpccwpwttwtt shdrllaft frhvddacC hl      wgriiaa   coiofpbzilb   ga  e   ouioiaaaewreeeaaaoaiaooiiiiaeEikkiuaattthtccc lootscdylttff   wrpMYyr hnn ii  oya ooooeoetau dttoechceseiatakeekddiseepsge   is oeeoo     xiiiisaIiauuix aaapt n      ee i      u ss snaspoosothtooapieao       o eedeenn rzu"
 expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
 
 # Columnar Transposition: the keywords CIPHER (medium) and CRYPTOGRAPHY (long). Made with Python.

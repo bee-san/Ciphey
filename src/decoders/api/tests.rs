@@ -502,6 +502,19 @@ fn bubble_babble_decodes() {
 }
 
 #[test]
+fn burrows_wheeler_decodes() {
+    // The row of the text in the table, counted from 0
+    let decoded = burrows_wheeler("olhdrellwo , 3");
+    assert_plaintext(&decoded, "hello world");
+    assert_eq!(plaintext_key(&decoded), "index=3");
+    assert_eq!(
+        decoder_info("BWT").unwrap().name,
+        "Burrows-Wheeler Transform"
+    );
+    assert!(burrows_wheeler("hello world").is_empty());
+}
+
+#[test]
 fn bzip2_decompresses() {
     // Python: base64.b64encode(bz2.compress(b"flag{bzip2_block_sorting}"))
     assert_plaintext(
@@ -1038,6 +1051,18 @@ fn redefence_cracks() {
 #[test]
 fn reverse_decodes() {
     assert_plaintext(&reverse("sdrawkcab si siht"), "this is backwards");
+}
+
+#[test]
+fn reverse_each_word_decodes() {
+    assert_plaintext(&reverse_each_word("siht si sdrawkcab"), "this is backwards");
+    // Not the plaintext, but what was asked for
+    let decoded = reverse_each_word("sdrawkcab si siht");
+    assert!(decoded.plaintext().is_none());
+    assert_eq!(decoded.candidates[0].text, "backwards is this");
+    assert!(reverse_each_word("sdrawkcab").is_empty());
+    let info = decoder_info("reverse words").unwrap();
+    assert_eq!(info.name, "Reverse each word");
 }
 
 #[test]

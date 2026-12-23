@@ -23,6 +23,7 @@ use crate::decoders::big_integer_decoder::BigIntegerDecoder;
 use crate::decoders::binary_decoder::BinaryDecoder;
 use crate::decoders::bitwise_rotate_decoder::BitwiseRotateDecoder;
 use crate::decoders::bubble_babble_decoder::BubbleBabbleDecoder;
+use crate::decoders::burrows_wheeler_decoder::BurrowsWheelerDecoder;
 use crate::decoders::bzip2_decoder::Bzip2Decoder;
 use crate::decoders::decimal_decoder::DecimalDecoder;
 use crate::decoders::dna_codon_decoder::DnaCodonDecoder;
@@ -99,6 +100,7 @@ use crate::decoders::railfence_decoder::RailfenceDecoder;
 use crate::decoders::raw_deflate_decoder::RawDeflateDecoder;
 use crate::decoders::redefence_decoder::RedefenceDecoder;
 use crate::decoders::reverse_decoder::ReverseDecoder;
+use crate::decoders::reverse_each_word_decoder::ReverseEachWordDecoder;
 use crate::decoders::rot18_decoder::Rot18Decoder;
 use crate::decoders::rot47_decoder::ROT47Decoder;
 use crate::decoders::rot8000_decoder::ROT8000Decoder;
@@ -341,6 +343,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let ook = Decoder::<OokDecoder>::new();
     let jsfuck = Decoder::<JsFuckDecoder>::new();
     let hill = Decoder::<HillDecoder>::new();
+    let burrows_wheeler = Decoder::<BurrowsWheelerDecoder>::new();
     let route_transposition = Decoder::<RouteTranspositionDecoder>::new();
     let skip = Decoder::<SkipDecoder>::new();
     let columnar_transposition = Decoder::<ColumnarTranspositionDecoder>::new();
@@ -412,6 +415,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let yenc = Decoder::<YencDecoder>::new();
     let bubble_babble = Decoder::<BubbleBabbleDecoder>::new();
     let reversedecoder = Decoder::<ReverseDecoder>::new();
+    let reverse_each_word = Decoder::<ReverseEachWordDecoder>::new();
     let morsecodedecoder = Decoder::<MorseCodeDecoder>::new();
     let tap_code = Decoder::<TapCodeDecoder>::new();
     let nato_phonetic = Decoder::<NatoPhoneticDecoder>::new();
@@ -510,6 +514,10 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // they can turn into English-looking junk. Most other text is rejected at one of its
             // first characters.
             Box::new(modhex),
+            // Before Reverse, which reads the same words in the opposite order: when two decoders
+            // find plaintext in the same step, the search reports the one listed first. Reverse
+            // each word only answers when the words are in a likelier order than Reverse has them.
+            Box::new(reverse_each_word),
             // Before the key-searching ciphers: when two decoders find plaintext in the same
             // step, the search reports the one listed first, and reversed text is also one
             // of Route Transposition's readings, which reads part of it backwards (`ekam yalp
@@ -533,6 +541,10 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // and Vigenère Autokey for the same reason: Hill turns away their ciphertexts
             // before its key search, or finds no key that reads as English.
             Box::new(hill),
+            // Before the transposition ciphers and Vigenere, which can turn a transform into
+            // English-looking junk: when two decoders find plaintext in the same step, the search
+            // reports the one listed first. Few other texts can be a transform at all.
+            Box::new(burrows_wheeler),
             // Before Vigenere: results found in the same step tie on checker class and
             // cost and keep this order, and Vigenere keys turn an unspaced transposition
             // into English-looking junk that the English checker accepts. Route
