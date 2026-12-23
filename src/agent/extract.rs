@@ -25,6 +25,7 @@
 //! [`ExtractOptions::search_timeout_secs`]: set one with `human_checker_on: false` first,
 //! or [`extract`] sets one.
 
+use std::ops::Range;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -35,6 +36,7 @@ use crate::decoders::api::{decode_with, DecodeOptions};
 use crate::decoders::xor_single_byte_decoder::decode_base64;
 
 use super::decode::{confidence_for, DecodeOutput, DecodeStatus, DecodeStep};
+use super::flags::flags;
 use super::{capped, printable_share, round2, MAX_STEP_OUTPUT_CHARS};
 
 /// The most spans [`extract`] returns, whatever [`ExtractOptions::max_spans`] says.
@@ -107,11 +109,11 @@ pub struct Span {
 }
 
 /// A shape of encoded text: its name, the decoder to try first, and a pattern.
-struct Shape {
+pub(super) struct Shape {
     /// What it looks like, as [`Span::kind`] says.
-    kind: &'static str,
+    pub kind: &'static str,
     /// The decoder that decodes it in one step.
-    decoder: &'static str,
+    pub decoder: &'static str,
     /// Where it is in a text.
     pattern: &'static lazy_regex::Lazy<regex::Regex>,
     /// Extra check on a match.
@@ -160,7 +162,7 @@ fn plausible_base32(span: &str) -> bool {
 }
 
 /// The shapes, most specific first: when matches overlap, the earlier shape wins.
-fn shapes() -> [Shape; 13] {
+pub(super) fn shapes() -> [Shape; 13] {
     [
         Shape {
             kind: "JSON Web Token",
@@ -256,17 +258,17 @@ fn shapes() -> [Shape; 13] {
 
 /// A span found by its shape, before decoding: byte range, shape index.
 #[derive(Debug, Clone, Copy)]
-struct Found {
+pub(super) struct Found {
     /// Where it starts, in bytes.
-    start: usize,
+    pub start: usize,
     /// Where it ends, in bytes, exclusive.
-    end: usize,
+    pub end: usize,
     /// The index of its shape in [`shapes`].
-    shape: usize,
+    pub shape: usize,
 }
 
 /// The spans of `text` that look encoded, without overlaps, in text order.
-fn find_spans(text: &str) -> Vec<Found> {
+pub(super) fn find_spans(text: &str) -> Vec<Found> {
     let shapes = shapes();
     let mut found: Vec<Found> = Vec::new();
     for (index, shape) in shapes.iter().enumerate() {
@@ -300,7 +302,7 @@ pub fn extract(text: &str, options: &ExtractOptions) -> Extraction {
     let shapes = shapes();
     let found = find_spans(text);
     let max_spans = options.max_spans.min(MAX_SPANS);
-    let started = Instant::now();
+    let mut searches = Searches::new(options.search_timeout_secs, options.search_budget);
     let mut spans = Vec::new();
     let mut total_found = 0;
     for f in found {
@@ -312,7 +314,7 @@ pub fn extract(text: &str, options: &ExtractOptions) -> Extraction {
         let span_text = &text[f.start..f.end];
         let shape = &shapes[f.shape];
         let decoded = if options.decode {
-            match decode_span(span_text, shape.decoder, options, started) {
+            match searches.decode_span(span_text, shape.decoder) {
                 // Plaintext as it is: not encoded after all
                 Some(answer)
                     if answer.status == DecodeStatus::Decoded && answer.path.is_empty() =>
@@ -325,18 +327,7 @@ pub fn extract(text: &str, options: &ExtractOptions) -> Extraction {
             None
         };
         total_found += 1;
-        let (shown, truncated) = capped(span_text, MAX_STEP_OUTPUT_CHARS);
-        let start = text[..f.start].chars().count();
-        spans.push(Span {
-            start,
-            end: start + span_text.chars().count(),
-            byte_start: f.start,
-            byte_end: f.end,
-            text: shown,
-            truncated,
-            kind: shape.kind.to_string(),
-            decoded,
-        });
+        spans.push(Span::new(text, f.start..f.end, shape.kind, decoded));
     }
     Extraction {
         spans,
@@ -345,35 +336,86 @@ pub fn extract(text: &str, options: &ExtractOptions) -> Extraction {
     }
 }
 
-/// Decodes one span: one step of `decoder` if the checks accept its output, otherwise the
-/// whole search while the budget lasts. If neither finds plaintext the checks accept, the
-/// one-step decoding is the answer, unchecked. `None` if there is none of these.
-fn decode_span(
-    span: &str,
-    decoder: &str,
-    options: &ExtractOptions,
-    started: Instant,
-) -> Option<DecodeOutput> {
-    let timeout = options.search_timeout_secs.max(1);
-    let one_step = decode_with(decoder, span, &DecodeOptions::default()).ok();
-    if let Some(decoded) = &one_step {
-        if let Some(candidate) = decoded.plaintext() {
-            if let Some(found) = &candidate.detection {
-                let confidence =
-                    confidence_for(Some(found.checker), &candidate.text, [decoded.decoder]);
-                return Some(one_step_answer(
-                    decoded.decoder,
-                    candidate,
-                    Some(found),
-                    confidence,
-                    timeout,
-                ));
-            }
+impl Span {
+    /// The part of `text` at `range` (in bytes), which looks like a `kind`.
+    pub(super) fn new(
+        text: &str,
+        range: Range<usize>,
+        kind: &str,
+        decoded: Option<DecodeOutput>,
+    ) -> Self {
+        let span = &text[range.clone()];
+        let (shown, truncated) = capped(span, MAX_STEP_OUTPUT_CHARS);
+        let start = text[..range.start].chars().count();
+        Self {
+            start,
+            end: start + span.chars().count(),
+            byte_start: range.start,
+            byte_end: range.end,
+            text: shown,
+            truncated,
+            kind: kind.to_string(),
+            decoded,
         }
     }
-    // The span's own decoding, which the checks didn't accept, if it reads as text: a URL
-    // path, yes, but not the bytes of a hash in hex
-    let fallback = one_step.as_ref().and_then(|decoded| {
+}
+
+/// The searches of the spans of one text, which share a time budget.
+pub(super) struct Searches {
+    /// How long one search may run, in seconds.
+    timeout: u32,
+    /// How long they may run together.
+    budget: Duration,
+    /// When the first one could start.
+    started: Instant,
+    /// Whether a search was left out because the time had run out.
+    pub ran_out: bool,
+}
+
+impl Searches {
+    /// Searches of up to `timeout` seconds each, that start within `budget` from now.
+    pub fn new(timeout: u32, budget: Duration) -> Self {
+        Self {
+            timeout: timeout.max(1),
+            budget,
+            started: Instant::now(),
+            ran_out: false,
+        }
+    }
+
+    /// Decodes one span: one step of `decoder` if the checks accept its output, otherwise
+    /// the whole search while the budget lasts. If neither finds plaintext the checks
+    /// accept, the one-step decoding is the answer, unchecked. `None` if there is none of
+    /// these.
+    pub fn decode_span(&mut self, span: &str, decoder: &str) -> Option<DecodeOutput> {
+        match self.one_step(span, decoder) {
+            Some(answer) if answer.checker.is_some() => Some(answer),
+            fallback => match self.search(span) {
+                Some(answer) if answer.status == DecodeStatus::Decoded => Some(answer),
+                answer => fallback.or(answer),
+            },
+        }
+    }
+
+    /// The decoding of `span` in one step of `decoder`: one that the checks accept, or else
+    /// the first one if it reads as text (a URL path, yes, but not the bytes of a hash in
+    /// hex), with a null `checker`.
+    pub fn one_step(&self, span: &str, decoder: &str) -> Option<DecodeOutput> {
+        let decoded = decode_with(decoder, span, &DecodeOptions::default()).ok()?;
+        let accepted = decoded
+            .plaintext()
+            .and_then(|candidate| Some((candidate, candidate.detection.as_ref()?)));
+        if let Some((candidate, found)) = accepted {
+            let confidence =
+                confidence_for(Some(found.checker), &candidate.text, [decoded.decoder]);
+            return Some(one_step_answer(
+                decoded.decoder,
+                candidate,
+                Some(found),
+                confidence,
+                self.timeout,
+            ));
+        }
         let candidate = decoded.candidates.first()?;
         let readable = !candidate.text.trim().is_empty()
             && candidate.text != span
@@ -384,26 +426,25 @@ fn decode_span(
                 candidate,
                 None,
                 UNCHECKED_CONFIDENCE,
-                timeout,
+                self.timeout,
             )
         })
-    });
-    if started.elapsed() + Duration::from_secs(u64::from(timeout)) > options.search_budget {
-        return fallback;
     }
-    let config = Config {
-        timeout,
-        api_mode: true,
-        human_checker_on: false,
-        ..Config::default()
-    };
-    match DecodeOutput::from_crack(
-        crate::perform_cracking_with_alternatives(span, config),
-        timeout,
-    ) {
-        Ok(answer) if answer.status == DecodeStatus::Decoded => Some(answer),
-        Ok(answer) => fallback.or(Some(answer)),
-        Err(_) => fallback,
+
+    /// The whole search on `text`, if there is time for one.
+    pub fn search(&mut self, text: &str) -> Option<DecodeOutput> {
+        if self.started.elapsed() + Duration::from_secs(u64::from(self.timeout)) > self.budget {
+            self.ran_out = true;
+            return None;
+        }
+        let config = Config {
+            timeout: self.timeout,
+            api_mode: true,
+            human_checker_on: false,
+            ..Config::default()
+        };
+        let found = crate::perform_cracking_with_alternatives(text, config);
+        DecodeOutput::from_crack(found, self.timeout).ok()
     }
 }
 
@@ -435,6 +476,7 @@ fn one_step_answer(
             .filter(|description| !description.is_empty()),
         confidence: Some(round2(confidence)),
         alternatives: Vec::new(),
+        flags: flags(&candidate.text),
         untrusted: true,
         timeout_secs,
         hash_candidates: Vec::new(),

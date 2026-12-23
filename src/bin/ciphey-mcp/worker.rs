@@ -83,7 +83,7 @@ pub enum Job {
     DecodeWith(DecodeWithRequest),
     /// `detect_plaintext`: the plaintext checks.
     DetectPlaintext(DetectRequest),
-    /// `identify`, `extract`, `explain`, `encode` or `verify`, tagged by its own `tool`.
+    /// `identify`, `extract`, `guard`, `explain`, `encode` or `verify`, tagged by its own `tool`.
     #[serde(untagged)]
     Tool(ToolJob),
 }
@@ -361,8 +361,8 @@ pub struct ProcessRunner {
     exe: PathBuf,
     /// Limits how many decodes run at once.
     decodes: Slots,
-    /// Limits how many calls of the other tools run at once. An `extract` that decodes
-    /// takes a decode's slot.
+    /// Limits how many calls of the other tools run at once. A `guard`, and an `extract`
+    /// that decodes, take a decode's slot.
     quick_calls: Slots,
     /// How long a call waits for a slot before giving up.
     queue_timeout: Duration,

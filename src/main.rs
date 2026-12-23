@@ -70,11 +70,11 @@ fn print_json(text: &str, config: ciphey::config::Config) -> i32 {
     }
 }
 
-/// `ciphey --identify`, `--explain` or `--extract`: runs `tool` on `text`, prints its
+/// `ciphey --identify`, `--explain`, `--extract` or `--guard`: runs `tool` on `text`, prints its
 /// answer as one line of JSON and returns the exit code.
 #[cfg(not(target_family = "wasm"))]
 fn print_tool(tool: ciphey::cli::AgentTool, text: &str, config: ciphey::config::Config) -> i32 {
-    use ciphey::agent::{explain, extract, identify};
+    use ciphey::agent::{explain, extract, guard, identify};
     use ciphey::cli::AgentTool;
     let timeout = config.timeout;
     ciphey::config::set_global_config(config);
@@ -87,6 +87,13 @@ fn print_tool(tool: ciphey::cli::AgentTool, text: &str, config: ciphey::config::
             options.search_budget = std::time::Duration::from_secs(u64::from(timeout));
             options.search_timeout_secs = options.search_timeout_secs.min(timeout);
             print_answer(&extract::extract(text, &options));
+        }
+        AgentTool::Guard { redact_secrets } => {
+            let mut options = guard::GuardOptions::default();
+            options.redact_secrets = redact_secrets;
+            options.search_budget = std::time::Duration::from_secs(u64::from(timeout));
+            options.search_timeout_secs = options.search_timeout_secs.min(timeout);
+            print_answer(&guard::guard(text, &options));
         }
         _ => ciphey::cli::exit_with_json_error("this tool isn't supported"),
     }

@@ -1,6 +1,7 @@
 //! The `list_decoders` and `decode_with` tools: list the decoders, and run one of them,
 //! chosen by name, with [`ciphey::list_decoders`] and [`ciphey::decode_with`].
 
+use ciphey::agent::flags::{flags, Flag};
 use ciphey::graph_svg::DecodeGraph;
 use ciphey::{Candidate, DecodeOptions, Decoded, HashCandidate};
 use rmcp::schemars;
@@ -273,6 +274,10 @@ pub struct CandidateOutput {
     pub is_plaintext: bool,
     /// What the plaintext check found. Null unless `is_plaintext` is true.
     pub detection: Option<DetectionOutput>,
+    /// What `text` contains that you should know before using it, as `decode` lists it:
+    /// `instruction_to_model`, `secret`, `shell_command`, `url`, `ip_address`.
+    #[serde(default)]
+    pub flags: Vec<Flag>,
 }
 
 impl DecodeWithOutput {
@@ -286,10 +291,16 @@ impl DecodeWithOutput {
             DecodeWithStatus::NoPlaintext
         };
         let total_candidates = decoded.candidates.len();
+        let mut candidates =
+            limit_candidates(decoded.candidates.into_iter().map(CandidateOutput::from));
+        // Only of the text that is returned, which has a limit
+        for candidate in &mut candidates {
+            candidate.flags = flags(&candidate.text);
+        }
         Self {
             decoder: decoded.decoder.to_string(),
             status,
-            candidates: limit_candidates(decoded.candidates.into_iter().map(CandidateOutput::from)),
+            candidates,
             total_candidates,
             hash_candidates: decoded.hash_candidates,
             svg: None,
@@ -305,6 +316,7 @@ impl From<Candidate> for CandidateOutput {
             text: candidate.text,
             truncated: false,
             key: candidate.key,
+            flags: Vec::new(),
         }
     }
 }
@@ -378,6 +390,7 @@ mod tests {
             key: None,
             is_plaintext: false,
             detection: None,
+            flags: Vec::new(),
         }
     }
 

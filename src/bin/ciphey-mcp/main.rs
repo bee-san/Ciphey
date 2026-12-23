@@ -2,7 +2,7 @@
 //! AI assistants call ciphey. It speaks MCP over stdin/stdout and is only built with
 //! `--features mcp`. Its tools are `decode` (the whole search), `decode_with` (one decoder,
 //! chosen by name), `detect_plaintext` (the plaintext checks), `list_decoders`, and the
-//! tools of [`ciphey::agent`]: `identify`, `extract`, `explain`, `encode` and `verify`. The
+//! tools of [`ciphey::agent`]: `identify`, `extract`, `guard`, `explain`, `encode` and `verify`. The
 //! first two answer with a picture of the decode graph as well (see [`graph`] and [`app`]).
 //!
 //! The library keeps its settings (timeout, regex, ...) in a process-wide `OnceCell` that can
