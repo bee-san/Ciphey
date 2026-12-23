@@ -30,7 +30,7 @@ import { serve } from "../../scripts/serve.mjs";
 const RAW_GITHUB = "https://raw.githubusercontent.com";
 const policy = (connect) =>
   `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src ${connect}; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'`;
-const CSP = { "": policy(`'self' ${RAW_GITHUB}`), "identify/": policy("'self'"), "language/": policy("'self'") };
+const CSP = { "": policy(`'self' ${RAW_GITHUB}`), "identify/": policy("'self'"), "language/": policy("'self'"), "privacy.html": policy("'self'") };
 
 const require = createRequire(import.meta.url);
 const AXE = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
@@ -1719,7 +1719,7 @@ await language.closeAll();
 
 // --- The pages' policy ----------------------------------------------------------------------
 
-for (const path of ["", "identify/", "language/"]) {
+for (const path of ["", "identify/", "language/", "privacy.html"]) {
   await check(`csp: ${path || "home"} carries exactly the policy, as its first element after the charset`, async () => {
     const html = await sourceHtml(path);
     const head = html.slice(0, html.indexOf("</head>"));
@@ -1870,6 +1870,9 @@ await axeEverywhere("language (verdict)", "language/", async (page) => {
   await page.click("#examples .chip");
   await page.waitForFunction(() => document.getElementById("verdict-title").textContent !== "Type some text");
 });
+await axeEverywhere("privacy policy", "privacy.html", async (page) => {
+  await page.waitForFunction(() => /^Privacy Policy$/.test(document.querySelector("h1").textContent));
+});
 
 await check("narrow screens: no page scrolls sideways at 320 px", async () => {
   const widths = [];
@@ -1916,12 +1919,13 @@ await check("narrow screens: no page scrolls sideways at 320 px", async () => {
 
 await check("every page’s footer states the privacy promise and its one exception", async () => {
   assert(/Everything runs in the browser\. Text and files are never sent to a server\./.test(await sourceHtml("")), "home: the promise");
-  for (const path of ["", "identify/", "language/"]) {
+  for (const path of ["", "identify/", "language/", "privacy.html"]) {
     const html = await sourceHtml(path);
+    assert(html.includes(`href="${new URL(base).pathname}privacy.html"`), `${path || "home"}: no link to the privacy policy`);
     assert(!path || /Pasted text stays on this page, except that opening one of Identify’s lookup links/.test(html), `${path || "home"}: footer`);
     assert(/Tatoeba/.test(html) && /CC BY-SA 4\.0/.test(html), `${path || "home"}: data credits`);
   }
-  return "3 pages";
+  return "4 pages";
 });
 
 if (!only) {

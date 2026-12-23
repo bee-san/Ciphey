@@ -78,6 +78,11 @@
 .page-intro { margin-bottom: var(--grid); max-width: 85ch; }
 .page-intro .lede { margin-top: var(--small); color: var(--text-muted); }
 
+/* A page that is only text: the privacy policy */
+.prose { display: grid; gap: var(--large); max-width: 75ch; line-height: 1.6; }
+.prose h2 { margin-top: var(--large); }
+.prose ul { margin: 0; padding-left: 1.2em; display: grid; gap: var(--medium); }
+
 .workbench { display: grid; gap: var(--grid); align-items: start; }
 @media (min-width: 960px) {
   .workbench { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }

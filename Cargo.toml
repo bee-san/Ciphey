@@ -6,8 +6,9 @@ edition = "2021"
 description = "Automated decoding tool, Ciphey but in Rust"
 license = "MIT"
 # Not in the crate: the end-to-end benchmark (its scripts, corpus and baseline) and the fuzz
-# targets are for this repository, and so is the website (web/, https://bee-san.github.io/Ciphey/)
-exclude = ["benches/e2e/", "benches/data/e2e/", "fuzz/", "/web/"]
+# targets are for this repository, and so are the website (web/, https://bee-san.github.io/Ciphey/)
+# and the plugins for Claude (claude/)
+exclude = ["benches/e2e/", "benches/data/e2e/", "fuzz/", "/web/", "/claude/", "/.claude-plugin/", "/tests/claude_plugin.rs"]
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 

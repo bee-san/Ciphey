@@ -1,0 +1,24 @@
+{
+  "name": "ciphey",
+  "displayName": "Ciphey",
+  "version": "0.12.1",
+  "description": "Decode text without knowing how it was encoded: Base64, hex, Morse code, Caesar, Vigenère and many more, also in layers. Runs on your computer.",
+  "author": {
+    "name": "bee-san",
+    "url": "https://github.com/bee-san"
+  },
+  "homepage": "https://github.com/bee-san/Ciphey",
+  "repository": "https://github.com/bee-san/Ciphey",
+  "license": "MIT",
+  "keywords": [
+    "decode",
+    "decrypt",
+    "base64",
+    "cipher",
+    "caesar",
+    "vigenere",
+    "cryptography",
+    "ctf"
+  ],
+  "mcpServers": "https://github.com/bee-san/Ciphey/releases/download/v0.12.1/ciphey.mcpb"
+}

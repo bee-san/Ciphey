@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!--shell:csp-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>Privacy Policy — Ciphey</title>
+<meta name="description" content="Ciphey’s MCP server and command-line program run on the computer they are installed on, and this website runs in the browser. None of them sends the text anywhere.">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+<script src="/theme.js"></script>
+</head>
+<body>
+<!--shell:header-->
+<main id="main" class="page" tabindex="-1">
+  <div class="page-intro">
+    <h1>Privacy Policy</h1>
+    <p class="lede">Ciphey collects no data. It decodes text on the device it runs on, and its authors never receive that text or anything else about the people who use it.</p>
+  </div>
+
+  <div class="prose">
+    <h2>The MCP Server</h2>
+    <p>This part covers <code>ciphey-mcp</code>, the program that lets AI assistants such as Claude and Codex use Ciphey, and the bundle and plugins that install it.</p>
+    <ul>
+      <li><strong>Collection:</strong> none. There are no accounts, analytics, telemetry or crash reports.</li>
+      <li><strong>Use:</strong> the assistant gives the server a text to decode. The server decodes it on the same computer and hands back the answer.</li>
+      <li><strong>Storage and retention:</strong> none. The text and the answer are only in memory, and are gone when the call ends. The server writes no files and keeps no log.</li>
+      <li><strong>Sharing:</strong> none. The server makes no network connections.</li>
+    </ul>
+    <p>The assistant itself does see the text and the answer, as part of the conversation, and may keep them. Its provider’s privacy policy applies to that. The server is downloaded from GitHub, or from crates.io when Cargo installs it, and their privacy policies apply to the download.</p>
+
+    <h2>The Command-Line Program</h2>
+    <p><code>ciphey</code> also works on the computer it’s installed on, and sends nothing anywhere. To answer faster the next time, it keeps the texts it was given and their answers in the folder <code>.ciphey</code> in the home folder. Deleting that folder removes them.</p>
+
+    <h2>This Website</h2>
+    <ul>
+      <li>Texts and files are decoded in the browser and are never uploaded. There are no analytics and no cookies.</li>
+      <li>The theme, the settings, the word lists and the history of checked texts are stored in the browser, on this device only. Settings can turn the history off and clear it. Deleting the site’s data in the browser removes everything.</li>
+      <li>Two things contact another site, and only when pressed. Importing a word list from GitHub asks GitHub for that file. A lookup link on the Identify page opens the site it names, with the match in the address.</li>
+      <li>A link made with Share holds the text, so anyone who has the link can read it. Browsers don’t send that part of a link to the server.</li>
+      <li>GitHub hosts the site and, like any web host, sees the IP addresses of its visitors: see <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub’s privacy statement</a>.</li>
+    </ul>
+
+    <h2>Contact</h2>
+    <p>Questions about privacy are welcome in <a href="https://github.com/bee-san/Ciphey/issues">Ciphey’s issues on GitHub</a>. For anything that shouldn’t be public, <a href="https://github.com/bee-san/Ciphey/blob/master/SECURITY.md">the security policy</a> has an email address.</p>
+    <p>Last changed on 23 December 2026. <a href="https://github.com/bee-san/Ciphey/commits/master/web/privacy.html">Earlier versions</a> are on GitHub, and so is all of <a href="https://github.com/bee-san/Ciphey">Ciphey’s source code</a>.</p>
+  </div>
+</main>
+<!--shell:footer-->
+<script type="module" src="/src/privacy/main.ts"></script>
+</body>
+</html>

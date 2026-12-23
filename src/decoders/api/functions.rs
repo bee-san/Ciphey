@@ -102,6 +102,7 @@ use crate::decoders::rot8000_decoder::ROT8000Decoder;
 use crate::decoders::route_transposition_decoder::RouteTranspositionDecoder;
 use crate::decoders::runic_decoder::RunicDecoder;
 use crate::decoders::skip_decoder::SkipDecoder;
+use crate::decoders::soundex_decoder::SoundexDecoder;
 use crate::decoders::standard_galactic_alphabet_decoder::StandardGalacticAlphabetDecoder;
 use crate::decoders::substitution_generic_decoder::SubstitutionGenericDecoder;
 use crate::decoders::t9_decoder::T9Decoder;
@@ -1270,6 +1271,16 @@ decoder_functions! {
     /// assert_eq!(plaintext.key.as_deref(), Some("skip=3, start=0"));
     /// ```
     skip: SkipDecoder, aliases ["skip_cipher", "jump_cipher", "decimation"], key None;
+
+    /// Cracks Soundex codes, the first letter of a word and three digits for the consonants
+    /// after it. Many words share a code, so the plaintext is a guess: the likeliest English
+    /// sentence comes first, and some of its words can be wrong.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::soundex("H400 W643");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    /// ```
+    soundex: SoundexDecoder, aliases ["american_soundex"], key None;
 
     /// Decodes the Standard Galactic Alphabet (Commander Keen, Minecraft's enchanting
     /// table) written with look-alike Unicode symbols, as LingoJam's translator and
