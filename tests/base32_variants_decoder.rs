@@ -1,6 +1,7 @@
 //! End-to-end tests for the Base32 Variants decoder
 //! (<https://github.com/bee-san/Ciphey/issues/921>): the whole search, as the CLI runs it,
-//! has to find the plaintext through base32hex, Crockford's Base32 and z-base-32, and leave
+//! has to find the plaintext through base32hex, Crockford's Base32, z-base-32 and the Nano
+//! alphabet, and leave
 //! standard Base32 to the Base32 decoder.
 
 use ciphey::checkers::athena::Athena;
@@ -46,6 +47,10 @@ fn fox_is_cracked_in_each_alphabet() {
         (
             "ktwgkedtqiwsg43ycj3g675qrbug66bypj4s4hdurbzzc3m1rb4go3jyptozw6jyctzsq",
             "z-base-32",
+        ),
+        (
+            "cjn8ca5jgonp8ts1ebs8yxug63m8yy31fbtptw5m63qqesdk63t8isb1fjiqnyb1ejqpg",
+            "Nano",
         ),
     ] {
         let result = crack(text);

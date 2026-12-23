@@ -1,5 +1,5 @@
 //! Decode Base32 written with one of the other common alphabets: base32hex, Crockford's
-//! Base32 and z-base-32.
+//! Base32, z-base-32 and the Nano alphabet.
 //!
 //! Everything but the table of 32 symbols is ordinary Base32: 5 bits per symbol, 8 symbols
 //! to 5 bytes, so a text of 1, 3 or 6 symbols past a multiple of 8 can't be decoded.
@@ -9,20 +9,25 @@
 //! | `base32hex` | `0-9A-V` | RFC 4648 §7, DNSSEC NSEC3. Either case, optional `=` padding |
 //! | `Crockford` | `0-9A-HJKMNP-TV-Z` | Either case, `O` is `0`, `I` and `L` are `1`, `-` is ignored. No check symbol |
 //! | `z-base-32` | `ybndrfg8ejkmcpqxot1uwisza345h769` | Tahoe-LAFS, ZRTP. Lower case only |
+//! | `Nano` | `13456789abcdefghijkmnopqrstuwxyz` | Nano (XNO) account addresses. Lower case only |
 //!
 //! Standard Base32 (`A-Z2-7`) belongs to the Base32 decoder.
 //!
 //! Crockford's spec writes numbers, but text is written in it the way RFC 4648 writes
 //! bytes, 5 bits at a time from the first byte (npm's `base32-encode` and most libraries),
 //! and that is what is decoded here. ULIDs use Crockford's alphabet for a 128-bit number,
-//! two bits short of 26 symbols, so they don't decode to their bytes.
+//! two bits short of 26 symbols, so they don't decode to their bytes. Nano addresses likewise
+//! write a 256-bit key padded to 260 bits at the front (52 symbols, then 8 for the checksum),
+//! so an address body doesn't decode to its key bytes either.
 //!
 //! Every alphabet is tried. Output that isn't printable ASCII is dropped, and the rest is
 //! checked in the order above. The alphabet is reported as the key.
 //!
 //! References: <https://datatracker.ietf.org/doc/html/rfc4648#section-7>,
 //! <https://www.crockford.com/base32.html>,
-//! <https://philzimmermann.com/docs/human-oriented-base-32-encoding.txt>.
+//! <https://philzimmermann.com/docs/human-oriented-base-32-encoding.txt>,
+//! <https://docs.nano.org/integration-guides/the-basics/#account-public-address> (the
+//! alphabet is `account_lookup` in nano-node's `nano/lib/numbers.cpp`).
 
 use crate::checkers::CheckerTypes;
 use crate::decoders::interface::check_string_success;
@@ -69,7 +74,7 @@ impl Crack for Decoder<Base32VariantsDecoder> {
     fn new() -> Decoder<Base32VariantsDecoder> {
         Decoder {
             name: "Base32 Variants",
-            description: "Base32 with another alphabet than RFC 4648's standard one: base32hex (RFC 4648 §7), Crockford's Base32 and z-base-32; the alphabet is reported as the key.",
+            description: "Base32 with another alphabet than RFC 4648's standard one: base32hex (RFC 4648 §7), Crockford's Base32, z-base-32 and the Nano (XNO) address alphabet; the alphabet is reported as the key.",
             link: "https://en.wikipedia.org/wiki/Base32#Alternative_versions",
             tags: vec!["base32", "base32_variants", "decoder", "base"],
             popularity: 0.3,
@@ -151,6 +156,13 @@ static Z_BASE_32: Lazy<Encoding> = Lazy::new(|| {
     spec.encoding().unwrap()
 });
 
+/// The alphabet of Nano (XNO) account addresses, lower case only
+static NANO: Lazy<Encoding> = Lazy::new(|| {
+    let mut spec = Specification::new();
+    spec.symbols.push_str("13456789abcdefghijkmnopqrstuwxyz");
+    spec.encoding().unwrap()
+});
+
 /// Decodes `text` with `encoding` and returns it if every byte is printable ASCII, a tab or
 /// a line break.
 fn decode_printable(encoding: &Encoding, text: &[u8]) -> Option<String> {
@@ -173,10 +185,11 @@ fn decode_variants(text: &str) -> Vec<(&'static str, String)> {
     }
     // Only base32hex has padding, and like the Base32 decoder it takes any amount of it
     let unpadded = text.trim_end_matches('=');
-    let alphabets: [(&'static str, &Encoding, &str); 3] = [
+    let alphabets: [(&'static str, &Encoding, &str); 4] = [
         ("base32hex", &BASE32HEX, unpadded),
         ("Crockford", &CROCKFORD, text),
         ("z-base-32", &Z_BASE_32, text),
+        ("Nano", &NANO, text),
     ];
     alphabets
         .into_iter()
@@ -189,7 +202,7 @@ fn decode_variants(text: &str) -> Vec<(&'static str, String)> {
 
 #[cfg(test)]
 mod tests {
-    use super::{decode_variants, Base32VariantsDecoder, BASE32HEX};
+    use super::{decode_variants, Base32VariantsDecoder, BASE32HEX, NANO};
     use crate::{
         checkers::{
             athena::Athena,
@@ -294,6 +307,23 @@ mod tests {
             FOX,
             "z-base-32",
         );
+        assert_cracked(
+            "cjn8ca5jgonp8ts1ebs8yxug63m8yy31fbtptw5m63qqesdk63t8isb1fjiqnyb1ejqpg",
+            FOX,
+            "Nano",
+        );
+    }
+
+    #[test]
+    fn nano_alphabet_decodes() {
+        // Python: base64.b32encode translated onto Nano's 13456789abcdefghijkmnopqrstuwxyz
+        assert_eq!(
+            decode_variants("cfr8itdgh1i8ysj1ebp84rud63rqcrdkgjx4ra5cgok8gsb1fowk1xmhgwq1"),
+            [("Nano", SPHINX.to_string())]
+        );
+        // Nano has no 0, 2, l or v
+        assert!(NANO.decode(b"cfr8itd0").is_err());
+        assert!(NANO.decode(b"cfr8itdv").is_err());
     }
 
     #[test]
