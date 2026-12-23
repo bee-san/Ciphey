@@ -23,8 +23,7 @@
 //! ```
 //!
 //! The library is written to build for WebAssembly with its default features and no flags
-//! (`cargo build --lib --target wasm32-unknown-unknown`), once its LemmeKnow dependency is
-//! replaced by pywhat, which builds there. On WebAssembly the
+//! (`cargo build --lib --target wasm32-unknown-unknown`). On WebAssembly the
 //! search runs on the caller's thread and stops at the timeout by itself, there is no
 //! cache, the human checker never asks, and the CLI, the config file and wordlist files
 //! aren't available. See `docs/wasm.md` in the repository.
@@ -238,13 +237,6 @@ pub fn perform_cracking(text: &str, config: Config) -> Result<Option<DecoderResu
         }
         Ok(None) => log::debug!("Did not find text {:?} in cache", text),
         Err(e) => log::warn!("Could not read the cache: {e}"),
-    }
-
-    // Every check from here on runs LemmeKnow (unless a regex crib replaces the checkers),
-    // so start compiling its regexes now, all at once, instead of one after another
-    // during the first check.
-    if get_config().regex.is_none() {
-        checkers::lemmeknow_checker::warm_up();
     }
 
     let initial_check_for_plaintext = check_if_input_text_is_plaintext(&text);

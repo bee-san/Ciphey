@@ -96,11 +96,6 @@ jobs:
           key: pages-cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'web/engine/Cargo.lock') }}
           restore-keys: pages-cargo-${{ runner.os }}-
 
-      # BRANCH ONLY (ciphey-web): Ciphey's WebAssembly build needs ciphey-wasm's temporary
-      # lemmeknow patch until lemmeknow builds for wasm32 as it is. Removed before landing.
-      - name: Patch Ciphey's dependencies for WebAssembly (temporary)
-        run: bash web/scripts/branch-only-wasm-proof.sh
-
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:

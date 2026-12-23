@@ -110,7 +110,7 @@ Plaintext identification is a critical component of ciphey. The process works as
    - If a regex pattern is provided, it checks if the text matches
    - Otherwise, it tries the LemmeKnow checker and then the English checker
 
-2. **LemmeKnow Checker**: Uses the LemmeKnow library to identify if the text matches known patterns
+2. **LemmeKnow Checker**: Uses the pywhat crate (pyWhat) to identify if the text matches known patterns
    - IP addresses, URLs, email addresses, etc.
    - Returns true if a match is found with sufficient confidence
 
