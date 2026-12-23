@@ -1,6 +1,6 @@
 use crate::checkers::checker_result::CheckResult;
 use gibberish_or_not::{is_password, Sensitivity};
-use lemmeknow::Identifier;
+use pywhat::Identifier;
 
 use crate::checkers::checker_type::{Check, Checker};
 

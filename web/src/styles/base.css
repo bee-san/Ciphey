@@ -168,6 +168,83 @@
   --accent-hover: color-mix(in srgb, var(--accent) 82%, white);
 }
 
+/* Evangelion: Unit-01's purple and green, with orange for the way to an answer and hazard
+   yellow for warnings. NERV: a terminal in orange, where red is only for an alarm.
+   evangelion.css has their shapes. */
+[data-theme="evangelion"], [data-theme="nerv"] { color-scheme: dark; --radius: 0px; --radius-s: 0px; }
+[data-theme="evangelion"] {
+  --bg: #140a1f;
+  --surface: #261240;
+  --surface-sunken: #1b0c2e;
+  --surface-hover: #3d2168;
+  --button: #341a58;
+  --text: #f2ecff;
+  --text-muted: #b9a8d6;
+  --border: #4b2c78;
+  --border-strong: #9473c9;
+  --edge: #9473c9;
+  --line-strong: #ff7a00;
+  --accent: #b6ff00;
+  --on-accent: #140a1f;
+  --accent-hover: #d3ff66;
+  --accent-border: #b6ff00;
+  --accent-text: #b6ff00;
+  --accent-soft: #4a2782;
+  --link: #ff9130;
+  --focus: #f2ecff;
+  --focus-soft: #4a2782;
+  --success: #b6ff00;
+  --success-soft: #26390a;
+  --danger: #ff2e4d;
+  --danger-soft: #47102a;
+  --warning: #ffc400;
+  --warning-soft: #40300a;
+  --hl-1: #6b5200;
+  --hl-2: #0f5a5e;
+  --hl-3: #8a1f4b;
+  --hl-4: #2f6212;
+  --hl-5: #5f3bb0;
+  --hl-6: #8a3d00;
+  --font-mono: "Share Tech Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --hazard: repeating-linear-gradient(-45deg, #ffc400 0 8px, #0b0610 8px 16px);
+}
+[data-theme="nerv"] {
+  --bg: #0b0b0d;
+  --surface: #121214;
+  --surface-sunken: #070708;
+  --surface-hover: #2b1608;
+  --button: #1a1613;
+  --text: #ff8f3f;
+  --text-muted: #c08a66;
+  --border: #6b3310;
+  --border-strong: #b8540f;
+  --edge: #b8540f;
+  --line-strong: #ff6a00;
+  --accent: #ff6a00;
+  --on-accent: #0b0b0d;
+  --accent-hover: #ff9447;
+  --accent-border: #ff6a00;
+  --accent-text: #ff6a00;
+  --accent-soft: #3a1c08;
+  --link: #ffc28a;
+  --focus: #ffe9d6;
+  --focus-soft: #3a1c08;
+  --success: #45e0a8;
+  --success-soft: #0c2a20;
+  --danger: #ff2e4d;
+  --danger-soft: #360d15;
+  --warning: #ffc400;
+  --warning-soft: #33260a;
+  --hl-1: #4a3a00;
+  --hl-2: #0a4248;
+  --hl-3: #6b1030;
+  --hl-4: #144420;
+  --hl-5: #3a2a78;
+  --hl-6: #5c2a00;
+  --font-sans: "Share Tech Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-mono: var(--font-sans);
+}
+
 /* tron-ui's three themes: the site's tokens, from tron-ui's own (tron-ui/tron.css) */
 [data-theme^="tron-"] {
   --bg: var(--tr-bg);

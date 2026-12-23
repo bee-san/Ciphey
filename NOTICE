@@ -23,6 +23,13 @@ It is counted from these sources; no text of the sources is included:
   https://creativecommons.org/licenses/by/2.0/fr/, by the Tatoeba contributors
   (https://tatoeba.org/en/users/all).
 
+pyWhat (https://github.com/bee-san/pyWhat, MIT License)
+-------------------------------------------------------
+Its regexes, from the pywhat crate, without the crate's file signatures. Some are based on
+those of Dora, Copyright (c) 2021 Siddharth Dushantha, gf, Copyright (c) 2018 Tom Hudson,
+and gitleaks, Copyright (c) 2019 Zachary Rice, all under the MIT License. pyWhat's NOTICE
+has the details.
+
 Name That Hash (https://github.com/bee-san/Name-That-Hash, GPL-3.0-or-later)
 ----------------------------------------------------------------------------
 Its hash type database and checks, from the name-that-hash crate. Parts of them are ports

@@ -16,7 +16,7 @@ and the command-line program, and the listings of Ciphey's Claude plugin link to
 changes.
 
 Everything runs in the browser. There's no server, no analytics and no cookies: fonts are the
-system's (the Tron themes' two are files of the site), icons are inline SVG, and the pages'
+system's (the Tron and Evangelion themes' three are files of the site), icons are inline SVG, and the pages'
 Content Security Policy only allows the site's own files, and word lists from GitHub. There are
 two ways out, and both have to be pressed. Importing a word list in Settings asks GitHub for
 that file, and sends it nothing else. And some of pyWhat's formats come with a lookup link
@@ -77,8 +77,9 @@ and names the file after the answer. With no answer and nothing decoded by hand 
 nothing to draw, so the buttons are off, and their tooltip says why.
 
 Settings has the themes (light and dark, the command line's Capptucin, Darcula and Girly Pop,
-and [tron-ui](https://github.com/bee-san/tron-ui)'s Tron Legacy, CLU and ENCOM), word lists,
-the search's options, and what pyWhat should leave out.
+[tron-ui](https://github.com/bee-san/tron-ui)'s Tron Legacy, CLU and ENCOM, and two after Neon
+Genesis Evangelion, Evangelion and NERV), word lists, the search's options, and what pyWhat
+should leave out.
 
 ### Word lists
 
@@ -187,7 +188,33 @@ grid, in tron-ui's look. The markup is the same for every theme.
 - `src/styles/tron.css` has what only this site needs, such as the grid and the logo's colour,
   and `base.css` fills the site's tokens from tron-ui's.
 
-The browser only downloads the fonts in a Tron theme, since nothing else uses them.
+The browser only downloads the fonts in a theme that uses them (Evangelion and NERV have Share
+Tech Mono too).
+
+### The Evangelion themes
+
+Evangelion is Unit-01's purple and green, with orange for the way to the plaintext, hazard
+stripes where the page's parts meet, and a honeycomb behind it. NERV is one of the MAGI's
+terminals: one typeface, orange double frames, labels as filled tabs, and red only for an error.
+Both set their titles like the series' title cards, and show the plaintext's box filled.
+
+- The colours are in `base.css` and the shapes in `src/styles/evangelion.css`. They're drawn
+  with CSS, and with one tile of hexagons made for this site: there's no artwork, logo or font
+  from the series, and none should be added.
+- The titles are in Noto Serif (SIL Open Font License), cut down to 12 KB: its latin letters at
+  its narrowest width and heaviest weight. To make the file again, from
+  [the variable font](https://github.com/google/fonts/tree/main/ofl/notoserif):
+
+  ```sh
+  pip install fonttools brotli
+  fonttools varLib.instancer "NotoSerif[wdth,wght].ttf" wdth=62.5 wght=900 -o title.ttf
+  pyftsubset title.ttf --flavor=woff2 --layout-features=kern,liga,mark,mkmk,ccmp,locl,lnum,tnum \
+    --unicodes=U+0020-007E,U+00A0-00FF,U+0131,U+0152-0153,U+2013-2014,U+2018-201A,U+201C-201E,U+2026,U+2190-2193,U+2212
+  ```
+
+- Nothing in them moves, and with the system's forced colours the stripes and patterns go.
+- `tests/unit/evangelion.test.ts` works out the contrast of their colours, and checks that no
+  rule reaches another theme.
 
 ## Working on it
 
@@ -242,6 +269,8 @@ src/styles/                                              the pages' stylesheet a
                                                         page's (app.css); tokens in base.css
 src/styles/tron-ui/, scripts/tron.ts                     the Tron themes' stylesheet and fonts,
                                                         and what fits them to the site
+src/styles/evangelion.css, src/styles/evangelion/        the Evangelion themes' shapes, their
+                                                        titles' font and the honeycomb
 engine/                                                  the Rust crates for pyWhat's and
                                                         gibberish-or-not's modules
 scripts/build-wasm.sh                                    builds the three modules
@@ -379,26 +408,26 @@ The target is WCAG 2.2 AA.
   it's used on, and the frames of controls and focus rings at least 3:1, in every theme.
   Colour is never the only sign: a plaintext has a tick, what removes something a red ×:
 
-  | Pair | Light | Dark | Capptucin | Darcula | Girly Pop | Tron Legacy | Tron CLU | Tron ENCOM |
-  | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-  | text on window, view, button | 13.3, 15.2, 14.8 | 15.3, 17.6, 13.6 | 10.8, 9.9, 7.5 | 14.8, 13.3, 11.0 | 13.5, 12.7, 11.1 | 19.0, 18.2, 16.7 | 18.6, 17.9, 16.8 | 17.8, 17.1, 15.2 |
-  | muted text on window, view, button | 5.2, 6.0, 5.8 | 7.8, 9.0, 6.9 | 7.8, 7.1, 5.4 | 8.0, 7.2, 6.0 | 8.7, 8.1, 7.1 | 8.5, 8.1, 7.4 | 8.0, 7.7, 7.3 | 7.9, 7.5, 6.7 |
-  | links on window, view | 4.7, 5.4 | 5.1, 5.9 | 12.2, 11.1 | 11.4, 10.2 | 9.0, 8.5 | 15.7, 15.0 | 9.5, 9.2 | 14.8, 14.2 |
-  | text on highlights (lowest of six) | 10.8 | 8.4 | 5.8 | 8.0 | 6.4 | 8.8 | 8.6 | 5.7 |
-  | text on a selected item, the plaintext | 11.4, 12.6 | 8.8, 13.6 | 6.5, 7.3 | 8.8, 10.2 | 8.8, 9.6 | 14.3, 15.7 | 9.2, 15.5 | 13.5, 14.9 |
-  | muted text on a hovered item, the plaintext | 5.0, 5.0 | 5.7, 6.9 | 5.0, 5.3 | 4.8, 5.5 | 6.0, 6.1 | 6.8, 7.0 | 6.8, 6.7 | 6.3, 6.6 |
-  | red and green text and icons on view | 5.8 | 7.0 | 5.9 | 7.0 | 12.4 | 8.1 | 6.9 | 19.1 |
-  | green text on view, the plaintext | 5.5, 4.5 | 6.3, 4.8 | 9.1, 6.8 | 10.3, 7.9 | 12.7, 9.6 | 16.2, 14.0 | 15.6, 13.4 | 14.2, 12.4 |
-  | control frames on window, view | 3.0, 3.4 | 3.4, 3.9 | 5.2, 4.8 | 5.2, 4.7 | 5.1, 4.8 | 4.4, 4.3 | 3.8, 3.7 | 4.6, 4.4 |
-  | highlight frames on window, view, button | 3.0, 3.4, 3.3 | 6.3, 7.2, 5.6 | 11.1, 10.2, 7.7 | 14.1, 12.7, 10.5 | 7.7, 7.2, 6.3 | 15.7, 15.0, 13.8 | 9.5, 9.2, 8.6 | 14.8, 14.2, 12.6 |
-  | focus ring on window, view, button | 3.5, 4.0, 3.9 | 6.3, 7.2, 5.6 | 10.8, 9.9, 7.5 | 11.4, 10.2, 8.5 | 13.2, 12.4, 10.8 | 19.0, 18.2, 16.7 | 18.6, 17.9, 16.8 | 17.8, 17.1, 15.2 |
+  | Pair | Light | Dark | Capptucin | Darcula | Girly Pop | Tron Legacy | Tron CLU | Tron ENCOM | Evangelion | NERV |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+  | text on window, view, button | 13.3, 15.2, 14.8 | 15.3, 17.6, 13.6 | 10.8, 9.9, 7.5 | 14.8, 13.3, 11.0 | 13.5, 12.7, 11.1 | 19.0, 18.2, 16.7 | 18.6, 17.9, 16.8 | 17.8, 17.1, 15.2 | 16.6, 14.6, 12.6 | 8.6, 8.2, 7.9 |
+  | muted text on window, view, button | 5.2, 6.0, 5.8 | 7.8, 9.0, 6.9 | 7.8, 7.1, 5.4 | 8.0, 7.2, 6.0 | 8.7, 8.1, 7.1 | 8.5, 8.1, 7.4 | 8.0, 7.7, 7.3 | 7.9, 7.5, 6.7 | 8.8, 7.7, 6.7 | 6.6, 6.2, 6.0 |
+  | links on window, view | 4.7, 5.4 | 5.1, 5.9 | 12.2, 11.1 | 11.4, 10.2 | 9.0, 8.5 | 15.7, 15.0 | 9.5, 9.2 | 14.8, 14.2 | 8.5, 7.5 | 12.4, 11.8 |
+  | text on highlights (lowest of six) | 10.8 | 8.4 | 5.8 | 8.0 | 6.4 | 8.8 | 8.6 | 5.7 | 6.3 | 4.8 |
+  | text on a selected item, the plaintext | 11.4, 12.6 | 8.8, 13.6 | 6.5, 7.3 | 8.8, 10.2 | 8.8, 9.6 | 14.3, 15.7 | 9.2, 15.5 | 13.5, 14.9 | 9.5, 10.8 | 6.8, 6.7 |
+  | muted text on a hovered item, the plaintext | 5.0, 5.0 | 5.7, 6.9 | 5.0, 5.3 | 4.8, 5.5 | 6.0, 6.1 | 6.8, 7.0 | 6.8, 6.7 | 6.3, 6.6 | 5.9, 5.7 | 5.7, 5.1 |
+  | red and green text and icons on view | 5.8 | 7.0 | 5.9 | 7.0 | 12.4 | 8.1 | 6.9 | 19.1 | 4.6 | 5.1 |
+  | green text on view, the plaintext | 5.5, 4.5 | 6.3, 4.8 | 9.1, 6.8 | 10.3, 7.9 | 12.7, 9.6 | 16.2, 14.0 | 15.6, 13.4 | 14.2, 12.4 | 13.9, 10.3 | 11.1, 9.1 |
+  | control frames on window, view | 3.0, 3.4 | 3.4, 3.9 | 5.2, 4.8 | 5.2, 4.7 | 5.1, 4.8 | 4.4, 4.3 | 3.8, 3.7 | 4.6, 4.4 | 5.0, 4.4 | 4.0, 3.8 |
+  | highlight frames on window, view, button | 3.0, 3.4, 3.3 | 6.3, 7.2, 5.6 | 11.1, 10.2, 7.7 | 14.1, 12.7, 10.5 | 7.7, 7.2, 6.3 | 15.7, 15.0, 13.8 | 9.5, 9.2, 8.6 | 14.8, 14.2, 12.6 | 15.8, 13.9, 12.0 | 6.8, 6.5, 6.2 |
+  | focus ring on window, view, button | 3.5, 4.0, 3.9 | 6.3, 7.2, 5.6 | 10.8, 9.9, 7.5 | 11.4, 10.2, 8.5 | 13.2, 12.4, 10.8 | 19.0, 18.2, 16.7 | 18.6, 17.9, 16.8 | 17.8, 17.1, 15.2 | 16.6, 14.6, 12.6 | 16.7, 15.9, 15.3 |
 
 - `prefers-reduced-motion` turns animation off, and the layout works from 320 px wide.
 - The end-to-end test runs axe-core with the WCAG 2.0 to 2.2 A and AA rules and the best
   practices, on every page and state it reaches (first visit, searching, results with the
   panel open, the details, nothing found, settings, the share dialog, the filters), in light and dark, at 1280 and 390 px wide, and fails on any
-  violation; the other six themes get the home page's main states, and the Tron ones all three
-  pages at 320 px too. It also tabs through the pages and checks each stop has a visible focus.
+  violation; the other eight themes get the home page's main states, and the Tron and Evangelion
+  ones all three pages at 320 px too. It also tabs through the pages and checks each stop has a visible focus.
 
 ## The end-to-end test
 
@@ -419,7 +448,8 @@ The target is WCAG 2.2 AA.
   again when opened; word lists, themes and settings are kept,
   and a crib that isn't a valid regex is explained and not used;
 - a Tron theme picked in Settings is on all three pages and after a reload, and its fonts,
-  grid and scanlines aren't there in the other themes;
+  grid and scanlines aren't there in the other themes; the same for Evangelion and NERV, with
+  their titles' font, stripes and honeycomb;
 - a word list from GitHub is imported once however often Import is pressed, used by the next
   search, switched off and removed; a missing file, a lost connection and a list too big say
   so, and the part that fits can be imported;

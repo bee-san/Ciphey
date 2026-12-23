@@ -2,8 +2,8 @@ use crate::checkers::checker_result::CheckResult;
 use crate::checkers::checker_type::{Check, Checker};
 use crate::config::get_config;
 use gibberish_or_not::Sensitivity;
-use lemmeknow::Identifier;
 use log::trace;
+use pywhat::Identifier;
 use std::collections::HashSet;
 
 /// WordlistChecker checks if the input text exactly matches any word in a user-provided wordlist
