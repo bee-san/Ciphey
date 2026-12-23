@@ -297,69 +297,63 @@ lists 43 changed verdicts there and `--check` fails, as it should.
 
 ## Inputs with no answer: the release gate
 
-The baseline's weak spot was answering inputs that have no plaintext: master returned
-gibberish for 27 of the 39 `no_answer` cases. An agent reading `ciphey --json` or the MCP
-server can't tell such an answer from a real one, so it matters more there than at a terminal.
+Without the rule below, Ciphey answers most of the inputs that have no plaintext, with gibberish.
+An agent reading `ciphey --json` or the MCP server can't tell such an answer from a real one, so it
+matters more there than at a terminal.
 
-**What the junk had in common.** Every right answer in corpus v1 used at most one decoder
-that can bend its input freely: a *transform* (Caesar, ROT47, Atbash, reversing, the rail
-fence, keyboard shifts, ...: a few dozen readings of any text) or a *key-fitting* cracker
-(Vigenère, Beaufort, substitution, XOR, T9, Playfair, ...: a key chosen to make the output
-read well). Every wrong answer with two or more of them was junk. Encodings are *fixed*: their
-input has one reading. [`src/decoders/freedom.rs`](../src/decoders/freedom.rs) sorts the
-decoders, and the search now rejects a plaintext reached through two or more free steps,
-unless a crib (`--regex`) or a wordlist accepted it: those can't be fooled by text that only
-looks like English. One exception: a final Reverse right after a key-fitting step doesn't
-count. "Repeating-key XOR, then reverse" is a real layering, the reversal adds one reading,
-and none of the 78 junk answers ended that way. (After a transform it counts: `rot47 →
-Reverse` found junk for `enc.manchester.1`.)
+**What the junk has in common.** Nearly all of it comes through two or more decoders that can bend
+their input freely: a *transform* (Caesar, ROT47, reversing, the rail fence, keyboard shifts, ...: a
+few dozen readings of any text) or a *key-fitting* cracker (Vigenère, substitution, XOR, T9, ...: a
+key chosen to make the output read well). Encodings are *fixed*: their input has one reading.
+[`src/decoders/freedom.rs`](../src/decoders/freedom.rs) sorts the decoders. Unless a crib
+(`--regex`) or a wordlist accepted the plaintext, or `--top-results` asked for all of them:
 
-**Result** (2026-12-05: `run.py` with its defaults, timeout 5 s and `RAYON_NUM_THREADS=4`,
-on a VM with 4 logical CPUs and Linux 6.18. The master column is the
-[2026-11-04 baseline](#baseline-2026-11-04), run on the build host):
+* Behind one free step, an English answer needs four letters. The checker also takes a letter or two
+  with an accent, which Base91 makes of random text.
+* Behind two, both must be transforms that people stack (Caesar, ROT47, ROT18, Atbash, Reverse,
+  Reverse each word, the rail fence). At least 60% of the words must be known, with six letters or
+  more in those of three letters and up. A CTF flag with a flag word in its prefix will do too.
+* Other paths are never searched. A final Reverse right after a key-fitting step doesn't count as a
+  step: "repeating-key XOR, then reverse" is a real layering.
 
-| | master (baseline) | with the rule |
+**Result** on corpus v1 (2026-12-23, `run.py` with its defaults, both builds in one run on a GitHub
+Actions runner with 4 logical CPUs; "before" is master at `4936513e`):
+
+| | before | with the rule |
 |---|---:|---:|
-| `no_answer` answered (false positives) | 27/39 | 1/39 |
-| all cases correct | 234/376 | 262/376 |
-| cases the baseline got right that are now wrong | | 0 |
-| chain cases | 25/40 | 26/40 |
+| `no_answer` answered (false positives) | 29/39 | 2/39 |
+| all cases correct | 274/376 | 310/376 |
+| wrong answers | 75 | 12 |
+| cases right before that are now wrong or missing | | 0 |
+| run time of all cases | 275 s | 38 s |
 
-The one left is `none.bigram_english.1`, read as ROT47 then Baconian (`FLUB`): Baconian is a
-fixed encoding, and four letters pass the English checker.
+**On other inputs.** The corpus has few inputs with two ciphers and 39 without a plaintext, so the
+rule was measured on more: 390 inputs without one (the corpus's generator with ten other seeds), and
+256 held-out Gutenberg sentences and phrases behind 16 pairs of ciphers, some with Base64 or hex in
+between (ROT13 and Reverse, ROT47 around Base64, Vigenère and Reverse, ...).
 
-**Giving up early.** A path with two free steps can never be accepted, so the search no longer
-tries steps that would make one (again unless a crib or wordlist is set). Most of the search
-space of an input with no plaintext is such paths, so the search runs out of them and answers
-"not found" instead of running to the timeout. An A/B against the build before this change,
-over the whole corpus (2026-12-05, same host and settings): 262/376 correct for both and no
-verdict changed, while the 39 `no_answer` cases took 0.16 s each at the median instead of
-5.09 s, and the whole corpus 55 s of run time instead of 727 s (p90 0.26 s instead of 5.10 s,
-p99 1.58 s instead of 5.15 s). Running every case now takes about a minute; older builds,
-which run each input without a plaintext to the timeout, take about six.
+| | before | rejecting any two free steps | with the rule |
+|---|---:|---:|---:|
+| inputs without a plaintext answered | 238/390 | 10/390 | 6/390 |
+| pairs of ciphers solved | 221/256 | 30/256 | 216/256 |
+| pairs of ciphers with a wrong answer | 18 | 9 | 5 |
 
-**Decoder fixes since.** Base58 Monero now decodes Monero's block format (it read Bitcoin's
-Base58, because bs58's `MONERO` alphabet is Bitcoin's), which solves `enc.base58_monero.1`:
-263/376, with no other verdict changed in an A/B over the whole corpus. Morse code written
-with `_` or other dash and dot symbols is decoded as Morse instead of being cracked as a
-substitution; no verdict changed.
+The middle column is an earlier version of the rule, in an earlier build. What the rule gives up is
+Vigenère under Reverse, which was found 6 times in 32 before: behind another cipher the key-fitting
+crackers make English of random letters too often. A crib (`--regex` with a word of the plaintext)
+switches the rule off, and found 3 of 10 such sentences in 10 s each.
 
-**Stacked encodings.** The search rejected any answer under a twentieth of the input's
-length, but stacked encodings multiply (the URL encoding of Base58 of binary is 37 times its
-plaintext), so chains of encodings found the plaintext and threw it away. Each step is now
-measured on its own, and the whole path only when a free step comes before its last step.
-That solves six chains of three to five encodings: 269/376, with no verdict lost, no new
-wrong answer and `no_answer` still at 1 false positive.
+**Giving up early.** Most of the search space of an input without a plaintext is paths that the rule
+leaves out, so the search runs out of them and answers "not found" instead of running to the timeout:
+0.16 s at the median for the `no_answer` cases above, instead of 5.34 s.
 
-**The gate.** Before a release is created, `.github/workflows/release.yml` builds `ciphey`
-and runs
+**The gate.** Before a release is created, `.github/workflows/release.yml` builds `ciphey` and runs
 
 ```sh
 python3 benches/e2e/run.py --category no_answer --check --allowed-failures 4 target/release/ciphey
 ```
 
-which fails if more than 4 of the 39 get an answer. It takes a few seconds: each case ends as
-"not found" well before the 5 s timeout (6 s for the 39 on the host above).
+which fails if more than 4 of the 39 get an answer.
 
 ## Limitations
 
