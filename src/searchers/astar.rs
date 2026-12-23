@@ -296,6 +296,20 @@ fn should_try_decoder(decoder: &(dyn Crack + Sync), last: Option<&crate::CrackRe
     is_common_sequence(last.decoder, name)
 }
 
+/// Runs `decoder` on `text`. `None` if it is the hash cracker and no word in the lists has the
+/// hash `text`: the types a hash can be are no use to the search.
+fn run_decoder(
+    decoder: &(dyn Crack + Sync),
+    text: &str,
+    checker: &CheckerTypes,
+) -> Option<crate::CrackResult> {
+    if decoder.get_name() == "Hash" {
+        crack_listed(text, checker)
+    } else {
+        Some(decoder.crack(text, checker))
+    }
+}
+
 /// Whether the decoder of `step` is tagged `program`: its output can be a tiny part of its
 /// input by design. A steganography decoder (Zero-width) returns the hidden message
 /// without its cover text, which can be any length, an interpreter prints less than its
@@ -491,14 +505,8 @@ fn expand_node(
 
             let checker =
                 CheckerTypes::CheckAthena(Checker::<Athena>::new().with_sensitivity(sensitivity));
-            let mut result = if decoder.get_name() == "Hash" {
-                // No result, not even the hash types, unless a word in the lists has this hash
-                match crack_listed(text, &checker) {
-                    Some(cracked) => cracked,
-                    None => return children,
-                }
-            } else {
-                decoder.crack(text, &checker)
+            let Some(mut result) = run_decoder(decoder.as_ref(), text, &checker) else {
+                return children;
             };
 
             // Taken out so the per-candidate clones below don't copy every candidate.
