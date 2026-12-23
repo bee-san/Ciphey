@@ -1,7 +1,7 @@
 # End-to-end benchmark
 
 How well and how fast the `ciphey` binary decodes, measured on a frozen corpus, with the same
-corpus run through ciphey 0.12.0 (the last release), Python Ciphey 5.14.0 and CyberChef's
+corpus run through ciphey 0.12.0 (the last release before the baseline), Python Ciphey 5.14.0 and CyberChef's
 Magic. Decoder PRs use its quick subset to show they don't make Ciphey slower or worse
 ([benches/README.md](../benches/README.md#end-to-end-benchmark-the-check-for-decoder-prs)).
 
@@ -295,6 +295,53 @@ lists 43 changed verdicts there and `--check` fails, as it should.
 * CyberChef's intensive mode makes Magic worse at first suggestions: its text-encoding
   brute force ranks CJK readings of Base64 above the right answer.
 
+## Current numbers, 2026-12-23
+
+Master at `8e072cb4` (0.13.0), `cargo build --release --locked` with rustc 1.100.1, on a GitHub
+Actions runner with 4 logical CPUs (AMD EPYC 9V74, load average 1.5 to 2.9). Corpus v1 and
+`run.py`'s defaults, as in the baseline. Four runs of every case gave the same verdicts.
+
+| Category | Baseline, 2026-11-04 | Now | Wrong | Nothing |
+|---|---:|---:|---:|---:|
+| encoding | 87/119 (73%) | 109/119 (92%) | 7 | 3 |
+| classical | 44/59 (75%) | 54/59 (92%) | 0 | 5 |
+| hash | 0/16 | 12/16 (75%) | 0 | 4 |
+| chain | 25/40 (62%) | 30/40 (75%) | 3 | 7 |
+| flag | 28/30 (93%) | 29/30 (97%) | 0 | 1 |
+| short | 9/15 (60%) | 9/15 (60%) | 0 | 6 |
+| long | 11/12 (92%) | 11/12 (92%) | 0 | 1 |
+| language | 8/36 (22%) | 10/36 (28%) | 0 | 26 |
+| plaintext | 10/10 (100%) | 10/10 (100%) | 0 | 0 |
+| no_answer | 12/39 (31%) | 37/39 (95%) | 2 | 0 |
+| **all** | **234/376 (62.2%)** | **311/376 (82.7%)** | **12** | **53** |
+
+Without the 92 expected failures it is 256 of 284 (90.1%), against 226 (79.6%). 55 of the 92
+pass now: 32 of the 39 encodings and ciphers that had no decoder, 12 of the 16 hashes, 10 of the
+36 texts in other languages, and a flag.
+
+A case takes 77 ms at the median and 0.30 s at p90, all 376 together 63 s. An input without a
+plaintext is given up after 0.24 s at the median. The baseline ran on another machine, so its
+times don't compare.
+
+**Still missed**, by category:
+
+* `hash`: the four NTLM hashes ([#1029](https://github.com/bee-san/Ciphey/issues/1029)).
+* `language`: German, French and Italian pass in every form, Spanish only as hex, the other eight
+  languages not at all ([#1161](https://github.com/bee-san/Ciphey/issues/1161)).
+* `short`: the same six cases as in the baseline ([#1255](https://github.com/bee-san/Ciphey/issues/1255)).
+* `flag` and `long`: a flag under Vigenère, and a long text in Base64 inside hex.
+* `chain`: 9, 10, 8 and 3 of the ten chains of 2, 3, 4 and 5 layers are solved.
+* `no_answer`: random capitals (Hill) and English-like letters (Baconian behind ROT47)
+  ([#1256](https://github.com/bee-san/Ciphey/issues/1256)).
+* `encoding` and `classical`: five encodings from the expected failures (UTF-7, Chuck Norris,
+  Manchester, Pikalang, Whitespace), T9 with a word outside its dictionary, two zero-width texts
+  and the acrostic (the cover text is taken for the plaintext), the 26-letter Baconian (read as
+  Four-square), ADFGX and ADFGVX, and one substitution, one Playfair and one Hill cipher.
+
+Four cases that the baseline solved are lost: `enc.bacon26.1`, `enc.zero_width_sep.1`,
+`lang.es.base64` and `lang.es.plain`. The corpus also doesn't show what the rule below costs on
+plain Vigenère.
+
 ## Inputs with no answer: the release gate
 
 Without the rule below, Ciphey answers most of the inputs that have no plaintext, with gibberish.
@@ -342,6 +389,12 @@ The middle column is an earlier version of the rule, in an earlier build. What t
 Vigenère under Reverse, which was found 6 times in 32 before: behind another cipher the key-fitting
 crackers make English of random letters too often. A crib (`--regex` with a word of the plaintext)
 switches the rule off, and found 3 of 10 such sentences in 10 s each.
+
+It also costs plain Vigenère, which these inputs don't cover. Atbash and then Beaufort undoes Vigenère
+too, and Beaufort's key search is the better one, so the search found many keys that way. Of 100
+held-out sentences of 30 to 79 letters under five keys, master found 62 before the rule (34 of them
+via Atbash and Beaufort) and finds 28 with it; with the ciphertext reversed, 62 before and none now
+([#1254](https://github.com/bee-san/Ciphey/issues/1254)).
 
 **Giving up early.** Most of the search space of an input without a plaintext is paths that the rule
 leaves out, so the search runs out of them and answers "not found" instead of running to the timeout:
