@@ -40,7 +40,7 @@ use std::fmt;
 const MAX_COLUMNS: usize = 7;
 
 /// Shortest text that is tried, in characters: each column needs at least two rows.
-const MIN_CHARS: usize = 12;
+const MIN_CHARS: usize = 40;
 
 /// How many of the best inner orders by letter pairs are decrypted and scored.
 const INNER_ORDERS: usize = 3;
@@ -60,7 +60,7 @@ const KICKS: usize = 6;
 const MIN_EVIDENCE: f64 = 10.0;
 
 /// The evidence at which the search stops trying more key lengths.
-const SURE_EVIDENCE: f64 = 20.0;
+const SURE_EVIDENCE: f64 = 15.0;
 
 /// How many of the likeliest readings are compared by [`spelling_cost`].
 const SPELLED: usize = 5;
