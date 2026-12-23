@@ -73,6 +73,16 @@ try {
   assert.equal(detected.structuredContent.is_plaintext, true);
   const { decoders } = (await call("list_decoders", {})).structuredContent;
   assert(decoders.length > 50, `only ${decoders.length} decoders`);
+  const hash = await call("identify", { text: "5f4dcc3b5aa765d61d8327deb882cf99" });
+  assert.equal(hash.structuredContent.guesses[0].name, "MD5");
+  const { spans } = (await call("extract", { text: "GET /?q=aGVsbG8gdGhlcmUgZ2VuZXJhbA== 200" })).structuredContent;
+  assert.equal(spans[0].decoded.plaintext, "hello there general");
+  const time = await call("explain", { text: "1700000000" });
+  assert(time.structuredContent.timestamp, "the timestamp isn't explained");
+  const encoded = await call("encode", { decoder: "base64", text: "hello" });
+  assert.equal(encoded.structuredContent.text, "aGVsbG8=");
+  const checked = await call("verify", { text: "aGVsbG8=", path: [{ decoder: "base64" }], plaintext: "hello" });
+  assert.equal(checked.structuredContent.verdict, "confirmed");
 
   console.log(`${process.platform} ${process.arch}: ciphey-mcp ${serverInfo.version} starts from the bundle and all ${tools.length} tools answer`);
 } finally {

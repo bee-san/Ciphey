@@ -35,12 +35,19 @@ impl TempHome {
     /// Creates a home directory whose `.ciphey/config.toml` contains `config`.
     /// It lives in Cargo's scratch directory for integration tests (`target/tmp`).
     fn with_config(name: &str, config: &str) -> Self {
+        let home = Self::without_config(name);
+        fs::create_dir_all(home.path.join(".ciphey")).expect("Could not create temporary home");
+        fs::write(home.path.join(".ciphey").join("config.toml"), config)
+            .expect("Could not create config file");
+        home
+    }
+
+    /// Creates an empty home directory, as on ciphey's first run.
+    fn without_config(name: &str) -> Self {
         let dir_name = format!("ciphey-cli-{}-{}", name, std::process::id());
         let path = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(dir_name);
         let _ = fs::remove_dir_all(&path);
-        fs::create_dir_all(path.join(".ciphey")).expect("Could not create temporary home");
-        fs::write(path.join(".ciphey").join("config.toml"), config)
-            .expect("Could not create config file");
+        fs::create_dir_all(&path).expect("Could not create temporary home");
         TempHome { path }
     }
 }
@@ -195,6 +202,24 @@ fn regex_crib_is_respected() {
 }
 
 #[test]
+fn first_run_without_a_terminal_uses_the_defaults() {
+    // stdin isn't a terminal, so the first-run setup can't ask its questions. It used to
+    // ask anyway, and at the end of stdin asked again until the stack overflowed.
+    let home = TempHome::without_config("first-run-no-terminal");
+    for _ in 0..2 {
+        let output = run(
+            &home,
+            &["-d", "-c", "5", "-t", "aGVsbG8gdGhlcmUgZ2VuZXJhbA=="],
+        );
+        assert_eq!(output.code, Some(0), "{output}");
+        assert!(output.stdout.contains("hello there general"), "{output}");
+        assert!(!output.stdout.contains("first time"), "{output}");
+        // Nothing is saved, so a run from a terminal still asks
+        assert!(!home.path.join(".ciphey").join("config.toml").exists());
+    }
+}
+
+#[test]
 fn human_checker_rejection_is_final() {
     // stdin is empty, so every prompt is answered "no". Caesar finds the plaintext first
     // and it's rejected; when Vigenere found the same text later the human checker used
@@ -215,6 +240,31 @@ fn human_checker_rejection_is_final() {
 }
 
 #[test]
+fn json_output_to_a_closed_pipe_is_not_a_crash() {
+    let home = TempHome::new("closed-pipe");
+    for args in [
+        &["--json", "-c", "2", "--text", "aGVsbG8gd29ybGQ="][..],
+        &["--explain", "--text", "1700000000"][..],
+    ] {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_ciphey"))
+            .args(args)
+            .env("HOME", &home.path)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("Could not run ciphey");
+        // The reader goes away before ciphey prints, like `ciphey --json ... | head -c 0`
+        drop(child.stdout.take());
+        let stderr = read_in_background(child.stderr.take().expect("stderr is piped"));
+        let status = child.wait().expect("Could not wait for ciphey");
+        let stderr = stderr.join().expect("stderr reader panicked");
+        assert!(!stderr.contains("panicked"), "{args:?}: {stderr}");
+        assert_ne!(status.code(), Some(101), "{args:?}: {stderr}");
+    }
+}
+
+#[test]
 fn missing_input_is_a_usage_error() {
     // Used to panic ("Error. No input was provided") and exit with 101
     let home = TempHome::new("missing-input");
@@ -222,6 +272,51 @@ fn missing_input_is_a_usage_error() {
     assert_eq!(output.code, Some(2), "{output}");
     assert!(output.stderr.contains("--text"), "{output}");
     assert!(!output.stderr.contains("panicked"), "{output}");
+}
+
+#[test]
+fn usage_errors_are_json_in_json_mode() {
+    let home = TempHome::new("json-usage-error");
+    for args in [
+        &["--json"][..],
+        &["--json", "--no-such-flag", "-t", "x"][..],
+        &["--extract", "-t", "x", "-f", "y"][..],
+    ] {
+        let output = run(&home, args);
+        assert_eq!(output.code, Some(2), "{args:?}: {output}");
+        let answer: serde_json::Value = serde_json::from_str(output.stdout.trim())
+            .unwrap_or_else(|error| panic!("{args:?}: not JSON ({error}): {output}"));
+        let message = answer["error"].as_str().unwrap_or_default();
+        assert!(
+            !message.is_empty() && !message.contains('\n'),
+            "{args:?}: {output}"
+        );
+    }
+    // Without JSON, clap's own message
+    let output = run(&home, &["--no-such-flag", "-t", "x"]);
+    assert_eq!(output.code, Some(2), "{output}");
+    assert!(output.stdout.is_empty(), "{output}");
+    assert!(output.stderr.contains("--no-such-flag"), "{output}");
+}
+
+#[test]
+fn text_may_start_with_a_hyphen() {
+    // Morse code does; it used to be taken for an unknown option
+    let home = TempHome::new("hyphen-text");
+    let output = run(&home, &["--json", "-c", "5", "-t", "-- --- .-. ... ."]);
+    assert_eq!(output.code, Some(0), "{output}");
+    assert!(
+        output.stdout.contains("\"plaintext\":\"MORSE\""),
+        "{output}"
+    );
+}
+
+#[test]
+fn version_is_printed() {
+    let home = TempHome::new("version");
+    let output = run(&home, &["--version"]);
+    assert_eq!(output.code, Some(0), "{output}");
+    assert!(output.stdout.starts_with("ciphey "), "{output}");
 }
 
 #[test]

@@ -1,8 +1,9 @@
 //! `ciphey-mcp`: a [Model Context Protocol](https://modelcontextprotocol.io) server that lets
 //! AI assistants call ciphey. It speaks MCP over stdin/stdout and is only built with
 //! `--features mcp`. Its tools are `decode` (the whole search), `decode_with` (one decoder,
-//! chosen by name), `detect_plaintext` (the plaintext checks) and `list_decoders`. The first
-//! two answer with a picture of the decode graph as well (see [`graph`] and [`app`]).
+//! chosen by name), `detect_plaintext` (the plaintext checks), `list_decoders`, and the
+//! tools of [`ciphey::agent`]: `identify`, `extract`, `explain`, `encode` and `verify`. The
+//! first two answer with a picture of the decode graph as well (see [`graph`] and [`app`]).
 //!
 //! The library keeps its settings (timeout, regex, ...) in a process-wide `OnceCell` that can
 //! only be set once, so one process can't run decodes with different settings. Every call
@@ -16,6 +17,7 @@ mod decode_with;
 mod detect;
 mod graph;
 mod server;
+mod tools;
 mod worker;
 
 use std::process::ExitCode;
