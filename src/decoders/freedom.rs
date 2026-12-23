@@ -1,19 +1,26 @@
 //! How freely each decoder can turn a string that says nothing into one that passes the
 //! plaintext checks.
 //!
-//! On corpus v1 of the end-to-end benchmark every correct answer had at most one step
-//! that wasn't [`Freedom::Fixed`], and nearly every wrong answer to an input with no
-//! plaintext had two or more: `rot47 → Affine`, `railfence → Null cipher`, `Reverse →
-//! Keyboard layout → Vigenere`. Each such step multiplies the readings the checkers see,
-//! until one of them passes by chance. So the search rejects such results unless a crib
-//! or a wordlist accepted them ([`free_steps`]), and the answer's confidence counts them.
+//! Text without a plaintext (random letters, digits, keyboard mash) still gets answers from a
+//! search that goes deep enough: `rot47 → Affine`, `railfence → Null cipher`, `Reverse →
+//! Keyboard layout → Vigenere`. Each step that isn't [`Freedom::Fixed`] multiplies the readings
+//! the checkers see, until one of them passes by chance. So the search counts these free steps,
+//! and unless a crib or a wordlist accepted the answer:
 //!
-//! One exception: reversing the text right after a key-fitting step, as the last step.
-//! "XOR with a repeating key, then reverse" is a real layering: the XOR cracker fits its
+//! * with one free step, the checkers decide;
+//! * with two, both must be transforms that people stack, such as ROT13 and Reverse, and the
+//!   answer must be convincing by itself: known words, or a CTF flag with a flag word;
+//! * other paths are [`too_free`] and aren't searched. That also ends the search of an input
+//!   without a plaintext in about a second instead of at the timeout.
+//!
+//! The words are what tells the answers behind two transforms apart: `docs/benchmark-e2e.md`
+//! has the numbers. They don't help behind a key-fitting cracker, which picks the key that
+//! makes the most words (`EUROPEHASIO`, from the Null cipher and shuffled letters).
+//!
+//! One step doesn't count: reversing the text right after a key-fitting step, as the last
+//! step. "XOR with a repeating key, then reverse" is a real layering: the XOR cracker fits its
 //! key by letter frequencies, which reversed English has too, and reversing then adds one
-//! reading. None of the 78 wrong answers with two or more free steps ended that way. After
-//! a transform it isn't exempt: `rot47 → Reverse` is as good as `Reverse → rot47`, which
-//! the search also tries, and it found junk that way.
+//! reading.
 
 /// How a decoder can turn text that says nothing into text that passes the checks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

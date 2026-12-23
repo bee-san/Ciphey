@@ -369,19 +369,36 @@ fn prunes_free_paths() -> bool {
     config.regex.is_none() && config.wordlist.is_none() && !config.top_results
 }
 
-/// Whether `text` is evidence of its own that a path of `decoders` with several free steps
-/// (see [`crate::decoders::freedom`]) is right: convincing English, or, when none of them
-/// fitted a key that could have made it, a CTF flag with a flag word in its prefix.
-fn is_evidence(text: &str, decoders: &[&str]) -> bool {
-    let fitted = decoders
-        .iter()
-        .any(|name| freedom(name) == Freedom::Fitting);
-    is_convincing(text) || (!fitted && is_marked_ctf_flag(text))
+/// Whether `text`, which `checker_name` accepted, is evidence enough for the free steps of a path
+/// of `decoders` (see [`crate::decoders::freedom`]).
+///
+/// After one, English needs [`MIN_LETTERS_AFTER_FREE_STEP`] letters. After more, it has to be
+/// [convincing](is_convincing), or a CTF flag with a flag word in its prefix if no step fitted a
+/// key that could have made it.
+fn is_evidence(text: &str, checker_name: &str, decoders: &[&str]) -> bool {
+    match counted_free_steps(decoders).count() {
+        0 => true,
+        1 => {
+            checker_name != "English Checker"
+                || text.chars().filter(|c| c.is_alphabetic()).count() >= MIN_LETTERS_AFTER_FREE_STEP
+        }
+        _ => {
+            let fitted = decoders
+                .iter()
+                .any(|name| freedom(name) == Freedom::Fitting);
+            is_convincing(text) || (!fitted && is_marked_ctf_flag(text))
+        }
+    }
 }
 
-/// Reject results of a path that is too free (see [`too_free`]), unless a crib or wordlist
-/// accepted them: on inputs with no plaintext those were nearly every wrong answer. In
-/// `top_results` mode they are kept, since the user asked for every candidate.
+/// The English checker takes no English word shorter than this, but it does take a letter or two
+/// with an accent (`S\u{31e}O`, `K\u{1ef2}`), which ciphers and Base91 make of random text.
+const MIN_LETTERS_AFTER_FREE_STEP: usize = 4;
+
+/// Reject results of a path that is too free (see [`too_free`]) or whose text is no evidence
+/// for its free steps (see [`is_evidence`]), unless a crib or wordlist accepted them: on inputs
+/// with no plaintext those were nearly every wrong answer. In `top_results` mode they are kept,
+/// since the user asked for every candidate.
 ///
 /// Reject results no correct answer could look like: under 3 chars, mostly non-printable,
 /// from a step that shrank its text too much (see [`shrinks_too_much`]), an English-checker
@@ -396,17 +413,14 @@ fn result_passes_sanity(node: &AStarNode, input_is_flag: bool) -> bool {
     if check_if_string_cant_be_decoded(text) {
         return false;
     }
-    let names: Vec<&str> = node.state.path.iter().map(|step| step.decoder).collect();
-    if !get_config().top_results
-        && !node
-            .state
-            .path
-            .last()
-            .is_some_and(accepted_by_crib_or_wordlist)
-        && (too_free(&names)
-            || (counted_free_steps(&names).count() >= 2 && !is_evidence(text, &names)))
-    {
-        return false;
+    if let Some(last) = node.state.path.last() {
+        let names: Vec<&str> = node.state.path.iter().map(|step| step.decoder).collect();
+        if !get_config().top_results
+            && !accepted_by_crib_or_wordlist(last)
+            && (too_free(&names) || !is_evidence(text, last.checker_name, &names))
+        {
+            return false;
+        }
     }
     if input_is_flag && is_unmarked_ctf_flag(text) {
         return false;
@@ -1389,6 +1403,29 @@ mod tests {
             &result_node("hi", "Ook!", "English Checker", 299),
             false
         ));
+    }
+
+    #[test]
+    fn sanity_asks_for_evidence_after_free_steps() {
+        let passes = |decoders: &[&'static str], text: &str, checker_name| {
+            let steps: Vec<_> = decoders.iter().map(|&name| (name, 40)).collect();
+            result_passes_sanity(&chain(&steps, text, checker_name), false)
+        };
+        let english = "English Checker";
+        // Two transforms people stack: known words, or a flag with a flag word
+        let stacked = ["caesar", "Base64", "Reverse"];
+        assert!(passes(&stacked, "hello world", english));
+        assert!(!passes(&stacked, "NNOONNOONNNOOONNOONONNOO", english));
+        assert!(passes(&stacked, "flag{both_of_them}", "LemmeKnow Checker"));
+        assert!(!passes(&stacked, "131.0.4.45", "LemmeKnow Checker"));
+        // Unless the user said what the plaintext looks like
+        assert!(passes(&stacked, "131.0.4.45", "Regex Checker"));
+        // Any other two are too free, whatever they give
+        assert!(!passes(&["Reverse", "Vigenere"], "hello world", english));
+        assert!(!passes(&["rot47", "Affine"], "hello world", english));
+        // One: the checker decides, but two letters and an accent are junk
+        assert!(passes(&["rot47", "Base91"], "tend", english));
+        assert!(!passes(&["rot47", "Base91"], "S\u{31e}O", english));
     }
 
     #[test]

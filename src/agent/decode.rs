@@ -24,7 +24,7 @@ use serde::{Deserialize, Serialize};
 use crate::checkers::checker_type::{Check, Checker};
 use crate::checkers::english::EnglishChecker;
 use crate::decoders::crack_results::CrackResult;
-use crate::decoders::freedom::{counted_free_steps, Freedom};
+use crate::decoders::freedom::{counted_free_steps, too_free, Freedom};
 use crate::decoders::interface::{Decoder, DefaultDecoder};
 use crate::decoders::{identify_hash, HashCandidate};
 use crate::detection::CheckerKind;
@@ -328,6 +328,9 @@ pub(crate) fn is_strict_english(text: &str) -> bool {
 /// | one cipher step (transform or key-fitting), strict English | 77 of 81 | 0.9 |
 /// | the input itself, as strict English | 6 of 10 | 0.62 |
 ///
+/// Two transforms (ROT13 and Reverse) get 0.86: 186 of the 189 answers with them were right
+/// in the test of held-out sentences in `docs/benchmark-e2e.md`.
+///
 /// The input itself is often wrong there because the corpus is of encoded text: zero-width
 /// characters, acrostics, xxencode and UTF-7 all read as English as they are.
 pub fn confidence(result: &DecoderResult) -> f64 {
@@ -374,12 +377,14 @@ pub(crate) fn confidence_for<'a>(
     }
     // The first cipher step is often the whole cipher; the ones after it multiply the
     // readings a string that says nothing gets. They are counted as the search counts them.
+    // Of a path it doesn't find too free, it has asked for convincing text already.
+    let is_searched = !too_free(&decoders);
     counted_free_steps(&decoders)
         .enumerate()
         .fold(base, |confidence, (index, (_, freedom))| {
             confidence
                 * match freedom {
-                    _ if index == 0 => 0.95,
+                    _ if index == 0 || is_searched => 0.95,
                     Freedom::Transform => 0.75,
                     _ => 0.7,
                 }
@@ -647,15 +652,19 @@ mod tests {
         // One cipher step: 77 of 81
         assert_eq!(with(vec![base64(), caesar()]), 90.0);
         assert_eq!(with(vec![vigenere()]), 90.0);
-        // More cipher steps (only with a crib or wordlist since the free-step rule)
+        // Any other cipher step after one: only found with a crib or a wordlist
         assert!(with(vec![caesar(), vigenere()]) < 70.0);
         // Reversing after a key-fitting step isn't counted, as in the search
-        let reverse = step(
-            &Decoder::<crate::decoders::reverse_decoder::ReverseDecoder>::new(),
-            english,
-            "English Checker",
-        );
-        assert_eq!(with(vec![vigenere(), reverse]), 90.0);
+        let reverse = || {
+            step(
+                &Decoder::<crate::decoders::reverse_decoder::ReverseDecoder>::new(),
+                english,
+                "English Checker",
+            )
+        };
+        assert_eq!(with(vec![vigenere(), reverse()]), 90.0);
+        // Two transforms that people stack: 186 of 189
+        assert_eq!(with(vec![caesar(), reverse()]), 86.0);
         // The input as it is: 6 of 10
         let default = step(
             &Decoder::<DefaultDecoder>::new(),
