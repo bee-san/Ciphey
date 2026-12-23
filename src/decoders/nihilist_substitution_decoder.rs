@@ -35,7 +35,7 @@
 use super::bifid_decoder::COMMON_KEYWORDS;
 use super::crack_results::CrackResult;
 use super::interface::{Crack, Decoder};
-use super::playfair_decoder::{Fnv, Rng};
+use super::playfair_decoder::{index_of_coincidence, Fnv, Rng};
 use super::redefence_decoder::PAIRS;
 use crate::checkers::english::has_mostly_words;
 use crate::checkers::CheckerTypes;
@@ -120,9 +120,20 @@ const CHANGES_PER_RUN: usize = 3_000;
 /// The temperature of the annealing for each letter it scores, in log10 probability.
 const TEMPERATURE_PER_LETTER: f64 = 0.012;
 
-/// No annealing run but the first starts after this long. The search can't stop a decoder that is
-/// running.
+/// After this long no other length of the key is tried. Then the annealing has as long again: no
+/// run but the first starts later. Hardly any text takes so long, but the search can't stop a
+/// decoder that is running.
 const TIME_LIMIT: Duration = Duration::from_millis(1_000);
+
+/// The chance that two numbers of a ciphertext are the same is at most this, and
+/// [`MORE_COINCIDENCES`] divided by how many numbers there are. 99.7% of English texts are below
+/// that even with a key of one letter, and longer keys make it rarer. Digits that stand for
+/// something else, such as binary in ROT5, often have only a few different numbers, and those fit
+/// keys of every length.
+const MAX_COINCIDENCES: f64 = 0.08;
+
+/// See [`MAX_COINCIDENCES`].
+const MORE_COINCIDENCES: f64 = 1.5;
 
 /// The Nihilist substitution cracker. Call:
 /// `let decoder = Decoder::<NihilistSubstitutionDecoder>::new()` to create one,
@@ -713,6 +724,16 @@ fn log_chance_of_cells(cells: &[Cell]) -> f64 {
     chance
 }
 
+/// Whether there are as many different numbers as in English, see [`MAX_COINCIDENCES`].
+fn has_enough_variety(sums: &[Sum]) -> bool {
+    let mut counts = [0; 9 * 9];
+    for sum in sums {
+        counts[usize::from(sum.row * 9 + sum.column)] += 1;
+    }
+    let most = MAX_COINCIDENCES + MORE_COINCIDENCES / sums.len() as f64;
+    index_of_coincidence(&counts, sums.len()) <= most
+}
+
 /// The search for the square and the key.
 struct Search<'a> {
     /// The numbers that are scored.
@@ -929,7 +950,14 @@ fn solve(sums: &[Sum]) -> Option<Solution> {
     let periods = (1..=MAX_PERIOD.min(sums.len())).filter_map(|length| Period::new(sums, length));
     let periods: Vec<Period> = periods.collect();
     let mut search = Search::new(sums);
+    if search.budget() < PLAIN_COST + COMMON_COST || !has_enough_variety(sums) {
+        return None;
+    }
+    let started = Instant::now();
     for period in &periods {
+        if started.elapsed() > TIME_LIMIT {
+            break;
+        }
         search.try_best_keys(period);
         search.try_words(period);
         if search.is_solved() {
@@ -1525,6 +1553,23 @@ mod tests {
             assert!(!result.success, "{text:?}: {result:?}");
             assert_eq!(result.unencrypted_text, None, "{text:?}");
             assert_eq!(result.key, None, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn a_few_different_numbers_are_not_searched() {
+        // Binary in ROT5 and other digits, whose numbers fit keys of every length
+        let binary = "55556566 66556556 56556555 56565656 55656555 55656655 66556656 56556655";
+        for text in [binary, &binary.replace('5', "4"), &binary.replace('6', "7")] {
+            let sums = sums_of(text);
+            assert!((1..=20).all(|length| Period::new(&sums, length).is_some()));
+            assert!(!has_enough_variety(&sums), "{text}");
+            assert!(solve(&sums).is_none());
+        }
+        // English has enough of them, even with a key of one letter
+        for plaintext in [LIGHTHOUSE, TALE, "THEEARLYBIRD"] {
+            let sums = sums_of(&join(&encrypt(plaintext, &letters_of("", J), "A")));
+            assert!(has_enough_variety(&sums), "{plaintext}");
         }
     }
 
