@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { defineConfig } from "vite";
 import { shell } from "./scripts/shell.ts";
+import { tronThemes } from "./scripts/tron.ts";
 
 // The site lives at https://bee-san.github.io/Ciphey/. BASE_PATH overrides it, e.g. "/" to
 // serve dist/ at the root of another host.
@@ -8,7 +9,14 @@ const base = process.env.BASE_PATH ?? "/Ciphey/";
 
 export default defineConfig({
   base,
-  plugins: [shell({ versionsFile: resolve(import.meta.dirname, "src/wasm/versions.json"), commit: process.env.GITHUB_SHA })],
+  plugins: [
+    shell({
+      versionsFile: resolve(import.meta.dirname, "src/wasm/versions.json"),
+      fonts: resolve(import.meta.dirname, "src/styles/tron-ui/fonts"),
+      commit: process.env.GITHUB_SHA,
+    }),
+  ],
+  css: { postcss: { plugins: [tronThemes()] } },
   build: {
     target: "es2022",
     // Three pages, each a tool with its own worker and WebAssembly module, loaded only there

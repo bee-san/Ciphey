@@ -168,6 +168,47 @@
   --accent-hover: color-mix(in srgb, var(--accent) 82%, white);
 }
 
+/* tron-ui's three themes: the site's tokens, from tron-ui's own (tron-ui/tron.css) */
+[data-theme^="tron-"] {
+  --bg: var(--tr-bg);
+  --surface: var(--tr-surface);
+  --surface-sunken: var(--tr-sunken);
+  --surface-hover: color-mix(in srgb, var(--tr-accent) 9%, var(--tr-surface));
+  --button: var(--tr-raised);
+  --text: var(--tr-ink);
+  --text-muted: var(--tr-muted);
+  --border: var(--tr-hairline);
+  --border-strong: var(--tr-edge);
+  --edge: var(--tr-edge);
+  --line-strong: var(--tr-accent);
+  --accent: var(--tr-accent);
+  --on-accent: var(--tr-on-accent);
+  --accent-hover: color-mix(in srgb, var(--tr-accent) 72%, white);
+  --accent-border: var(--tr-accent);
+  --accent-text: var(--tr-accent);
+  --accent-soft: color-mix(in srgb, var(--tr-accent) 14%, var(--tr-bg));
+  --link: var(--tr-accent);
+  --focus: var(--tr-ink);
+  --focus-soft: var(--tr-raised);
+  --success: var(--tr-ok);
+  --success-soft: color-mix(in srgb, var(--tr-ok) 10%, var(--tr-bg));
+  --danger: var(--tr-danger);
+  --danger-soft: color-mix(in srgb, var(--tr-danger) 10%, var(--tr-bg));
+  --warning: var(--tr-warn);
+  --warning-soft: color-mix(in srgb, var(--tr-warn) 10%, var(--tr-bg));
+  --hl-1: var(--tr-hl-1);
+  --hl-2: var(--tr-hl-2);
+  --hl-3: var(--tr-hl-3);
+  --hl-4: var(--tr-hl-4);
+  --hl-5: var(--tr-hl-5);
+  --hl-6: var(--tr-hl-6);
+  --font-sans: var(--tr-font-ui);
+  --font-mono: var(--tr-font-mono);
+  --control: var(--tr-control);
+  --radius: 0px;
+  --radius-s: 0px;
+}
+
 *, *::before, *::after { box-sizing: border-box; }
 
 html {
