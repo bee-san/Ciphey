@@ -308,6 +308,7 @@ dependencies = [
  "thiserror",
  "tokio",
  "toml",
+ "twox-hash",
  "urlencoding",
  "uuid",
  "wasm-bindgen-test",

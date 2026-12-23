@@ -85,6 +85,8 @@ idna = "1.0.3"
 lzma-rust2 = { version = "0.26.1", default-features = false, features = ["std", "xz"] }
 # Zstandard decompression, pure Rust
 ruzstd = "0.9.1"
+# The checksums in LZ4 frames. ruzstd uses it too.
+twox-hash = { version = "2.1.5", default-features = false, features = ["xxhash32"] }
 urlencoding = "2.1.3"
 z85 = "3.0.7"
 brainfuck-exe = { version = "0.2.4", default-features = false }
