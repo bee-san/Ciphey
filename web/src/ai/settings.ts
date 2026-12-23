@@ -1,6 +1,5 @@
-// Which model to ask, and with whose key. The key is kept in this browser, for as long as the
-// tab is open unless it's to be remembered, and goes nowhere but the server it belongs to, in a
-// header (client.ts).
+// Which model to ask, and with whose key. The key is only stored if it's to be remembered, and
+// goes nowhere but the server it belongs to, in a header (client.ts).
 
 import { forget, load, save } from "../lib/store";
 
@@ -9,7 +8,7 @@ export interface AiSettings {
   baseUrl: string;
   /** Empty for a server that needs none, such as Ollama. */
   apiKey: string;
-  /** Keep the key in localStorage, where the other sites of this origin can read it. Else it's gone with the tab. */
+  /** Keep the key in localStorage, where the other sites of this origin can read it. Else it isn't stored at all. */
   remember: boolean;
   model: string;
   /** How many times the model may be asked before it has to answer. */
@@ -36,34 +35,11 @@ export function parseAiSettings(raw: unknown): AiSettings {
   };
 }
 
-/** The tab's own storage, for a key that isn't to be remembered. It can be blocked, as localStorage can (lib/store.ts). */
-function tabKey(change?: string | null): string | null {
-  try {
-    if (change) sessionStorage.setItem(AI_KEY, change);
-    else if (change !== undefined) sessionStorage.removeItem(AI_KEY);
-    return sessionStorage.getItem(AI_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function loadAiSettings(): AiSettings {
-  const kept = parseAiSettings(load(AI_KEY));
-  return kept.remember ? kept : { ...kept, apiKey: tabKey() ?? "" };
-}
-
-/** Whether they were saved. */
-export function saveAiSettings(s: AiSettings): boolean {
-  const saved = save(AI_KEY, s.remember ? s : { ...s, apiKey: "" });
-  const key = s.remember ? null : s.apiKey || null;
-  return tabKey(key) === key && saved;
-}
-
+export const loadAiSettings = (): AiSettings => parseAiSettings(load(AI_KEY));
+/** Whether they were saved: everything but the key, and that too if it's to be remembered. */
+export const saveAiSettings = (s: AiSettings): boolean => save(AI_KEY, s.remember ? s : { ...s, apiKey: "" });
 /** Removes the key, and everything else, from this browser. */
-export function forgetAiSettings(): void {
-  forget(AI_KEY);
-  tabKey(null);
-}
+export const forgetAiSettings = (): void => forget(AI_KEY);
 
 const LOCAL = /^(localhost|127(\.\d+){3}|\[::1\])$/;
 

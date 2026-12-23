@@ -132,9 +132,9 @@ const outcome = await decodeWithAi({ search, settings: loadAiSettings(), signal,
 - **Going on.** A run on a search that has been steered before continues it with new steps, and
   with a hint if there is one. If it had an answer, the model is told that it was wrong. `log`
   gets the whole conversation, which never has the key in it.
-- **The API key** is kept in `sessionStorage` and gone with the tab. Only with `remember` it's in
-  `localStorage`, where the other sites on this origin can read it (see Security and privacy).
-  The settings around it are in `localStorage` (`ciphey-ai`). It's sent in the `Authorization`
+- **The API key** isn't stored, unless `remember` is on: then it's in `localStorage`
+  (`ciphey-ai`, with the settings around it) as it is, where the other sites on this origin can
+  read it (see Security and privacy). It's sent in the `Authorization`
   header to the address it was entered with and nowhere else: only over `https:`, or to this
   computer; never in an address or after a redirect. A server that repeats it in an error message
   doesn't get it onto the page.

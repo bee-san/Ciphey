@@ -116,7 +116,7 @@ The model decides, and the card shows who vouches for what:
 | Service | fills in the address. Any other address can be typed |
 | Address | the API's address up to its version |
 | API key | hidden, with a button to show it. Not needed for a model on this device |
-| Remember the key | off: the key is in `sessionStorage` and gone with the tab. On: it's in `localStorage` |
+| Remember the key | off: the key isn't stored, and gone when the page is closed or reloaded. On: it's in `localStorage` |
 | Model | a text field with the service's list of models to choose from |
 | Request limit | 1 to 100, and 20 at first |
 | Check Connection | asks the model for one token. That tests the address, the key and the model |

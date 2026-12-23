@@ -85,39 +85,31 @@ describe("the settings", () => {
     expect(parseAiSettings({ baseUrl: 3, apiKey: ["a"], model: {}, maxSteps: "9" })).toEqual(AI_DEFAULTS);
     expect(parseAiSettings({ ...SETTINGS, apiKey: ` ${KEY}\n`, maxSteps: 1000 })).toEqual({ ...SETTINGS, maxSteps: AI_DEFAULTS.maxSteps });
   });
-  it("are kept in this browser, the key only for the tab unless it’s to be remembered", () => {
-    const fake = () => {
-      const kept = new Map<string, string>();
-      return { kept, getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v), removeItem: (k: string) => kept.delete(k) };
-    };
-    const [local, tab] = [fake(), fake()];
-    vi.stubGlobal("localStorage", local);
+  it("are kept in this browser, the key only if it’s to be remembered", () => {
+    const kept = new Map<string, string>();
+    const tab = { setItem: vi.fn() };
+    vi.stubGlobal("localStorage", { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v), removeItem: (k: string) => kept.delete(k) });
     vi.stubGlobal("sessionStorage", tab);
     const forNow = { ...SETTINGS, remember: false };
     expect(saveAiSettings(forNow)).toBe(true);
-    expect([...local.kept.keys()]).toEqual(["ciphey-ai"]);
-    expect([...local.kept.values()].join()).not.toContain(KEY);
-    expect([...tab.kept]).toEqual([["ciphey-ai", KEY]]);
-    expect(loadAiSettings()).toEqual(forNow);
+    expect([...kept.keys()]).toEqual(["ciphey-ai"]);
+    expect([...kept.values()].join()).not.toContain(KEY);
+    expect(loadAiSettings()).toEqual({ ...forNow, apiKey: "" });
 
     expect(saveAiSettings(SETTINGS)).toBe(true);
-    expect(tab.kept.size).toBe(0);
     expect(loadAiSettings()).toEqual(SETTINGS);
-    // Switched off again, it's gone from localStorage
-    expect(saveAiSettings(forNow)).toBe(true);
-    expect([...local.kept.values()].join()).not.toContain(KEY);
-    // In a new tab
-    tab.kept.clear();
-    expect(loadAiSettings()).toEqual({ ...forNow, apiKey: "" });
+    // Switched off again, it's gone
+    saveAiSettings(forNow);
+    expect([...kept.values()].join()).not.toContain(KEY);
 
     saveAiSettings(SETTINGS);
     forgetAiSettings();
-    expect(local.kept.size + tab.kept.size).toBe(0);
+    expect(kept.size).toBe(0);
+    expect(tab.setItem).not.toHaveBeenCalled();
   });
   it("say so when they can’t be kept", () => {
     vi.stubGlobal("localStorage", undefined);
-    vi.stubGlobal("sessionStorage", undefined);
-    expect(saveAiSettings({ ...SETTINGS, remember: false })).toBe(false);
+    expect(saveAiSettings(SETTINGS)).toBe(false);
     expect(loadAiSettings()).toEqual(AI_DEFAULTS);
   });
 });
