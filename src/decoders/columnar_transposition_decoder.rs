@@ -31,6 +31,12 @@
 //! 3. If it isn't likely enough, 10 to [`MAX_COLUMNS`] columns are tried by hill climbing:
 //!    random orders are improved until moving columns around doesn't help any more.
 //! 4. The checker is shown the best reading, if its evidence is at least [`MIN_EVIDENCE`].
+//!
+//! CTF flags in leetspeak don't pass the first checks. [`only_flag`] looks for those.
+//!
+//! In a test with book sentences and random orders of 3 to 9 columns, 65% of the texts of 10
+//! to 20 characters came out exactly right, 90% of those up to 45 and 99% of the longer ones.
+//! With 10 to 15 columns it was 84% of those with 70 or more.
 
 use super::crack_results::CrackResult;
 use super::interface::{check_string_success, Crack, Decoder};
@@ -67,7 +73,9 @@ const SPELLED: usize = 5;
 /// enough to get the right order into the shortlist.
 const SCORED_CHARS: usize = 250;
 
-/// The least [`evidence`] that a reading is shown to the checker with.
+/// The least [`evidence`] that a reading is shown to the checker with. Rail fences, double
+/// columnar transpositions, shuffled sentences and texts in other ciphers have a wrong reading
+/// with this much once in about 2,000 texts.
 const MIN_EVIDENCE: f64 = 2.5;
 
 /// What the evidence loses for leaving out padding. There can be up to 14 letters of it, so
@@ -640,7 +648,14 @@ fn hill_climb(chars: &[char], letters: &[usize]) -> Option<Reading> {
     // Longer runs of letters can still tell what the pairs got wrong
     let mut order = best.key.order().to_vec();
     improve(&mut order, |order| Reading::new(chars, order).evidence);
-    Some(Reading::new(chars, &order))
+    // With the first column at the end, or the last one at the front, the plaintext can come
+    // out with a letter moved from one end to the other
+    let turned = [0, 1, order.len() - 1].map(|by| {
+        let mut turned = order.clone();
+        turned.rotate_left(by);
+        Reading::new(chars, &turned)
+    });
+    easiest_to_spell(turned.into())
 }
 
 /// Swaps neighbouring blocks of columns, and single columns, until that doesn't raise the
