@@ -263,7 +263,8 @@ fn crack(request: CrackRequest) -> WorkerResponse<(DecodeOutput, Option<DecodeGr
         }
         _ => None,
     };
-    let mut output = DecodeOutput::from_crack(result, request.timeout_secs)?;
+    let mut output =
+        DecodeOutput::from_crack(result, request.timeout_secs)?.or_hash_types(&request.text);
     let graph = graph.filter(|_| output.status == DecodeStatus::Decoded);
     output.svg = graph.as_ref().map(graph::svg);
     Ok((output, graph))

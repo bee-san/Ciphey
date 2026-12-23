@@ -2,6 +2,7 @@
 use crate::checkers::{checker_result::CheckResult, CheckerTypes, CHECKER_MAP};
 use crate::decoders::{DecoderType, DECODER_MAP};
 
+use super::hash_decoder::HashCandidate;
 use super::interface::Decoder;
 use serde::{Deserialize, Serialize};
 
@@ -28,6 +29,10 @@ pub struct CrackResult {
     pub description: &'static str,
     /// Link is a link to more info about the decoder
     pub link: &'static str,
+    /// The hash types the text can be. Only the hash decoder fills it in, whether or not
+    /// it cracked the hash.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub hash_candidates: Vec<HashCandidate>,
 }
 
 impl CrackResult {
@@ -43,6 +48,7 @@ impl CrackResult {
             key: None,
             description: decoder_used.description,
             link: decoder_used.link,
+            hash_candidates: Vec::new(),
         }
     }
 
@@ -92,6 +98,9 @@ impl<'de> Deserialize<'de> for CrackResult {
             pub description: String,
             /// Link information about the decode method
             pub link: String,
+            /// The hash types the text can be
+            #[serde(default)]
+            pub hash_candidates: Vec<HashCandidate>,
         }
         let temp_cr = TempCrackResult::deserialize(deserializer)?;
         // A cached result can name a decoder or checker this version of ciphey doesn't
@@ -116,6 +125,7 @@ impl<'de> Deserialize<'de> for CrackResult {
                 key: temp_cr.key,
                 description: decoder.get_description(),
                 link: decoder.get_link(),
+                hash_candidates: temp_cr.hash_candidates,
             });
         }
         let checker = CHECKER_MAP
@@ -137,6 +147,7 @@ impl<'de> Deserialize<'de> for CrackResult {
             key: temp_cr.key,
             description: decoder.get_description(),
             link: decoder.get_link(),
+            hash_candidates: temp_cr.hash_candidates,
         })
     }
 }

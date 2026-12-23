@@ -11,6 +11,7 @@
 
 use crate::cli_pretty_printing::decoded_how_many_times;
 use crate::clock::Deadline;
+use crate::decoders::hash_decoder::is_crackable;
 use crate::decoders::interface::Crack;
 use crate::decoders::modhex_decoder::is_modhex;
 use crate::decoders::reverse_each_word_decoder::reads_backwards;
@@ -271,6 +272,7 @@ fn expand_node(
         .filter(|d| should_try_decoder(d.as_ref(), last_decoder))
         .filter(|d| !is_modhex || matches!(d.get_name(), "Modhex" | "Reverse"))
         .filter(|d| !is_xxencoded_file || d.get_name() == "Xxencode")
+        .filter(|d| d.get_name() != "Hash" || is_crackable(text))
         .flat_map_iter(|decoder| {
             let mut children = Vec::new();
             if stop.load(AtomicOrdering::Relaxed) || deadline.has_passed() {
