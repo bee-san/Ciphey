@@ -28,6 +28,7 @@ use serde::{Deserialize, Serialize};
 use crate::decoders::api::{decode_with, list_decoders, DecodeOptions};
 use crate::decoders::freedom::{freedom, Freedom};
 use crate::detection::{detect_plaintext, CheckerKind, DetectOptions};
+use crate::parallel::*;
 
 use super::{capped, letters_and_digits, printable_share, round2};
 
@@ -562,50 +563,51 @@ fn encodings(text: &str) -> Vec<Guess> {
     guesses
 }
 
-/// Classical ciphers: the quick crackers whose answer the checkers accept, and, for text
-/// of letters, what its letter statistics say.
+/// Classical ciphers: the crackers whose answer the checkers accept, and, for text of
+/// letters, what its letter statistics say.
 fn ciphers(text: &str) -> Vec<Guess> {
-    let mut guesses = Vec::new();
     let letters: Vec<u8> = text
         .bytes()
         .filter(u8::is_ascii_alphabetic)
         .map(|b| b.to_ascii_uppercase())
         .collect();
     let mostly_letters = letters.len() * 10 >= text.len() * 6;
-    for &(function, name, confidence, letters_only) in CRACKERS {
-        if letters_only && !mostly_letters {
-            continue;
-        }
-        let Ok(decoded) = decode_with(function, text, &DecodeOptions::default()) else {
-            continue;
-        };
-        let Some(answer) = decoded.plaintext() else {
-            continue;
-        };
-        // A cracker that only changed case or spacing found nothing
-        if letters_and_digits(&answer.text) == letters_and_digits(text) {
-            continue;
-        }
-        let mut evidence =
-            vec!["its cracker found a decryption the plaintext checks accept".to_string()];
-        if let Some(key) = &answer.key {
-            evidence.push(format!("key {key}"));
-        }
-        let mut guess = Guess::new("cipher", name, confidence, evidence);
-        guess.decoder = Some(decoded.decoder.to_string());
-        guess.preview = Some(preview(&answer.text));
-        guesses.push(guess);
-    }
+    let mut guesses: Vec<Guess> = CRACKERS
+        .par_iter()
+        .filter(|(_, _, _, letters_only)| mostly_letters || !letters_only)
+        .filter_map(|&(decoder, name, confidence, _)| cipher(text, decoder, name, confidence))
+        .collect();
     if guesses.is_empty() && mostly_letters && letters.len() >= 40 {
         guesses.extend(letter_statistics(&letters));
     }
     guesses
 }
 
+/// The guess that `text` is the cipher called `name`, with `confidence`, if its cracker
+/// `decoder` finds a decryption the checkers accept.
+fn cipher(text: &str, decoder: &str, name: &str, confidence: f64) -> Option<Guess> {
+    let decoded = decode_with(decoder, text, &DecodeOptions::default()).ok()?;
+    let answer = decoded.plaintext()?;
+    // A cracker that only changed case or spacing found nothing
+    if letters_and_digits(&answer.text) == letters_and_digits(text) {
+        return None;
+    }
+    let mut evidence =
+        vec!["its cracker found a decryption the plaintext checks accept".to_string()];
+    if let Some(key) = &answer.key {
+        evidence.push(format!("key {key}"));
+    }
+    let mut guess = Guess::new("cipher", name, confidence, evidence);
+    guess.decoder = Some(decoded.decoder.to_string());
+    guess.preview = Some(preview(&answer.text));
+    Some(guess)
+}
+
 /// The ciphers and transforms [`ciphers`] tries, by decoder: the name of the guess, its
 /// confidence when the cracker finds a decryption the plaintext checks accept, and whether
-/// it only applies to text that is mostly letters. Every cracker is cheap on a string
-/// [`MAX_TRIAL_DECODE_BYTES`] long (under 0.1 s each). A transform has a few readings of any
+/// it only applies to text that is mostly letters. Most take under 0.1 s on a string
+/// [`MAX_TRIAL_DECODE_BYTES`] long, and those that anneal a key square stop themselves after
+/// one to three seconds, so they run in parallel. A transform has a few readings of any
 /// text and a key-fitting cracker chooses its key to make the output read well, so the more
 /// freedom, the less a passing decryption says.
 const CRACKERS: &[(&str, &str, f64, bool)] = &[
