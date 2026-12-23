@@ -962,10 +962,10 @@ await check("settings: every theme changes the colours, and the choice is rememb
     await button.click();
     seen.add(await decode.evaluate(() => getComputedStyle(document.body).backgroundColor));
   }
-  assert(seen.size === 11, `${seen.size} different backgrounds (Match device is Light here)`);
+  assert(seen.size === 13, `${seen.size} different backgrounds (Match device is Light here)`);
   await decode.reload({ waitUntil: "load" });
   const kept = await decode.evaluate(() => document.documentElement.dataset.theme);
-  assert(kept === "miku", `after a reload: ${kept}`);
+  assert(kept === "lumon", `after a reload: ${kept}`);
   await decode.click("#open-settings");
   await decode.click("#themes .theme");
   assert((await decode.evaluate(() => document.documentElement.dataset.theme)) === undefined, "Match device keeps a theme");
@@ -1471,7 +1471,7 @@ await check("ai: keyboard focus is visible on every stop", async () => {
 });
 
 const EVANGELION = ["evangelion", "nerv"];
-for (const theme of ["tron-legacy", ...EVANGELION, "miku"]) {
+for (const theme of ["tron-legacy", ...EVANGELION, "miku", "barbie", "lumon"]) {
   await check(`${theme}: keyboard focus is visible on every stop`, async () => {
     const stops = [];
     for (const path of ["", "identify/", "language/"]) stops.push(...(await keyboardPass(path, 10, theme)));
@@ -1609,6 +1609,112 @@ await check("miku: picked in the settings, it’s on every page and after a relo
       };
     });
     assert(keyboard.roll && keyboard.sticky && keyboard.fits, `the steps: ${JSON.stringify(keyboard)}`);
+    return `${picked.files} font files`;
+  } finally {
+    await page.closeAll();
+  }
+});
+
+await check("barbie: picked in the settings, it’s on every page and after a reload, its fonts load only then, and the box is a mirror", async () => {
+  const page = await open("", { theme: "dark" });
+  const look = () =>
+    page.evaluate(async () => {
+      await document.fonts.ready;
+      const side = document.querySelector("#view-new, .page");
+      return {
+        theme: document.documentElement.dataset.theme,
+        fonts: getComputedStyle(document.body).fontFamily.includes("Figtree") && getComputedStyle(document.querySelector("h1")).fontFamily.includes("Pacifico"),
+        charms: ["::before", "::after"].filter((s) => getComputedStyle(side, s).backgroundImage.includes("charms")).length,
+        files: performance.getEntriesByType("resource").filter((r) => /figtree|pacifico/.test(r.name)).length,
+      };
+    });
+  const is = (s) => s.theme === "barbie" && s.fonts && s.charms === 2 && s.files === 2;
+  const frame = () => page.$eval("#input", (el) => [getComputedStyle(el).borderImageSource, getComputedStyle(el).borderTopColor]);
+  try {
+    await page.setViewport({ width: 1600, height: 900 });
+    await engineReady(page);
+    await page.click("#open-settings");
+    // The theme's sample is on the page now
+    const plain = await look();
+    assert(!plain.theme && !plain.fonts && !plain.charms && !plain.files, `before: ${JSON.stringify(plain)}`);
+    await page.click('#themes input[value="barbie"]');
+    const picked = await look();
+    assert(is(picked), `picked: ${JSON.stringify(picked)}`);
+    for (const path of ["", "identify/", "language/", "ai/", "privacy.html"]) {
+      await page.goto(base + path, { waitUntil: "load" });
+      const s = await look();
+      assert(is(s), `${path || "home"}: ${JSON.stringify(s)}`);
+      const { overflow } = await sideways(page);
+      assert(overflow <= 0, `${path || "home"}: the charms make it scroll sideways by ${overflow} px`);
+    }
+
+    // The mirror's frame gives way to a red one when there's nothing to identify
+    await page.goto(base, { waitUntil: "load" });
+    await engineReady(page);
+    assert(/mirror/.test((await frame())[0]), `the box’s frame: ${await frame()}`);
+    await page.click("#identify");
+    await page.waitForFunction(() => getComputedStyle(document.getElementById("input")).borderTopColor === "rgb(196, 0, 47)", { timeout: 5_000 });
+    assert((await frame())[0] === "none", `an empty box’s frame: ${await frame()}`);
+
+    // It's a light theme, so the button on the other pages offers the dark one
+    await page.goto(`${base}identify/`, { waitUntil: "load" });
+    const dark = () => page.$eval("#theme-toggle", (el) => el.getAttribute("aria-pressed"));
+    assert((await dark()) === "false", "the button says the theme is dark");
+    await page.click("#theme-toggle");
+    assert((await dark()) === "true" && (await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)) === "rgb(32, 35, 38)", "the button doesn’t switch to dark");
+    return `${picked.files} font files`;
+  } finally {
+    await page.closeAll();
+  }
+});
+
+await check("lumon: picked in the settings, it’s on every page and after a reload, its fonts load only then, and the theme button knows it’s light", async () => {
+  const page = await open("");
+  const look = () =>
+    page.evaluate(async () => {
+      await document.fonts.ready;
+      const colour = (selector) => getComputedStyle(document.querySelector(selector)).backgroundColor;
+      const title = ".view--new > .intro, .page-intro, .ai__intro";
+      return {
+        theme: document.documentElement.dataset.theme,
+        font: getComputedStyle(document.body).fontFamily.includes("Archivo"),
+        numbers: getComputedStyle(document.querySelector(title), "::before").backgroundImage.includes("numbers"),
+        // The page, the partition and a screen
+        colours: new Set([colour("body"), colour(".sidebar, .site-header"), colour(title)]).size,
+        files: performance.getEntriesByType("resource").filter((r) => r.name.includes("archivo")).length,
+        // The button that switches between light and dark, on the pages that have it
+        dark: document.getElementById("theme-toggle")?.getAttribute("aria-pressed") ?? "false",
+      };
+    });
+  const is = (s) => s.theme === "lumon" && s.font && s.numbers && s.colours === 3 && s.files > 0 && s.dark === "false";
+  try {
+    await engineReady(page);
+    await page.click("#open-settings");
+    // The theme's sample is on the page now
+    const plain = await look();
+    assert(!plain.theme && !plain.font && !plain.numbers && !plain.files, `before: ${JSON.stringify(plain)}`);
+    await page.click('#themes input[value="lumon"]');
+    const picked = await look();
+    assert(is(picked), `picked: ${JSON.stringify(picked)}`);
+    for (const path of ["", "identify/", "language/", "ai/", "privacy.html"]) {
+      await page.goto(base + path, { waitUntil: "load" });
+      const s = await look();
+      assert(is(s), `${path || "home"}: ${JSON.stringify(s)}`);
+    }
+
+    // The steps are on a screen, with the four tempers under them
+    await page.goto(base, { waitUntil: "load" });
+    await engineReady(page);
+    await submit(page, EXAMPLES.find((e) => e.id === "base64x3").input);
+    await decodeResult(page);
+    const steps = await page.evaluate(() => {
+      const graph = document.getElementById("graph");
+      return {
+        numbers: getComputedStyle(graph).backgroundImage.includes("grid"),
+        tempers: getComputedStyle(graph.parentElement, "::after").backgroundImage.includes("tempers"),
+      };
+    });
+    assert(steps.numbers && steps.tempers, `the steps: ${JSON.stringify(steps)}`);
     return `${picked.files} font files`;
   } finally {
     await page.closeAll();
@@ -2258,7 +2364,7 @@ await axeEverywhere("home (share dialog)", "", async (page) => {
   await page.waitForSelector("#share-dialog[open]");
 });
 const TRON = ["tron-legacy", "tron-clu", "tron-encom"];
-for (const theme of ["capptucin", "darcula", "girly", ...TRON, ...EVANGELION, "miku"]) {
+for (const theme of ["capptucin", "darcula", "girly", ...TRON, ...EVANGELION, "miku", "barbie", "lumon"]) {
   await check(`axe home ${theme}: the box, a result with a box selected, its details, and the settings`, async () => {
     const page = await open("", { saved: theme });
     try {
@@ -2283,7 +2389,7 @@ for (const theme of ["capptucin", "darcula", "girly", ...TRON, ...EVANGELION, "m
   });
 }
 // These change more than the colours: the other pages too, and a phone's width
-for (const theme of [...TRON, ...EVANGELION, "miku"]) {
+for (const theme of [...TRON, ...EVANGELION, "miku", "barbie", "lumon"]) {
   await check(`axe tools ${theme}: identify with its filters open, language, and no page scrolls sideways at 320 px`, async () => {
     for (const [path, prepare] of [
       ["", async (p) => {
@@ -2338,7 +2444,7 @@ await axeEverywhere("ai (first visit, fields missing)", "ai/", async (page) => {
   await page.click("#start");
   await page.waitForFunction(() => document.activeElement.id === "key");
 });
-for (const [theme, width] of [["light", 1280], ["dark", 390], ["tron-legacy", 320], ["tron-clu", 1280], ["evangelion", 1280], ["nerv", 320], ["miku", 390]]) {
+for (const [theme, width] of [["light", 1280], ["dark", 390], ["tron-legacy", 320], ["tron-clu", 1280], ["evangelion", 1280], ["nerv", 320], ["miku", 390], ["barbie", 1280], ["lumon", 1280], ["lumon", 320]]) {
   await check(`axe ai ${theme} ${width}px: running, a step selected, an answer, and an error`, async () => {
     const at = { width, ...(["light", "dark"].includes(theme) ? { theme } : { saved: theme }) };
     const look = async (page, state) => {

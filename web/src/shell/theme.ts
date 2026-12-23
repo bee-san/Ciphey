@@ -1,5 +1,6 @@
 // The colour theme: the device's, light, dark, one of the themes Ciphey's command line has, one
-// of tron-ui's, one of the two Evangelion ones, or the Hatsune Miku one.
+// of tron-ui's, one of the two Evangelion ones, the Hatsune Miku one, the Barbie one, or the Lumon
+// one.
 // The choice is remembered (localStorage, on this device only); public/theme.js applies it
 // before the first paint.
 
@@ -17,8 +18,12 @@ export const THEMES = [
   { id: "evangelion", name: "Evangelion" },
   { id: "nerv", name: "NERV" },
   { id: "miku", name: "Hatsune Miku" },
+  { id: "barbie", name: "Barbie" },
+  { id: "lumon", name: "Lumon" },
 ] as const;
 export type Theme = (typeof THEMES)[number]["id"];
+/** The themes on a light background; the others are dark. */
+export const LIGHT: readonly Theme[] = ["light", "barbie", "lumon"];
 
 const system = window.matchMedia("(prefers-color-scheme: dark)");
 export const systemTheme = (): Theme => (system.matches ? "dark" : "light");
@@ -47,7 +52,7 @@ export function setTheme(theme: Theme | null): void {
 export function initThemeToggle(): void {
   const button = document.getElementById("theme-toggle");
   if (!button) return;
-  const dark = () => (chosenTheme() ?? systemTheme()) !== "light";
+  const dark = () => !LIGHT.includes(chosenTheme() ?? systemTheme());
   const sync = () => button.setAttribute("aria-pressed", String(dark()));
   button.addEventListener("click", () => {
     const next = dark() ? "light" : "dark";

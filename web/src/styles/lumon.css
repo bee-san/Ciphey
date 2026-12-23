@@ -1,0 +1,235 @@
+/* The Lumon theme, after Severance: what base.css's tokens can't do. The page is an office with
+   cream walls and a green partition (the sidebar, the other pages' header), and what the work is
+   done on is a terminal's screen, in pale cyan on navy: the page's title beside a field of
+   numbers, the box for a text, and the steps. The drawings in lumon/ were made for this site.
+   Only the spinner moves. */
+
+/* Archivo, latin subset, 12 and 11 KB (web/README.md says how they were made). SIL Open Font
+   License, lumon/fonts/OFL-archivo.txt */
+@font-face {
+  font-family: "Archivo";
+  font-weight: 400;
+  font-display: swap;
+  src: url("./lumon/fonts/archivo-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Archivo";
+  font-weight: 700;
+  font-display: swap;
+  src: url("./lumon/fonts/archivo-latin-600-normal.woff2") format("woff2");
+}
+
+/* --- The site's tokens again, for what isn't cream. A screen comes first; the last one in its
+   list is the theme's sample in Settings, on a page of any theme --- */
+
+:root[data-theme="lumon"] :is(.intro, .page-intro, .ai__intro, .composer, .ai__composer, .graph, .steps, .details__head, .toast),
+.theme__sample[data-theme="lumon"] {
+  color-scheme: dark;
+  --bg: #0e1b2a;
+  --surface: #0e1b2a;
+  --surface-sunken: #0a1420;
+  --surface-hover: #1d3b4c;
+  --button: #15293a;
+  --text: #d3f1f5;
+  --text-muted: #9cc3cf;
+  --border: #2b4a5e;
+  --border-strong: #5f90a4;
+  --edge: #5f90a4;
+  --line-strong: #7fd4c1;
+  --accent: #7fd4c1;
+  --on-accent: #0e1b2a;
+  --accent-hover: #a3e2d4;
+  --accent-border: #7fd4c1;
+  --accent-text: #7fd4c1;
+  --accent-soft: #1b4a55;
+  --link: #7fd4c1;
+  --focus: #f2efe6;
+  --focus-soft: #1b4a55;
+  --success: #7fd4c1;
+  --success-soft: #143c43;
+  --danger: #f39a8c;
+  --danger-soft: #40252b;
+  --warning: #e8d58c;
+  --warning-soft: #3a3521;
+  background-color: var(--bg);
+  color: var(--text);
+}
+/* The partition. What is hovered or selected on it is darker */
+:root[data-theme="lumon"] :is(.sidebar, .site-header) {
+  color-scheme: dark;
+  --bg: #215550;
+  --surface: #1c4a45;
+  --surface-sunken: #173f3b;
+  --surface-hover: #143733;
+  --button: #1c4a45;
+  --text: #f2efe6;
+  --text-muted: #bcd6cf;
+  --border: #3c766f;
+  --border-strong: #86b5ab;
+  --edge: #86b5ab;
+  --line-strong: #7fd4c1;
+  --accent: #7fd4c1;
+  --on-accent: #1c2b2b;
+  --accent-hover: #a3e2d4;
+  --accent-border: #7fd4c1;
+  --accent-text: #7fd4c1;
+  --accent-soft: #0f2d2a;
+  --link: #a3e2d4;
+  --focus: #f2efe6;
+  --focus-soft: #0f2d2a;
+  --success: #7fd4c1;
+  --success-soft: #0f2d2a;
+  --danger: #ffb3a4;
+  --danger-soft: #4a2a27;
+  --warning: #e8d58c;
+  --warning-soft: #3a3521;
+  background-color: var(--bg);
+  color: var(--text);
+}
+
+:root[data-theme="lumon"] {
+  --screen: 14px;
+  :is(h1, h2, h3, h4, .brand__name, .empty__title, .verdict__title) { font-weight: 700; letter-spacing: -0.005em; }
+  h1 { font-size: 1.75rem; }
+
+  /* The logo stands on a globe, all in one colour */
+  :is(.sidebar__logo img, .brand__mark) {
+    width: auto;
+    aspect-ratio: 7 / 4;
+    background: var(--accent-border);
+    mask: url("/logo.svg") 50% 50% / auto 56% no-repeat, url("./lumon/mark.svg") center / contain no-repeat;
+    object-position: -100vw;
+    forced-color-adjust: none;
+  }
+
+  /* --- The terminal --- */
+
+  :is(.intro, .page-intro, .ai__intro, .composer, .ai__composer) { padding: var(--grid); border-radius: var(--screen); }
+
+  /* A page's title, with the numbers above it, or beside it where there's room. They are in rows
+     of 26 px, and an odd number of whole ones shows */
+  :is(.intro, .page-intro, .ai__intro) {
+    position: relative;
+    max-width: none;
+    &::before { content: ""; display: block; height: 78px; margin-bottom: var(--large); background: url("./lumon/numbers.svg") center no-repeat; }
+  }
+  .view--new h1 { font-size: 2.5rem; line-height: 1.1; }
+  :is(.page-intro .lede, .ai__intro p) { max-width: 75ch; }
+  @media (min-width: 641px) {
+    :is(.intro, .page-intro, .ai__intro) {
+      align-content: center;
+      min-height: 130px;
+      padding-right: 336px;
+      &::before { position: absolute; inset: 0 8px 0 auto; width: 312px; height: calc(26px + round(down, 100% - 26px, 52px)); margin: auto 0; }
+    }
+    .intro { min-height: 182px; }
+  }
+  /* The sidebar takes the room */
+  @media (min-width: 761px) and (max-width: 900px) {
+    .intro { padding-right: var(--grid); }
+    .intro::before { position: static; width: auto; height: 78px; margin-bottom: var(--large); }
+  }
+
+  /* On the home page it's one screen with the box below it */
+  .intro { margin-bottom: calc(-1 * var(--large) - 1px); }
+  &:not(.has-history) .intro { border-radius: var(--screen) var(--screen) 0 0; }
+  &:not(.has-history) .composer { padding-top: 0; border-radius: 0 0 var(--screen) var(--screen); }
+
+  /* The line at the bottom of a screen: the four tempers, and Ciphey's name in hexadecimal */
+  :is(.composer, .ai__composer, section:has(> .graph), section:has(> .steps))::after {
+    content: "";
+    display: block;
+    height: 28px;
+    background: url("./lumon/tempers.svg") var(--grid) center no-repeat, #0e1b2a;
+    border-top: 1px solid #2b4a5e;
+  }
+  :is(.composer, .ai__composer) { padding-bottom: 0; }
+  :is(.composer, .ai__composer)::after { margin: var(--medium) calc(-1 * var(--grid)) 0; border-radius: 0 0 var(--screen) var(--screen); }
+  :is(.composer, .ai__composer) .dropzone__overlay { border-radius: inherit; }
+  :is(.graph, .steps) { border: 0; border-radius: var(--screen) var(--screen) 0 0; }
+  .steps { padding: var(--screen) 0 var(--large); }
+  section:has(> :is(.graph, .steps))::after { border-radius: 0 0 var(--screen) var(--screen); }
+  /* Not where it would run into them: beside the open panel in a small window, and on a phone */
+  @media (min-width: 600px) and (max-width: 1023px), (min-width: 1100px) {
+    :is(.composer, .ai__composer, section:has(> .graph), section:has(> .steps))::after {
+      background: url("./lumon/tempers.svg") var(--grid) center no-repeat, url("./lumon/hex.svg") right var(--grid) center no-repeat, #0e1b2a;
+    }
+  }
+
+  /* The steps are among the numbers, which are where no box can be */
+  .graph { background-image: url("./lumon/grid.svg"); background-position: 18px 18px; background-attachment: local; }
+  .box--answer { background: var(--success); border-color: var(--success); color: var(--on-accent); }
+  .box--answer :is(.box__text, .box__tag) { color: inherit; }
+  .box--answer:hover { border-color: var(--text); }
+  /* Selected, it stays filled and gets a second line inside its frame */
+  .box--answer[aria-pressed="true"] { background: var(--success); border-color: var(--success); box-shadow: inset 0 0 0 2px var(--on-accent); }
+  .box--answer[aria-pressed="true"] :is(.box__text, .box__tag) { color: inherit; }
+
+  /* --- The office --- */
+
+  /* The default button of a view is filled */
+  .button--primary { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+  .button--primary:is(:hover, :active):not(:disabled) { background: var(--accent-hover); }
+  .sidebar { border-right: 0; }
+  .site-header { border-bottom: 0; }
+
+  /* An answer is a certificate, with a second line inside its frame */
+  .answer__card { padding: 14px; box-shadow: inset 0 0 0 4px var(--success-soft), inset 0 0 0 5px var(--success); }
+
+  /* Something under way: four bins, filled in turn. The time used fills one */
+  .spinner {
+    --bin: linear-gradient(var(--accent-border) 0 0) no-repeat;
+    border: 0;
+    border-radius: 0;
+    background: var(--bin), var(--bin), var(--bin), var(--bin);
+    background-position: 0 0, 100% 0, 100% 100%, 0 100%;
+    background-size: 9px 9px, 4px 4px, 4px 4px, 4px 4px;
+    animation: lumon-bins 1.6s ease-in-out infinite;
+  }
+  progress { height: 12px; }
+  progress::-webkit-progress-value { background: var(--accent-border); }
+  progress::-moz-progress-bar { background: var(--accent-border); }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+
+  /* The five parts of Settings are numbered, like the five bins the numbers go in */
+  .form { counter-reset: bin; }
+  .form > h2 { counter-increment: bin; }
+  .form > h2::before {
+    content: counter(bin, decimal-leading-zero) / "";
+    margin-right: var(--large);
+    padding: 1px var(--medium);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-s);
+    background: var(--surface);
+    color: var(--accent-text);
+    font: 400 0.875rem var(--font-mono);
+  }
+}
+
+@keyframes lumon-bins {
+  0%, 100% { background-size: 9px 9px, 4px 4px, 4px 4px, 4px 4px; }
+  25% { background-size: 4px 4px, 9px 9px, 4px 4px, 4px 4px; }
+  50% { background-size: 4px 4px, 4px 4px, 9px 9px, 4px 4px; }
+  75% { background-size: 4px 4px, 4px 4px, 4px 4px, 9px 9px; }
+}
+
+/* --- Its sample in Settings: a screen in a cream wall --- */
+
+.theme__sample[data-theme="lumon"] {
+  border: 5px solid #f2efe6;
+  span:nth-child(3) { background: var(--success); }
+}
+
+/* The reader's own colours: no drawings behind them, and the lines between the steps in theirs */
+@media (forced-colors: active) {
+  :root[data-theme="lumon"] {
+    :is(.intro, .page-intro, .ai__intro)::before { content: none; }
+    :is(.intro, .page-intro, .ai__intro) { padding-right: var(--grid); }
+    :is(.composer, .ai__composer, section:has(> .graph), section:has(> .steps))::after { content: none; }
+    :is(.composer, .ai__composer) { padding-bottom: var(--grid); }
+    .graph { background-image: none; }
+    :is(.graph, .steps) { --edge: CanvasText; --line-strong: Highlight; --success: Highlight; border: 1px solid; }
+    .spinner { --accent-border: CanvasText; }
+    :is(.sidebar__logo img, .brand__mark) { background: CanvasText; }
+  }
+}
