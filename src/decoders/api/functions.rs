@@ -104,6 +104,7 @@ use crate::decoders::tap_code_decoder::TapCodeDecoder;
 use crate::decoders::trithemius_decoder::TrithemiusDecoder;
 use crate::decoders::unicode_escape_decoder::UnicodeEscapeDecoder;
 use crate::decoders::unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
+use crate::decoders::upside_down_text_decoder::UpsideDownTextDecoder;
 use crate::decoders::url_decoder::URLDecoder;
 use crate::decoders::utf16_decoder::Utf16Decoder;
 use crate::decoders::utf7_decoder::Utf7Decoder;
@@ -1276,6 +1277,15 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "hello world");
     /// ```
     unicode_fancy_text: UnicodeFancyTextDecoder, aliases ["fancy_text", "fancy_font"], key None;
+
+    /// Decodes upside-down (flipped) text: letters, digits and punctuation marks turned by
+    /// 180° with look-alike Unicode characters, and written backwards.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::upside_down_text("pꞁɹoʍ oꞁꞁǝɥ");
+    /// assert_eq!(decoded.candidates[0].text, "hello world");
+    /// ```
+    upside_down_text: UpsideDownTextDecoder, aliases ["upside_down", "flipped_text"], key None;
 
     /// Decodes URL (percent) encoding.
     ///

@@ -1625,6 +1625,21 @@ success = true
 input = "Ｃｉｐｈｅｙ　ｉｓ　ａｎ　ａｕｔｏｍａｔｅｄ　ｄｅｃｏｄｉｎｇ　ｔｏｏｌ．　Ｙｏｕ　ｇｉｖｅ　ｉｔ　ｅｎｃｒｙｐｔｅｄ　ｏｒ　ｅｎｃｏｄｅｄ　ｔｅｘｔ　ａｎｄ　ｉｔ　ｔｒｉｅｓ　ｔｏ　ｗｏｒｋ　ｏｕｔ　ｗｈａｔ　ｗａｓ　ｄｏｎｅ　ｔｏ　ｉｔ，　ｗｉｔｈｏｕｔ　ｙｏｕ　ｈａｖｉｎｇ　ｔｏ　ｋｎｏｗ　ｔｈｅ　ｋｅｙ　ｏｒ　ｅｖｅｎ　ｔｈｅ　ｃｉｐｈｅｒ．　Ｉｔ　ｓｅａｒｃｈｅｓ　ｔｈｒｏｕｇｈ　ｍａｎｙ　ｐｏｓｓｉｂｌｅ　ｄｅｃｏｄｉｎｇｓ，　ｃｈｅｃｋｓ　ｅａｃｈ　ｃａｎｄｉｄａｔｅ　ｔｏ　ｓｅｅ　ｗｈｅｔｈｅｒ　ｉｔ　ｌｏｏｋｓ　ｌｉｋｅ　Ｅｎｇｌｉｓｈ　ｏｒ　ｍａｔｃｈｅｓ　ａ　ｋｎｏｗｎ　ｐａｔｔｅｒｎ　ｓｕｃｈ　ａｓ　ａｎ　ｅｍａｉｌ　ａｄｄｒｅｓｓ，　ａｎｄ　ｓｔｏｐｓ　ｗｈｅｎ　ｉｔ　ｆｉｎｄｓ　ｓｏｍｅｔｈｉｎｇ　ｔｈａｔ　ｒｅａｄｓ　ｌｉｋｅ　ｐｌａｉｎｔｅｘｔ．　Ｍｏｓｔ　ｏｆ　ｔｈｅ　ｔｉｍｅ　ｔｈｉｓ　ｔａｋｅｓ　ｌｅｓｓ　ｔｈａｎ　ａ　ｓｅｃｏｎｄ，　ｗｈｉｃｈ　ｍａｋｅｓ　ｉｔ　ｈａｎｄｙ　ｆｏｒ　ｃａｐｔｕｒｅ　ｔｈｅ　ｆｌａｇ　ｃｈａｌｌｅｎｇｅｓ，　ｐｕｚｚｌｅ　ｈｕｎｔｓ　ａｎｄ　ｆｏｒ　ａｎｙｏｎｅ　ｗｈｏ　ｓｔｕｍｂｌｅｓ　ａｃｒｏｓｓ　ａ　ｓｔｒａｎｇｅ　ｓｔｒｉｎｇ　ｉｎ　ａ　ｌｏｇ　ｆｉｌｅ．"
 expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
 
+# transform() of upsidedown 0.4 from PyPI
+[[case]]
+decoder = "Upside-down Text"
+size = "medium"
+success = true
+input = "˙ɥɔɹoʇ ɐ puɐ ʎǝʞ ǝɥʇ 'dɐɯ ǝɥʇ ƃuᴉɹq puɐ ʇɥƃᴉupᴉɯ ɹǝʇɟɐ ǝsnoɥʇɥƃᴉꞁ pꞁo ǝɥʇ ʇɐ ǝɯ ʇǝǝW"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+decoder = "Upside-down Text"
+size = "long"
+success = true
+input = "˙ǝꞁᴉɟ ƃoꞁ ɐ uᴉ ƃuᴉɹʇs ǝƃuɐɹʇs ɐ ssoɹɔɐ sǝꞁqɯnʇs oɥʍ ǝuoʎuɐ ɹoɟ puɐ sʇunɥ ǝꞁzznd 'sǝƃuǝꞁꞁɐɥɔ ƃɐꞁɟ ǝɥʇ ǝɹnʇdɐɔ ɹoɟ ʎpuɐɥ ʇᴉ sǝʞɐɯ ɥɔᴉɥʍ 'puoɔǝs ɐ uɐɥʇ ssǝꞁ sǝʞɐʇ sᴉɥʇ ǝɯᴉʇ ǝɥʇ ɟo ʇsoW ˙ʇxǝʇuᴉɐꞁd ǝʞᴉꞁ spɐǝɹ ʇɐɥʇ ƃuᴉɥʇǝɯos spuᴉɟ ʇᴉ uǝɥʍ sdoʇs puɐ 'ssǝɹppɐ ꞁᴉɐɯǝ uɐ sɐ ɥɔns uɹǝʇʇɐd uʍouʞ ɐ sǝɥɔʇɐɯ ɹo ɥsᴉꞁƃuƎ ǝʞᴉꞁ sʞooꞁ ʇᴉ ɹǝɥʇǝɥʍ ǝǝs oʇ ǝʇɐpᴉpuɐɔ ɥɔɐǝ sʞɔǝɥɔ 'sƃuᴉpoɔǝp ǝꞁqᴉssod ʎuɐɯ ɥƃnoɹɥʇ sǝɥɔɹɐǝs ʇI ˙ɹǝɥdᴉɔ ǝɥʇ uǝʌǝ ɹo ʎǝʞ ǝɥʇ ʍouʞ oʇ ƃuᴉʌɐɥ noʎ ʇnoɥʇᴉʍ 'ʇᴉ oʇ ǝuop sɐʍ ʇɐɥʍ ʇno ʞɹoʍ oʇ sǝᴉɹʇ ʇᴉ puɐ ʇxǝʇ pǝpoɔuǝ ɹo pǝʇdʎɹɔuǝ ʇᴉ ǝʌᴉƃ no⅄ ˙ꞁooʇ ƃuᴉpoɔǝp pǝʇɐɯoʇnɐ uɐ sᴉ ʎǝɥdᴉƆ"
+expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
+
 [[case]]
 decoder = "Single-byte XOR"
 size = "medium"

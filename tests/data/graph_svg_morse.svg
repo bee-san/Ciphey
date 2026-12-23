@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="468" height="118" viewBox="0 0 468 118" role="img" font-family="'Noto Sans', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" fill="#232629">
+<title>How Ciphey decoded this text</title>
+<desc>Input → Morse Code. Accepted by English Checker: CIPHEY DECODES MORSE CODE AS WELL</desc>
+<rect width="468" height="118" fill="#ffffff"/>
+<path d="M216 45H252" fill="none" stroke="#3392c4" stroke-width="2"/>
+<g><title>Input
+-.-. .. .--. .... . -.-- / -.. . -.-. --- -.. . ... / -- --- .-. ... . / -.-. --- -.. . / .- ... / .-- . .-.. .-..</title><svg x="18" y="18" width="198" height="54"><rect x="1" y="1" width="196" height="52" rx="5" fill="#fcfcfc" stroke="#3392c4" stroke-width="2"/><text x="9" y="23">Input</text><text x="9" y="42" font-family="Hack, ui-monospace, Menlo, 'DejaVu Sans Mono', Consolas, monospace" font-size="13" fill="#616364">-.-. .. .--. .... . -.…</text></svg></g>
+<g><title>Morse Code
+CIPHEY DECODES MORSE CODE AS WELL</title><svg x="252" y="18" width="198" height="54"><rect x="1" y="1" width="196" height="52" rx="5" fill="#d8f0e2" stroke="#1b7842" stroke-width="2"/><text x="9" y="23">Morse Code</text><text x="189" y="23" text-anchor="end" font-size="13" font-weight="bold" fill="#1b7842">✓ Decoded</text><text x="9" y="42" font-family="Hack, ui-monospace, Menlo, 'DejaVu Sans Mono', Consolas, monospace" font-size="13" fill="#616364">CIPHEY DECODES MORSE C…</text></svg><text x="252" y="85" font-size="11" fill="#1b7842">Accepted by English Checker</text></g>
+<text x="18" y="104" font-size="11" fill="#616364">Decoded with Ciphey · github.com/bee-san/Ciphey</text>
+</svg>

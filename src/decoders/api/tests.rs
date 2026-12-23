@@ -1151,6 +1151,13 @@ fn unicode_fancy_text_decodes() {
 }
 
 #[test]
+fn upside_down_text_decodes() {
+    assert_plaintext(&upside_down_text("¡pꞁɹoM 'oꞁꞁǝH"), "Hello, World!");
+    assert_first(&upside_down_text("ᔭ96І ɯooᴚ"), "Room 1964");
+    assert!(upside_down_text("naïve résumé").is_empty());
+}
+
+#[test]
 fn url_decodes() {
     assert_first(
         &url("https%3A%2F%2Fexample.com%2F%3Fq%3Dhello%20world%26x%3D1"),

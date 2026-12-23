@@ -222,6 +222,8 @@ pub mod tap_code_decoder;
 pub mod unicode_escape_decoder;
 /// The unicode_fancy_text_decoder module decodes Unicode look-alike "fonts" like `𝐡𝐞𝐥𝐥𝐨` and `ｈｅｌｌｏ`
 pub mod unicode_fancy_text_decoder;
+/// The upside_down_text_decoder module decodes upside-down (flipped) text like `oꞁꞁǝɥ`
+pub mod upside_down_text_decoder;
 /// The url_decoder module decodes url
 pub mod url_decoder;
 /// The utf16_decoder module decodes UTF-16 (LE/BE) text
@@ -443,6 +445,7 @@ use tap_code_decoder::TapCodeDecoder;
 use trithemius_decoder::TrithemiusDecoder;
 use unicode_escape_decoder::UnicodeEscapeDecoder;
 use unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
+use upside_down_text_decoder::UpsideDownTextDecoder;
 use url_decoder::URLDecoder;
 use utf16_decoder::Utf16Decoder;
 use utf7_decoder::Utf7Decoder;
@@ -599,6 +602,8 @@ pub enum DecoderType {
     UnicodeEscapeDecoder(unicode_escape_decoder::UnicodeEscapeDecoder),
     /// unicode fancy text decoder
     UnicodeFancyTextDecoder(unicode_fancy_text_decoder::UnicodeFancyTextDecoder),
+    /// upside-down text decoder
+    UpsideDownTextDecoder(upside_down_text_decoder::UpsideDownTextDecoder),
     /// backslash escape decoder
     BackslashEscapeDecoder(backslash_escape_decoder::BackslashEscapeDecoder),
     /// quoted-printable decoder
@@ -870,6 +875,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "Unicode Fancy Text",
             DecoderBox::new(Decoder::<UnicodeFancyTextDecoder>::new()),
+        ),
+        (
+            "Upside-down Text",
+            DecoderBox::new(Decoder::<UpsideDownTextDecoder>::new()),
         ),
         (
             "Backslash Escapes",
