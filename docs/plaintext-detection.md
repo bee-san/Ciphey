@@ -174,7 +174,7 @@ IFukwKGsFW8MOq3IRFqrxE1hxTNEbUPR`. Then:
    `HELLOWORLD`, not the railfence shuffle `HWORLDELLO`), unless the quadgram score is
    below -6.5 (-7.5 at High).
 3. **Text with spaces** whose quadgram score is below -6.5 (-7.5 at High) over 12+ letters
-   is far from any language: rejected (wrong Caesar shifts, reversed text).
+   is far from English: rejected (wrong Caesar shifts, reversed text).
 
    With gibberish-or-not 6 these two quadgram vetoes change no verdict on the data set:
    gibberish-or-not and the later rules reject the same texts. They are kept because they
@@ -198,7 +198,7 @@ IFukwKGsFW8MOq3IRFqrxE1hxTNEbUPR`. Then:
    ever are.
 8. Everything else goes to gibberish-or-not at the checker's sensitivity.
 
-Text that rules 5 to 7 reject is still accepted if gibberish-or-not finds it is one of the
+Text that rules 2, 3 and 5 to 7 reject is still accepted if gibberish-or-not finds it is one of the
 [other languages](#languages) Ciphey compiles in, and is then reported as `Words (French)`
 and so on, in the result, the human checker's prompt and `--top-results`.
 
@@ -319,16 +319,83 @@ decoders that make most of it are careful about what they ask:
 
 gibberish-or-not has one Cargo feature per language pack, and Ciphey compiles in the ones
 it accepts text in (`gibberish-or-not`'s `features` in `Cargo.toml`): English only, as
-gibberish-or-not 6.0 ships English only. A pack is added when it is measured here: its
-language's recall (the informational `non_english` category, and new categories of that
-language) against the false positives it adds on the junk categories and end to end. The
-English checker asks the other languages' packs only about text its English rules reject
-(rules 5 to 7 above) and about text it leaves to gibberish-or-not, and reports their
-language (`Words (Spanish)`).
+gibberish-or-not 6.0 ships English only. The English checker asks the other languages' packs
+about text its English rules reject (rules 2, 3 and 5 to 7 above) and about text it leaves to
+gibberish-or-not, and reports their language (`Words (Spanish)`). Decoder output (rule 1) is
+rejected in every language.
 
 French, German, Spanish and other Latin-script sentences are partly accepted already:
 gibberish-or-not's English pack accepts many of them, labelled English, when the
 other-language exemption (rule 7) lets them through.
+
+### What Ciphey's rules leave of a language
+
+A pack can only find what Ciphey asks it about. Measured on the positives of
+gibberish-or-not's corpus v1 (dev and test: sentences, phrases, words, upper case, no
+spaces), at Medium. "Asked" is the share that reaches a pack, or that the English rules
+accept. "Can be an answer" is the share that the search doesn't throw away as unprintable
+once a checker has accepted it (`is_unprintable_answer`).
+
+| language | samples | asked, 0.13.0 | asked, now | can be an answer, 0.13.0 | now |
+|---|---:|---:|---:|---:|---:|
+| Spanish | 3,103 | 98.9% | 100% | 99.1% | 99.2% |
+| French | 3,117 | 99.6% | 100% | 99.2% | 99.3% |
+| German | 3,043 | 96.3% | 100% | 99.8% | 99.8% |
+| Italian | 3,095 | 99.5% | 100% | 99.2% | 99.2% |
+| Portuguese | 3,029 | 98.5% | 100% | 99.4% | 99.5% |
+| Dutch | 3,043 | 86.4% | 100% | 99.6% | 99.6% |
+| Polish | 3,046 | 53.2% | 100% | 99.2% | 99.4% |
+| Turkish | 2,440 | 86.8% | 100% | 99.1% | 99.7% |
+| Russian | 2,610 | 99.8% | 100% | 1.5% | 99.7% |
+| Chinese | 1,365 | 98.8% | 99.4% | 8.9% | 99.9% |
+| Japanese | 1,350 | 99.1% | 99.6% | 8.4% | 100% |
+| Korean | 1,516 | 99.4% | 99.6% | 47.2% | 100% |
+
+In 0.13.0 the quadgram veto rejected text for every language, though it only knows English
+letters: half of Polish scores below it. And the search counted every non-ASCII character as
+unprintable, so an answer in Cyrillic, Chinese or Japanese was thrown away after a checker, or
+even a crib, had accepted it.
+
+### English next to other packs
+
+Of a long text, gibberish-or-not lets the pack whose letters fit best decide, also for the
+packs after it. That keeps junk out, but English with names from elsewhere can go with it:
+with the Spanish pack, `Zoë and Björn met at the Straße café in München.` was gibberish. So
+text that all packs together reject, and of which at least half the words are English (rule
+7), is put to the English pack alone. With the Spanish pack
+no English text of that corpus is lost then, and 307 of its 161,646 junk texts are accepted at
+Medium: 295 without this rule, 303 with English only.
+
+### Adding a pack
+
+A pack is added when it is measured here: its language's recall against the false positives it
+adds on junk. With `OLD` and `NEW` release builds without and with the pack:
+
+```sh
+# Recall and false positives of the checkers, and end to end. Run it on both builds
+cargo bench --bench plaintext -- --e2e=3
+# The 36 cases in other languages, with a table per language
+python3 benches/e2e/run.py --category language OLD/ciphey NEW/ciphey
+# Every case: --check fails if NEW loses one that OLD has right
+python3 benches/e2e/run.py --check OLD/ciphey NEW/ciphey
+# The release gate: at most 4 of the 39 inputs without a plaintext get an answer
+python3 benches/e2e/run.py --category no_answer --check --allowed-failures 4 NEW/ciphey
+```
+
+The `language` cases are all marked as expected failures in the frozen corpus, so `--check` on
+one binary passes whatever it answers. Compare two binaries and read the table.
+
+What a pack changes besides the feature in `Cargo.toml`:
+
+- `other_languages_are_reported` in `src/checkers/english.rs` asserts that Ciphey ships
+  English only.
+- `NOTICE` lists the sources of each pack's data, which can need attribution (Tatoeba is
+  CC BY).
+- The size of the binary and of the site's WebAssembly module: up to 400 KB per pack.
+- Short answers behind a cipher: with the Spanish pack, `hi mom` in decimal codes was answered
+  with its Caesar shift `no sus`.
+- The time per check: most of what a search checks is junk, and each junk text that the
+  quadgram veto rejects now goes to the other packs' own first test.
 
 ## The quadgram model
 
