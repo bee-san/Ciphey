@@ -98,11 +98,11 @@ const CONFUSABLES: [Confusable; 2] = [
 ];
 
 /// The groups of consonants that English words start with
-const ONSETS: [&str; 56] = [
+const ONSETS: [&str; 55] = [
     "bl", "br", "ch", "chr", "cl", "cr", "dr", "dw", "fl", "fr", "gh", "gl", "gn", "gr", "kl",
     "kn", "kr", "ph", "pl", "pn", "pr", "ps", "qu", "rh", "sc", "sch", "scr", "sh", "shr", "sk",
-    "sl", "sm", "sn", "sp", "sph", "spl", "spr", "squ", "st", "str", "sv", "sw", "th", "thr",
-    "thw", "tr", "ts", "tw", "tz", "vl", "wh", "wr", "zh", "zw", "schw", "schm",
+    "sl", "sm", "sn", "sp", "sph", "spl", "spr", "squ", "st", "str", "sv", "sw", "th", "thr", "tr",
+    "ts", "tw", "tz", "vl", "wh", "wr", "zh", "zw", "schw", "schm",
 ];
 
 /// Pig Latin decoder
