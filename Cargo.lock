@@ -348,6 +348,7 @@ dependencies = [
  "thiserror",
  "tokio",
  "toml",
+ "twox-hash",
  "unicode-normalization",
  "urlencoding",
  "uuid",

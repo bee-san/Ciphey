@@ -676,6 +676,15 @@ input = "KLUv/SBULQIAUkQOErDrOJTpulqQrGVLX0fpKKMTAWGJY/2MikBLdRa78bLyvYdXYXWnbfL
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# Base64 of lz4.frame.compress(text, compression_level=12). LZ4 reads the Base64 itself, so it
+# is one step.
+kind = "single"
+name = "lz4"
+layers = ["LZ4", "Base64"]
+input = "BCJNGGhAVAAAAAAAAACmTwAAAPAZTWVldCBtZSBhdCB0aGUgb2xkIGxpZ2h0aG91c2UgYWZ0ZXIgbWlkbhQAoSBhbmQgYnJpbmcsAEFtYXAsCQAxa2V5GwCAYSB0b3JjaC4AAAAA"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 # Base64 of Python's lzma.compress(text). XZ reads the Base64 itself, so it is one step.
 kind = "single"
 name = "xz"
@@ -1247,6 +1256,15 @@ kind = "multi"
 name = "zstandard_hex_base64"
 layers = ["Zstandard", "Hexadecimal", "Base64"]
 input = "MjhiNTJmZmQyMDU0MmQwMjAwNTI0NDBlMTJiMGViMzg5NGU5YmE1YTkwYWM2NTRiNWY0N2U5MjhhMzEzMDE2MTg5NjNmZDhjOGE0MDRiNzUxNmJiZjFiMmYyYmQ4NzU3NjE3NWE3NmRmMmZhMjBkYmRlYzNlOTI1YjFlYmY2M2JhZmVhYWQyYTAyMDMwNDAyM2UwNzBiYjFhN2Ew"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# Base64 of the hex of search/single/lz4. LZ4 reads the hex itself, so the search path is
+# Base64 -> LZ4.
+kind = "multi"
+name = "lz4_hex_base64"
+layers = ["LZ4", "Hexadecimal", "Base64"]
+input = "MDQyMjRkMTg2ODQwNTQwMDAwMDAwMDAwMDAwMGE2NGYwMDAwMDBmMDE5NGQ2NTY1NzQyMDZkNjUyMDYxNzQyMDc0Njg2NTIwNmY2YzY0MjA2YzY5Njc2ODc0Njg2Zjc1NzM2NTIwNjE2Njc0NjU3MjIwNmQ2OTY0NmUxNDAwYTEyMDYxNmU2NDIwNjI3MjY5NmU2NzJjMDA0MTZkNjE3MDJjMDkwMDMxNmI2NTc5MWIwMDgwNjEyMDc0NmY3MjYzNjgyZTAwMDAwMDAw"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
