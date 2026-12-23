@@ -16,7 +16,8 @@
     "test": "vitest run",
     "e2e": "node tests/e2e/e2e.mjs",
     "measure": "node scripts/measure.mjs",
-    "screenshots": "node scripts/screenshots.mjs"
+    "screenshots": "node scripts/screenshots.mjs",
+    "social-card": "node scripts/social-card.mjs"
   },
   "devDependencies": {
     "@types/node": "24.19.2",
