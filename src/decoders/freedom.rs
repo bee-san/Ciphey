@@ -79,6 +79,7 @@ pub const FITTING: &[&str] = &[
     "Two-square",
     "Four-square",
     "Nihilist Substitution",
+    "Fractionated Morse",
     "Columnar Transposition",
     "Double Transposition",
     "Redefence",

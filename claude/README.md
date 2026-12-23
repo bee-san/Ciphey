@@ -12,7 +12,7 @@ The directory gets its own plugin because of [its rules](https://claude.com/docs
 
 ## Releases
 
-The [Release Builds](../.github/workflows/release-builds.yml) workflow builds `ciphey-mcp` for every system, packs the bundle, installs it on each of them and calls all its tools, then uploads it all to the GitHub release. Start it by hand without a tag for a trial run: it stops before the upload and keeps the files as the run's artifacts.
+The [Release Builds](../.github/workflows/release-builds.yml) workflow builds `ciphey-mcp` for every system, packs the bundle, installs it on each of them and calls all its tools, then uploads it all to the GitHub release. The [Release](../.github/workflows/release.yml) workflow calls it when a version tag is pushed. Start it by hand without a tag for a trial run: it stops before the upload and keeps the files as the run's artifacts.
 
 With each new version of Ciphey, raise `version` and the address in `plugin/.claude-plugin/plugin.json`: Claude Code only downloads a bundle again when its address changes. `tests/claude_plugin.rs` fails until they match. `directory-plugin/` has a version of its own, to raise when something in that folder changes.
 

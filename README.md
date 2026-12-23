@@ -118,17 +118,20 @@ Ciphey doesn't need to be told what it's looking at. It searches chains of decod
 
 There is also a timer: if Ciphey hasn't found anything after 5 seconds, it stops and says so (`-c` changes the limit).
 
-It knows 25 decoders and crackers:
+It knows 133 decoders and crackers:
 
 | Kind | Decoders |
 | --- | --- |
-| Base encodings | Base64 (standard and URL-safe), Base32, Base58 (Bitcoin, Flickr, Monero, Ripple), Base91, Base65536, Z85 |
-| Other encodings | Hexadecimal, binary, URL (percent-encoding), Morse code, Braille, A1Z26, Citrix CTX1, Cisco IOS type 7 |
-| Ciphers | Caesar (including ROT13), ROT47, Atbash, Vigenère (it works out the key itself), rail fence, reversed text |
+| Base encodings | Base64 (standard, URL-safe and other alphabets), Base32 (also base32hex, Crockford and z-base-32), Base36, Base45, Base58 (Bitcoin, Flickr, Monero, Ripple), Base62, Base69, Base85, Ascii85, Z85, Base91, Base92, Base100 (emoji), Base2048, Base32768, Base65536, Bech32, Modhex, Bubble Babble, uuencode, xxencode, yEnc |
+| Other encodings | Hexadecimal, hexdumps, binary, octal, decimal, character codes in any base from 3 to 36, big integers, URL (percent-encoding), HTML entities, Unicode escapes, backslash escapes, quoted-printable, MIME encoded words, Punycode, UTF-7, UTF-16, EBCDIC, JWT, Citrix CTX1, Cisco IOS type 7, Microsoft Script Encoder |
+| Codes and alphabets | Morse code, Baudot, DTMF, multi-tap, T9, tap code, Polybius square, NATO alphabet, Braille, A1Z26, Manchester code, Chuck Norris unary, 01248 (Yunying), DNA codons and nucleotides, periodic table, runes, Standard Galactic Alphabet, Core Socialist Values, Soundex |
+| Ciphers | Caesar (including ROT13), ROT18, ROT47, ROT8000, ASCII shift, Atbash, affine, Trithemius, substitution, Baconian, Vigenère (it works out the key itself), autokey, Beaufort, Porta, Playfair, two-square, four-square, Bifid, Trifid, Hill, Nihilist, ADFGX and ADFGVX, Pollux, Morbit, fractionated Morse |
+| Transpositions | Rail fence, redefence, route (scytale), skip, columnar, double columnar, reversed text, reversed words |
+| XOR and bits | Single-byte XOR, repeating-key XOR, bitwise rotate and NOT |
+| Compression | Gzip, Zlib, raw DEFLATE, Bzip2, XZ and LZMA, Zstandard, LZ4, LZ-String, Burrows-Wheeler transform |
 | Hashes | MD5, SHA-1, SHA-224, SHA-256, SHA-384 and SHA-512, cracked with a wordlist (`--wordlist`) |
-| Oddities | Brainfuck (it runs the program), Morse or binary written with other symbols |
-
-More are on the way: [#1030](https://github.com/bee-san/Ciphey/issues/1030) tracks 109 decoders that aren't in yet.
+| Text tricks | Leetspeak, Pig Latin, Kenny code, Unicode fancy text, upside-down text, Zalgo text, zero-width characters, null ciphers (acrostics), keyboard shifts and layouts, Morse or binary written with other symbols |
+| Programs | Brainfuck and its dialects, Ook!, Whitespace and Malbolge (it runs the program); JSFuck, AAEncode and JJEncode (it gives back the JavaScript, without running it) |
 
 ### 🕵️ Knows what it found
 
@@ -258,7 +261,7 @@ let crib = DetectOptions::new().regex(r"^flag\{")?;
 
 `cargo run --example decode` tours all of this, and `cargo run --example decode -- list` lists the decoders.
 
-- `perform_cracking` returns `Result<Option<DecoderResult>, CipheyError>` on `master` ([#915](https://github.com/bee-san/Ciphey/pull/915)), and the single-decoder and detection functions are only on `master` so far. The last release on crates.io (0.12.0) still returns `Option<DecoderResult>`, so until the next release use the git version: `ciphey = { git = "https://github.com/bee-san/Ciphey" }`.
+- New in 0.13.0: the single-decoder and detection functions, and `perform_cracking` returns `Result<Option<DecoderResult>, CipheyError>` ([#915](https://github.com/bee-san/Ciphey/pull/915)). In 0.12 it returned `Option<DecoderResult>`.
 - The config is global to the process. The first call's `Config` is used for every later call, and the single decoders follow it too (a `regex` crib, a wordlist). They never prompt.
 - The API is documented on [docs.rs](https://docs.rs/ciphey).
 
@@ -269,8 +272,6 @@ let crib = DetectOptions::new().regex(r"^flag\{")?;
 <sub>▶ <a href="https://cdn.jsdelivr.net/gh/bee-san/Ciphey@5aa9760b2912611755d037c01b9d2ed14fd3bf81/media/mcp-video/out/ciphey-mcp.mp4">Watch the video</a> (29.5 s). The chat replays a real Kiro CLI session with ciphey-mcp.</sub>
 
 `ciphey-mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server, so AI assistants such as Claude and Codex can decode text with Ciphey. It runs on your computer.
-
-> The downloads below come with the next release: 0.12.1 doesn't have them yet. Until then, [build `ciphey-mcp` from git](#install-ciphey-mcp) and add it to your assistant by hand.
 
 ### Claude Desktop
 
@@ -348,8 +349,6 @@ Download it for your system from the [latest release](https://github.com/bee-san
 
 ```sh
 cargo install ciphey --features mcp --bin ciphey-mcp
-# until the next release, which is the first with this feature:
-cargo install --git https://github.com/bee-san/Ciphey ciphey --features mcp --bin ciphey-mcp
 ```
 
 ### Tools
