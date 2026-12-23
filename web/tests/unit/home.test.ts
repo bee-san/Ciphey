@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { identifies } from "../../src/decode/keys";
 import { hashList, nameHash } from "../../src/lib/hashes";
 import { pairs, rule } from "../../src/lib/how";
 import { acceptedAs, explain, identifyByFormat, identifyLocally, insideMatches, isJwt } from "../../src/lib/identity";
@@ -14,6 +15,26 @@ const result = (part: Partial<DecodeResult>): DecodeResult => ({
   plaintext: "", nodeId: null, path: [], checker: "english", checkerName: "English Checker", description: "Words", confidence: null, elapsedMs: 1, ...part,
 });
 const step = (decoder: string, text: string, key: string | null = null) => ({ decoder, key, text, checker: null, checkerName: null, description: null, confidence: null });
+
+describe("identifies", () => {
+  const press = (part: Partial<Parameters<typeof identifies>[0]>, inBox = true) =>
+    identifies({ key: "Enter", shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, isComposing: false, keyCode: 13, ...part }, inBox);
+  it("takes Enter in the box, but not Shift+Enter or another key", () => {
+    expect(press({})).toBe(true);
+    expect(press({ shiftKey: true })).toBe(false);
+    expect(press({ altKey: true })).toBe(false);
+    expect(press({ key: "a", keyCode: 65 })).toBe(false);
+  });
+  it("takes Ctrl+Enter and ⌘+Enter anywhere, and Enter only in the box", () => {
+    expect(press({ ctrlKey: true }, false)).toBe(true);
+    expect(press({ metaKey: true }, false)).toBe(true);
+    expect(press({}, false)).toBe(false);
+  });
+  it("leaves the Enter that picks a word to the input method", () => {
+    expect(press({ isComposing: true, keyCode: 229 })).toBe(false);
+    expect(press({ keyCode: 229 })).toBe(false); // Safari
+  });
+});
 
 describe("nameHash", () => {
   const names = (t: string) => nameHash(t).map((h) => h.name);

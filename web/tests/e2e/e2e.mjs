@@ -1113,6 +1113,33 @@ await check("home: pyWhat goes first, and Ciphey only searches what pyWhat doesn
   }
 });
 
+await check("home: Enter identifies, and Shift+Enter makes a new line", async () => {
+  const shift = async () => {
+    await decode.keyboard.down("Shift");
+    await decode.keyboard.press("Enter");
+    await decode.keyboard.up("Shift");
+  };
+  const box = () => decode.evaluate(() => [document.getElementById("input").value, document.getElementById("view-new").hidden]);
+  // New puts the focus in the box
+  await decode.click("#new");
+  await decode.keyboard.type("The quick brown fox");
+  await shift();
+  await decode.keyboard.type("jumps over the lazy dog");
+  const typed = await box();
+  assert(typed[0] === "The quick brown fox\njumps over the lazy dog" && !typed[1], `after Shift+Enter: ${JSON.stringify(typed)}`);
+  await decode.keyboard.press("Enter");
+  const sent = await box();
+  assert(sent[0] === typed[0] && sent[1], `after Enter: ${JSON.stringify(sent)}`);
+  const r = await decodeResult(decode);
+  assert(r.plaintext === typed[0], `got ${JSON.stringify(r.plaintext ?? r.title)}`);
+  // Enter in an empty box says what is missing, as the button does
+  await decode.click("#new");
+  await decode.keyboard.press("Enter");
+  const empty = await box();
+  assert(empty[0] === "" && !empty[1] && /Paste some text/.test(await text(decode, "#input-error")), `Enter in an empty box: ${JSON.stringify(empty)}`);
+  return "one new line, then a search";
+});
+
 await check("home: Ctrl+Enter identifies, and the share dialog warns and links", async () => {
   await decode.click("#new");
   await setValue(decode, "#input", "aGVsbG8gdGhlcmUgZ2VuZXJhbA==");
