@@ -39,7 +39,8 @@ are given by name.
 
 `regex` is a crib: only text that it matches is plaintext. It's a
 [Rust regex](https://docs.rs/regex/latest/regex/#syntax), without lookaround and
-backreferences. A `key` is a string, or an integer for a Caesar shift.
+backreferences. A `key` is a string, written as the decoder's `key_format` says, or an integer
+for a shift.
 
 The differences from the tools: there is no picture (`svg`), text and timeouts have no upper
 limit, `decode_with` never cuts its candidates, and `list_decoders` returns the list itself.

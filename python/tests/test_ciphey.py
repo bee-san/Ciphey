@@ -145,8 +145,8 @@ class OtherTools(unittest.TestCase):
             return ciphey.decode_with(*args, key=key)["candidates"][0]["text"]
 
         self.assertEqual(first("Vigenère", "Rijvs uyvjn", key="key"), "Hello world")
-        self.assertEqual(first("caesar", "Khoor zruog", key=3), "Hello world")
-        self.assertEqual(first("caesar", "Khoor zruog", key="3"), "Hello world")
+        self.assertEqual(first("caesar", "Khoor zruog", key=23), "Hello world")
+        self.assertEqual(first("caesar", "Khoor zruog", key="23"), "Hello world")
         with self.assertRaisesRegex(ValueError, "doesn't take a key"):
             ciphey.decode_with("base64", HELLO, key="key")
         with self.assertRaisesRegex(ValueError, "no decoder is called"):
@@ -227,7 +227,7 @@ class OtherTools(unittest.TestCase):
         self.assertEqual(ciphey.verify(LAYERED, path)["verdict"], "path_holds")
         wrong = ciphey.verify(LAYERED, path, plaintext="something else")
         self.assertEqual(wrong["verdict"], "mismatch")
-        with self.assertRaises(TypeError):
+        with self.assertRaisesRegex(KeyError, "decoder"):
             ciphey.verify(LAYERED, [{"key": 13}])
 
 
