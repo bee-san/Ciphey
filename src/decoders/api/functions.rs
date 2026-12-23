@@ -84,6 +84,7 @@ use crate::decoders::periodic_table_decoder::PeriodicTableDecoder;
 use crate::decoders::playfair_decoder::PlayfairDecoder;
 use crate::decoders::pollux_decoder::PolluxDecoder;
 use crate::decoders::polybius_decoder::PolybiusDecoder;
+use crate::decoders::porta_decoder::PortaDecoder;
 use crate::decoders::punycode_decoder::PunycodeDecoder;
 use crate::decoders::quoted_printable_decoder::QuotedPrintableDecoder;
 use crate::decoders::railfence_decoder::RailfenceDecoder;
@@ -113,6 +114,7 @@ use crate::decoders::vigenere_decoder::VigenereDecoder;
 use crate::decoders::whitespace_decoder::WhitespaceDecoder;
 use crate::decoders::xor_repeating_key_decoder::XorRepeatingKeyDecoder;
 use crate::decoders::xor_single_byte_decoder::XorSingleByteDecoder;
+use crate::decoders::xxencode_decoder::XxencodeDecoder;
 use crate::decoders::xz_decoder::XzDecoder;
 use crate::decoders::yenc_decoder::YencDecoder;
 use crate::decoders::yunying_decoder::YunyingDecoder;
@@ -1058,6 +1060,19 @@ decoder_functions! {
     /// ```
     polybius: PolybiusDecoder, aliases ["polybius_square"], key None;
 
+    /// Cracks the Porta cipher, a relative of Vigenère with 13 alphabets that swap the two
+    /// halves of A to Z. Ciphey finds the key, which can be a long word if the text is short.
+    /// Two letters of a key stand for each alphabet (A and B, C and D ...), so the key is the
+    /// word that fits, or else the first letter of each pair.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::porta("SYNNJSCVRNRLAHUTUKUCVRYRLANY");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "DEFENDTHEEASTWALLOFTHECASTLE");
+    /// assert_eq!(plaintext.key.as_deref(), Some("FORTIFICATION"));
+    /// ```
+    porta: PortaDecoder, aliases ["della_porta"], key None;
+
     /// Decodes Punycode (RFC 3492), and the `xn--` labels of internationalised domain names
     /// wherever they are in the text.
     ///
@@ -1395,6 +1410,15 @@ decoder_functions! {
     /// assert_eq!(plaintext.key.as_deref(), Some("0x58"));
     /// ```
     xor_single_byte: XorSingleByteDecoder, aliases [], key Some(keys::XOR_SINGLE_BYTE);
+
+    /// Decodes Xxencode, which is Uuencode with the alphabet `+-0-9A-Za-z`, with or without
+    /// its `begin` and `end` lines.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::xxencode("begin 644 hello.txt\n9O4JgP4wURqxmP4E+\n+\nend\n");
+    /// assert_eq!(decoded.candidates[0].text, "hello world");
+    /// ```
+    xxencode: XxencodeDecoder, aliases ["xx"], key None;
 
     /// Decompresses an XZ file, or a legacy `.lzma` (LZMA-alone) one, written as Base64,
     /// hex or raw bytes. For a `.lzma` file the key is `LZMA-alone`.

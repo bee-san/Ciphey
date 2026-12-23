@@ -446,6 +446,14 @@ input = "Zrrg zr ng gur byq yvtugubhfr nsgre zvqavtug naq oevat gur znc, gur xrl
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# pycipher 0.5.2 Porta('LEMON'), with the case, spaces and punctuation put back
+kind = "single"
+name = "porta"
+layers = ["Porta"]
+input = "Rtxm sw pa mnw mrx rnvnmnjfmy txexk snshpzze tgw tcogz bwx ttk, eny qwj tgw s eikvz."
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 # The n-th letter shifted by n
 kind = "single"
 name = "trithemius"
@@ -619,6 +627,20 @@ kind = "single"
 name = "raw_deflate"
 layers = ["Raw DEFLATE", "Base64"]
 input = "HYrREYAwCMVWeQN4buIQaLFwltZD/HB7lb9ckoU5YAwKhDBGK2haJWTc12f3YIdp6b8D9YLVtdd8jc4p4eAnEyGGbzK/"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# decoders.toml's medium input
+kind = "single"
+name = "xxencode"
+layers = ["Xxencode"]
+input = '''
+begin 644 data.txt
+hHKJZR0-hNG-VR0-oO4IUPqlY64ldNqVoO4xpQqIUMKNoNL6UPKZYPaZbO5EU
+bMKtY647mOKtb65FcNG-hML+g65FcNG-fNLYUMKtY642UR4xmMqUi
++
+end
+'''
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
@@ -831,6 +853,14 @@ kind = "multi"
 name = "rot13_base64"
 layers = ["caesar", "Base64"]
 input = "WnJyZyB6ciBuZyBndXIgYnlxIHl2dHVndWJoZnIgbnNncmUgenZxYXZ0dWcgbmFxIG9ldmF0IGd1ciB6bmMsIGd1ciB4cmwgbmFxIG4gZ2JlcHUu"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# base64.b64encode of search/single/porta
+kind = "multi"
+name = "porta_base64"
+layers = ["Porta", "Base64"]
+input = "UnR4bSBzdyBwYSBtbncgbXJ4IHJudm5tbmpmbXkgdHhleGsgc25zaHB6emUgdGd3IHRjb2d6IGJ3eCB0dGssIGVueSBxd2ogdGd3IHMgZWlrdnou"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
@@ -1305,6 +1335,14 @@ kind = "multi"
 name = "uuencode_base64"
 layers = ["Uuencode", "Base64"]
 input = "TTM2NUU9IiFNOTIhQT0iIVQ6JjRAO1ZRRCgmUUk5VkFUOiZdVTxWNEA4NjlUOTcoQDs2RUQ7RkVHOicwQApHODZZRCgmKVI6NllHKCcxSDkyIU04N2BMKCcxSDkyIUs5N0RAODZZRCgmJEA9Jl1SOFZATgo="
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# Base64 of search/single/xxencode
+kind = "multi"
+name = "xxencode_base64"
+layers = ["Xxencode", "Base64"]
+input = "YmVnaW4gNjQ0IGRhdGEudHh0CmhIS0paUjAtaE5HLVZSMC1vTzRJVVBxbFk2NGxkTnFWb080eHBRcUlVTUtOb05MNlVQS1pZUGFaYk81RVUKYk1LdFk2NDdtT0t0YjY1RmNORy1oTUwrZzY1RmNORy1mTkxZVU1LdFk2NDJVUjR4bU1xVWkKKwplbmQK"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]

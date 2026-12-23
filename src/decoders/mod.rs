@@ -259,6 +259,8 @@ pub mod nato_phonetic_decoder;
 
 /// For the caesar cipher decoder
 pub mod caesar_decoder;
+/// The porta_decoder module cracks the Porta cipher, a relative of Vigenère with 13 alphabets
+pub mod porta_decoder;
 /// The trithemius_decoder module cracks the Trithemius cipher (progressive Caesar)
 pub mod trithemius_decoder;
 
@@ -334,6 +336,8 @@ pub mod monoalphabetic_substitution_decoder;
 
 /// The t9_decoder module decodes T9 predictive text (phone keypad digits)
 pub mod t9_decoder;
+/// The xxencode_decoder module decodes Xxencode (Uuencode with letters, digits, `+` and `-`)
+pub mod xxencode_decoder;
 /// The yenc_decoder module decodes yEnc (8-bit Usenet encoding)
 pub mod yenc_decoder;
 /// The yunying_decoder module decodes the 01248 (Yunying) cipher, letters as sums of 1, 2, 4 and 8
@@ -424,6 +428,7 @@ use periodic_table_decoder::PeriodicTableDecoder;
 use playfair_decoder::PlayfairDecoder;
 use pollux_decoder::PolluxDecoder;
 use polybius_decoder::PolybiusDecoder;
+use porta_decoder::PortaDecoder;
 use punycode_decoder::PunycodeDecoder;
 use quoted_printable_decoder::QuotedPrintableDecoder;
 use railfence_decoder::RailfenceDecoder;
@@ -453,6 +458,7 @@ use vigenere_decoder::VigenereDecoder;
 use whitespace_decoder::WhitespaceDecoder;
 use xor_repeating_key_decoder::XorRepeatingKeyDecoder;
 use xor_single_byte_decoder::XorSingleByteDecoder;
+use xxencode_decoder::XxencodeDecoder;
 use xz_decoder::XzDecoder;
 use yenc_decoder::YencDecoder;
 use yunying_decoder::YunyingDecoder;
@@ -621,6 +627,8 @@ pub enum DecoderType {
     YencDecoder(yenc_decoder::YencDecoder),
     /// uuencode decoder
     UuencodeDecoder(uuencode_decoder::UuencodeDecoder),
+    /// Xxencode decoder
+    XxencodeDecoder(xxencode_decoder::XxencodeDecoder),
     /// reverse decoder
     ReverseDecoder(reverse_decoder::ReverseDecoder),
     /// morse decoder
@@ -633,6 +641,8 @@ pub enum DecoderType {
     NatoPhoneticDecoder(nato_phonetic_decoder::NatoPhoneticDecoder),
     /// caesar decoder
     CaesarDecoder(caesar_decoder::CaesarDecoder),
+    /// Porta cipher cracker
+    PortaDecoder(porta_decoder::PortaDecoder),
     /// Trithemius (progressive Caesar) cracker
     TrithemiusDecoder(trithemius_decoder::TrithemiusDecoder),
     /// railfence decoder
@@ -913,6 +923,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             "Uuencode",
             DecoderBox::new(Decoder::<UuencodeDecoder>::new()),
         ),
+        (
+            "Xxencode",
+            DecoderBox::new(Decoder::<XxencodeDecoder>::new()),
+        ),
         ("Reverse", DecoderBox::new(Decoder::<ReverseDecoder>::new())),
         (
             "Morse Code",
@@ -949,6 +963,7 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<PlayfairDecoder>::new()),
         ),
         ("caesar", DecoderBox::new(Decoder::<CaesarDecoder>::new())),
+        ("Porta", DecoderBox::new(Decoder::<PortaDecoder>::new())),
         (
             "Trithemius",
             DecoderBox::new(Decoder::<TrithemiusDecoder>::new()),

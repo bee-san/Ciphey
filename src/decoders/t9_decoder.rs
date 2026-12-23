@@ -110,7 +110,7 @@ static KEYS: Lazy<Box<[u64]>> = Lazy::new(|| {
 });
 
 /// The words of `english_words.txt` and [`EXTRA_WORDS`].
-fn listed_words() -> impl Iterator<Item = &'static str> {
+pub(super) fn listed_words() -> impl Iterator<Item = &'static str> {
     include_str!("../storage/ngrams/english_words.txt")
         .lines()
         .map(str::trim)

@@ -1,0 +1,21 @@
+/* Chakra Petch and Share Tech Mono, latin subset, 33 KB for all three files.
+   Both are under the SIL Open Font License (fonts/OFL-*.txt). Leave this file out to use
+   your own fonts, and set --tr-font-ui and --tr-font-mono instead. */
+@font-face {
+  font-family: "Chakra Petch";
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/chakra-petch-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Chakra Petch";
+  font-weight: 600;
+  font-display: swap;
+  src: url("./fonts/chakra-petch-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Share Tech Mono";
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/share-tech-mono-latin-400-normal.woff2") format("woff2");
+}

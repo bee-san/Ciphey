@@ -925,6 +925,17 @@ fn polybius_decodes() {
 }
 
 #[test]
+fn porta_cracks() {
+    // pycipher 0.5.2 Porta('SECRET').encipher(...), case and spaces kept
+    let decoded = porta("Vtsl on we fpt fus svdk apzt lfa"); // codespell:ignore fpt
+    assert_plaintext(&decoded, "Meet me at the old east wall now");
+    assert_eq!(plaintext_key(&decoded), "SECRET");
+    assert_eq!(decoder_info("della porta").unwrap().name, "Porta");
+    // ROT13 is a Caesar cipher
+    assert!(porta("Zrrg zr ng gur byq rnfg jnyy abj").is_empty());
+}
+
+#[test]
 fn punycode_decodes() {
     assert_first(&punycode("xn--bcher-kva"), "bücher");
     assert_first(
@@ -1240,6 +1251,12 @@ fn xor_single_byte_cracks() {
     let decoded = xor_single_byte("Z09PXgpHTwpIUwpeQk8KRUZOCkVLQQpeWE9PCkteCkRFRUQ=");
     assert_plaintext(&decoded, "Meet me by the old oak tree at noon");
     assert_eq!(plaintext_key(&decoded), "0x2a");
+}
+
+#[test]
+fn xxencode_decodes() {
+    assert_plaintext(&xxencode("9O4JgP4wURqxmP4E+"), "hello world");
+    assert_eq!(decoder_info("xx").unwrap().name, "Xxencode");
 }
 
 #[test]
