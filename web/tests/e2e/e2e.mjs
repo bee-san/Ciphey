@@ -1849,9 +1849,14 @@ async function openAi(script, options = {}, connection = CONNECTED) {
     const usage = { choices: [], usage: { prompt_tokens: 1000, completion_tokens: 10 } };
     return { type: "text/event-stream", body: `${think ? chunk({ reasoning: think }) : ""}${chunk({ tool_calls }, "tool_calls")}data: ${JSON.stringify(usage)}\n\ndata: [DONE]\n\n`, ...rest };
   };
-  const list = { type: "application/json", body: JSON.stringify({ data: [{ id: "some/model", supported_parameters: ["tools"] }, { id: "no/tools", supported_parameters: [] }] }) };
+  let listed = 0;
+  const list = () => {
+    listed++;
+    return { type: "application/json", body: JSON.stringify({ data: [{ id: "some/model", supported_parameters: ["tools"] }, { id: "no/tools", supported_parameters: [] }] }) };
+  };
   const page = await open("ai/", { ...options, github: { [`${SERVICE}/chat/completions`]: reply, [`${SERVICE}/models`]: list, ...options.github }, stored: connection && { "ciphey-ai": connection } });
   page.asked = asked;
+  page.listed = () => listed;
   await engineReady(page);
   return page;
 }
@@ -1900,9 +1905,13 @@ await check("ai: a first visit asks for a service, and Start names the first fie
     await steer(page, LAYERS);
     const missing = await page.evaluate(() => [document.activeElement.id, document.getElementById("key-error").textContent, document.getElementById("model-error").textContent]);
     assert(missing[0] === "key" && /from OpenRouter/.test(missing[1]) && missing[2], `missing: ${missing}`);
+    await page.focus("#model");
+    await new Promise((r) => setTimeout(r, 200));
+    assert(!page.listed(), "the service was asked for its models without a key");
     await page.type("#key", AI_KEY);
     await page.type("#model", "some/model");
     await page.waitForFunction(() => document.querySelectorAll("#models option").length === 1);
+    assert(page.listed() === 1, `asked for the models ${page.listed()} times`);
     await page.click("#check");
     await page.waitForFunction(() => /^The model answered in/.test(document.getElementById("checked").textContent));
     assert(page.asked.length === 1, `${page.asked.length} requests`);

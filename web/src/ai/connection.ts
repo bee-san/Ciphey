@@ -155,11 +155,12 @@ export class Connection {
     button.replaceChildren(icon(show ? "eye-off" : "eye"));
   }
 
-  /** Fills the list of models, once for each service and key. */
+  /** Fills the list of models, once for each service and key. Without the key, tabbing past the field must not contact the service. */
   private async list(): Promise<void> {
     const { settings } = this;
     const of = `${settings.baseUrl} ${settings.apiKey}`;
-    if (of === this.listed || checkAiSettings(settings).baseUrl) return;
+    const { address, key } = this.wrong();
+    if (of === this.listed || address || key) return;
     this.listed = of;
     const models = await listModels(settings, AbortSignal.timeout(20_000));
     if (of === this.listed) byId("models").replaceChildren(...models.map((value) => h("option", { value })));

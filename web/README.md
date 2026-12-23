@@ -151,7 +151,8 @@ const outcome = await decodeWithAi({ search, settings: loadAiSettings(), signal,
 
 - `connection.ts` is the form with the service, the key and the model. A key belongs to the host
   it was typed for: at another address the field is empty, and it's back when the address is.
-  The service's list of models is only asked for once the Model field is used. Check Connection
+  The service's list of models is only asked for once the Model field is used, and not before a
+  key is there if the service needs one. Check Connection
   asks the model for a word, with tools to call, and hangs up when the answer begins.
 - `steps.ts` turns the run's events into the numbered steps of the list, without the DOM: which
   step each went on from, what came of it in words, and the lane of its branch. The step that made
