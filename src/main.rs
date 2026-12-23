@@ -62,6 +62,7 @@ fn print_json(text: &str, config: ciphey::config::Config) -> i32 {
     let found = ciphey::perform_cracking_with_alternatives(text, config);
     match DecodeOutput::from_crack(found, timeout_secs) {
         Ok(answer) => {
+            let answer = answer.or_hash_types(text);
             print_answer(&answer);
             answer.status.exit_code()
         }

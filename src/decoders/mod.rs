@@ -47,7 +47,9 @@
 //! you get, unmarked, the decodings it would hand on to the search for you to judge: all
 //! 25 Caesar shifts, say, or a Base64 decoding that isn't English. Crackers with many keys
 //! hand on only their best few, or none. Only empty and repeated decodings are dropped.
-//! Text that isn't in the decoder's format gives no candidates.
+//! Text that isn't in the decoder's format gives no candidates. The hash cracker also
+//! lists the hash types the text can be
+//! ([`Decoded::hash_candidates`](crate::decoders::Decoded::hash_candidates)).
 //!
 //! With a key there is nothing to crack: the text is decrypted with it, and the result is
 //! checked and marked if the checks accept it.
@@ -70,6 +72,7 @@
 
 pub(crate) mod api;
 pub use api::*;
+pub use hash_decoder::{identify_hash, HashCandidate};
 
 /// The a1z26_decoder module decodes A1Z26
 pub mod a1z26_decoder;
@@ -135,6 +138,8 @@ pub mod ebcdic_decoder;
 pub mod four_square_decoder;
 /// How freely each decoder can bend junk into text the checkers accept
 pub(crate) mod freedom;
+/// The hash_decoder module identifies hashes and cracks unsalted MD5/SHA ones with a wordlist
+pub mod hash_decoder;
 /// The hexadecimal_decoder module decodes hexadecimal
 pub mod hexadecimal_decoder;
 /// The hexdump_decoder module decodes the output of xxd, hexdump and od
@@ -439,6 +444,7 @@ use columnar_transposition_decoder::ColumnarTranspositionDecoder;
 use core_socialist_values_decoder::CoreSocialistValuesDecoder;
 use four_square_decoder::FourSquareDecoder;
 use gzip_decoder::GzipDecoder;
+use hash_decoder::HashDecoder;
 use hill_decoder::HillDecoder;
 use jjencode_decoder::JJEncodeDecoder;
 use jsfuck_decoder::JsFuckDecoder;
@@ -583,6 +589,8 @@ pub enum DecoderType {
     DtmfDecoder(dtmf_decoder::DtmfDecoder),
     /// EBCDIC decoder
     EbcdicDecoder(ebcdic_decoder::EbcdicDecoder),
+    /// wordlist hash cracker
+    HashDecoder(hash_decoder::HashDecoder),
     /// hexadecimal decoder
     HexadecimalDecoder(hexadecimal_decoder::HexadecimalDecoder),
     /// hexdump decoder
@@ -853,6 +861,7 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             "DNA Nucleotide",
             DecoderBox::new(Decoder::<DnaNucleotideDecoder>::new()),
         ),
+        ("Hash", DecoderBox::new(Decoder::<HashDecoder>::new())),
         (
             "Hexadecimal",
             DecoderBox::new(Decoder::<HexadecimalDecoder>::new()),

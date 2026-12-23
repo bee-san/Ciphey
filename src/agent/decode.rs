@@ -26,6 +26,7 @@ use crate::checkers::english::EnglishChecker;
 use crate::decoders::crack_results::CrackResult;
 use crate::decoders::freedom::{counted_free_steps, Freedom};
 use crate::decoders::interface::{Decoder, DefaultDecoder};
+use crate::decoders::{identify_hash, HashCandidate};
 use crate::detection::CheckerKind;
 use crate::{CipheyError, DecoderResult};
 use gibberish_or_not::Sensitivity;
@@ -89,6 +90,10 @@ pub struct DecodeOutput {
     pub untrusted: bool,
     /// How long the search was allowed to run, in seconds.
     pub timeout_secs: u32,
+    /// If a hash was cracked, every hash type it can be. If no plaintext was found, every
+    /// hash type the input can be. The common ones come first; left out if there are none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hash_candidates: Vec<HashCandidate>,
 }
 
 /// One decoder applied on the way to the plaintext.
@@ -138,7 +143,17 @@ impl DecodeOutput {
             alternatives: Vec::new(),
             untrusted: true,
             timeout_secs,
+            hash_candidates: Vec::new(),
         }
+    }
+
+    /// Adds the hash types `text`, the input, can be if no plaintext was found for it.
+    pub fn or_hash_types(mut self, text: &str) -> Self {
+        // Text with spaces isn't a hash, and long text takes a while to identify
+        if self.status != DecodeStatus::Decoded && !text.trim().contains(char::is_whitespace) {
+            self.hash_candidates = identify_hash(text);
+        }
+        self
     }
 
     /// Converts what [`crate::perform_cracking_with_alternatives`] returned, for a search
@@ -200,6 +215,12 @@ impl DecodeOutput {
             alternatives,
             untrusted: true,
             timeout_secs,
+            // Only the hash cracker lists any
+            hash_candidates: decoded
+                .path
+                .iter()
+                .flat_map(|step| step.hash_candidates.iter().cloned())
+                .collect(),
         })
     }
 }
@@ -334,6 +355,8 @@ pub(crate) fn confidence_for<'a>(
         .collect();
     let english = checker == Some(CheckerKind::English);
     let base = match checker {
+        // A word that has the hash is the word that was hashed
+        Some(CheckerKind::HashMatch) => 0.99,
         Some(CheckerKind::Regex) => 0.97,
         Some(CheckerKind::Wordlist) => 0.95,
         Some(CheckerKind::LemmeKnow) => 0.95,
@@ -368,6 +391,7 @@ mod tests {
     use super::*;
     use crate::decoders::base64_decoder::Base64Decoder;
     use crate::decoders::caesar_decoder::CaesarDecoder;
+    use crate::decoders::hash_decoder::HashDecoder;
     use crate::decoders::interface::Crack;
     use crate::decoders::railfence_decoder::RailfenceDecoder;
     use crate::decoders::substitution_generic_decoder::SubstitutionGenericDecoder;
@@ -494,6 +518,31 @@ mod tests {
         let answer = DecodeOutput::without_plaintext(DecodeStatus::TimedOut, 5);
         assert!(answer.untrusted);
         assert_eq!(answer.confidence, None);
+    }
+
+    #[test]
+    fn hash_types_are_added_when_nothing_was_found() {
+        let not_found = || DecodeOutput::without_plaintext(DecodeStatus::NotFound, 5);
+        let ntlm = "b4b9b02e6f09a9bd760f388b67351e2b";
+        let types = not_found().or_hash_types(ntlm).hash_candidates;
+        assert!(types.iter().any(|hash| hash.name == "NTLM"), "{types:?}");
+        assert_eq!(not_found().or_hash_types("not a hash"), not_found());
+
+        let base64 = step(&Decoder::<Base64Decoder>::new(), ntlm, "LemmeKnow Checker");
+        let decoded = DecodeOutput::from_crack(Ok(Some((found(ntlm, vec![base64]), vec![]))), 5);
+        let decoded = decoded.unwrap();
+        assert_eq!(decoded.clone().or_hash_types(ntlm), decoded);
+    }
+
+    #[test]
+    fn a_cracked_hash_lists_its_types() {
+        let md5 = "5f4dcc3b5aa765d61d8327deb882cf99";
+        let mut cracked = step(&Decoder::<HashDecoder>::new(), "password", "Hash Match");
+        cracked.hash_candidates = identify_hash(md5);
+        let result = found("password", vec![cracked]);
+        let output = DecodeOutput::from_crack(Ok(Some((result, vec![]))), 5).unwrap();
+        assert_eq!(output.hash_candidates[0].name, "MD5");
+        assert_eq!(output.confidence, Some(0.99));
     }
 
     #[test]

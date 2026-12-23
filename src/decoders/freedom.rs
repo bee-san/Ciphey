@@ -51,9 +51,6 @@ pub const TRANSFORMS: &[&str] = &[
     "Burrows-Wheeler Transform",
 ];
 
-/// The [`TRANSFORMS`] without a key: they have one reading of a text.
-pub const KEYLESS: &[&str] = &["Reverse", "Reverse each word", "atbash"];
-
 /// The decoders that are [`Freedom::Fitting`] crackers.
 pub const FITTING: &[&str] = &[
     "Vigenere",
@@ -111,21 +108,20 @@ pub fn counted_free_steps<'s, 'a: 's>(
         .filter(|&(_, freedom)| freedom != Freedom::Fixed)
 }
 
-/// Whether a path of `decoders` (by name) is so free that its result says nothing about the
-/// input: two or more steps count as free (see [`counted_free_steps`]), except two
-/// transforms, the second one last, of which one is [`KEYLESS`].
+/// Whether a path of `decoders` (by name) is too free to follow: two or more steps count as
+/// free (see [`counted_free_steps`]), except two transforms with the second one last.
 ///
 /// A path that is too free stays too free, whatever follows, so the search doesn't extend it.
 pub fn too_free(decoders: &[&str]) -> bool {
-    let free: Vec<(&str, Freedom)> = counted_free_steps(decoders).collect();
+    let free: Vec<Freedom> = counted_free_steps(decoders)
+        .map(|(_, freedom)| freedom)
+        .collect();
     let last_is_free = decoders
         .last()
         .is_some_and(|name| freedom(name) != Freedom::Fixed);
     match free.as_slice() {
         [] | [_] => false,
-        [(first, Freedom::Transform), (second, Freedom::Transform)] if last_is_free => {
-            !KEYLESS.contains(first) && !KEYLESS.contains(second)
-        }
+        [Freedom::Transform, Freedom::Transform] => !last_is_free,
         _ => true,
     }
 }
@@ -186,19 +182,19 @@ mod tests {
     }
 
     #[test]
-    fn one_free_step_or_two_transforms_with_one_key_are_allowed() {
+    fn one_free_step_or_two_transforms_are_allowed() {
         for path in [
             &[][..],
             &["Base64", "Vigenere"],
             &["caesar", "Base64", "Base64"],
             &["atbash", "Reverse each word"],
             &["Reverse", "Base64", "caesar"],
+            &["rot47", "railfence"],
         ] {
             assert!(!too_free(path), "{path:?}");
         }
         for path in [
-            &["rot47", "Affine"][..],
-            &["atbash", "Vigenere"],
+            &["atbash", "Vigenere"][..],
             &["Reverse", "caesar", "Base64"],
             &["Reverse", "caesar", "Reverse"],
         ] {

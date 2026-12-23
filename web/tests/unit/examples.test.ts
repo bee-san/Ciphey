@@ -21,7 +21,7 @@ const morse = (s: string) =>
 
 const make: Record<string, (plaintext: string) => string> = {
   jwt: (p) => [b64url('{"alg":"HS256"}'), b64url(p), b64url("signature-goes-here")].join("."),
-  md5: () => createHash("md5").update("password").digest("hex"),
+  md5: (p) => createHash("md5").update(p).digest("hex"),
   aws: () => "AKIAIOSFODNN7EXAMPLE",
   "ctf-flag": (p) => b64(Buffer.from(p).toString("hex")),
   morse,
@@ -39,9 +39,8 @@ describe("the home page’s examples", () => {
     });
   }
   it("name the token and the hash without an engine", () => {
-    for (const id of ["jwt", "md5"]) {
-      const example = EXAMPLES.find((e) => e.id === id);
-      expect(identifyLocally(example?.input ?? "")?.label).toBe(example?.identity);
-    }
+    const label = (id: string) => identifyLocally(EXAMPLES.find((e) => e.id === id)?.input ?? "")?.label;
+    expect(label("jwt")).toBe("JSON Web Token");
+    expect(label("md5")).toBe("Possible MD5 hash");
   });
 });

@@ -468,7 +468,8 @@ fn encodings(text: &str) -> Vec<Guess> {
     let options = DecodeOptions::default();
     let mut guesses = Vec::new();
     for info in list_decoders() {
-        if freedom(info.name) != Freedom::Fixed {
+        // A hash isn't an encoding: `hashes` names it
+        if freedom(info.name) != Freedom::Fixed || info.name == "Hash" {
             continue;
         }
         if !fits_alphabet(info.name, text) {

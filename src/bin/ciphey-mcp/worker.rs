@@ -274,7 +274,8 @@ fn crack(request: CrackRequest) -> WorkerResponse<(DecodeAnswer, Option<DecodeGr
         }
         _ => None,
     };
-    let decoded = DecodeOutput::from_crack(result, request.timeout_secs)?;
+    let decoded =
+        DecodeOutput::from_crack(result, request.timeout_secs)?.or_hash_types(&request.text);
     let graph = graph.filter(|_| decoded.status == DecodeStatus::Decoded);
     let svg = graph.as_ref().map(graph::svg);
     Ok((DecodeAnswer { decoded, svg }, graph))

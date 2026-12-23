@@ -275,9 +275,11 @@ impl CipheyMcp {
             a PNG; `include_svg: false` leaves it out). \
             `status` is `decoded`, `not_found` (the search ended without plaintext) or \
             `timed_out` (retry with a larger `timeout_secs`, or pass a `regex` crib). An empty \
-            `path` means the input already looked like plaintext. If you know the encoding or \
-            cipher, have its key, or want to choose each step yourself, use `decode_with` \
-            instead; to check text without decoding it, use `detect_plaintext`.",
+            `path` means the input already looked like plaintext. If the input can be a hash, \
+            `hash_candidates` lists the hash types it can be, with their hashcat modes and John \
+            formats, even when it wasn't cracked. If you know the encoding or cipher, have its \
+            key, or want to choose each step yourself, use `decode_with` instead; to check text \
+            without decoding it, use `detect_plaintext`.",
         annotations(read_only_hint = true, destructive_hint = false, open_world_hint = false),
         output_schema = schema_for_output::<DecodeAnswer>(),
         meta = app::tool_meta()
@@ -666,6 +668,7 @@ mod tests {
                 alternatives: Vec::new(),
                 untrusted: true,
                 timeout_secs: DEFAULT_TIMEOUT_SECS,
+                hash_candidates: Vec::new(),
             },
             svg: None,
         })
@@ -855,6 +858,7 @@ mod tests {
             status: DecodeWithStatus::NoCandidates,
             candidates: Vec::new(),
             total_candidates: 0,
+            hash_candidates: Vec::new(),
             svg: None,
         });
         let runner = FakeRunner {

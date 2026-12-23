@@ -167,8 +167,9 @@ pub struct DetectOutput {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct DetectionOutput {
     /// The checker that accepted the text: `regex` (the crib), `lemmeknow`, `json`,
-    /// `password`, `english`, `code`, or `jwt_structure` (a well-formed JSON Web Token,
-    /// only in `decode_with` results of the JWT decoder).
+    /// `password`, `english`, `code`, or, only in `decode_with` results, `jwt_structure` (a
+    /// well-formed JSON Web Token, from the JWT decoder) or `hash_match` (a word that has
+    /// the hash, from the hash decoder).
     pub checker: String,
     /// What the checker took the text for: `Words` for English, the name of the format
     /// LemmeKnow matched, such as `Internet Protocol (IP) Address Version 4`,

@@ -31,13 +31,16 @@ A text is identified first, and decoded only if nobody knows what it is:
    length, alphabet and prefix, and JSON Web Tokens by their header. It answers at once. The
    hash formats and hashcat modes are written from
    [hashcat's list](https://hashcat.net/wiki/doku.php?id=example_hashes): it does what
-   Name That Hash does, but has none of its code or data, which is GPL-3.0 (this site is MIT).
+   Name That Hash (GPL-3.0) does, but has none of its code or data. Ciphey's hash cracker, in
+   step 3, does use the name-that-hash crate.
 2. **pyWhat** names formats. A match of the whole text with a rarity of 0.9 or more settles
    what the text is, and Ciphey is never asked: an AWS access key is an AWS access key, even
    if some decoder can turn it into letters that look like words. (With a required text set
    in Settings, the reader is after something else, so the search runs anyway.) Below that,
    formats are loose enough to match ordinary Base64, so they're only listed as possibilities.
-3. **Ciphey** searches what pyWhat didn't know. Its plaintext is the answer.
+3. **Ciphey** searches what pyWhat didn't know. Its plaintext is the answer. Hashes written as
+   hex digits get here too: they're cracked if they're of a common password or of a word in the
+   word lists.
 
 An example runs as soon as it's pressed.
 
@@ -195,6 +198,8 @@ engine/                                                  the Rust crates for pyW
                                                         gibberish-or-not's modules
 scripts/build-wasm.sh                                    builds the three modules
 tests/unit/, tests/e2e/                                  the tests
+design/                                                  designs of pages that aren't built yet:
+                                                        ai/, where a language model drives Ciphey
 ```
 
 - **The stack** is vanilla TypeScript and Vite, with no framework. The most

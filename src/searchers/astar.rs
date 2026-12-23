@@ -11,6 +11,7 @@
 
 use crate::cli_pretty_printing::decoded_how_many_times;
 use crate::clock::Deadline;
+use crate::decoders::hash_decoder::is_crackable;
 use crate::decoders::interface::Crack;
 use crate::decoders::modhex_decoder::is_modhex;
 use crate::decoders::reverse_each_word_decoder::reads_backwards;
@@ -29,11 +30,13 @@ use dashmap::DashSet;
 
 use crate::checkers::athena::Athena;
 use crate::checkers::checker_type::{Check, Checker};
-use crate::checkers::english::EnglishChecker;
-use crate::checkers::lemmeknow_checker::{is_ctf_flag_shaped, is_unmarked_ctf_flag};
+use crate::checkers::english::{is_convincing, EnglishChecker};
+use crate::checkers::lemmeknow_checker::{
+    is_ctf_flag_shaped, is_marked_ctf_flag, is_unmarked_ctf_flag,
+};
 use crate::checkers::CheckerTypes;
 use crate::config::get_config;
-use crate::decoders::freedom::{freedom, too_free, Freedom};
+use crate::decoders::freedom::{counted_free_steps, freedom, too_free, Freedom};
 use crate::detection::CheckerKind;
 use crate::searchers::helper_functions::{
     calculate_string_worth, check_if_string_cant_be_decoded, edge_cost, generate_heuristic,
@@ -358,6 +361,16 @@ fn accepted_by_crib_or_wordlist(step: &crate::CrackResult) -> bool {
     )
 }
 
+/// Whether `text` is evidence of its own that a path of `decoders` with several free steps
+/// (see [`crate::decoders::freedom`]) is right: convincing English, or, when none of them
+/// fitted a key that could have made it, a CTF flag with a flag word in its prefix.
+fn is_evidence(text: &str, decoders: &[&str]) -> bool {
+    let fitted = decoders
+        .iter()
+        .any(|name| freedom(name) == Freedom::Fitting);
+    is_convincing(text) || (!fitted && is_marked_ctf_flag(text))
+}
+
 /// Reject results of a path that is too free (see [`too_free`]), unless a crib or wordlist
 /// accepted them: on inputs with no plaintext those were nearly every wrong answer. In
 /// `top_results` mode they are kept, since the user asked for every candidate.
@@ -377,12 +390,13 @@ fn result_passes_sanity(node: &AStarNode, input_is_flag: bool) -> bool {
     }
     let names: Vec<&str> = node.state.path.iter().map(|step| step.decoder).collect();
     if !get_config().top_results
-        && too_free(&names)
         && !node
             .state
             .path
             .last()
             .is_some_and(accepted_by_crib_or_wordlist)
+        && (too_free(&names)
+            || (counted_free_steps(&names).count() >= 2 && !is_evidence(text, &names)))
     {
         return false;
     }
@@ -452,6 +466,7 @@ fn expand_node(
         .filter(|d| !prune_free || !too_free(&[path_names.as_slice(), &[d.get_name()]].concat()))
         .filter(|d| !is_modhex || matches!(d.get_name(), "Modhex" | "Reverse"))
         .filter(|d| !is_xxencoded_file || d.get_name() == "Xxencode")
+        .filter(|d| d.get_name() != "Hash" || is_crackable(text))
         .flat_map_iter(|decoder| {
             let mut children = Vec::new();
             if stop.load(AtomicOrdering::Relaxed) || deadline.has_passed() {
