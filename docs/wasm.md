@@ -92,7 +92,7 @@ link all three.
 | `search.step(budgetMs)` | Searches for about `budgetMs` ms and returns a `SearchProgress`. `Infinity` runs it to its end |
 | `search.status` | `"running"`, `"decoded"`, `"not_found"` (nothing left to try) or `"timed_out"` |
 | `search.results()` | Every `SearchResult` so far |
-| `search.runDecoder(name, text)` | Runs one decoder on `text`, checked with the search's options, without changing the search. Returns `[{text, key, checker, checkerName, description, confidence}]`: every decoding, or the accepted one alone. Throws if there's no such decoder |
+| `search.runDecoder(name, text, key?)` | Runs one decoder on `text`, checked with the search's options, without changing the search. With `key`, written as the decoder's `keyFormat` says, it decrypts with that key instead of trying them all. Returns `[{text, key, checker, checkerName, description, confidence}]`: every decoding, or the accepted one alone. Throws if there's no such decoder, if it takes no key, or if it can't use the key |
 | `search.free()` | Frees the search's memory in the module |
 | `decode(input, options?)` | The whole search at once: the first `SearchResult`, or `null`. Blocks up to the timeout |
 | `listDecoders()` | `[{name, id, aliases, tags, description, link, keyFormat}]` |

@@ -413,8 +413,25 @@ impl Search {
     ///
     /// [`CipheyError::UnknownDecoder`] if no decoder has the name `decoder`.
     pub fn run_decoder(&self, decoder: &str, text: &str) -> Result<Decoded, CipheyError> {
+        self.run_decoder_with(decoder, text, &DecodeOptions::default())
+    }
+
+    /// [`run_decoder`](Search::run_decoder) with options: a key to decrypt with instead of
+    /// cracking.
+    ///
+    /// # Errors
+    ///
+    /// * [`CipheyError::UnknownDecoder`] if no decoder has the name `decoder`.
+    /// * [`CipheyError::KeyNotSupported`] if there is a key and the decoder takes none.
+    /// * [`CipheyError::InvalidKey`] if the decoder can't use the key.
+    pub fn run_decoder_with(
+        &self,
+        decoder: &str,
+        text: &str,
+        options: &DecodeOptions,
+    ) -> Result<Decoded, CipheyError> {
         config::use_search_config(self.config);
-        crate::decode_with(decoder, text, &DecodeOptions::default())
+        crate::decode_with(decoder, text, options)
     }
 
     /// Where the search is.
