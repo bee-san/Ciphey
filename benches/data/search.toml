@@ -6,7 +6,7 @@
 #              (["caesar", "Base64"] means base64(rot13(plaintext)))
 #   expected = the text perform_cracking returns today, checked before measuring.
 #   outcome  = no_solution only. How the search ends today:
-#                exhausted       Ok(None): every decoder rejects the input
+#                exhausted       Ok(None): nothing is left to try
 #                false_positive  Ok(Some(..)): it settles on gibberish (before #1031 the two
 #                                gibberish cases ended as rot47 -> Vigenere this way)
 #                timeout         Err(Timeout): still searching when the 1 s timer fires
@@ -1624,7 +1624,7 @@ expected = "a nice day"
 [[case]]
 kind = "no_solution"
 name = "gibberish"
-outcome = "timeout"
+outcome = "exhausted"
 layers = []
 input = "T00 l3= ox+#G WKyV pajU6j qxH@ %B4+a 5Pn^ 7p_v1q 9sLvu *+36i R5rL&3 mVJZI iO0 Ut8_m COTV"
 expected = ""
@@ -1632,26 +1632,27 @@ expected = ""
 [[case]]
 kind = "no_solution"
 name = "gibberish_long"
-outcome = "timeout"
+outcome = "exhausted"
 layers = []
 input = "9HJJw TR!V H=cH Z&I2 X3J_@ Snyh _IP ~EoSLoS GYs XrRp0 t0Kx Ee~ qCAT O?7Hw 6mz# E9hEZ ?UM Tga% ZhL &&L7X 7Dzu E0i TTUr W%joc kGgj8 LVP=n 1?e Jb4Hz%c BXR5H KCH 8XbG #i!1 G?^i kh1_ b%NX BEaSR Fg!mt 79Fbf LA81ShT ZX8w EMB *@91 ccm# Qpso zOzEM 0ng KV986 lUHo O9uoR GrlpY iQ9R8+ 5uOZ6hf bQT# ^Kc j%^ KoiZYc9 m@_ EjBIi pCUT %pz xggxk7@ bk+ uU7u* T1*tc? zHd2rH fSA EzXfl 2jsl U0oso ^PV +nMqA 4v+j %4^_ !rBi H"
 expected = ""
 
 [[case]]
-# Accented Latin letters. Every decoder used to reject them at once, so the search ran
-# out of candidates; ASCII shift, railfence and others read them now, and the search
-# runs until the timeout without accepting any of what they make.
+# Accented Latin letters. The name is from when ASCII shift, railfence and others had started
+# to read them and the search ran until the timeout, or ended on a false positive, depending
+# on thread timing (#1139). Since #1163 it runs out of paths to try after 71 nodes.
 kind = "no_solution"
 name = "unicode_times_out"
-outcome = "timeout"
+outcome = "exhausted"
 layers = []
 input = "éèêëàâäôöûüçéèêëàâäôöûüçéèêëàâäôöûüçéèêëàâäôöûüç"
 expected = ""
 
 [[case]]
+# Ran until the timeout before #1163
 kind = "no_solution"
 name = "gibberish_timeout"
-outcome = "timeout"
+outcome = "exhausted"
 layers = []
 input = "haQa CCyXT 4pT y^jAA GavTV oMb ^fZk ytDJ QnkU LaA4 MUXE z&H =QpAx? JHRT ~^o #KN nQZqf w8de6 zU*2 m4^&H eOPmz i079 kWe29 q%7O JFus t=3n f@gO xjiC 8CyI^ %=4! ~+y8k QVK8es M@or zaOHat 6hy6 l+BGK SKXcGU F5m*e s0V^ ^Fp h0Ydv 7cSjc aRcI ruFwE4 ^Y0I2 XY4~g6 J6F Ry* LH*k1 ms6X =u^b3 Kv6JDet &4hH jAKqD c^I&_8 v#^ZWuY G8?ro o4? CFoL Gm!0V 5H1+ NOs+9+ CAHu *?T#x8 SDmQ!& bqsd?PN _uQU A^Lw ~x@zR +iO 1cI0 ma?= G2D1%q Xd&qFO ?R04KA& Y%?! QNY8I Jqzy0 UmfOb P?Bot Ccht? I%e Dt=O%! JwFa Y4SVE XXuu E%m_r ~1#yg sLl PZu 4qlycH O!vP~ 3va27Vu CLHLF4 JVrzqA ys#ZPj ePx^ MoTrlO XG7z fGue hYY ZyDDp EAyT dMw=C 0XIY %uAB MR&Zq uv7? fdB& hKj2j kHocC% 4oxQ &O!HXQ *Io la^^ +tZclS %LpmF Nz+ d=pyKn GvQtdO PfXATO Z4d1Lb fh&y~ kVj= 9uWbce ?mn8 5vtC Njl8q9 ICpCKj !B5s fM1Jp pRZD rjeX Vvhm1L +t?_ E8= F@e8m j0?19jM !lV0e cZA&E nXb0 81tlF qL2rX f4Ca!A aDcIy w7&9 DUZAJl w675q cSPkK~ bMuyM hNO _3E KzO_l Gt4?! loc %!vp 6vdVfh #HDcHG KLjb O6WXoQs J%W kH^@ DWR xtb +Re fFJ%O N@s 5vt7N kjfrr buBTb L#bmP3 O7P0 Bad nb7y m~j?W ADIt%qr XLs IV~Y Y^4E IRcg bQAc4 ~8~9Iy SRkZ Olf1SW sJc vPjh TI4&m F#*b0 fK_z1 Ca6 jP0 B@hn f=Ic Z!pk^ ~sf9gw 5@&4 2?QKB 40d2 i7Y dSxb AtH~C wlw6k ms=I=Q wBmI52 l9I1c# D^^xh #B9xv o5Y9gv R=GsP iAvni 6&eAGz 238!% WQGa NQJUI %rR jEnP1R 2ipaui if1q RgpA# 7cPuf Zjo 0gbs 3M2t NL0XE BERkT ADG e*A4 U@tx meT1q= HFKoM7 HA%#=f ku702y Vc0v hZE dVkJ RCR?n haAlx J+4Xb 5@DCS W1oq?b 8+Ke SUK8v J@l 6ZYOM smZ C5O Ln?+ d~z 7?=6@ j_^ 77D& T_D4T 5EqhQZa 9@a 6VBC8 lmW+ buTq Y7ZUlk H*LNcg ?%_WXd 5IK yp52# cZL ZcD 0KNaT gKJ%T"
 expected = ""

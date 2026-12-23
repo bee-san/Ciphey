@@ -8,6 +8,11 @@
 //! `h` is [`generate_heuristic`]. Ties go to the deeper node. Up to `PARALLEL_BATCH_SIZE`
 //! nodes are expanded concurrently per iteration, and within a node all decoders run
 //! concurrently (on WebAssembly, one after another: see [`crate::parallel`]).
+//!
+//! The order of the search doesn't depend on which of them is done first. Expanding a batch
+//! only reads what the batches before it left behind: the texts seen and the decoders'
+//! success rates. When two decoders of a batch make the same text, the first in the order of
+//! the batch and the decoder list keeps it ([`AStar::keep_unseen`]).
 
 use crate::cli_pretty_printing::decoded_how_many_times;
 use crate::clock::Deadline;
@@ -21,12 +26,11 @@ use crate::filtration_system::get_all_decoders;
 
 use log::{debug, trace};
 use std::cmp::Ordering;
-use std::collections::BinaryHeap;
+use std::collections::{BinaryHeap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 use std::sync::{Arc, Mutex};
 
 use crate::parallel::*;
-use dashmap::DashSet;
 
 use crate::checkers::athena::Athena;
 use crate::checkers::checker_type::{Check, Checker};
@@ -40,7 +44,7 @@ use crate::decoders::freedom::{counted_free_steps, freedom, is_dead_end, too_fre
 use crate::detection::CheckerKind;
 use crate::searchers::helper_functions::{
     calculate_string_worth, check_if_string_cant_be_decoded, edge_cost, generate_heuristic,
-    is_common_sequence, update_decoder_stats,
+    get_decoder_success_rate, is_common_sequence, update_decoder_stats,
 };
 use crate::storage::wait_athena_storage;
 use crate::DecoderResult;
@@ -97,8 +101,6 @@ struct AStarNode {
     cost: f32,
     /// f = g + h.
     total_cost: f32,
-    /// The last decoder's checker identified `state.text` as plaintext.
-    is_result: bool,
     /// Unique within the search, in the order nodes were made: the input is 0. Set when
     /// the batch that made the node is collected. 32 bits keep the open set's nodes small;
     /// a search makes a few million nodes a minute.
@@ -458,16 +460,98 @@ fn result_passes_sanity(node: &AStarNode, input_is_flag: bool) -> bool {
     true
 }
 
+/// A decoder and its success rate before the batch, for [`edge_cost`].
+type RatedDecoder = (Box<dyn Crack + Sync>, f32);
+
+/// What one decoder made of a node's text.
+struct Expansion<'a> {
+    /// The node.
+    parent: &'a AStarNode,
+    /// The decoder.
+    decoder: &'a (dyn Crack + Sync),
+    /// What the decoder returned. Its texts are moved to `texts`, unless one is a result.
+    step: crate::CrackResult,
+    /// The [`edge_cost`] of the step.
+    cost: f32,
+    /// The result if the decoder's checker accepted one, or else the texts to search on from,
+    /// each with its [`calculate_hash`]. Never empty.
+    texts: Vec<(u64, String)>,
+    /// The [`AStarNode::id`] of the first text's node, the others follow. Set by
+    /// [`AStar::keep_unseen`].
+    first_id: u32,
+}
+
+impl Expansion<'_> {
+    /// The result node, or a child node for each text.
+    fn into_nodes(self) -> Vec<AStarNode> {
+        let Expansion {
+            parent,
+            decoder,
+            step,
+            cost,
+            texts,
+            first_id,
+        } = self;
+        let is_result = step.success;
+        let cost = parent.cost + cost;
+        texts
+            .into_iter()
+            .enumerate()
+            .map(|(i, (_, text))| {
+                let mut step = step.clone();
+                if !is_result {
+                    step.unencrypted_text = Some(vec![text.clone()]);
+                }
+                let mut path = parent.state.path.clone();
+                path.push(step);
+                let total_cost = if is_result {
+                    f32::NEG_INFINITY
+                } else {
+                    cost + generate_heuristic(&text, &path, Some(decoder))
+                };
+                AStarNode {
+                    state: DecoderResult {
+                        text: vec![text],
+                        path,
+                    },
+                    depth: parent.depth + 1,
+                    cost,
+                    total_cost,
+                    id: first_id.saturating_add(i as u32),
+                    parent: parent.id,
+                }
+            })
+            .collect()
+    }
+}
+
+/// Every decoder, with the success rate it has now.
+fn rated_decoders() -> Vec<RatedDecoder> {
+    let decoders = get_all_decoders().components.into_iter();
+    decoders
+        .map(|decoder| {
+            let success_rate = get_decoder_success_rate(decoder.get_name());
+            (decoder, success_rate)
+        })
+        .collect()
+}
+
 /// Run every applicable decoder on the node's text, with an Athena checker at
-/// `sensitivity`, and return the children. Decoders that haven't started when the search
-/// is stopped or `deadline` passes are skipped.
-fn expand_node(
-    current_node: &AStarNode,
-    seen_strings: &DashSet<u64>,
+/// `sensitivity`, and return what they made of it, in the order of `decoders`. Texts in
+/// `seen_strings` are left out, and so are decoders without any others. Decoders that haven't
+/// started when the search is stopped or `deadline` passes are skipped.
+///
+/// The nodes of a batch are expanded at the same time, so this must not read anything it
+/// changes, or the order of the search would depend on thread timing (#1139). It does count
+/// the decoders that made nothing in the statistics, which are only read between batches.
+fn expand_node<'a>(
+    current_node: &'a AStarNode,
+    decoders: &'a [RatedDecoder],
+    seen_strings: &HashSet<u64>,
     stop: &Arc<AtomicBool>,
     deadline: Deadline,
     sensitivity: Sensitivity,
-) -> Vec<AStarNode> {
+) -> Vec<Expansion<'a>> {
     if stop.load(AtomicOrdering::Relaxed) || deadline.has_passed() {
         return Vec::new();
     }
@@ -476,7 +560,6 @@ fn expand_node(
         return Vec::new();
     };
     let last_decoder = current_node.state.path.last();
-    let decoders = get_all_decoders();
     let prune_free = prunes_free_paths();
     let path_names: Vec<&str> = current_node
         .state
@@ -491,95 +574,69 @@ fn expand_node(
     let is_xxencoded_file = is_xxencoded_file(text);
 
     decoders
-        .components
         .par_iter()
-        .filter(|d| should_try_decoder(d.as_ref(), last_decoder))
-        .filter(|d| !prune_free || !too_free(&[path_names.as_slice(), &[d.get_name()]].concat()))
-        .filter(|d| !is_modhex || matches!(d.get_name(), "Modhex" | "Reverse"))
-        .filter(|d| !is_xxencoded_file || d.get_name() == "Xxencode")
-        .flat_map_iter(|decoder| {
-            let mut children = Vec::new();
+        .filter(|(d, _)| should_try_decoder(d.as_ref(), last_decoder))
+        .filter(|(d, _)| {
+            !prune_free || !too_free(&[path_names.as_slice(), &[d.get_name()]].concat())
+        })
+        .filter(|(d, _)| !is_modhex || matches!(d.get_name(), "Modhex" | "Reverse"))
+        .filter(|(d, _)| !is_xxencoded_file || d.get_name() == "Xxencode")
+        .flat_map_iter(|(decoder, success_rate)| {
             if stop.load(AtomicOrdering::Relaxed) || deadline.has_passed() {
-                return children;
+                return None;
             }
 
             let checker =
                 CheckerTypes::CheckAthena(Checker::<Athena>::new().with_sensitivity(sensitivity));
-            let Some(mut result) = run_decoder(decoder.as_ref(), text, &checker) else {
-                return children;
-            };
+            let mut step = run_decoder(decoder.as_ref(), text, &checker)?;
 
-            // Taken out so the per-candidate clones below don't copy every candidate.
-            let Some(candidates) = result.unencrypted_text.take() else {
+            // Taken out so the per-candidate clones of the step don't copy every candidate.
+            let Some(candidates) = step.unencrypted_text.take() else {
                 update_decoder_stats(decoder.get_name(), false);
-                return children;
+                return None;
             };
 
-            if result.success {
-                let plaintext = candidates.first().cloned().unwrap_or_default();
-                if !plaintext.is_empty() {
-                    result.unencrypted_text = Some(candidates);
-                    let mut path = current_node.state.path.clone();
-                    path.push(result);
-                    children.push(AStarNode {
-                        state: DecoderResult {
-                            text: vec![plaintext],
-                            path,
-                        },
-                        depth: current_node.depth + 1,
-                        // Every result step costs the same, so results found in the same
-                        // step that tie on confidence keep the decoder list's order:
-                        // `filter_and_get_decoders` puts each decoder before the ones that
-                        // turn its input into junk the checkers accept.
-                        cost: current_node.cost + 1.0,
-                        total_cost: f32::NEG_INFINITY,
-                        is_result: true,
-                        id: 0,
-                        parent: current_node.id,
-                    });
-                    update_decoder_stats(decoder.get_name(), true);
-                }
-                return children;
+            if step.success {
+                let plaintext = candidates.first().filter(|text| !text.is_empty())?.clone();
+                step.unencrypted_text = Some(candidates);
+                return Some(Expansion {
+                    parent: current_node,
+                    decoder: decoder.as_ref(),
+                    step,
+                    // Every result step costs the same, so results found in the same
+                    // step that tie on confidence keep the decoder list's order:
+                    // `filter_and_get_decoders` puts each decoder before the ones that
+                    // turn its input into junk the checkers accept.
+                    cost: 1.0,
+                    texts: vec![(calculate_hash(&plaintext), plaintext)],
+                    first_id: 0,
+                });
             }
             // Nothing can follow this step. Its texts aren't marked as seen either: a path that
             // goes on may reach the same ones
             if prune_free && is_dead_end(&[path_names.as_slice(), &[decoder.get_name()]].concat()) {
-                return children;
+                return None;
             }
 
-            let step_cost = edge_cost(decoder.as_ref(), candidates.len());
-            let mut produced_any = false;
-            for candidate in candidates {
-                if candidate.is_empty() || !calculate_string_worth(&candidate) {
-                    continue;
-                }
-                if !seen_strings.insert(calculate_hash(&candidate)) {
-                    continue;
-                }
-                produced_any = true;
-
-                let mut path = current_node.state.path.clone();
-                let mut step = result.clone();
-                step.unencrypted_text = Some(vec![candidate.clone()]);
-                path.push(step);
-
-                let cost = current_node.cost + step_cost;
-                let heuristic = generate_heuristic(&candidate, &path, Some(decoder.as_ref()));
-                children.push(AStarNode {
-                    state: DecoderResult {
-                        text: vec![candidate],
-                        path,
-                    },
-                    depth: current_node.depth + 1,
-                    cost,
-                    total_cost: cost + heuristic,
-                    is_result: false,
-                    id: 0,
-                    parent: current_node.id,
-                });
+            let cost = edge_cost(decoder.as_ref(), candidates.len(), *success_rate);
+            let texts: Vec<(u64, String)> = candidates
+                .into_iter()
+                .filter(|candidate| !candidate.is_empty() && calculate_string_worth(candidate))
+                .map(|candidate| (calculate_hash(&candidate), candidate))
+                .filter(|(hash, _)| !seen_strings.contains(hash))
+                .collect();
+            if texts.is_empty() {
+                update_decoder_stats(decoder.get_name(), false);
+                return None;
             }
-            update_decoder_stats(decoder.get_name(), produced_any);
-            children
+            Some(Expansion {
+                parent: current_node,
+                decoder: decoder.as_ref(),
+                step,
+                cost,
+                texts,
+                first_id: 0,
+            })
         })
         .collect()
 }
@@ -621,7 +678,7 @@ fn result_confidence(node: &AStarNode) -> (u8, bool, f32) {
 /// sorted by checker class and path cost, so a duplicate found from a cheaper node of the
 /// same batch must not get the chance to come first.
 fn keep_first_of_each_text(results: &mut Vec<AStarNode>) {
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = HashSet::new();
     results.retain(|node| {
         node.state
             .text
@@ -678,9 +735,9 @@ pub(crate) struct AStar {
     /// The sensitivity of the Athena checker the decoders get.
     sensitivity: Sensitivity,
     /// Hashes of the texts already queued.
-    seen_strings: DashSet<u64>,
+    seen_strings: HashSet<u64>,
     /// Hashes of the results already handled.
-    seen_results: DashSet<u64>,
+    seen_results: HashSet<u64>,
     /// The nodes still to expand.
     open_set: ThreadSafePriorityQueue,
     /// The deepest node expanded so far.
@@ -715,7 +772,6 @@ impl AStar {
             depth: 0,
             cost: 0.0,
             total_cost: 0.0,
-            is_result: false,
             id: 0,
             parent: NO_PARENT,
         });
@@ -723,8 +779,8 @@ impl AStar {
         AStar {
             input_is_flag,
             sensitivity,
-            seen_strings: DashSet::new(),
-            seen_results: DashSet::new(),
+            seen_strings: HashSet::new(),
+            seen_results: HashSet::new(),
             open_set,
             curr_depth: 0,
             expanded_nodes: 0,
@@ -795,20 +851,20 @@ impl AStar {
             self.expanded_nodes
         );
 
+        let decoders = rated_decoders();
         let seen_strings = &self.seen_strings;
         let sensitivity = self.sensitivity;
-        let mut new_nodes: Vec<AStarNode> = batch
+        let mut expansions: Vec<Expansion> = batch
             .par_iter()
-            .flat_map(|node| expand_node(node, seen_strings, stop, deadline, sensitivity))
+            .flat_map(|node| {
+                expand_node(node, &decoders, seen_strings, stop, deadline, sensitivity)
+            })
             .collect();
-        for node in &mut new_nodes {
-            node.id = self.next_id;
-            // Past 4 billion nodes, ids would repeat
-            self.next_id = self.next_id.saturating_add(1);
-        }
-
-        let (mut results, children): (Vec<AStarNode>, Vec<AStarNode>) =
-            new_nodes.into_iter().partition(|n| n.is_result);
+        self.keep_unseen(&mut expansions);
+        let (found, expansions): (Vec<Expansion>, Vec<Expansion>) =
+            expansions.into_iter().partition(|e| e.step.success);
+        let mut results: Vec<AStarNode> =
+            found.into_iter().flat_map(Expansion::into_nodes).collect();
 
         if let Some(watch) = watch {
             for node in &batch {
@@ -818,10 +874,11 @@ impl AStar {
                     parent: parent_of(node),
                     depth: node.depth,
                     total_cost: node.total_cost,
-                    children: children
+                    children: expansions
                         .iter()
-                        .filter(|child| child.parent == node.id)
-                        .count(),
+                        .filter(|expansion| expansion.parent.id == node.id)
+                        .map(|expansion| expansion.texts.len())
+                        .sum(),
                 });
             }
         }
@@ -863,7 +920,6 @@ impl AStar {
                     let heuristic = generate_heuristic(text, &node.state.path, None);
                     self.open_set.push(AStarNode {
                         total_cost: node.cost + heuristic,
-                        is_result: false,
                         ..node
                     });
                 }
@@ -920,11 +976,10 @@ impl AStar {
             send(Some((answer.state, alternatives)), parent);
             stop.store(true, AtomicOrdering::Relaxed);
             self.seen_at_end = self.seen_strings.len();
-            let queued_nodes = self.open_set.len() + children.len();
+            let queued_nodes = self.open_set.len();
             free_leftovers(
                 (
                     std::mem::take(&mut self.open_set),
-                    children,
                     std::mem::take(&mut self.seen_strings),
                     std::mem::take(&mut self.seen_results),
                 ),
@@ -934,6 +989,11 @@ impl AStar {
             return StepEnd::Found;
         }
 
+        // Made only now: a search that has its answer doesn't need them
+        let children: Vec<AStarNode> = expansions
+            .into_par_iter()
+            .flat_map_iter(Expansion::into_nodes)
+            .collect();
         for node in children {
             self.open_set.push(node);
         }
@@ -946,6 +1006,26 @@ impl AStar {
             self.seen_strings.clear();
         }
         StepEnd::Running
+    }
+
+    /// Drops the texts that an earlier decoder of the batch made too, in the order of the
+    /// batch's nodes and the decoder list, and marks the others as seen. Drops the expansions
+    /// that are left without a text, counts them all in the decoders' statistics and numbers
+    /// the nodes of the rest.
+    fn keep_unseen(&mut self, expansions: &mut Vec<Expansion>) {
+        expansions.retain_mut(|expansion| {
+            if !expansion.step.success {
+                expansion
+                    .texts
+                    .retain(|(hash, _)| self.seen_strings.insert(*hash));
+            }
+            let made_any = !expansion.texts.is_empty();
+            update_decoder_stats(expansion.decoder.get_name(), made_any);
+            expansion.first_id = self.next_id;
+            // Past 4 billion nodes, ids would repeat
+            self.next_id = self.next_id.saturating_add(expansion.texts.len() as u32);
+            made_any
+        });
     }
 
     /// Ends the search with `end`, and frees what it leaves behind.
@@ -1067,7 +1147,6 @@ mod tests {
             depth: 1,
             cost: 0.0,
             total_cost,
-            is_result: false,
             id: 0,
             parent: NO_PARENT,
         }
@@ -1117,21 +1196,23 @@ mod tests {
             depth: 0,
             cost: 0.0,
             total_cost: 0.0,
-            is_result: false,
             id: 0,
             parent: NO_PARENT,
         };
         let stop = Arc::new(AtomicBool::new(false));
-        let children = expand_node(
-            &node,
-            &DashSet::new(),
-            &stop,
-            Deadline::NEVER,
-            Sensitivity::Medium,
-        );
-        assert!(children.iter().any(|child| child.is_result), "{children:?}");
-        let passed = Deadline::after(std::time::Duration::ZERO);
-        assert!(expand_node(&node, &DashSet::new(), &stop, passed, Sensitivity::Medium).is_empty());
+        let (decoders, unseen) = (rated_decoders(), HashSet::new());
+        let expand = |deadline| {
+            expand_node(
+                &node,
+                &decoders,
+                &unseen,
+                &stop,
+                deadline,
+                Sensitivity::Medium,
+            )
+        };
+        assert!(expand(Deadline::NEVER).iter().any(|e| e.step.success));
+        assert!(expand(Deadline::after(std::time::Duration::ZERO)).is_empty());
     }
 
     #[test]
@@ -1272,7 +1353,6 @@ mod tests {
                 depth: 1,
                 cost,
                 total_cost: f32::NEG_INFINITY,
-                is_result: true,
                 id: 0,
                 parent: NO_PARENT,
             }
@@ -1312,7 +1392,6 @@ mod tests {
             depth: 3,
             cost: 3.0,
             total_cost: 0.0,
-            is_result: true,
             id: 0,
             parent: NO_PARENT,
         };
@@ -1345,7 +1424,6 @@ mod tests {
             depth: steps.len() as u32,
             cost: steps.len() as f32,
             total_cost: 0.0,
-            is_result: true,
             id: 0,
             parent: NO_PARENT,
         }
