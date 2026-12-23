@@ -20,7 +20,7 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="#features">Features</a> ·
   <a href="#use-it-as-a-library">Library</a> ·
-  <a href="#mcp-server-ai-assistants">MCP</a> ·
+  <a href="#use-ciphey-from-ai-assistants">MCP</a> ·
   <a href="#documentation">Docs</a> ·
   <a href="http://discord.skerritt.blog">Discord</a>
   <br><sub>▶ <a href="https://cdn.jsdelivr.net/gh/bee-san/Ciphey@d41d19946234477346fede14dadf8c351cc469e6/media/tui-video/out/ciphey-tui-promo.mp4">Watch the one-minute tour</a> (MP4, 61 s)</sub>
@@ -240,23 +240,99 @@ let crib = DetectOptions::new().regex(r"^flag\{")?;
 - The config is global to the process. The first call's `Config` is used for every later call, and the single decoders follow it too (a `regex` crib, a wordlist). They never prompt.
 - The API is documented on [docs.rs](https://docs.rs/ciphey).
 
-## MCP server (AI assistants)
+## Use Ciphey from AI assistants
 
 <a href="https://cdn.jsdelivr.net/gh/bee-san/Ciphey@5aa9760b2912611755d037c01b9d2ed14fd3bf81/media/mcp-video/out/ciphey-mcp.mp4"><img src="https://cdn.jsdelivr.net/gh/bee-san/Ciphey@5aa9760b2912611755d037c01b9d2ed14fd3bf81/media/mcp-video/out/ciphey-mcp.gif" alt="An AI assistant (Kiro CLI) is asked to decode a Base64 string from a CTF challenge. It calls ciphey's decode tool over MCP, which returns the plaintext flag{ciphey_speaks_mcp} and the decoders it used, Base64 → Hexadecimal → caesar with key 13. The assistant then answers with the flag. Click to watch the 30-second video."></a>
 
 <sub>▶ <a href="https://cdn.jsdelivr.net/gh/bee-san/Ciphey@5aa9760b2912611755d037c01b9d2ed14fd3bf81/media/mcp-video/out/ciphey-mcp.mp4">Watch the video</a> (29.5 s). The chat replays a real Kiro CLI session with ciphey-mcp.</sub>
 
-`ciphey-mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server, so AI assistants such as Claude Desktop and Kiro can decode text with Ciphey. It's behind the `mcp` feature, so the normal `ciphey` build doesn't include it:
+`ciphey-mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server, so AI assistants such as Claude and Codex can decode text with Ciphey. It runs on your computer.
+
+> The downloads below come with the next release: 0.12.1 doesn't have them yet. Until then, [build `ciphey-mcp` from git](#install-ciphey-mcp) and add it to your assistant by hand.
+
+### Claude Desktop
+
+Download `ciphey.mcpb` from the [latest release](https://github.com/bee-san/Ciphey/releases/latest) and open it with Claude Desktop, or drag it into the window. It has everything in it, for macOS and Windows.
+
+To use a `ciphey-mcp` you installed yourself, open Settings → Developer → Edit Config, add it to `claude_desktop_config.json`, then restart Claude Desktop. Use the full path printed by `which ciphey-mcp` (`where ciphey-mcp` on Windows, for example `C:\\Users\\you\\.cargo\\bin\\ciphey-mcp.exe`), because Claude Desktop may not see your shell's `PATH`.
+
+```json
+{
+  "mcpServers": {
+    "ciphey": {
+      "command": "/Users/you/.cargo/bin/ciphey-mcp"
+    }
+  }
+}
+```
+
+### Claude Code
+
+This plugin has everything in it too, for Linux, macOS and Windows:
+
+```
+/plugin install ciphey --marketplace bee-san/Ciphey
+```
+
+Or, with a `ciphey-mcp` you installed yourself, in your shell:
+
+```sh
+claude mcp add --scope user ciphey -- ciphey-mcp
+```
+
+### Codex
+
+[Install `ciphey-mcp`](#install-ciphey-mcp), then:
+
+```sh
+codex mcp add ciphey -- ciphey-mcp
+```
+
+That adds the lines below to `~/.codex/config.toml`, which the Codex CLI, its IDE extension and the ChatGPT desktop app share.
+
+```toml
+[mcp_servers.ciphey]
+command = "ciphey-mcp"
+```
+
+### Kiro
+
+[Install `ciphey-mcp`](#install-ciphey-mcp), then:
+
+```sh
+kiro-cli mcp add --name ciphey --command ciphey-mcp
+```
+
+Or add the entry below to `~/.kiro/settings/mcp.json` (all projects) or `.kiro/settings/mcp.json` (one project).
+
+### Other clients
+
+Most MCP clients take the same `mcpServers` entry: a stdio server started by `ciphey-mcp` with no arguments. If the client doesn't find it, use the full path.
+
+```json
+{
+  "mcpServers": {
+    "ciphey": {
+      "command": "ciphey-mcp",
+      "args": []
+    }
+  }
+}
+```
+
+### Install `ciphey-mcp`
+
+Download it for your system from the [latest release](https://github.com/bee-san/Ciphey/releases/latest) (`ciphey-mcp-linux-x86_64.tar.gz`, `ciphey-mcp-macos-aarch64.tar.gz`, ...), unpack it and move `ciphey-mcp` to a folder on your `PATH`. Or build it with Cargo. It's behind the `mcp` feature, so the normal `ciphey` build doesn't include it:
 
 ```sh
 cargo install ciphey --features mcp --bin ciphey-mcp
-# or, from a clone of this repository:
-cargo install --path . --features mcp --bin ciphey-mcp
+# until the next release, which is the first with this feature:
+cargo install --git https://github.com/bee-san/Ciphey ciphey --features mcp --bin ciphey-mcp
 ```
 
-The `mcp` feature isn't in a crates.io release yet (0.12.0 is the latest), so until the next one, install from git: `cargo install --git https://github.com/bee-san/Ciphey ciphey --features mcp --bin ciphey-mcp`.
+### Tools
 
-It provides four tools:
+There are four:
 
 - `decode` runs the whole search on `text` when you don't know how it was encoded, and returns the `plaintext` and the `path` of decoders used, with keys such as the Caesar shift. Optional arguments: `timeout_secs` (1 to 30, default 10) and `regex`, a crib the plaintext must match, such as `flag\{`.
 - `decode_with` runs one decoder you choose on `text`: give it the `decoder`'s id, name or an alias (`base64`, `rot13`, `vigenere`, `xor_single_byte`, ...). Without a `key` it decodes the text, or cracks the cipher by trying every key; with one it decrypts, for ciphers that take a key (`13`, `LEMON`, `a=5, b=8`, `rails=3, offset=1`). It returns every candidate decoding and whether each passes Ciphey's plaintext check. `regex` works as for `decode`. An assistant that peels the layers itself, one call per layer, passes the earlier steps as `history`.
@@ -339,42 +415,9 @@ The picture above comes from this `decode_with` call. `history` has the original
 }
 ```
 
-### Claude Desktop
+### Privacy Policy
 
-Open Settings → Developer → Edit Config, add the server to `claude_desktop_config.json`, then restart Claude Desktop. Use the full path printed by `which ciphey-mcp` (`where ciphey-mcp` on Windows, for example `C:\\Users\\you\\.cargo\\bin\\ciphey-mcp.exe`), because Claude Desktop may not see your shell's `PATH`.
-
-```json
-{
-  "mcpServers": {
-    "ciphey": {
-      "command": "/Users/you/.cargo/bin/ciphey-mcp"
-    }
-  }
-}
-```
-
-### Kiro
-
-```sh
-kiro-cli mcp add --name ciphey --command ciphey-mcp
-```
-
-Or add the entry below to `~/.kiro/settings/mcp.json` (all projects) or `.kiro/settings/mcp.json` (one project).
-
-### Other clients
-
-Most MCP clients take the same `mcpServers` entry: a stdio server started by `ciphey-mcp` with no arguments.
-
-```json
-{
-  "mcpServers": {
-    "ciphey": {
-      "command": "ciphey-mcp",
-      "args": []
-    }
-  }
-}
-```
+`ciphey-mcp` makes no network connections, writes no files and collects nothing. The text goes from your assistant to a process on your computer, and the answer goes back. The full [privacy policy](https://bee-san.github.io/Ciphey/privacy.html) also covers the website and the command-line program.
 
 ## Good to know
 

@@ -10,6 +10,11 @@ pages go deeper into one tool each:
 | Identify | `/Ciphey/identify/` | [pyWhat](https://github.com/bee-san/pyWhat)'s `wasm` feature |
 | Is it language? | `/Ciphey/language/` | [gibberish-or-not](https://github.com/bee-san/gibberish-or-not)'s `wasm` feature |
 
+The privacy policy, `/Ciphey/privacy.html`, is a page of text. It covers the site, the MCP server
+and the command-line program, and the listings of Ciphey's Claude plugin link to it
+([claude/](../claude/README.md)): keep its address, and change it when what they store or send
+changes.
+
 Everything runs in the browser. There's no server, no analytics and no cookies: fonts are the
 system's (the Tron themes' two are files of the site), icons are inline SVG, and the pages'
 Content Security Policy only allows the site's own files, and word lists from GitHub. There are
