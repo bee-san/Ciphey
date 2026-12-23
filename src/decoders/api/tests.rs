@@ -1253,6 +1253,12 @@ fn xor_single_byte_cracks() {
 }
 
 #[test]
+fn xxencode_decodes() {
+    assert_plaintext(&xxencode("9O4JgP4wURqxmP4E+"), "hello world");
+    assert_eq!(decoder_info("xx").unwrap().name, "Xxencode");
+}
+
+#[test]
 fn xz_decompresses() {
     // Python's base64.b64encode(lzma.compress(text))
     assert_plaintext(

@@ -114,6 +114,7 @@ use crate::decoders::vigenere_decoder::VigenereDecoder;
 use crate::decoders::whitespace_decoder::WhitespaceDecoder;
 use crate::decoders::xor_repeating_key_decoder::XorRepeatingKeyDecoder;
 use crate::decoders::xor_single_byte_decoder::XorSingleByteDecoder;
+use crate::decoders::xxencode_decoder::XxencodeDecoder;
 use crate::decoders::xz_decoder::XzDecoder;
 use crate::decoders::yenc_decoder::YencDecoder;
 use crate::decoders::yunying_decoder::YunyingDecoder;
@@ -1405,6 +1406,15 @@ decoder_functions! {
     /// assert_eq!(plaintext.key.as_deref(), Some("0x58"));
     /// ```
     xor_single_byte: XorSingleByteDecoder, aliases [], key Some(keys::XOR_SINGLE_BYTE);
+
+    /// Decodes Xxencode, which is Uuencode with the alphabet `+-0-9A-Za-z`, with or without
+    /// its `begin` and `end` lines.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::xxencode("begin 644 hello.txt\n9O4JgP4wURqxmP4E+\n+\nend\n");
+    /// assert_eq!(decoded.candidates[0].text, "hello world");
+    /// ```
+    xxencode: XxencodeDecoder, aliases ["xx"], key None;
 
     /// Decompresses an XZ file, or a legacy `.lzma` (LZMA-alone) one, written as Base64,
     /// hex or raw bytes. For a `.lzma` file the key is `LZMA-alone`.

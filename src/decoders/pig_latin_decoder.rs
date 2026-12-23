@@ -56,7 +56,7 @@ const MAX_MOVED: usize = 6;
 
 /// Words that win against another reading with more consonants in front: `all` against
 /// `wall`, `words` against `sword`. They were found by encoding the common words and counting
-/// both readings in ten novels.
+/// both readings in nine novels.
 const PREFERRED: [&str; 30] = [
     "a", "add", "air", "all", "am", "an", "and", "are", "arm", "arms", "art", "at", "edge",
     "eight", "end", "how", "i", "in", "it", "its", "lips", "no", "old", "on", "or", "over", "ring",
@@ -76,7 +76,7 @@ struct Confusable {
 }
 
 /// `asway` is `was`, but `as` in `such as` and `as if`. `owhay` is `how`, but `who` in `those
-/// who` and `who had`. The neighbours are the ones that settle the most cases in ten novels.
+/// who` and `who had`. The neighbours are the ones that settle the most cases in nine novels.
 const CONFUSABLES: [Confusable; 2] = [
     Confusable {
         word: "was",
