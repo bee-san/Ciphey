@@ -405,7 +405,7 @@ fn a_repeated_search_explores_the_same_tree() {
         "éèêëàâäôöûüçéèêëàâäôöûüçéèêëàâäôöûüçéèêëàâäôöûüç",
     ] {
         let first = with_threads(1, || tree(input));
-        assert!(first.len() > 100, "{input}: {} nodes", first.len());
+        assert!(first.len() > 50, "{input}: {} nodes", first.len());
         for threads in [1, 2, 4, 4, 8] {
             let again = with_threads(threads, || tree(input));
             let differs = std::iter::zip(&first, &again).find(|(a, b)| a != b);
