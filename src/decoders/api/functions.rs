@@ -56,6 +56,7 @@ use crate::decoders::core_socialist_values_decoder::CoreSocialistValuesDecoder;
 use crate::decoders::decimal_decoder::DecimalDecoder;
 use crate::decoders::dna_codon_decoder::DnaCodonDecoder;
 use crate::decoders::dna_nucleotide_decoder::DnaNucleotideDecoder;
+use crate::decoders::double_transposition_decoder::DoubleTranspositionDecoder;
 use crate::decoders::dtmf_decoder::DtmfDecoder;
 use crate::decoders::ebcdic_decoder::EbcdicDecoder;
 use crate::decoders::four_square_decoder::FourSquareDecoder;
@@ -727,6 +728,27 @@ decoder_functions! {
     /// assert_eq!(plaintext.key.as_deref(), Some("A=00 C=01 G=10 T=11"));
     /// ```
     dna_nucleotide: DnaNucleotideDecoder, aliases ["nucleotide", "nucleotides"], key None;
+
+    /// Cracks the double transposition: two columnar transpositions one after the other, with
+    /// different keywords. Ciphey finds both column orders without the keywords, for keys of
+    /// 2 to 7 columns each, with English letter statistics.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::double_transposition(
+    ///     "TFANWSLEIESEHTIFTDESTOWATWFARAIHTDESETNTGIAAIIEGTATNTOGWCHOHIESOETSTEOHLEHSFAEIELSSSEIOMWHUATOOYOHABSKFOWOTWHOTHANCISTSPHBTSOWFEAREWMCIFREESSSAFESEIISTOSESIDPTNWTLHEIFSOIMOTF",
+    /// );
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(
+    ///     plaintext.text,
+    ///     "ITWASTHEBESTOFTIMESITWASTHEWORSTOFTIMESITWASTHEAGEOFWISDOMITWASTHEAGEOFFOOLISHNESSITWASTHEEPOCHOFBELIEFITWASTHEEPOCHOFINCREDULITYITWASTHESEASONOFLIGHTITWASTHESEASONOFDARKNESS"
+    /// );
+    /// // The numbers under the letters of ZEBRAS, then of STRIPE
+    /// assert_eq!(
+    ///     plaintext.key.as_deref(),
+    ///     Some("columns=6, order=6-3-2-4-1-5; columns=6, order=5-6-4-2-3-1")
+    /// );
+    /// ```
+    double_transposition: DoubleTranspositionDecoder, aliases ["double"], key None;
 
     /// Decodes DTMF (touch-tone) frequency pairs, one low and one high frequency per
     /// telephone key in either order, so `852-1336` is `8`. The output is the keys 0 to 9,
