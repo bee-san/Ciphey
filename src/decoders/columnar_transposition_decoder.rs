@@ -36,7 +36,7 @@
 //!
 //! In a test with book sentences and random orders of 3 to 9 columns, 65% of the texts of 10
 //! to 20 characters came out exactly right, 90% of those up to 45 and 99% of the longer ones.
-//! With 10 to 15 columns it was 84% of those with 70 or more.
+//! With 10 to 12 columns it was 94% of those with 70 or more.
 
 use super::crack_results::CrackResult;
 use super::interface::{check_string_success, Crack, Decoder};
@@ -55,7 +55,7 @@ use std::fmt;
 const MAX_EXHAUSTIVE: usize = 9;
 
 /// Most columns tried.
-const MAX_COLUMNS: usize = 15;
+const MAX_COLUMNS: usize = 12;
 
 /// Fewest full rows for hill climbing. With fewer, the letter pairs don't lead to the key.
 const MIN_CLIMBING_ROWS: usize = 5;
@@ -87,7 +87,7 @@ const SCORED_CHARS: usize = 250;
 /// with this much once in about 2,000 texts.
 const MIN_EVIDENCE: f64 = 2.5;
 
-/// What the evidence loses for leaving out padding. There can be up to 14 letters of it, so
+/// What the evidence loses for leaving out padding. There can be up to 11 letters of it, so
 /// that is about how much likelier the best place to cut makes a wrong reading.
 const PADDING_PENALTY: f64 = 1.0;
 
@@ -127,7 +127,7 @@ impl Crack for Decoder<ColumnarTranspositionDecoder> {
     fn new() -> Decoder<ColumnarTranspositionDecoder> {
         Decoder {
             name: "Columnar Transposition",
-            description: "In a columnar transposition the text is written in rows under a keyword, and the columns are read off in the alphabetical order of its letters. Tries every order of 2 to 9 columns, and hill climbing for 10 to 15, with English letter statistics.",
+            description: "In a columnar transposition the text is written in rows under a keyword, and the columns are read off in the alphabetical order of its letters. Tries every order of 2 to 9 columns, and hill climbing for 10 to 12, with English letter statistics.",
             link: "https://en.wikipedia.org/wiki/Transposition_cipher#Columnar_transposition",
             tags: vec!["columnar", "transposition", "classic", "cipher"],
             popularity: 0.5,
@@ -262,11 +262,6 @@ impl Reading {
             evidence,
         }
     }
-
-    /// Whether it is likely enough to be shown to the checker.
-    fn has_evidence(&self) -> bool {
-        self.evidence >= MIN_EVIDENCE
-    }
 }
 
 /// The reading of `chars` that is most like English, if it has enough evidence.
@@ -279,18 +274,17 @@ fn best_reading(chars: &[char]) -> Option<Reading> {
         .flat_map(|columns| best_orders(&letters, columns))
         .map(|key| Reading::new(chars, key.order()))
         .collect();
-    easiest_to_spell(few_columns)
-        .filter(Reading::has_evidence)
-        .or_else(|| hill_climb(chars, &letters).filter(Reading::has_evidence))
+    easiest_to_spell(few_columns).or_else(|| hill_climb(chars, &letters))
 }
 
 /// Whether each letter is about as frequent as in English. [`ciphertext`] only asks whether
-/// the letters are common ones, and so lets through hexadecimal or Base32 under a cipher that
-/// turned its few letters into those. The key search would spend about 70 ms on a long one.
+/// the letters are common ones. That lets through hexadecimal or Base32 under a cipher that
+/// turned its few letters into those, and many short texts, and the search is full of both.
 ///
 /// This is the G-test: how much likelier the letters are with the frequencies they have here
-/// than with those of English, as a power of ten. None of 190,000 pieces of books and of
-/// Ciphey's docs with 10 to 4,000 letters is above the limit.
+/// than with those of English, as a power of ten. X, Z and other rare letters count little,
+/// since they are the usual padding. Of pieces of books and of Ciphey's docs, 1.2% are above
+/// the limit.
 fn has_english_letters(letters: &[usize]) -> bool {
     let mut counts = [0.0; 26];
     for &letter in letters.iter().filter(|&&letter| letter != NOT_A_LETTER) {
@@ -301,9 +295,16 @@ fn has_english_letters(letters: &[usize]) -> bool {
         .iter()
         .zip(ENGLISH_FREQS)
         .filter(|(&count, _)| count > 0.0)
-        .map(|(&count, frequency)| count * (count / (total * frequency)).log10())
+        .map(|(&count, frequency)| {
+            let g = count * (count / (total * frequency)).log10();
+            if frequency < 0.003 {
+                g.min(3.0)
+            } else {
+                g
+            }
+        })
         .sum();
-    g <= 25.0 + 0.2 * total
+    g <= 7.0 + 0.12 * total
 }
 
 /// `text` as a CTF flag, if there is only one order that makes it one. A flag in leetspeak has
@@ -334,8 +335,9 @@ fn pair_indexes(chars: &[char]) -> Vec<usize> {
         .collect()
 }
 
-/// The best of `readings` by evidence and spelling.
+/// The best by evidence and spelling of the `readings` with enough evidence.
 fn easiest_to_spell(mut readings: Vec<Reading>) -> Option<Reading> {
+    readings.retain(|reading| reading.evidence >= MIN_EVIDENCE);
     readings.sort_by(|a, b| b.evidence.total_cmp(&a.evidence).then(a.key.cmp(&b.key)));
     readings.truncate(SPELLED);
     let score = |reading: &Reading| {
@@ -538,8 +540,7 @@ fn best_orders(letters: &[usize], columns: usize) -> Vec<Key> {
         long: 0,
         pairs: [[0.0; MAX_EXHAUSTIVE]; MAX_EXHAUSTIVE],
         around: [[0.0; MAX_EXHAUSTIVE]; MAX_EXHAUSTIVE],
-        best_pairs: [0.0; MAX_EXHAUSTIVE],
-        best_around: 0.0,
+        most: vec![[f32::NAN; MAX_EXHAUSTIVE]; 1 << columns],
         order: [0; MAX_COLUMNS],
         wanted,
         found: Vec::with_capacity(2 * wanted),
@@ -550,8 +551,7 @@ fn best_orders(letters: &[usize], columns: usize) -> Vec<Key> {
     for long in 0..1u32 << columns {
         if long.count_ones() as usize == sums.last_row {
             search.set_long_columns(long, &mut sums);
-            let rest = search.best_pairs.iter().sum::<f32>() + search.best_around;
-            search.place(0, 0, 0.0, rest);
+            search.place(0, 0, 0.0);
         }
     }
     search.keep_best();
@@ -571,10 +571,9 @@ struct Search {
     pairs: [[f32; MAX_EXHAUSTIVE]; MAX_EXHAUSTIVE],
     /// The score of the last column (first index) and the first one, a row further down.
     around: [[f32; MAX_EXHAUSTIVE]; MAX_EXHAUSTIVE],
-    /// For each column, the best score that any column to the left of it gives.
-    best_pairs: [f32; MAX_EXHAUSTIVE],
-    /// The best score in `around`.
-    best_around: f32,
+    /// What [`Search::most`] found for the columns placed (as bits) and the last of them, or
+    /// NaN.
+    most: Vec<[f32; MAX_EXHAUSTIVE]>,
     /// The columns placed so far.
     order: [u8; MAX_COLUMNS],
     /// How many orders are wanted.
@@ -589,13 +588,15 @@ impl Search {
     /// Fills in the scores for this choice of columns that go down to the last row.
     fn set_long_columns(&mut self, long: u32, sums: &mut PairSums<'_>) {
         self.long = long;
-        self.best_pairs = [0.0; MAX_EXHAUSTIVE];
-        self.best_around = f32::NEG_INFINITY;
+        self.most.fill([f32::NAN; MAX_EXHAUSTIVE]);
+        self.around = [[f32::NEG_INFINITY; MAX_EXHAUSTIVE]; MAX_EXHAUSTIVE];
         let slots = sums.slots(long);
         let is_long = |column: usize| long >> column & 1 == 1;
         for right in 0..self.columns {
-            let mut best = f32::NEG_INFINITY;
             for left in (0..self.columns).filter(|&left| left != right) {
+                if is_long(right) {
+                    self.around[left][right] = sums.around(slots[left], slots[right]);
+                }
                 // The long columns come first
                 if is_long(left) || !is_long(right) {
                     let mut score = sums.side_by_side(slots[left], slots[right]);
@@ -603,55 +604,69 @@ impl Search {
                         score += sums.last_pair(slots[left], slots[right]);
                     }
                     self.pairs[left][right] = score;
-                    best = best.max(score);
                 }
-                if is_long(right) {
-                    let score = sums.around(slots[left], slots[right]);
-                    self.around[left][right] = score;
-                    self.best_around = self.best_around.max(score);
-                }
-            }
-            if best.is_finite() {
-                self.best_pairs[right] = best;
             }
         }
     }
 
-    /// Places every column that isn't in `used` yet to the right of the first `placed`
-    /// ones, which score `score`. `rest` is the most that every column not in `used` can add,
-    /// if each has another one to the left of it.
-    fn place(&mut self, placed: usize, used: u32, score: f32, rest: f32) {
+    /// The columns that can come next when those in `used` are placed.
+    fn next_columns(&self, used: u32) -> impl Iterator<Item = usize> {
+        let long = if used.count_ones() as usize >= self.last_row {
+            !self.long
+        } else {
+            self.long
+        };
+        let mut free = long & !used & ((1 << self.columns) - 1);
+        std::iter::from_fn(move || {
+            let next = (free != 0).then(|| free.trailing_zeros() as usize);
+            free &= free.wrapping_sub(1);
+            next
+        })
+    }
+
+    /// The most that the columns not in `used` can add to the right of the column `last`.
+    fn most(&mut self, used: u32, last: usize) -> f32 {
+        let known = self.most[used as usize][last];
+        if !known.is_nan() {
+            return known;
+        }
+        let most = if used.count_ones() as usize == self.columns {
+            self.around[last]
+                .into_iter()
+                .fold(f32::NEG_INFINITY, f32::max)
+        } else {
+            self.next_columns(used)
+                .fold(f32::NEG_INFINITY, |most, next| {
+                    most.max(self.pairs[last][next] + self.most(used | 1 << next, next))
+                })
+        };
+        self.most[used as usize][last] = most;
+        most
+    }
+
+    /// Finds the best orders that begin with the `placed` columns in `used`, which score
+    /// `score`.
+    fn place(&mut self, placed: usize, used: u32, score: f32) {
         if placed == self.columns {
             let (first, last) = (self.order[0], self.order[placed - 1]);
             let score = score + self.around[usize::from(last)][usize::from(first)];
             if score > self.min_score {
-                self.found.push((
-                    score,
-                    Key {
-                        columns: placed,
-                        order: self.order,
-                    },
-                ));
+                self.found.push((score, Key::new(&self.order[..placed])));
                 if self.found.len() == 2 * self.wanted {
                     self.keep_best();
                 }
             }
             return;
         }
-        let long = if placed < self.last_row {
-            self.long
-        } else {
-            !self.long
-        };
-        for column in (0..self.columns).filter(|column| (long & !used) >> column & 1 == 1) {
+        for column in self.next_columns(used) {
             let pairs = match placed {
                 0 => 0.0,
                 _ => self.pairs[usize::from(self.order[placed - 1])][column],
             };
-            self.order[placed] = column as u8;
-            let (score, rest) = (score + pairs, rest - self.best_pairs[column]);
-            if score + rest > self.min_score {
-                self.place(placed + 1, used | 1 << column, score, rest);
+            let (score, used) = (score + pairs, used | 1 << column);
+            if score + self.most(used, column) > self.min_score {
+                self.order[placed] = column as u8;
+                self.place(placed + 1, used, score);
             }
         }
     }
@@ -888,6 +903,8 @@ mod tests {
         let english =
             |text: &str| has_english_letters(&pair_indexes(&text.chars().collect::<Vec<char>>()));
         assert!(english("EVLNACDTESEAROFODEECWIREE"));
+        // Padded with seven Xs
+        assert!(english("EVLNXACDTXESEAXROFOXDEECXWIREEXX"));
         assert!(english(LIGHTHOUSE));
         assert!(english(&LIGHTHOUSE.repeat(20)));
         assert!(english(""));
@@ -895,6 +912,8 @@ mod tests {
         let few = "orop5ooototompmorplnmpnolo2o5pqorptplooono1ompm";
         assert!(ciphertext(&few.repeat(12)).is_some());
         assert!(!english(&few.repeat(12)));
+        // Typed at random
+        assert!(!english("nbvruogzgvemesydpengdpluxcnj"));
     }
 
     #[test]

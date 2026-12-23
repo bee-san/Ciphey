@@ -620,7 +620,7 @@ decoder_functions! {
 
     /// Cracks the columnar transposition, which writes the text in rows under a keyword and
     /// reads the columns in the alphabetical order of its letters. Ciphey finds the order
-    /// without the keyword, for up to 15 columns, with English letter statistics.
+    /// without the keyword, for up to 12 columns, with English letter statistics.
     ///
     /// ```
     /// let decoded = ciphey::decoders::columnar_transposition("EVLNACDTESEAROFODEECWIREE");
