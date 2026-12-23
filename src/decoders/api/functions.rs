@@ -97,6 +97,7 @@ use crate::decoders::railfence_decoder::RailfenceDecoder;
 use crate::decoders::raw_deflate_decoder::RawDeflateDecoder;
 use crate::decoders::redefence_decoder::RedefenceDecoder;
 use crate::decoders::reverse_decoder::ReverseDecoder;
+use crate::decoders::reverse_each_word_decoder::ReverseEachWordDecoder;
 use crate::decoders::rot18_decoder::Rot18Decoder;
 use crate::decoders::rot47_decoder::ROT47Decoder;
 use crate::decoders::rot8000_decoder::ROT8000Decoder;
@@ -1213,6 +1214,16 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "cats");
     /// ```
     reverse: ReverseDecoder, aliases [], key None;
+
+    /// Reverses the letters of each word and keeps the order of the words. The result only
+    /// counts as plaintext if the words don't read better in the opposite order, which is what
+    /// [`reverse`] gives.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::reverse_each_word("olleh dlrow");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    /// ```
+    reverse_each_word: ReverseEachWordDecoder, aliases ["reverse_words"], key None;
 
     /// Cracks ROT18 (ROT13 on the letters, ROT5 on the digits), ROT5 (the digits only) and
     /// ROT5 with the Caesar shift that best fits the letters. The key gives the shifts the
