@@ -16,6 +16,7 @@ use once_cell::sync::Lazy;
 use serde::Serialize;
 
 use super::crack_results::CrackResult;
+use super::hash_decoder::HashCandidate;
 use super::interface::{Crack, Decoder};
 use crate::checkers::athena::Athena;
 use crate::checkers::checker_type::{Check, Checker};
@@ -33,6 +34,11 @@ pub struct Decoded {
     /// The decodings, the one Ciphey's checks accepted first. See the
     /// [module docs](crate::decoders#what-comes-back) for which decodings these are.
     pub candidates: Vec<Candidate>,
+    /// The hash types the text can be, whether or not the hash was cracked. Only the
+    /// [`hash`](crate::decoders::hash) decoder fills it in. See
+    /// [`identify_hash`](crate::decoders::identify_hash).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub hash_candidates: Vec<HashCandidate>,
 }
 
 impl Decoded {
@@ -77,6 +83,7 @@ impl Decoded {
         Decoded {
             decoder: result.decoder,
             candidates,
+            hash_candidates: result.hash_candidates,
         }
     }
 }
@@ -360,6 +367,7 @@ where
     Decoded {
         decoder: name_of::<T>(),
         candidates,
+        hash_candidates: Vec::new(),
     }
 }
 

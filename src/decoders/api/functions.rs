@@ -60,6 +60,7 @@ use crate::decoders::dtmf_decoder::DtmfDecoder;
 use crate::decoders::ebcdic_decoder::EbcdicDecoder;
 use crate::decoders::four_square_decoder::FourSquareDecoder;
 use crate::decoders::gzip_decoder::GzipDecoder;
+use crate::decoders::hash_decoder::HashDecoder;
 use crate::decoders::hexadecimal_decoder::HexadecimalDecoder;
 use crate::decoders::hexdump_decoder::HexdumpDecoder;
 use crate::decoders::hill_decoder::HillDecoder;
@@ -772,6 +773,30 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "The quick brown fox jumps over the lazy dog");
     /// ```
     gzip: GzipDecoder, aliases [], key None;
+
+    /// Cracks an unsalted MD5, SHA-1, SHA-224, SHA-256, SHA-384 or SHA-512 hash with a
+    /// wordlist. A built-in list of common passwords is tried first, then the wordlist set
+    /// with [`Config::wordlist`] (the CLI's `--wordlist`) if there is one. The cracked word
+    /// is the plaintext and the algorithm, e.g. `"MD5"`, is the key.
+    ///
+    /// Cracked or not, [`Decoded::hash_candidates`] lists every hash type the text can be,
+    /// as [`identify_hash`](crate::decoders::identify_hash) does.
+    ///
+    /// ```
+    /// // MD5 of "password"
+    /// let decoded = ciphey::decoders::hash("5f4dcc3b5aa765d61d8327deb882cf99");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "password");
+    /// assert_eq!(plaintext.key.as_deref(), Some("MD5"));
+    ///
+    /// // An NTLM hash isn't cracked, but it is among the types
+    /// let decoded = ciphey::decoders::hash("b4b9b02e6f09a9bd760f388b67351e2b");
+    /// assert!(decoded.is_empty());
+    /// assert!(decoded.hash_candidates.iter().any(|hash| hash.name == "NTLM"));
+    /// ```
+    ///
+    /// [`Config::wordlist`]: crate::config::Config::wordlist
+    hash: HashDecoder, aliases ["hash_cracker", "dictionary"], key None;
 
     /// Decodes hexadecimal.
     ///
