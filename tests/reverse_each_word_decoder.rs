@@ -34,6 +34,19 @@ fn sentences_are_cracked_in_the_right_order() {
 
 #[test]
 #[serial]
+fn atbash_on_top_keeps_the_right_order() {
+    // Atbash of `teem em ta eht dlo esuohthgil` and of the whole text reversed
+    let plaintext = "meet me at the old lighthouse";
+    for (text, decoder) in [
+        ("gvvn vn gz vsg wol vhflsgstro", "Reverse each word"),
+        ("vhflsgstro wol vsg gz vn gvvn", "Reverse"),
+    ] {
+        assert_cracked(text, plaintext, &[decoder, "atbash"]);
+    }
+}
+
+#[test]
+#[serial]
 fn reversed_words_inside_base64_are_cracked() {
     // base64.b64encode of `teem em ta eht dlo esuohthgil`
     assert_cracked(

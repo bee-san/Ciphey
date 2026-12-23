@@ -14,6 +14,9 @@
 //!    order is as good and the checker accepts it too, the text is left to `Reverse`, since
 //!    reversing a whole text is more common.
 //!
+//! With another cipher on top, neither order reads as English yet. The search then tries what
+//! follows both decoders, and prefers the plaintext that doesn't read backwards.
+//!
 //! References: [dCode](https://www.dcode.fr/reverse-writing), "Letters in each word".
 //!
 //! ```
@@ -64,7 +67,9 @@ impl Crack for Decoder<ReverseEachWordDecoder> {
             description: "Reverses the letters of each word and keeps the order of the words, so that olleh dlrow is hello world.",
             link: "https://www.dcode.fr/reverse-writing",
             tags: vec!["reverse", "words", "decoder", "reciprocal"],
-            popularity: 0.4,
+            // The same as Reverse: the search then tries what follows either of them in the same
+            // step, and can compare the orders of the words
+            popularity: 0.7,
             phantom: std::marker::PhantomData,
         }
     }
@@ -213,6 +218,13 @@ fn word_order_evidence(text: &str, opposite: &str) -> f64 {
         word_order_score(text) + SENTENCE_WEIGHT * sentence as f64 - misplaced as f64
     };
     score(text) - score(opposite)
+}
+
+/// Whether the words of `text` are likelier in the opposite order. `Reverse` and this decoder can't
+/// tell when another cipher is on top, so the search asks again when it has a plaintext.
+pub(crate) fn reads_backwards(text: &str) -> bool {
+    let words: Vec<&str> = text.split_whitespace().rev().collect();
+    word_order_evidence(&words.join(" "), text) >= MIN_EVIDENCE
 }
 
 /// Whether `text` is one of the [`ENDINGS`]
