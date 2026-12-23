@@ -160,6 +160,7 @@ fn crackers_with_keys_take_keys() {
             "four_square",
             "hill",
             "monoalphabetic_substitution",
+            "nihilist_substitution",
             "playfair",
             "railfence",
             "rot47",
@@ -905,6 +906,16 @@ fn nato_phonetic_decodes() {
     );
     assert_first(&nato_phonetic("Delta-Hotel-Niner-Eight"), "dh98");
     assert!(nato_phonetic("hello world").is_empty());
+}
+
+#[test]
+fn nihilist_substitution_cracks() {
+    // Square CIPHER, key PAGE
+    let decoded =
+        nihilist_substitution("65364650573646264663424756665227453774596537646628447559353363");
+    assert_plaintext(&decoded, "WHENTHECLOCKSTRIKESTWELVEATTACK");
+    assert_eq!(plaintext_key(&decoded), "square=CIPHER, key=PAGE");
+    assert!(nihilist_substitution("hello world").is_empty());
 }
 
 #[test]
@@ -1834,6 +1845,35 @@ fn trifid_decrypts_with_a_key() {
     for key in ["", "5", "CIPHEY, period=0", "k3y", "A+B#"] {
         assert!(
             key_error("trifid", "SUEFE", key).contains("keyword"),
+            "{key:?}"
+        );
+    }
+}
+
+#[test]
+fn nihilist_substitution_decrypts_with_a_key() {
+    let dynamite = "37 106 62 36 67 47 86 26 104 53 62 77 27 55 57 66 55 36 54 27";
+    for key in [
+        "square=ZEBRAS, key=RUSSIAN",
+        "zebras russian",
+        "ZEBRASCDFGHIKLMNOPQTUVWXY/RUSSIAN",
+    ] {
+        let decoded = with_key("nihilist", dynamite, key);
+        assert_first(&decoded, "DYNAMITEWINTERPALACE");
+        let square = decoded.candidates[0].key.as_deref();
+        assert!(square.unwrap().starts_with("square=ZEBRAS"), "{key:?}");
+    }
+    // Too short to crack
+    let decoded = nihilist_substitution_with_key("37 06 62", "zebras", "russian").unwrap();
+    assert_first(&decoded, "DYN");
+    // Numbers that this key can't make, and other text
+    for text in ["22 22", "hello"] {
+        let decoded = nihilist_substitution_with_key(text, "zebras", "russian").unwrap();
+        assert!(decoded.is_empty(), "{text:?}");
+    }
+    for key in ["", "ZEBRAS", "one two three", "key1 key2", "café key"] {
+        assert!(
+            key_error("nihilist_substitution", dynamite, key).contains("square"),
             "{key:?}"
         );
     }

@@ -273,6 +273,8 @@ pub mod nato_phonetic_decoder;
 
 /// For the caesar cipher decoder
 pub mod caesar_decoder;
+/// The nihilist_substitution_decoder module cracks the Nihilist substitution cipher
+pub mod nihilist_substitution_decoder;
 /// The porta_decoder module cracks the Porta cipher, a relative of Vigenère with 13 alphabets
 pub mod porta_decoder;
 /// The trifid_decoder module cracks the Trifid cipher
@@ -450,6 +452,7 @@ use morbit_decoder::MorbitDecoder;
 use morse_code::MorseCodeDecoder;
 use multi_tap_decoder::MultiTapDecoder;
 use nato_phonetic_decoder::NatoPhoneticDecoder;
+use nihilist_substitution_decoder::NihilistSubstitutionDecoder;
 use null_cipher_decoder::NullCipherDecoder;
 use octal_decoder::OctalDecoder;
 use ook_decoder::OokDecoder;
@@ -533,6 +536,8 @@ pub enum DecoderType {
     BeaufortDecoder(beaufort_decoder::BeaufortDecoder),
     /// Polybius square decoder
     PolybiusDecoder(polybius_decoder::PolybiusDecoder),
+    /// Nihilist substitution cracker
+    NihilistSubstitutionDecoder(nihilist_substitution_decoder::NihilistSubstitutionDecoder),
     /// Bifid cracker
     BifidDecoder(bifid_decoder::BifidDecoder),
     /// Trifid cracker
@@ -1016,6 +1021,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "Polybius Square",
             DecoderBox::new(Decoder::<PolybiusDecoder>::new()),
+        ),
+        (
+            "Nihilist Substitution",
+            DecoderBox::new(Decoder::<NihilistSubstitutionDecoder>::new()),
         ),
         ("Bifid", DecoderBox::new(Decoder::<BifidDecoder>::new())),
         ("Trifid", DecoderBox::new(Decoder::<TrifidDecoder>::new())),

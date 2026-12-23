@@ -93,6 +93,7 @@ use crate::decoders::morbit_decoder::MorbitDecoder;
 use crate::decoders::morse_code::MorseCodeDecoder;
 use crate::decoders::multi_tap_decoder::MultiTapDecoder;
 use crate::decoders::nato_phonetic_decoder::NatoPhoneticDecoder;
+use crate::decoders::nihilist_substitution_decoder::NihilistSubstitutionDecoder;
 use crate::decoders::null_cipher_decoder::NullCipherDecoder;
 use crate::decoders::punycode_decoder::PunycodeDecoder;
 use crate::decoders::quoted_printable_decoder::QuotedPrintableDecoder;
@@ -351,6 +352,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let redefence = Decoder::<RedefenceDecoder>::new();
     let bifid = Decoder::<BifidDecoder>::new();
     let trifid = Decoder::<TrifidDecoder>::new();
+    let nihilist_substitution = Decoder::<NihilistSubstitutionDecoder>::new();
     let four_square = Decoder::<FourSquareDecoder>::new();
     let two_square = Decoder::<TwoSquareDecoder>::new();
     let playfair = Decoder::<PlayfairDecoder>::new();
@@ -533,9 +535,10 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // Here for the same reason, and like Four-square it only answers with English quadgrams
             Box::new(two_square),
             // Here for the same reason: Bifid only answers when its plaintext is much more English
-            // than the best of as many wrong keys would be. So does Trifid.
+            // than the best of as many wrong keys would be. So do Trifid and Nihilist.
             Box::new(bifid),
             Box::new(trifid),
+            Box::new(nihilist_substitution),
             // Before Vigenere: a Hill plaintext and a Vigenère false positive found in the
             // same step tie on checker class and cost, and the first in this list wins.
             // Vigenère keys turn Hill ciphertexts into English-looking junk
