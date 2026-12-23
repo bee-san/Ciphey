@@ -668,6 +668,14 @@ input = "Meh hamh  aeat  lherinn tyahttogsenaie e ce elofitbtp noea iutd rh,kdrm
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# Rows of 6 characters under the keyword CIPHER, then of 7 under LANTERN, spaces included
+kind = "single"
+name = "double_transposition"
+layers = ["Double Transposition"]
+input = "e  nti bartgheeyseo uk  Mh ntaete mdh l oeet hdmmtihnciodrg.aarae fntd   ahtg lpi,th"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 # Every 11th character, spaces included
 kind = "single"
 name = "skip"
@@ -1074,6 +1082,14 @@ kind = "multi"
 name = "columnar_transposition_base64"
 layers = ["Columnar Transposition", "Base64"]
 input = "TWVoIGhhbWggIGFlYXQgIGxoZXJpbm4gdHlhaHR0b2dzZW5haWUgZSBjZSBlbG9maXRidHAgbm9lYSBpdXRkIHJoLGtkcm10ZHQgIGdkZ21oICAu"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# base64.b64encode of search/single/double_transposition
+kind = "multi"
+name = "double_transposition_base64"
+layers = ["Double Transposition", "Base64"]
+input = "ZSAgbnRpIGJhcnRnaGVleXNlbyB1ayAgTWggbnRhZXRlIG1kaCBsIG9lZXQgaGRtbXRpaG5jaW9kcmcuYWFyYWUgZm50ZCAgIGFodGcgbHBpLHRo"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]

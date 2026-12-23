@@ -31,7 +31,7 @@ use std::time::Duration;
 
 /// Decoders benchmarked in the `decoders_slow` group: crackers that search for a key for
 /// hundreds of milliseconds on their `long` input.
-const SLOW: &[&str] = &["Playfair"];
+const SLOW: &[&str] = &["Playfair", "Double Transposition"];
 
 fn decoders(c: &mut Criterion) {
     common::init(common::bench_config());
