@@ -35,6 +35,7 @@ use crate::decoders::html_entity_decoder::HtmlEntityDecoder;
 use crate::decoders::octal_decoder::OctalDecoder;
 use crate::decoders::ook_decoder::OokDecoder;
 use crate::decoders::periodic_table_decoder::PeriodicTableDecoder;
+use crate::decoders::pig_latin_decoder::PigLatinDecoder;
 use crate::decoders::playfair_decoder::PlayfairDecoder;
 use crate::decoders::pollux_decoder::PolluxDecoder;
 use crate::decoders::polybius_decoder::PolybiusDecoder;
@@ -78,6 +79,8 @@ use crate::decoders::kenny_code_decoder::KennyCodeDecoder;
 use crate::decoders::keyboard_layout_decoder::KeyboardLayoutDecoder;
 use crate::decoders::keyboard_shift_decoder::KeyboardShiftDecoder;
 use crate::decoders::leetspeak_decoder::LeetspeakDecoder;
+use crate::decoders::lz4_decoder::Lz4Decoder;
+use crate::decoders::lz_string_decoder::LzStringDecoder;
 use crate::decoders::malbolge_decoder::MalbolgeDecoder;
 use crate::decoders::manchester_decoder::ManchesterDecoder;
 use crate::decoders::microsoft_script_decoder::MicrosoftScriptDecoder;
@@ -429,6 +432,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let runic = Decoder::<RunicDecoder>::new();
     let periodic_table = Decoder::<PeriodicTableDecoder>::new();
     let kenny_code = Decoder::<KennyCodeDecoder>::new();
+    let pig_latin = Decoder::<PigLatinDecoder>::new();
     let substitution_generic = Decoder::<SubstitutionGenericDecoder>::new();
     let zlib = Decoder::<ZlibDecoder>::new();
     let raw_deflate = Decoder::<RawDeflateDecoder>::new();
@@ -436,6 +440,8 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let bzip2 = Decoder::<Bzip2Decoder>::new();
     let xz = Decoder::<XzDecoder>::new();
     let zstandard = Decoder::<ZstandardDecoder>::new();
+    let lz4 = Decoder::<Lz4Decoder>::new();
+    let lz_string = Decoder::<LzStringDecoder>::new();
 
     let brainfuck = Decoder::<BrainfuckInterpreter>::new();
     let brainfuck_dialects = Decoder::<BrainfuckDialectsDecoder>::new();
@@ -473,6 +479,9 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             Box::new(dna_codon),
             // Before Vigenere for the same reason: its input is all letters too
             Box::new(kenny_code),
+            // Before Vigenere for the same reason. Only text with most words ending in `ay` gets
+            // past its first check.
+            Box::new(pig_latin),
             // Before Vigenere: results found in the same step tie on checker class and
             // cost and keep this order, and Vigenere keys can turn the letters of leet
             // text into something the English checker accepts. Leetspeak only answers when
@@ -717,6 +726,8 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             Box::new(raw_deflate),
             Box::new(xz),
             Box::new(zstandard),
+            Box::new(lz4),
+            Box::new(lz_string),
             Box::new(monoalphabetic_substitution),
             Box::new(keyboard_shift),
             Box::new(keyboard_layout),

@@ -204,6 +204,10 @@ pub mod jwt_decoder;
 pub mod keyboard_shift_decoder;
 /// The leetspeak_decoder module decodes leetspeak (1337)
 pub mod leetspeak_decoder;
+/// The lz4_decoder module decompresses LZ4 frames
+pub mod lz4_decoder;
+/// The lz_string_decoder module decompresses text compressed with the JavaScript library lz-string
+pub mod lz_string_decoder;
 /// The malbolge_decoder module runs Malbolge programs
 pub mod malbolge_decoder;
 /// The manchester_decoder module decodes Manchester code
@@ -301,6 +305,9 @@ pub mod periodic_table_decoder;
 
 /// The kenny_code_decoder module decodes the mumbling of South Park's Kenny
 pub mod kenny_code_decoder;
+
+/// The pig_latin_decoder module decodes Pig Latin (`ellohay orldway`)
+pub mod pig_latin_decoder;
 
 /// The substitution_generic_decoder module handles generic substitution ciphers
 pub mod substitution_generic_decoder;
@@ -416,6 +423,8 @@ use kenny_code_decoder::KennyCodeDecoder;
 use keyboard_layout_decoder::KeyboardLayoutDecoder;
 use keyboard_shift_decoder::KeyboardShiftDecoder;
 use leetspeak_decoder::LeetspeakDecoder;
+use lz4_decoder::Lz4Decoder;
+use lz_string_decoder::LzStringDecoder;
 use malbolge_decoder::MalbolgeDecoder;
 use manchester_decoder::ManchesterDecoder;
 use microsoft_script_decoder::MicrosoftScriptDecoder;
@@ -430,6 +439,7 @@ use null_cipher_decoder::NullCipherDecoder;
 use octal_decoder::OctalDecoder;
 use ook_decoder::OokDecoder;
 use periodic_table_decoder::PeriodicTableDecoder;
+use pig_latin_decoder::PigLatinDecoder;
 use playfair_decoder::PlayfairDecoder;
 use pollux_decoder::PolluxDecoder;
 use polybius_decoder::PolybiusDecoder;
@@ -606,6 +616,10 @@ pub enum DecoderType {
     XzDecoder(xz_decoder::XzDecoder),
     /// zstandard decoder
     ZstandardDecoder(zstandard_decoder::ZstandardDecoder),
+    /// lz4 decoder
+    Lz4Decoder(lz4_decoder::Lz4Decoder),
+    /// lz-string decoder
+    LzStringDecoder(lz_string_decoder::LzStringDecoder),
     /// Hill cipher cracker
     HillDecoder(hill_decoder::HillDecoder),
     /// url decoder
@@ -686,6 +700,8 @@ pub enum DecoderType {
     PeriodicTableDecoder(periodic_table_decoder::PeriodicTableDecoder),
     /// Kenny code (South Park) decoder
     KennyCodeDecoder(kenny_code_decoder::KennyCodeDecoder),
+    /// Pig Latin decoder
+    PigLatinDecoder(pig_latin_decoder::PigLatinDecoder),
     /// substitution decoder
     SubstitutionGenericDecoder(substitution_generic_decoder::SubstitutionGenericDecoder),
     /// brainfuck interpreter
@@ -881,6 +897,11 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             "Zstandard",
             DecoderBox::new(Decoder::<ZstandardDecoder>::new()),
         ),
+        ("LZ4", DecoderBox::new(Decoder::<Lz4Decoder>::new())),
+        (
+            "LZ-String",
+            DecoderBox::new(Decoder::<LzStringDecoder>::new()),
+        ),
         ("URL", DecoderBox::new(Decoder::<URLDecoder>::new())),
         (
             "Punycode",
@@ -1028,6 +1049,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "Kenny code",
             DecoderBox::new(Decoder::<KennyCodeDecoder>::new()),
+        ),
+        (
+            "Pig Latin",
+            DecoderBox::new(Decoder::<PigLatinDecoder>::new()),
         ),
         (
             "simplesubstitution",

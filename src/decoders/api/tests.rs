@@ -751,6 +751,22 @@ fn leetspeak_decodes() {
 }
 
 #[test]
+fn lz4_decompresses() {
+    assert_plaintext(
+        &lz4("BCJNGGhAJQAAAAAAAACOJQAAgENpcGhleSBkZWNvbXByZXNzZXMgbHo0IGZpbGVzIGZvciB5b3UAAAAA"),
+        "Ciphey decompresses lz4 files for you",
+    );
+}
+
+#[test]
+fn lz_string_decompresses() {
+    assert_plaintext(
+        &lz_string("MISwDgFgpgngBAJygQwCYGc4BsBeBadAFwRADsBzbMga0wDMB7BOGBgVyA"),
+        "Ciphey reads lz-string links for you",
+    );
+}
+
+#[test]
 fn malbolge_runs() {
     // Prints `42` in the original interpreter
     assert_first(
@@ -908,6 +924,16 @@ fn periodic_table_decodes() {
     let decoded = decode_with("atomic numbers", "TaPoGe", &DecodeOptions::default()).unwrap();
     assert_eq!(decoded.candidates[0].text, "73 84 32");
     assert!(periodic_table("119 120 121").is_empty());
+}
+
+#[test]
+fn pig_latin_decodes() {
+    assert_plaintext(
+        &pig_latin("Eetmay emay atway ethay oldway ighthouselay"),
+        "Meet me at the old lighthouse",
+    );
+    assert!(pig_latin("Meet me at the old lighthouse").is_empty());
+    assert_eq!(decoder_info("igpay atinlay").unwrap().name, "Pig Latin");
 }
 
 #[test]
