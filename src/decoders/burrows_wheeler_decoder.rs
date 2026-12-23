@@ -1,22 +1,23 @@
 //! Undoes the Burrows–Wheeler transform (BWT), the reordering that bzip2 compresses with.
 //!
 //! The transform sorts every rotation of the text and keeps the last character of each. For
-//! `hello$`, where `$` marks the end:
+//! `banana$`, where `$` marks the end:
 //!
 //! ```text
-//! $hello
-//! ello$h
-//! hello$
-//! llo$he
-//! lo$hel
-//! o$hell
+//! $banana
+//! a$banan
+//! ana$ban
+//! anana$b
+//! banana$
+//! na$bana
+//! nana$ba
 //! ```
 //!
-//! gives `oh$ell`. Sorting those characters gives the first column of the table back, and so
+//! gives `annb$aa`. Sorting those characters gives the first column of the table back, and so
 //! which character follows which. All rotations of a text have the same transform, so
 //! something has to tell where the text starts. In this order, the decoder reads:
-//! 1. `hoell, 1`, the transform of `hello` and its row in the table, counted from 0, or from 1
-//!    as dCode does. `('hoell', 1)`, as Python prints it, works too.
+//! 1. `nnbaaa, 3`, the transform of `banana` and its row in the table, counted from 0, or from
+//!    1 as dCode does. `('nnbaaa', 3)`, as Python prints it, works too.
 //! 2. An end marker, one of [`MARKERS`]. It can be sorted by its character code, or before or
 //!    after everything else.
 //! 3. Neither. Then the text has to be English, and starts where the last word and the first
@@ -99,7 +100,7 @@ impl Crack for Decoder<BurrowsWheelerDecoder> {
     }
 
     /// On success the plaintext is the only element of `unencrypted_text`, and `key` is
-    /// `marker='$'` or `index=1`, the row of the plaintext in the table, counted from 0.
+    /// `marker='$'` or `index=3`, the row of the plaintext in the table, counted from 0.
     /// Otherwise `unencrypted_text` has what a marker or a row number in `text` leads to.
     fn crack(&self, text: &str, checker: &CheckerTypes) -> CrackResult {
         trace!("Trying the Burrows-Wheeler transform with text {:?}", text);
@@ -167,7 +168,7 @@ impl Crack for Decoder<BurrowsWheelerDecoder> {
 /// A text that has the given transform.
 #[derive(Debug, Clone, PartialEq)]
 struct Reading {
-    /// What told where the text starts: `marker='$'` or `index=1`.
+    /// What told where the text starts: `marker='$'` or `index=3`.
     key: String,
     /// The text.
     text: String,
@@ -210,7 +211,7 @@ fn with_index(text: &str) -> Vec<Reading> {
     readings.into_iter().map(|(_, reading)| reading).collect()
 }
 
-/// Splits `hoell, 1` or `('hoell', 1)` into the transform and the number.
+/// Splits `nnbaaa, 3` or `('nnbaaa', 3)` into the transform and the number.
 fn split_index(text: &str) -> Option<(&str, usize)> {
     let tuple = text
         .strip_prefix('(')

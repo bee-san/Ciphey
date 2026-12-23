@@ -583,8 +583,8 @@ decoder_functions! {
     bubble_babble: BubbleBabbleDecoder, aliases [], key None;
 
     /// Undoes the Burrows-Wheeler transform (BWT) of a text with an end marker (`$`, `|`, `#`,
-    /// NUL or ETX) or with its row number after it (`hoell, 1`). Without either, it finds the
-    /// start of English text by its words. The key is `marker='$'` or `index=1`.
+    /// NUL or ETX) or with its row number after it (`nnbaaa, 3`). Without either, it finds the
+    /// start of English text by its words. The key is `marker='$'` or `index=3`.
     ///
     /// ```
     /// let decoded = ciphey::decoders::burrows_wheeler("odlh$rellwo ");
