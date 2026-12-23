@@ -135,6 +135,8 @@
 
   .answer__card { border: 2px solid var(--accent-border); background: var(--surface); }
   .answer__card:hover { background: var(--surface-sunken); }
+  /* On the AI page a press on the card does nothing */
+  .ai .answer__card:hover { border-color: var(--accent-border); background: var(--surface); }
   .answer__title { font-size: 1.2rem; color: var(--accent-text); }
 
   /* Is it language?: yes is a heart */
