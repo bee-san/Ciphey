@@ -437,6 +437,7 @@ fn one_step_answer(
         alternatives: Vec::new(),
         untrusted: true,
         timeout_secs,
+        hash_candidates: Vec::new(),
     }
 }
 
