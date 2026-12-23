@@ -31,7 +31,8 @@ fn digits_without_spaces_are_cracked() {
 #[test]
 #[serial]
 fn text_with_word_breaks_is_cracked() {
-    // The medium bench case
+    // Square HARBOUR, key LANTERN. Without a number above 99 these are also printable character
+    // codes in some bases.
     assert_cracked(
         "69 36 65 90  59 37  53 79  57 52 69  39 47 64  68 44 72 56 69 24 56 55 56 65  57 49 58 65 47  47 73 68 65 45 72 45 57  53 86 47  27 54 66 53 72  90 35 37  76 46 54  86 56 48  46 65 88  24 82 68  36  58 56 47 34 52",
         "MEET ME AT THE OLD LIGHTHOUSE AFTER MIDNIGHT AND BRING THE MAP THE KEY AND A TORCH",
