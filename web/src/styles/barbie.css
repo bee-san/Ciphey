@@ -1,0 +1,214 @@
+/* The Barbie theme: what base.css's tokens can't do. The bar with the site's name is hot pink with
+   a scalloped edge, the text goes into a vanity mirror with its bulbs on, and the way to the
+   plaintext ends in sparkles. The drawings in barbie/ were made for this site. */
+
+/* The titles: Pacifico, latin subset, 29 KB. The text: Figtree, latin subset, 16 KB for every
+   weight from 400 to 700 (web/README.md says how they were made). SIL Open Font License,
+   barbie/fonts/OFL-pacifico.txt and OFL-figtree.txt */
+@font-face {
+  font-family: "Pacifico";
+  font-weight: 400;
+  font-display: swap;
+  src: url("./barbie/fonts/pacifico-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Figtree";
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("./barbie/fonts/figtree-latin-400-700-normal.woff2") format("woff2");
+}
+
+:root[data-theme="barbie"] {
+  body { isolation: isolate; }
+
+  /* The script has long tails: its lines need room */
+  :is(h1, h2, .brand__name, .answer__title, .empty__title, .verdict__title) { font-family: var(--font-script); font-weight: 400; line-height: 1.5; }
+  :is(h1, .verdict__title) { font-size: 1.75rem; color: var(--accent-text); }
+  :is(h3, h4) { font-weight: 700; }
+  /* As near to the accent as 4.5:1 on the window allows */
+  .view--new h1 { font-size: clamp(2.25rem, 9vw, 3.5rem); color: #d21c80; }
+  .view--new > .intro { gap: 14px; }
+  .history__list h2 { font: 700 0.8125rem/1.5 var(--font-sans); }
+
+  /* --- Shapes --- */
+
+  /* A section's title has a sparkle in front of it */
+  :is(#path-title, .examples > h2, .inside > h2, .others > h2, .form > h2, .panel__head h2, .steps-head h2, .prose h2)::before {
+    content: "";
+    display: inline-block;
+    width: 0.9em;
+    height: 0.9em;
+    margin-right: 0.35em;
+    background: var(--pink);
+    mask: url("./barbie/sparkle.svg") center / contain no-repeat;
+  }
+
+  /* Pills for what is pressed, round corners for what holds something */
+  :is(.button, .chip) { padding-inline: 14px; border-radius: calc(var(--control) / 2); }
+  :is(.icon-button, .link-button, .badge, .count-badge, .token, .tags li) { border-radius: calc(var(--control) / 2); }
+  :is(.panel, .graph, .ai__panel, .answer__card, .answer__none, .verdict, .history__list) { border-radius: 18px; }
+  .example { border-radius: 16px; padding-inline: 14px; }
+  .box { border-radius: 14px; }
+  /* What is hovered in a list stays inside its round corners */
+  :is(.others ul, .ways__list) { overflow: clip; }
+  .steps { padding: var(--large) 0; }
+
+  /* The default button of a view is filled */
+  .button--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
+  .button--primary:is(:hover, :active):not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+
+  /* --- The bar with the site's name: hot pink, scalloped where it meets the page --- */
+
+  .sidebar {
+    padding-right: calc(var(--large) + 12px);
+    border: 0;
+    background:
+      radial-gradient(circle at 0 50%, var(--accent) 11.5px, transparent 12px) right / 12px 24px no-repeat round,
+      linear-gradient(var(--accent) 0 0) left / calc(100% - 11px) 100% no-repeat;
+  }
+  .site-header {
+    padding-bottom: 12px;
+    border: 0;
+    background:
+      radial-gradient(circle at 50% 0, var(--accent) 11.5px, transparent 12px) bottom / 24px 12px round no-repeat,
+      linear-gradient(var(--accent) 0 0) top / 100% calc(100% - 11px) no-repeat;
+  }
+  @media (max-width: 760px) {
+    .sidebar {
+      padding: var(--small) var(--large) calc(var(--small) + 12px);
+      background:
+        radial-gradient(circle at 50% 0, var(--accent) 11.5px, transparent 12px) bottom / 24px 12px round no-repeat,
+        linear-gradient(var(--accent) 0 0) top / 100% calc(100% - 11px) no-repeat;
+    }
+  }
+  /* White on it, and what is pressed or chosen is a white pill */
+  :is(.sidebar__logo img, .brand__mark) {
+    background: var(--on-accent);
+    mask: url("/logo.svg") center / contain no-repeat;
+    object-position: -100vw;
+    forced-color-adjust: none;
+  }
+  :is(.brand, .sidebar__settings, .tools-nav a, .site-header .icon-button) { color: var(--on-accent); }
+  .tools-nav a { padding-inline: 14px; border-radius: calc(var(--control) / 2); }
+  .site-header .icon-button:active { background: var(--accent-soft); }
+  :is(.sidebar__settings, .tools-nav a, .site-header .icon-button):hover { background: var(--surface-hover); color: var(--text); }
+  :is(.sidebar__new, .tools-nav a[aria-current="page"]) { background: var(--surface); border-color: var(--surface); color: var(--accent-text); font-weight: 700; box-shadow: none; }
+  .sidebar__settings[aria-current] { background: var(--accent-soft); border-color: var(--accent-soft); color: var(--accent-text); }
+  .sidebar__new:is(:hover, :active):not(:disabled) { background: var(--accent-soft); border-color: var(--accent-soft); }
+  .history__list { border: 0; }
+  .skip-link { background: var(--surface); color: var(--accent-text); }
+
+  /* --- The box for the text: a vanity mirror --- */
+
+  :is(.composer, .ai__composer) textarea {
+    padding: var(--large) 12px;
+    border: 16px solid var(--accent-border);
+    border-image: url("./barbie/mirror.svg") 24 / 24px round;
+    border-radius: 24px;
+    background-clip: padding-box;
+  }
+  :is(.composer, .ai__composer) .dropzone__overlay { border-radius: 24px; }
+  /* The bulbs are off when the text can't be used */
+  :is(.composer, .ai__composer) textarea[aria-invalid="true"] { border-image-source: none; }
+
+  /* --- Steps and answers --- */
+
+  .graph { background: url("./barbie/hearts.svg") local, var(--surface); }
+  /* The way ends in a filled box with sparkles on its corner */
+  .box--answer { overflow: visible; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .box--answer :is(.box__text, .box__tag) { color: inherit; }
+  .box--answer:hover { border-color: var(--text); }
+  .box--answer::after {
+    content: "";
+    position: absolute;
+    top: -17px;
+    right: -17px;
+    width: 42px;
+    height: 34px;
+    background: url("./barbie/twinkle.svg") no-repeat;
+    pointer-events: none;
+    animation: barbie-twinkle 0.6s ease-out;
+  }
+  /* Selected, it stays filled and gets a second line inside its frame */
+  .box--answer[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--on-accent); }
+  .box--answer[aria-pressed="true"] :is(.box__text, .box__tag) { color: inherit; }
+
+  .answer__card { border: 2px solid var(--accent-border); background: var(--surface); }
+  .answer__card:hover { background: var(--surface-sunken); }
+  .answer__title { font-size: 1.2rem; color: var(--accent-text); }
+
+  /* Is it language?: yes is a heart */
+  .verdict--yes .verdict__mark { width: 52px; height: 48px; border-radius: 0; mask: url("./barbie/heart.svg") center / contain no-repeat; }
+  .verdict--yes .verdict__mark .icon { width: 44px; height: 44px; }
+  .verdict--yes .verdict__mark circle { display: none; }
+
+  /* --- In front of the page --- */
+
+  dialog { border: 3px solid var(--accent-border); border-radius: 22px; }
+  dialog::backdrop { background: rgb(42 10 30 / 0.5); }
+  .details__head { padding-bottom: calc(var(--large) + 11px); border: 0; background: radial-gradient(circle at 50% 0, var(--accent) 11.5px, transparent 12px) bottom / 24px 12px round no-repeat, linear-gradient(var(--accent) 0 0) top / 100% calc(100% - 11px) no-repeat; color: var(--on-accent); }
+  .details__head .icon-button { color: inherit; }
+  .details__head .icon-button:hover { background: var(--surface-hover); color: var(--text); }
+  @media (max-width: 600px) { .details { border: 0; border-radius: 0; } }
+  .toast { padding-left: var(--grid); border: 2px solid var(--accent-border); border-radius: calc(var(--control) / 2 + 6px); }
+
+  /* --- Something under way: a heart that beats --- */
+
+  .spinner { border: 0; border-radius: 0; background: var(--accent-border); mask: url("./barbie/heart.svg") center / contain no-repeat; animation: barbie-beat 0.9s ease-in-out infinite; }
+  progress { height: 12px; border-radius: 6px; }
+  progress::-webkit-progress-value { border-radius: 0 6px 6px 0; }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+
+  /* --- Strings of charms, like a bead curtain drawn aside, where the window has room --- */
+
+  .main, .page { position: relative; }
+  :is(.view--new, .page)::before, :is(.view--new, .page)::after {
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    height: calc(100% - 90px);
+    background: url("./barbie/charms.svg") left top / contain no-repeat;
+    pointer-events: none;
+  }
+  .view--new::before { right: calc(50% + 366px + max(0px, (100vw - 1410px) / 6)); transform: scaleX(-1); }
+  .view--new::after { left: calc(50% + 366px + max(0px, (100vw - 1410px) / 6)); }
+  .page::before { right: 100%; transform: scaleX(-1); }
+  .page::after { left: 100%; }
+  @media (min-width: 1250px) {
+    .view--new::before, .view--new::after { content: ""; width: min(calc((100vw - 1010px) / 2), 200px); }
+  }
+  @media (min-width: 1500px) {
+    .page::before, .page::after { content: ""; width: min(calc((100vw - 1240px) / 2), 200px); }
+  }
+}
+
+@keyframes barbie-beat {
+  0%, 60%, 100% { transform: scale(0.8); }
+  20% { transform: scale(1.1); }
+  40% { transform: scale(0.9); }
+}
+@keyframes barbie-twinkle {
+  from { transform: scale(0) rotate(-45deg); }
+}
+
+/* --- Its sample in Settings, on a page of any theme --- */
+
+.theme__sample[data-theme="barbie"] {
+  border: 2px solid var(--accent-border);
+  border-radius: 12px;
+  span:nth-child(odd) { border-radius: 6px; }
+  span:nth-child(3) { background: var(--accent); border-color: var(--accent); }
+}
+
+/* The reader's own colours: no drawings behind them, and lines where the bar had its edge */
+@media (forced-colors: active) {
+  :root[data-theme="barbie"] {
+    .sidebar { border-right: 1px solid; }
+    :is(.site-header, .details__head) { border-bottom: 1px solid; }
+    @media (max-width: 760px) { .sidebar { border-right: 0; border-bottom: 1px solid; } }
+    :is(.sidebar__logo img, .brand__mark, .spinner) { background: CanvasText; forced-color-adjust: none; }
+    :is(.view--new, .page)::before, :is(.view--new, .page)::after, .box--answer::after { content: none; }
+    :is(.sidebar, .site-header, .details__head, .graph) { background-image: none; }
+    :is(.composer, .ai__composer) textarea { border-width: 1px; border-image-source: none; }
+  }
+}

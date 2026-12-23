@@ -9,6 +9,7 @@
 @import "./tron.css";
 @import "./evangelion.css";
 @import "./miku.css";
+@import "./barbie.css";
 
 /* iOS Safari zooms into a field under 16 px when it gets focus. The highlighter's textarea and
    its backdrop change together: they must stay the same size. */

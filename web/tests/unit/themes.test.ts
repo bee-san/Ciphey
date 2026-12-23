@@ -1,12 +1,12 @@
-// The Evangelion and Hatsune Miku themes: their colours keep WCAG's contrast, and their rules
-// stay off the others.
+// The Evangelion, Hatsune Miku and Barbie themes: their colours keep WCAG's contrast, and their
+// rules stay off the others.
 import { existsSync, readFileSync } from "node:fs";
 import postcss, { type AtRule, type Rule } from "postcss";
 import { describe, expect, it } from "vitest";
 
 const web = new URL("../../", import.meta.url).pathname;
 const read = (path: string) => readFileSync(web + path, "utf8");
-const IDS = ["evangelion", "nerv", "miku"] as const;
+const IDS = ["evangelion", "nerv", "miku", "barbie"] as const;
 
 /** The colours a theme sets in base.css, by token. */
 function tokens(id: string): Record<string, string> {
@@ -63,9 +63,10 @@ describe.each(IDS)("%s", (id) => {
 });
 
 describe.each([
-  { file: "evangelion", themes: ["evangelion", "nerv"], urls: 2, licence: "OFL-noto-serif.txt" },
-  { file: "miku", themes: ["miku"], urls: 6, licence: "OFL-m-plus-rounded-1c.txt" },
-])("$file.css", ({ file, themes, urls, licence }) => {
+  { file: "evangelion", themes: ["evangelion", "nerv"], urls: 2, licences: ["OFL-noto-serif.txt"] },
+  { file: "miku", themes: ["miku"], urls: 6, licences: ["OFL-m-plus-rounded-1c.txt"] },
+  { file: "barbie", themes: ["barbie"], urls: 8, licences: ["OFL-pacifico.txt", "OFL-figtree.txt"] },
+])("$file.css", ({ file, themes, urls, licences }) => {
   const css = postcss.parse(read(`src/styles/${file}.css`));
 
   it("only has rules for its own themes", () => {
@@ -79,11 +80,11 @@ describe.each([
     expect(outer.length).toBeGreaterThan(2);
     expect(outer.filter((s) => !themes.some((id) => s.includes(`[data-theme="${id}"]`)))).toEqual([]);
   });
-  it("has the files it names, and the font its licence", () => {
+  it("has the files it names, and its fonts their licences", () => {
     const files = new Set([...css.toString().matchAll(/url\("(\.[^"]+)"\)/g)].map((m) => m[1]));
     expect(files.size).toBe(urls);
     expect([...files].filter((f) => !existsSync(`${web}src/styles/${f}`))).toEqual([]);
-    expect(read(`src/styles/${file}/fonts/${licence}`)).toMatch(/SIL Open Font License, Version 1\.1/);
+    for (const licence of licences) expect(read(`src/styles/${file}/fonts/${licence}`)).toMatch(/SIL Open Font License, Version 1\.1/);
   });
 });
 
@@ -104,4 +105,23 @@ describe("what is drawn behind something", () => {
     expect([edge, frame, way, success].filter((colour) => rows.some((r) => contrast(colour, r) < 3))).toEqual([]);
     for (const line of colours("miku/roll.svg")) expect(contrast(line, rows[0] ?? "")).toBeLessThan(contrast(edge, rows[0] ?? ""));
   });
+  it("is hearts that boxes and the lines between them can be seen on", () => {
+    const { edge = "", "border-strong": frame = "", "line-strong": way = "", accent = "" } = tokens("barbie");
+    const hearts = colours("barbie/hearts.svg");
+    expect(hearts).toHaveLength(1);
+    expect([edge, frame, way, accent].filter((colour) => hearts.some((h) => contrast(colour, h) < 3))).toEqual([]);
+  });
+  it("is a hot pink bar that the focus ring can be seen on, and what is chosen in it can be read", () => {
+    const { accent = "", focus = "", surface = "", "accent-text": chosen = "", "accent-soft": settings = "" } = tokens("barbie");
+    expect(contrast(focus, accent)).toBeGreaterThanOrEqual(3);
+    for (const pill of [surface, settings]) expect(contrast(chosen, pill)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+it("theme.ts knows which themes are light", () => {
+  const light = new Set<string>();
+  postcss.parse(read("src/styles/base.css")).walkDecls("color-scheme", (d) => {
+    if (d.value === "light") for (const [, id = ""] of (d.parent as Rule).selector.matchAll(/data-theme="([\w-]+)"/g)) light.add(id);
+  });
+  expect(/LIGHT[^=]*= \[([^\]]+)\]/.exec(read("src/shell/theme.ts"))?.[1]?.match(/[\w-]+/g)).toEqual([...light]);
 });
