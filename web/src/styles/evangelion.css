@@ -1,0 +1,164 @@
+/* The Evangelion themes: what base.css's tokens can't do. "evangelion" is Unit-01, in purple
+   and green with hazard stripes; "nerv" is a terminal of the MAGI, in orange frames. Everything
+   is drawn here, but for the honeycomb (evangelion/hexagons.svg). Nothing moves. */
+
+/* The titles: Noto Serif, black and extra-condensed, latin subset, 12 KB (web/README.md says
+   how it was made). SIL Open Font License, evangelion/fonts/OFL-noto-serif.txt */
+@font-face {
+  font-family: "Noto Serif ExtraCondensed";
+  font-weight: 900;
+  font-display: swap;
+  src: url("./evangelion/fonts/noto-serif-latin-extra-condensed-900-normal.woff2") format("woff2");
+}
+
+/* --- Both --- */
+
+:root:is([data-theme="evangelion"], [data-theme="nerv"]) {
+  /* Like the series' title cards: a heavy, narrow serif, its lines close together */
+  :is(h1, h2, .answer__title, .notice__title, .empty__title, .verdict__title, .brand__name) {
+    font-family: "Noto Serif ExtraCondensed", "Times New Roman", serif;
+    font-weight: 900;
+    line-height: 1.1;
+  }
+  h1 { font-size: 2.25rem; }
+  :is(h2, .form > h2) { font-size: 1.5rem; }
+  .view--new h1 { font-size: clamp(2.5rem, 9vw, 3.75rem); line-height: 1; }
+  :is(.answer__title, .empty__title) { font-size: 1.375rem; }
+  .verdict__title { font-size: 1.75rem; }
+  .brand__name { font-size: 1.5rem; }
+  .history__list h2 { font-size: 1rem; }
+  .view--new > .intro { gap: var(--large); }
+  .page-intro .lede { margin-top: var(--large); }
+  .prose h2 { margin-top: var(--grid); }
+
+  /* The logo in the theme's colour */
+  :is(.sidebar__logo img, .brand__mark) {
+    background: var(--accent);
+    mask: url("/logo.svg") center / contain no-repeat;
+    object-position: -100vw;
+    forced-color-adjust: none;
+  }
+
+  /* The default button of a view is filled, like the lamp that's lit */
+  .button--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
+  .button--primary:is(:hover, :active):not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+  input.switch, input.switch::after { border-radius: 0; }
+
+  /* The way to the plaintext, and the plaintext as a filled block */
+  .box--path { border-color: var(--line-strong); }
+  .box--answer { background: var(--success); border-color: var(--success); color: var(--on-accent); }
+  .box--answer :is(.box__text, .box__tag) { color: inherit; }
+  .box--answer:hover { border-color: var(--text); }
+  /* Selected, it stays filled and gets a second line inside its frame */
+  .box--answer[aria-pressed="true"] { background: var(--success); border-color: var(--success); box-shadow: inset 0 0 0 2px var(--on-accent); }
+  .box--answer[aria-pressed="true"] :is(.box__text, .box__tag) { color: inherit; }
+
+  /* Is it language?: a cell of the honeycomb */
+  :is(.verdict--yes, .verdict--no) .verdict__mark { border-radius: 0; clip-path: polygon(50% 0, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%); }
+}
+
+/* --- Evangelion --- */
+
+:root[data-theme="evangelion"] {
+  /* The honeycomb, coming in from the corner. It's dim enough to read the footer on it */
+  body { isolation: isolate; }
+  body::before {
+    content: "";
+    position: fixed;
+    z-index: -1;
+    inset: 0;
+    background: linear-gradient(to top left, transparent, var(--bg) 75%), url("./evangelion/hexagons.svg");
+    pointer-events: none;
+  }
+
+  /* Hazard stripes where the page's parts meet, and around what is in front of it */
+  .sidebar { padding-right: calc(var(--large) + 8px); background: var(--hazard) right / 8px 100% no-repeat; }
+  .site-header { padding-bottom: 8px; background: var(--hazard) bottom / 100% 8px no-repeat, var(--bg); }
+  dialog { padding-top: calc(var(--grid) + 8px); background: var(--hazard) top / 100% 8px no-repeat, var(--bg); }
+  .details { padding-top: 0; }
+  .details__head { padding-top: calc(var(--large) + 8px); background: var(--hazard) top / 100% 8px no-repeat, var(--bg); }
+  .toast { padding-left: calc(var(--large) + 8px); background: var(--hazard) left / 8px 100% no-repeat, var(--bg); }
+  :is(.notice--error, .composer__error) { padding-left: calc(2 * var(--large) + 8px); background: var(--hazard) left / 8px 100% no-repeat, var(--danger-soft); }
+  progress::-webkit-progress-value { background: var(--hazard); }
+  progress::-moz-progress-bar { background: var(--hazard); }
+  @media (max-width: 760px) {
+    .sidebar { padding: var(--small) var(--large) calc(var(--small) + 8px); background: var(--hazard) bottom / 100% 8px no-repeat; }
+  }
+}
+
+/* --- NERV --- */
+
+:root[data-theme="nerv"] {
+  :is(h1, .inspector h2) { color: var(--accent); }
+
+  /* Double frames around what the terminal shows */
+  :is(.panel, .graph, .answer__card, .answer__none, .notice, .composer__error, .verdict, .toast, dialog) { border-style: double; border-width: 3px; }
+  :is(.panel, .graph, .toast, dialog) { border-color: var(--border-strong); }
+  .sidebar { border-right: 3px double var(--border-strong); }
+  .inspector { border-left: 3px double var(--border-strong); }
+  .site-header { border-bottom: 3px double var(--border-strong); }
+
+  /* A label is a filled tab, and what it names hangs from it */
+  :is(#path-title, .examples > h2, .inside > h2, .others > h2, .form > h2, .panel__head h2, .prose h2, .inspector h3, .details h3) {
+    justify-self: start;
+    width: fit-content;
+    padding: 1px var(--large);
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  :is(.inspector h3, .details h3) { font-size: 0.875rem; font-weight: 400; }
+  .inspector h3:has(+ .sample) { margin-bottom: 0; }
+  .inspector h3 + .sample { border-color: var(--accent); }
+  .form > h2 { border-top: 0; }
+  .panel__head .count-badge { border-color: currentColor; background: none; color: inherit; }
+
+  /* An alarm is the one red thing on the screen */
+  :is(.notice--error, .composer__error) { border-color: var(--danger); }
+  .notice--error .notice__title { justify-self: start; padding: 1px var(--large); background: var(--danger); color: var(--bg); }
+
+  /* The steps are on graph paper, and time is counted in cells */
+  .graph {
+    background:
+      linear-gradient(to right, var(--accent-soft) 1px, transparent 1px) 0 0 / var(--grid) var(--grid),
+      linear-gradient(to bottom, var(--accent-soft) 1px, transparent 1px) 0 0 / var(--grid) var(--grid),
+      var(--surface);
+  }
+  progress::-webkit-progress-value { background: repeating-linear-gradient(to right, var(--accent) 0 6px, transparent 6px 8px); }
+  progress::-moz-progress-bar { background: repeating-linear-gradient(to right, var(--accent) 0 6px, transparent 6px 8px); }
+
+  /* The typeface is wide: on a phone, the longest way to sort has to give in */
+  .sort, .sort .select { min-width: 0; max-width: 100%; }
+  .sort select { width: 100%; text-overflow: ellipsis; }
+
+  /* The panel over the page has its name on a filled bar */
+  .details__head { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .details__head .icon-button { color: inherit; --focus: var(--on-accent); }
+  .details__head .icon-button:hover { background: var(--on-accent); border-color: var(--on-accent); color: var(--accent); }
+  .details__body section { border-top-color: var(--border-strong); }
+
+  @media (max-width: 1023px) {
+    .inspector { border-left: 0; border-top: 3px double var(--border-strong); }
+  }
+  @media (max-width: 760px) {
+    .sidebar { border-right: 0; border-bottom: 3px double var(--border-strong); }
+  }
+  @media (max-width: 600px) {
+    .details { border: 0; }
+  }
+}
+
+/* --- Their samples in Settings, on a page of any theme --- */
+
+.theme__sample[data-theme="evangelion"] { background: var(--hazard) bottom / 100% 5px no-repeat, var(--bg); padding-bottom: 5px; }
+.theme__sample[data-theme="nerv"] { background: var(--bg); border: 3px double var(--border-strong); }
+.theme__sample:is([data-theme="evangelion"], [data-theme="nerv"]) {
+  span:nth-child(-n + 3) { border-radius: 0; }
+  span:nth-child(1) { background: var(--accent); }
+  span:nth-child(3) { background: var(--success); }
+}
+
+/* The reader's own colours: no patterns behind them */
+@media (forced-colors: active) {
+  [data-theme="evangelion"] { --hazard: none; }
+  :root[data-theme="evangelion"] body::before { content: none; }
+}
