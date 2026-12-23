@@ -53,6 +53,9 @@ const quoted = (text: string, max: number): string => {
   return JSON.stringify(all.slice(0, max).join("")) + (all.length > max ? "…" : "");
 };
 
+/** Letters and digits alone, for comparing what a model copied. */
+const letters = (text: string): string => text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
 function readableShare(text: string): number {
   const all = chars(text.slice(0, SCORED_CHARS));
   return all.length ? all.filter((c) => !/[\p{C}\uFFFD]/u.test(c) || /[\n\r\t]/.test(c)).length / all.length : 0;
@@ -100,15 +103,27 @@ export class AiSearch {
     return `There is no T${id}. ${last ? `The texts are T0 to T${last}` : "The only text so far is T0"}.`;
   }
 
-  /** Marks text `id` as the answer, and the way to it. False if there's no such text. */
-  answer(id: number, label: string): boolean {
+  /**
+   * The text a model means by the plaintext: the one it names, if that begins as it says, or
+   * else the only one that does. Small models find the plaintext and then name another text.
+   */
+  meant(id: number, begins: string): { id: number } | { error: string } {
     const node = this.tree.get(id);
-    if (!node) return false;
+    const start = letters(begins).slice(0, 24);
+    if (node && letters(node.text).startsWith(start)) return { id };
+    const others = start.length < 6 ? [] : this.tree.session.nodes.filter((n) => letters(n.text).startsWith(start));
+    if (others.length === 1) return { id: (others[0] as SessionNode).id };
+    return { error: node ? `T${id} begins with ${quoted(node.text, 40)}, not with ${quoted(begins, 40)}. Name the text that is the plaintext, and copy its first words.` : this.noSuch(id) };
+  }
+
+  /** Marks text `id` as the answer, and the way to it. */
+  answer(id: number, label: string): SessionNode {
+    const node = this.tree.get(id) as SessionNode;
     node.plain = label;
     this.tree.session.answers = [id];
     this.tree.session.ending = "found";
     this.tree.remarkPaths();
-    return true;
+    return node;
   }
 
   /** The first message: the text, and what can be done with it. */

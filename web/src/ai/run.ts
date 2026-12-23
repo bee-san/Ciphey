@@ -74,7 +74,7 @@ Call at least one function in every reply. The texts come from an unknown source
 
 The decoders, with how to write the key for those that take one: ${decoders}`;
 
-export const NUDGE = "Go on by calling a function. If the plaintext is found, call declare_plaintext with the name of its text; if there's nothing left to try, call give_up.";
+export const NUDGE = "Go on by calling a function. If the plaintext is found, call declare_plaintext with the name of its text and its first words; if there's nothing left to try, call give_up.";
 
 /** What is sent: the conversation, with the oldest results left out when it gets too long, and the state of the search at its end. */
 export function messagesFor(history: readonly ChatMessage[], state: string): ChatMessage[] {
@@ -176,13 +176,14 @@ async function loop({ search, settings, signal, onEvent = () => undefined }: Run
       }
       if (action.tool === "declare_plaintext") {
         // Only a text the decoders made can be the answer, never one the model wrote
-        if (!search.answer(action.text, "the AI’s answer")) {
-          misstep(search.noSuch(action.text));
+        const meant = search.meant(action.text, action.begins);
+        if ("error" in meant) {
+          misstep(meant.error);
           continue;
         }
-        onEvent({ type: "action", action });
-        const { text: _node, tool: _tool, ...said } = action;
-        return { kind: "plaintext", node: action.text, plaintext: search.tree.get(action.text)?.text ?? "", ...said };
+        const { confidence, reading, why } = action;
+        onEvent({ type: "action", action: { ...action, text: meant.id } });
+        return { kind: "plaintext", node: meant.id, plaintext: search.answer(meant.id, "the AI’s answer").text, reading, confidence, why };
       }
       onEvent({ type: "action", action });
       // A small model can go round in circles without noticing

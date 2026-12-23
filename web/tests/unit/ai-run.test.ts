@@ -92,7 +92,7 @@ describe("parseCall", () => {
     expect(parse("try_every_decoder", { text: 0, why: "A first look." })).toEqual({ tool: "try_every_decoder", text: 0, skip: 0, why: "A first look." });
     expect(parse("run_decoder", { text: 2, decoder: "Vigenere", key: "LEMON", must_match: "flag", skip: 25, why: "" })).toEqual({ tool: "run_decoder", text: 2, decoder: "Vigenere", key: "LEMON", mustMatch: "flag", all: false, skip: 25, why: "" });
     expect(parse("inspect_text", { text: 1, from: 4000 })).toEqual({ tool: "inspect_text", text: 1, from: 4000, why: "" });
-    expect(parse("declare_plaintext", { text: 1, confidence: 0.9, reading: " Hello! ", why: "English." })).toEqual({ tool: "declare_plaintext", text: 1, confidence: 0.9, reading: "Hello!", why: "English." });
+    expect(parse("declare_plaintext", { text: "T1", begins: "hel", confidence: 0.9, reading: " Hello! ", why: "English." })).toEqual({ tool: "declare_plaintext", text: 1, begins: "hel", confidence: 0.9, reading: "Hello!", why: "English." });
     expect(parse("give_up", { why: "Noise." })).toEqual({ tool: "give_up", why: "Noise." });
     expect(parse("give_up", "")).toEqual({ tool: "give_up", why: "" });
   });
@@ -232,7 +232,7 @@ describe("a run", () => {
     const sent = model(
       { content: "Looks like Base64.", calls: [["run_decoder", { text: 0, decoder: "Base64", why: "Letters and digits, 36 long." }]] },
       { calls: [["run_decoder", { text: 1, decoder: "caesar", why: "Spaces where words end." }]] },
-      { calls: [["declare_plaintext", { text: 2, confidence: 0.98, why: "An English sentence." }]] },
+      { calls: [["declare_plaintext", { text: "T2", begins: "hello there", confidence: 0.98, why: "An English sentence." }]] },
     );
     const { outcome, events, search } = await decode();
     expect(outcome).toEqual({ kind: "plaintext", node: 2, plaintext: PLAIN, reading: null, confidence: 0.98, why: "An English sentence." });
@@ -291,6 +291,21 @@ describe("a run", () => {
   it("only takes a text the decoders made, and keeps the model’s own rendering apart", async () => {
     model({ calls: [["declare_plaintext", { text: 0, confidence: 0.4, reading: "Something else entirely", why: "" }]] });
     expect((await decode()).outcome).toMatchObject({ kind: "plaintext", plaintext: INPUT, reading: "Something else entirely" });
+  });
+  it("knows which text is meant when the model names the wrong one, by how it begins", async () => {
+    const steps: Said[] = [{ calls: [["run_decoder", { text: "T0", decoder: "Base64", why: "" }]] }, { calls: [["run_decoder", { text: "T1", decoder: "caesar", why: "" }]] }];
+    model(...steps, { calls: [["declare_plaintext", { text: "T0", begins: "Hello there, General", confidence: 1, why: "" }]] });
+    const { outcome, events, search } = await decode();
+    expect(outcome).toMatchObject({ kind: "plaintext", node: 2, plaintext: PLAIN });
+    expect(events.at(-1)).toMatchObject({ type: "action", action: { text: 2 } });
+    expect(search.tree.session.answers).toEqual([2]);
+  });
+  it("doesn’t take a plaintext that no text begins with, even on the last step", async () => {
+    const sent = model({ calls: [["declare_plaintext", { text: "T0", begins: "Attack at dawn", confidence: 1, why: "" }]] });
+    const { outcome, search } = await decode({ maxSteps: 2 });
+    expect(outcome).toEqual({ kind: "out_of_steps" });
+    expect(lastOf(sent[1])).toMatch(/^Error: T0 begins with "dXJ5.*", not with "Attack at dawn"\./);
+    expect(search.tree.session.answers).toEqual([]);
   });
   it("reminds a model that only talks, and gives up on one that goes on talking", async () => {
     let sent = model({ content: "It says hello." }, { calls: [["give_up", { why: "" }]] });

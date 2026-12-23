@@ -11,7 +11,7 @@ export type Action =
   /** Reads a whole text, with its language score. */
   | { tool: "inspect_text"; text: number; from: number; why: string }
   /** Ends the search: this text is the plaintext. */
-  | { tool: "declare_plaintext"; text: number; confidence: number; reading: string | null; why: string }
+  | { tool: "declare_plaintext"; text: number; begins: string; confidence: number; reading: string | null; why: string }
   /** Ends the search without one. */
   | { tool: "give_up"; why: string };
 
@@ -34,10 +34,11 @@ export const ENDING_TOOLS: readonly Tool[] = [
     "Ends the search: this text is the plaintext.",
     {
       text: TEXT,
+      begins: { type: "string", description: "The first few words of that text, copied exactly." },
       confidence: { type: "number", description: "How sure this is, from 0 to 1." },
       reading: { type: "string", description: "Only if the text is hard to read as it is: the same text with its spaces and punctuation put back. Never a translation or a guess at missing parts." },
     },
-    ["text", "confidence"],
+    ["text", "begins", "confidence"],
   ),
   tool("give_up", "Ends the search without a plaintext, when every sensible way has led nowhere.", {}, []),
 ];
@@ -102,7 +103,7 @@ export function parseCall({ function: { name, arguments: json } }: ToolCall): Ac
       // Some say 95 for 0.95
       const confidence = said > 1 && said <= 100 ? said / 100 : said;
       if (a.confidence === undefined || a.confidence === null || !(confidence >= 0 && confidence <= 1)) return { error: "`confidence` has to be a number from 0 to 1." };
-      return { tool: name, text, confidence, reading: string("reading").trim() || null, why };
+      return { tool: name, text, begins: string("begins"), confidence, reading: string("reading").trim() || null, why };
     }
     case "give_up":
       return { tool: name, why };
