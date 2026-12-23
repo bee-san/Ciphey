@@ -195,19 +195,22 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: ciphey-mcp-*
-          path: binaries
+          path: claude/bundle/binaries
           merge-multiple: true
 
       # Anthropic's `mcpb` validates the manifest and packs the bundle
       - name: Build the bundle
+        working-directory: claude/bundle
         run: |
-          npm ci --prefix claude/bundle --ignore-scripts --no-audit --no-fund
-          node claude/bundle/build.mjs binaries dist/ciphey.mcpb
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run bundle
 
       # One archive for each system, with the program under its plain name
       - name: Pack the binaries
         run: |
-          for file in binaries/*; do
+          mkdir dist
+          mv claude/bundle/ciphey.mcpb dist/
+          for file in claude/bundle/binaries/*; do
             name=$(basename "$file" .exe)
             mkdir "$name"
             cp LICENSE NOTICE src/bin/ciphey-mcp/fonts/*-LICENSE.txt "$name"
@@ -257,12 +260,13 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: mcp-release-assets
-          path: dist
+          path: claude/bundle
 
       - name: Install the bundle, start its server and call every tool
+        working-directory: claude/bundle
         run: |
-          npm ci --prefix claude/bundle --ignore-scripts --no-audit --no-fund
-          node claude/bundle/check.mjs dist/ciphey.mcpb
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run check
 
   publish-mcp:
     name: Sign and upload the MCP server

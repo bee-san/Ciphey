@@ -1,5 +1,5 @@
-// Installs ciphey.mcpb the way Claude does, starts its server and uses it.
-// Usage: node check.mjs BUNDLE.mcpb
+// Installs ciphey.mcpb (the one next to this script) the way Claude does, starts its server and
+// uses it.
 // Unpacking the bundle and choosing this system's command are the official library's.
 
 import assert from "node:assert/strict";
@@ -10,12 +10,7 @@ import { join, sep } from "node:path";
 import { createInterface } from "node:readline";
 import { getMcpConfigForManifest, unpackExtension } from "@anthropic-ai/mcpb";
 
-const bundle = process.argv[2];
-if (!bundle) {
-  console.error("Usage: node check.mjs BUNDLE.mcpb");
-  process.exit(2);
-}
-
+const bundle = join(import.meta.dirname, "ciphey.mcpb");
 const installed = mkdtempSync(join(tmpdir(), "ciphey installed "));
 assert(await unpackExtension({ mcpbPath: bundle, outputDir: installed, silent: true }), "the bundle doesn't unpack");
 const manifest = JSON.parse(readFileSync(join(installed, "manifest.json"), "utf8"));

@@ -18,12 +18,13 @@ With each new version of Ciphey, raise `version` and the address in `plugin/.cla
 
 ## Building the bundle by hand
 
-With Node.js 22 or later, and the five binaries that `build.mjs` lists in one folder:
+With Node.js 22 or later, and the five binaries that `build.mjs` lists in `claude/bundle/binaries/`:
 
 ```sh
-npm ci --prefix claude/bundle --ignore-scripts
-node claude/bundle/build.mjs BINARIES_DIR ciphey.mcpb
-node claude/bundle/check.mjs ciphey.mcpb
+cd claude/bundle
+npm ci --ignore-scripts
+npm run bundle   # writes ciphey.mcpb
+npm run check
 ```
 
 Check the plugins with Claude Code:

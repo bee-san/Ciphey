@@ -1,6 +1,6 @@
 // Builds ciphey.mcpb: the ciphey-mcp binary of every system, the manifest and the icon.
-// Usage: node build.mjs BINARIES_DIR OUTPUT.mcpb
-// BINARIES_DIR holds the files listed in BINARIES. The version comes from Cargo.toml.
+// Put the files listed in BINARIES into binaries/, next to this script; ciphey.mcpb is written
+// next to it too. The version comes from Cargo.toml.
 
 import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,12 +16,6 @@ const BINARIES = [
 ];
 const LICENCES = ["LICENSE", "NOTICE", "src/bin/ciphey-mcp/fonts/DejaVuSansMono-LICENSE.txt", "src/bin/ciphey-mcp/fonts/NotoSans-LICENSE.txt"];
 
-const [binaries, output] = process.argv.slice(2);
-if (!binaries || !output) {
-  console.error("Usage: node build.mjs BINARIES_DIR OUTPUT.mcpb");
-  process.exit(2);
-}
-
 const here = import.meta.dirname;
 const repository = resolve(here, "../..");
 const version = /^version = "(.+)"$/m.exec(readFileSync(join(repository, "Cargo.toml"), "utf8"))[1];
@@ -36,12 +30,12 @@ try {
   const server = join(stage, "server");
   mkdirSync(server);
   copyFileSync(join(here, "start.sh"), join(server, "start.sh"));
-  for (const name of BINARIES) copyFileSync(join(binaries, name), join(server, name));
+  for (const name of BINARIES) copyFileSync(join(here, "binaries", name), join(server, name));
   // The bundle keeps these modes. CI's artifacts lose them.
   for (const name of ["start.sh", ...BINARIES]) chmodSync(join(server, name), 0o755);
 
   // The official tool's `mcpb pack`: it validates the manifest first
-  if (!(await packExtension({ extensionPath: stage, outputPath: output }))) process.exitCode = 1;
+  if (!(await packExtension({ extensionPath: stage, outputPath: join(here, "ciphey.mcpb") }))) process.exitCode = 1;
 } finally {
   rmSync(stage, { recursive: true, force: true });
 }
