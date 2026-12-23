@@ -7,6 +7,7 @@ use crate::decoders::beaufort_decoder::{self, BeaufortDecoder};
 use crate::decoders::bifid_decoder::{self, BifidDecoder};
 use crate::decoders::caesar_decoder::{self, CaesarDecoder};
 use crate::decoders::four_square_decoder::{self, FourSquareDecoder};
+use crate::decoders::fractionated_morse_decoder::{self, FractionatedMorseDecoder};
 use crate::decoders::hill_decoder::{self, HillDecoder, KeyError};
 use crate::decoders::interface::{bytes_to_string, Crack, Decoder};
 use crate::decoders::monoalphabetic_substitution_decoder::{
@@ -595,6 +596,35 @@ where
     Ok(())
 }
 
+/// Decrypts Fractionated Morse with a known key.
+///
+/// `keyword` is the keyword the alphabet was made from, such as `ROUNDTABLE`, or the alphabet
+/// itself: the 26 letters of the triplets from `...` to `xx-`. A keyword's alphabet starts with its
+/// letters, each once, and goes on with the rest of the alphabet. Spaces in it are ignored.
+///
+/// The plaintext comes back upper case. Dots and dashes that aren't a character become `?`, and
+/// anything in `text` that isn't a letter is left out.
+///
+/// ```
+/// // The American Cryptogram Association's example
+/// let decoded = ciphey::decoders::fractionated_morse_with_key("CBIIL TMHVV FL", "round table")?;
+/// assert_eq!(decoded.candidates[0].text, "COME AT ONCE");
+/// # Ok::<(), ciphey::CipheyError>(())
+/// ```
+///
+/// # Errors
+///
+/// [`CipheyError::InvalidKey`] if the keyword is empty or has anything but ASCII letters.
+pub fn fractionated_morse_with_key(text: &str, keyword: &str) -> Result<Decoded, CipheyError> {
+    let Some(decryption) = fractionated_morse_decoder::decrypt_with_keyword(text, keyword) else {
+        return Err(invalid_key::<FractionatedMorseDecoder>(format!(
+            "{keyword:?} isn't a key: it must be a keyword, such as ROUNDTABLE, or the 26 letters \
+             of the triplets"
+        )));
+    };
+    Ok(decrypted::<FractionatedMorseDecoder>(vec![decryption]))
+}
+
 /// Decrypts the two-square cipher with a known key.
 ///
 /// The key is the keywords of the first (top or left) and the second square, or their 25 letters
@@ -736,6 +766,13 @@ pub(super) const NIHILIST_SUBSTITUTION: KeySupport = KeySupport {
     format: "The keyword of the square, or its 25 letters row by row, and the key, as the cracker \
              reports them: square=ZEBRAS, key=RUSSIAN (or ZEBRAS RUSSIAN).",
     decrypt: nihilist_substitution_key,
+};
+
+/// Fractionated Morse's key for [`decode_with`](super::decode_with).
+pub(super) const FRACTIONATED_MORSE: KeySupport = KeySupport {
+    format: "The keyword, or the 26 letters of the triplets from ... to xx-, as the cracker \
+             reports them: ROUNDTABLE.",
+    decrypt: fractionated_morse_with_key,
 };
 
 /// Four-square's key for [`decode_with`](super::decode_with).

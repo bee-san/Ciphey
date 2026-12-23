@@ -602,6 +602,14 @@ input = "21136216536799162759396591828993198279798817943114621848418289936538483
 expected = "MEET ME AT THE OLD LIGHTHOUSE AFTER MIDNIGHT AND BRING THE MAP THE KEY AND A TORCH"
 
 [[case]]
+# Fractionated Morse with the keyword LANTERN
+kind = "single"
+name = "fractionated_morse"
+layers = ["Fractionated Morse"]
+input = "KBXWUSXXLBZKTCNSNNIQNMLWMRLUSQHMSDKNFVQWBLXSVVDFBHNHIZQNDKREDMLUVMVKSVVDRXJSCTQN"
+expected = "MEET ME AT THE OLD LIGHTHOUSE AFTER MIDNIGHT AND BRING THE MAP THE KEY AND A TORCH"
+
+[[case]]
 # DNA codons: each letter as its alphabetically first codon in the standard genetic code,
 # each space as the stop codon TAA. The codon alphabet has no O, U or B, so the usual
 # plaintext loses letters; this one doesn't.
@@ -1035,6 +1043,14 @@ kind = "multi"
 name = "nihilist_substitution_base64"
 layers = ["Nihilist Substitution", "Base64"]
 input = "ODYgMzkgNzggNTcgIDY2IDQ4ICA2MyA2MCAgOTkgMjMgNTUgIDM5IDg1IDM4ICA4OCA0NCA2MiAzNSA5NiAyNiA2OSAzMyA3NSA0OCAgNjMgNDAgOTkgMzYgNDQgIDU5IDgzIDM4IDk1IDQ0IDYyIDM1IDk2ICAyNyA5NSAzNSAgNDUgMzcgODMgNTYgODUgIDU3IDQyIDQ4ICA4NiAyNyA5NiAgNTcgNDIgNDggIDg0IDM5IDEwOCAgMjQgNzIgNDcgIDYzICA2MCA2OSAyNSA1MyAzNQ=="
+expected = "MEET ME AT THE OLD LIGHTHOUSE AFTER MIDNIGHT AND BRING THE MAP THE KEY AND A TORCH"
+
+[[case]]
+# base64.b64encode of search/single/fractionated_morse
+kind = "multi"
+name = "fractionated_morse_base64"
+layers = ["Fractionated Morse", "Base64"]
+input = "S0JYV1VTWFhMQlpLVENOU05OSVFOTUxXTVJMVVNRSE1TREtORlZRV0JMWFNWVkRGQkhOSElaUU5ES1JFRE1MVVZNVktTVlZEUlhKU0NUUU4="
 expected = "MEET ME AT THE OLD LIGHTHOUSE AFTER MIDNIGHT AND BRING THE MAP THE KEY AND A TORCH"
 
 [[case]]

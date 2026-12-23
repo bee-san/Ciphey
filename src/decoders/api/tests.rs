@@ -158,6 +158,7 @@ fn crackers_with_keys_take_keys() {
             "bifid",
             "caesar",
             "four_square",
+            "fractionated_morse",
             "hill",
             "monoalphabetic_substitution",
             "nihilist_substitution",
@@ -715,6 +716,15 @@ fn four_square_cracks() {
     assert_plaintext(&decoded, "HELPMEOBIWANKENOBI");
     assert_eq!(plaintext_key(&decoded), "EXAMPLE KEYWORD");
     assert!(four_square("hello world").is_empty());
+}
+
+#[test]
+fn fractionated_morse_cracks() {
+    // Practical Cryptography's example
+    let decoded = fractionated_morse("ESOAVVLJRSSTRX");
+    assert_plaintext(&decoded, "DEFEND THE EAST");
+    assert_eq!(plaintext_key(&decoded), "ROUNDTABLE");
+    assert!(fractionated_morse("hello world").is_empty());
 }
 
 #[test]
@@ -1945,6 +1955,28 @@ fn four_square_decrypts_with_a_key() {
     for key in ["", "EXAMPLE", "one two three", "key1 key2", "café keyword"] {
         assert!(
             key_error("four_square", "FYGM", key).contains("keyword"),
+            "{key:?}"
+        );
+    }
+}
+
+#[test]
+fn fractionated_morse_decrypts_with_a_key() {
+    for key in ["ROUNDTABLE", "round table", "ROUNDTABLECFGHIJKMPQSVWXYZ"] {
+        let decoded = with_key("fractionated_morse", "ESOAVVLJRSSTRX", key);
+        assert_first(&decoded, "DEFEND THE EAST");
+    }
+    // dCode's examples, with the plain alphabet. The first is filled up with a dot
+    for (ciphertext, plaintext) in [("JVLNVGZQODSGY", "DCODE MORSE"), ("ontgci", "MORSE")] {
+        let decoded = fractionated_morse_with_key(ciphertext, "A").unwrap();
+        assert_first(&decoded, plaintext);
+    }
+    // `......` isn't Morse code
+    let decoded = fractionated_morse_with_key("AAC", "A").unwrap();
+    assert_first(&decoded, "?");
+    for key in ["", " ", "K3Y", "café"] {
+        assert!(
+            key_error("fractionated_morse", "ESOAVV", key).contains("keyword"),
             "{key:?}"
         );
     }

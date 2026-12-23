@@ -205,6 +205,9 @@ pub mod core_socialist_values_decoder;
 pub mod crack_results;
 /// The double_transposition_decoder module cracks the double transposition
 pub mod double_transposition_decoder;
+/// The fractionated_morse_decoder module cracks Fractionated Morse (triplets of Morse symbols as
+/// letters)
+pub mod fractionated_morse_decoder;
 /// The gzip_decoder module decompresses gzip given as Base64 or hex
 pub mod gzip_decoder;
 /// The hill_decoder module cracks the Hill cipher (2×2 and 3×3 key matrices)
@@ -442,6 +445,7 @@ use columnar_transposition_decoder::ColumnarTranspositionDecoder;
 use core_socialist_values_decoder::CoreSocialistValuesDecoder;
 use double_transposition_decoder::DoubleTranspositionDecoder;
 use four_square_decoder::FourSquareDecoder;
+use fractionated_morse_decoder::FractionatedMorseDecoder;
 use gzip_decoder::GzipDecoder;
 use hash_decoder::HashDecoder;
 use hill_decoder::HillDecoder;
@@ -796,6 +800,8 @@ pub enum DecoderType {
     PolluxDecoder(pollux_decoder::PolluxDecoder),
     /// Morbit (pairs of Morse symbols as digits) decoder
     MorbitDecoder(morbit_decoder::MorbitDecoder),
+    /// Fractionated Morse (triplets of Morse symbols as letters) cracker
+    FractionatedMorseDecoder(fractionated_morse_decoder::FractionatedMorseDecoder),
 }
 
 /// Wrapper struct to hold Decoders for DECODER_MAP
@@ -1195,5 +1201,9 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         ),
         ("Pollux", DecoderBox::new(Decoder::<PolluxDecoder>::new())),
         ("Morbit", DecoderBox::new(Decoder::<MorbitDecoder>::new())),
+        (
+            "Fractionated Morse",
+            DecoderBox::new(Decoder::<FractionatedMorseDecoder>::new()),
+        ),
     ])
 });
