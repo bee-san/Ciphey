@@ -89,15 +89,16 @@ describe("parseCall", () => {
   const parse = (name: string, args: unknown) => parseCall({ id: "x", type: "function", function: { name, arguments: typeof args === "string" ? args : JSON.stringify(args) } } as ToolCall);
 
   it("reads every tool’s arguments", () => {
-    expect(parse("try_every_decoder", { text: 0, why: "A first look." })).toEqual({ tool: "try_every_decoder", text: 0, skip: 0, why: "A first look." });
-    expect(parse("run_decoder", { text: 2, decoder: "Vigenere", key: "LEMON", must_match: "flag", skip: 25, why: "" })).toEqual({ tool: "run_decoder", text: 2, decoder: "Vigenere", key: "LEMON", mustMatch: "flag", all: false, skip: 25, why: "" });
+    expect(parse("try_every_decoder", { text_name: "T0", why: "A first look." })).toEqual({ tool: "try_every_decoder", text: 0, skip: 0, why: "A first look." });
+    expect(parse("run_decoder", { text_name: "T2", decoder: "Vigenere", key: "LEMON", must_match: "flag", skip: 25, why: "" })).toEqual({ tool: "run_decoder", text: 2, decoder: "Vigenere", key: "LEMON", mustMatch: "flag", all: false, skip: 25, why: "" });
     expect(parse("inspect_text", { text: 1, from: 4000 })).toEqual({ tool: "inspect_text", text: 1, from: 4000, why: "" });
     expect(parse("declare_plaintext", { text: "T1", begins: "hel", confidence: 0.9, reading: " Hello! ", why: "English." })).toEqual({ tool: "declare_plaintext", text: 1, begins: "hel", confidence: 0.9, reading: "Hello!", why: "English." });
     expect(parse("give_up", { why: "Noise." })).toEqual({ tool: "give_up", why: "Noise." });
     expect(parse("give_up", "")).toEqual({ tool: "give_up", why: "" });
   });
   it("takes what models write for numbers", () => {
-    for (const text of [3, "3", "T3", "t3", " 3 "]) expect(parse("inspect_text", { text }), String(text)).toMatchObject({ text: 3 });
+    expect(parse("inspect_text", { text: "T3" })).toMatchObject({ text: 3 }); // `text` for `text_name`
+    for (const text of [3, "3", "T3", "t3", " 3 "]) expect(parse("inspect_text", { text_name: text }), String(text)).toMatchObject({ text: 3 });
     expect(parse("run_decoder", { text: 0, decoder: "caesar", key: 13 })).toMatchObject({ key: "13" });
     expect(parse("declare_plaintext", { text: 0, confidence: 95 })).toMatchObject({ confidence: 0.95 });
     expect(parse("declare_plaintext", { text: 0, confidence: "0.8" })).toMatchObject({ confidence: 0.8 });
@@ -106,7 +107,7 @@ describe("parseCall", () => {
   it("says what’s wrong with the rest", () => {
     expect(parse("inspect_text", '{"text": 1')).toEqual({ error: expect.stringMatching(/valid JSON/) });
     expect(parse("inspect_text", "[1]")).toEqual({ error: expect.stringMatching(/JSON object/) });
-    for (const text of [undefined, null, "", "the input", -1, 1.5, {}]) expect(parse("inspect_text", { text }), String(text)).toEqual({ error: expect.stringMatching(/name of a text/) });
+    for (const text of [undefined, null, "", "the input", -1, 1.5, {}]) expect(parse("inspect_text", { text_name: text }), String(text)).toEqual({ error: expect.stringMatching(/name of a text/) });
     expect(parse("run_decoder", { text: 0 })).toEqual({ error: expect.stringMatching(/name of a decoder/) });
     for (const confidence of [undefined, null, "very", -1, 101]) expect(parse("declare_plaintext", { text: 0, confidence }), String(confidence)).toEqual({ error: expect.stringMatching(/from 0 to 1/) });
     expect(parse("decode_base64", { text: 0 })).toEqual({ error: expect.stringMatching(/no function called "decode_base64".*run_decoder/) });

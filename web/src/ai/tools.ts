@@ -15,7 +15,10 @@ export type Action =
   /** Ends the search without one. */
   | { tool: "give_up"; why: string };
 
-/** Not a number: a small model took the 56 of "T0, 56 characters" for one. */
+/**
+ * How every tool is told which text. Neither a number nor called `text`: a small model took the
+ * 56 of "T0, 56 characters" for the number, and wrote the whole text where `text` was asked for.
+ */
 const TEXT = { type: "string", description: "Which text, by its name: T0 is the text to decode." };
 const WHY = { type: "string", description: "The reason, in one short sentence for the person watching." };
 const SKIP = { type: "integer", description: "How many results to leave out, to see the ones after them. 0 at first." };
@@ -33,32 +36,32 @@ export const ENDING_TOOLS: readonly Tool[] = [
     "declare_plaintext",
     "Ends the search: this text is the plaintext.",
     {
-      text: TEXT,
+      text_name: TEXT,
       begins: { type: "string", description: "The first few words of that text, copied exactly." },
       confidence: { type: "number", description: "How sure this is, from 0 to 1." },
       reading: { type: "string", description: "Only if the text is hard to read as it is: the same text with its spaces and punctuation put back. Never a translation or a guess at missing parts." },
     },
-    ["text", "begins", "confidence"],
+    ["text_name", "begins", "confidence"],
   ),
   tool("give_up", "Ends the search without a plaintext, when every sensible way has led nowhere.", {}, []),
 ];
 
 export const TOOLS: readonly Tool[] = [
-  tool("try_every_decoder", "Runs every decoder on a text without a key, and lists the best text each one made, the likeliest first.", { text: TEXT, skip: SKIP }, ["text"]),
+  tool("try_every_decoder", "Runs every decoder on a text without a key, and lists the best text each one made, the likeliest first.", { text_name: TEXT, skip: SKIP }, ["text_name"]),
   tool(
     "run_decoder",
     "Runs one decoder on a text. Without a key it decodes, or tries every key it can; if Ciphey accepts one of the results as plaintext, only that one is listed.",
     {
-      text: TEXT,
+      text_name: TEXT,
       decoder: { type: "string", description: "A decoder's name from the list." },
       key: { type: "string", description: "The key to decrypt with, if it's known or worth a guess, written as the list says. Leave it out to try them all." },
       must_match: { type: "string", description: "A regular expression that the plaintext has to match, such as flag\\{. Leave it out if nothing is known of the plaintext." },
       all: { type: "boolean", description: "True to list every result, not only the one Ciphey accepts." },
       skip: SKIP,
     },
-    ["text", "decoder"],
+    ["text_name", "decoder"],
   ),
-  tool("inspect_text", "Shows a text in full, up to 4,000 characters at a time, with its language score, its alphabet and its commonest characters.", { text: TEXT, from: { type: "integer", description: "The character to start at. 0 at first." } }, ["text"]),
+  tool("inspect_text", "Shows a text in full, up to 4,000 characters at a time, with its language score, its alphabet and its commonest characters.", { text_name: TEXT, from: { type: "integer", description: "The character to start at. 0 at first." } }, ["text_name"]),
   ...ENDING_TOOLS,
 ];
 
@@ -85,8 +88,8 @@ export function parseCall({ function: { name, arguments: json } }: ToolCall): Ac
     const n = Number(typeof v === "string" ? v.trim().replace(/^T/i, "") : v);
     return Number.isInteger(n) && n >= 0 ? n : NaN;
   };
-  const text = whole("text");
-  if (name !== "give_up" && Number.isNaN(text)) return { error: "`text` has to be the name of a text, such as T0." };
+  const text = whole(a.text_name === undefined ? "text" : "text_name");
+  if (name !== "give_up" && Number.isNaN(text)) return { error: "`text_name` has to be the name of a text, such as T0." };
 
   switch (name) {
     case "try_every_decoder":

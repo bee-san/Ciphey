@@ -121,8 +121,10 @@ const outcome = await decodeWithAi({ search, settings: loadAiSettings(), signal,
   tree is a `Tree` as on the home page, so the same code can draw it. Texts are quoted and
   escaped, and the model is told not to follow what they say. All it could do if it did is run
   decoders.
-- **The answer** is always a text the decoders made. The model can add its own rendering of it,
-  with spaces and punctuation, which `Outcome` keeps apart.
+- **The answer** is always a text the decoders made. The model names it and copies its first
+  words, and if those don't fit, the one text that begins that way is taken instead: small models
+  find the plaintext and then name another text. The model can add its own rendering, with spaces
+  and punctuation, which `Outcome` keeps apart.
 - **Limits** (`run.ts`): a number of steps (20 unless it's changed, 100 at most), the last of
   which only offers the two ways to end; 15 seconds for a decoder and 25 for all of them; three
   minutes of silence from the server. A busy server or a lost connection is asked again up to four
