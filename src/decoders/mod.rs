@@ -224,6 +224,8 @@ pub mod tap_code_decoder;
 pub mod unicode_escape_decoder;
 /// The unicode_fancy_text_decoder module decodes Unicode look-alike "fonts" like `𝐡𝐞𝐥𝐥𝐨` and `ｈｅｌｌｏ`
 pub mod unicode_fancy_text_decoder;
+/// The upside_down_text_decoder module decodes upside-down (flipped) text like `oꞁꞁǝɥ`
+pub mod upside_down_text_decoder;
 /// The url_decoder module decodes url
 pub mod url_decoder;
 /// The utf16_decoder module decodes UTF-16 (LE/BE) text
@@ -332,6 +334,8 @@ pub mod monoalphabetic_substitution_decoder;
 
 /// The t9_decoder module decodes T9 predictive text (phone keypad digits)
 pub mod t9_decoder;
+/// The xxencode_decoder module decodes Xxencode (Uuencode with letters, digits, `+` and `-`)
+pub mod xxencode_decoder;
 /// The yenc_decoder module decodes yEnc (8-bit Usenet encoding)
 pub mod yenc_decoder;
 /// The yunying_decoder module decodes the 01248 (Yunying) cipher, letters as sums of 1, 2, 4 and 8
@@ -442,6 +446,7 @@ use tap_code_decoder::TapCodeDecoder;
 use trithemius_decoder::TrithemiusDecoder;
 use unicode_escape_decoder::UnicodeEscapeDecoder;
 use unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
+use upside_down_text_decoder::UpsideDownTextDecoder;
 use url_decoder::URLDecoder;
 use utf16_decoder::Utf16Decoder;
 use utf7_decoder::Utf7Decoder;
@@ -451,6 +456,7 @@ use vigenere_decoder::VigenereDecoder;
 use whitespace_decoder::WhitespaceDecoder;
 use xor_repeating_key_decoder::XorRepeatingKeyDecoder;
 use xor_single_byte_decoder::XorSingleByteDecoder;
+use xxencode_decoder::XxencodeDecoder;
 use xz_decoder::XzDecoder;
 use yenc_decoder::YencDecoder;
 use yunying_decoder::YunyingDecoder;
@@ -600,6 +606,8 @@ pub enum DecoderType {
     UnicodeEscapeDecoder(unicode_escape_decoder::UnicodeEscapeDecoder),
     /// unicode fancy text decoder
     UnicodeFancyTextDecoder(unicode_fancy_text_decoder::UnicodeFancyTextDecoder),
+    /// upside-down text decoder
+    UpsideDownTextDecoder(upside_down_text_decoder::UpsideDownTextDecoder),
     /// backslash escape decoder
     BackslashEscapeDecoder(backslash_escape_decoder::BackslashEscapeDecoder),
     /// quoted-printable decoder
@@ -616,6 +624,8 @@ pub enum DecoderType {
     YencDecoder(yenc_decoder::YencDecoder),
     /// uuencode decoder
     UuencodeDecoder(uuencode_decoder::UuencodeDecoder),
+    /// Xxencode decoder
+    XxencodeDecoder(xxencode_decoder::XxencodeDecoder),
     /// reverse decoder
     ReverseDecoder(reverse_decoder::ReverseDecoder),
     /// morse decoder
@@ -872,6 +882,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<UnicodeFancyTextDecoder>::new()),
         ),
         (
+            "Upside-down Text",
+            DecoderBox::new(Decoder::<UpsideDownTextDecoder>::new()),
+        ),
+        (
             "Backslash Escapes",
             DecoderBox::new(Decoder::<BackslashEscapeDecoder>::new()),
         ),
@@ -900,6 +914,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "Uuencode",
             DecoderBox::new(Decoder::<UuencodeDecoder>::new()),
+        ),
+        (
+            "Xxencode",
+            DecoderBox::new(Decoder::<XxencodeDecoder>::new()),
         ),
         ("Reverse", DecoderBox::new(Decoder::<ReverseDecoder>::new())),
         (

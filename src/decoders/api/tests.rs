@@ -1149,6 +1149,13 @@ fn unicode_fancy_text_decodes() {
 }
 
 #[test]
+fn upside_down_text_decodes() {
+    assert_plaintext(&upside_down_text("¡pꞁɹoM 'oꞁꞁǝH"), "Hello, World!");
+    assert_first(&upside_down_text("ᔭ96І ɯooᴚ"), "Room 1964");
+    assert!(upside_down_text("naïve résumé").is_empty());
+}
+
+#[test]
 fn url_decodes() {
     assert_first(
         &url("https%3A%2F%2Fexample.com%2F%3Fq%3Dhello%20world%26x%3D1"),
@@ -1241,6 +1248,12 @@ fn xor_single_byte_cracks() {
     let decoded = xor_single_byte("Z09PXgpHTwpIUwpeQk8KRUZOCkVLQQpeWE9PCkteCkRFRUQ=");
     assert_plaintext(&decoded, "Meet me by the old oak tree at noon");
     assert_eq!(plaintext_key(&decoded), "0x2a");
+}
+
+#[test]
+fn xxencode_decodes() {
+    assert_plaintext(&xxencode("9O4JgP4wURqxmP4E+"), "hello world");
+    assert_eq!(decoder_info("xx").unwrap().name, "Xxencode");
 }
 
 #[test]

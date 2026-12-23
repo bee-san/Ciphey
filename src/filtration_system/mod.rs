@@ -107,6 +107,7 @@ use crate::decoders::tap_code_decoder::TapCodeDecoder;
 use crate::decoders::trithemius_decoder::TrithemiusDecoder;
 use crate::decoders::unicode_escape_decoder::UnicodeEscapeDecoder;
 use crate::decoders::unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
+use crate::decoders::upside_down_text_decoder::UpsideDownTextDecoder;
 use crate::decoders::url_decoder::URLDecoder;
 use crate::decoders::utf16_decoder::Utf16Decoder;
 use crate::decoders::utf7_decoder::Utf7Decoder;
@@ -116,6 +117,7 @@ use crate::decoders::vigenere_decoder::VigenereDecoder;
 use crate::decoders::whitespace_decoder::WhitespaceDecoder;
 use crate::decoders::xor_repeating_key_decoder::XorRepeatingKeyDecoder;
 use crate::decoders::xor_single_byte_decoder::XorSingleByteDecoder;
+use crate::decoders::xxencode_decoder::XxencodeDecoder;
 use crate::decoders::xz_decoder::XzDecoder;
 use crate::decoders::yenc_decoder::YencDecoder;
 use crate::decoders::yunying_decoder::YunyingDecoder;
@@ -381,6 +383,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let punycode = Decoder::<PunycodeDecoder>::new();
     let unicode_escape = Decoder::<UnicodeEscapeDecoder>::new();
     let unicode_fancy_text = Decoder::<UnicodeFancyTextDecoder>::new();
+    let upside_down_text = Decoder::<UpsideDownTextDecoder>::new();
     let backslash_escape = Decoder::<BackslashEscapeDecoder>::new();
     let quoted_printable = Decoder::<QuotedPrintableDecoder>::new();
     let mime_encoded_word = Decoder::<MimeEncodedWordDecoder>::new();
@@ -392,6 +395,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let base36 = Decoder::<Base36Decoder>::new();
     let base45 = Decoder::<Base45Decoder>::new();
     let uuencode = Decoder::<UuencodeDecoder>::new();
+    let xxencode = Decoder::<XxencodeDecoder>::new();
     let yenc = Decoder::<YencDecoder>::new();
     let bubble_babble = Decoder::<BubbleBabbleDecoder>::new();
     let reversedecoder = Decoder::<ReverseDecoder>::new();
@@ -452,6 +456,10 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // (Vigenere, Reverse, the classical ciphers, simplesubstitution): when two find
             // plaintext in the same step, the search reports the one listed first.
             Box::new(zero_width),
+            // Before the classical ciphers, which change the ASCII letters of upside-down text,
+            // and rot47, which reads each character as its low byte. It rejects ASCII text
+            // at once.
+            Box::new(upside_down_text),
             // Before DNA Codon and Vigenere, which read the same letters.
             Box::new(dna_nucleotide),
             // Before Vigenere, which turns codon inputs into English-looking junk (`AOT HBR
@@ -589,6 +597,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             Box::new(base36),
             Box::new(base45),
             Box::new(uuencode),
+            Box::new(xxencode),
             Box::new(yenc),
             Box::new(bubble_babble),
             // Before rot47: when two decoders find plaintext in the same step the search

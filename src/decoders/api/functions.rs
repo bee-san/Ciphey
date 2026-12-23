@@ -104,6 +104,7 @@ use crate::decoders::tap_code_decoder::TapCodeDecoder;
 use crate::decoders::trithemius_decoder::TrithemiusDecoder;
 use crate::decoders::unicode_escape_decoder::UnicodeEscapeDecoder;
 use crate::decoders::unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
+use crate::decoders::upside_down_text_decoder::UpsideDownTextDecoder;
 use crate::decoders::url_decoder::URLDecoder;
 use crate::decoders::utf16_decoder::Utf16Decoder;
 use crate::decoders::utf7_decoder::Utf7Decoder;
@@ -113,6 +114,7 @@ use crate::decoders::vigenere_decoder::VigenereDecoder;
 use crate::decoders::whitespace_decoder::WhitespaceDecoder;
 use crate::decoders::xor_repeating_key_decoder::XorRepeatingKeyDecoder;
 use crate::decoders::xor_single_byte_decoder::XorSingleByteDecoder;
+use crate::decoders::xxencode_decoder::XxencodeDecoder;
 use crate::decoders::xz_decoder::XzDecoder;
 use crate::decoders::yenc_decoder::YencDecoder;
 use crate::decoders::yunying_decoder::YunyingDecoder;
@@ -1278,6 +1280,15 @@ decoder_functions! {
     /// ```
     unicode_fancy_text: UnicodeFancyTextDecoder, aliases ["fancy_text", "fancy_font"], key None;
 
+    /// Decodes upside-down (flipped) text: letters, digits and punctuation marks turned by
+    /// 180° with look-alike Unicode characters, and written backwards.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::upside_down_text("pꞁɹoʍ oꞁꞁǝɥ");
+    /// assert_eq!(decoded.candidates[0].text, "hello world");
+    /// ```
+    upside_down_text: UpsideDownTextDecoder, aliases ["upside_down", "flipped_text"], key None;
+
     /// Decodes URL (percent) encoding.
     ///
     /// ```
@@ -1396,6 +1407,15 @@ decoder_functions! {
     /// assert_eq!(plaintext.key.as_deref(), Some("0x58"));
     /// ```
     xor_single_byte: XorSingleByteDecoder, aliases [], key Some(keys::XOR_SINGLE_BYTE);
+
+    /// Decodes Xxencode, which is Uuencode with the alphabet `+-0-9A-Za-z`, with or without
+    /// its `begin` and `end` lines.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::xxencode("begin 644 hello.txt\n9O4JgP4wURqxmP4E+\n+\nend\n");
+    /// assert_eq!(decoded.candidates[0].text, "hello world");
+    /// ```
+    xxencode: XxencodeDecoder, aliases ["xx"], key None;
 
     /// Decompresses an XZ file, or a legacy `.lzma` (LZMA-alone) one, written as Base64,
     /// hex or raw bytes. For a `.lzma` file the key is `LZMA-alone`.
