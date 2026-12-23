@@ -276,6 +276,13 @@ expected = "meet me at the old lights after midnight and bring the movie, the ke
 
 [[case]]
 kind = "single"
+name = "reverse_each_word"
+layers = ["Reverse each word"]
+input = "teeM em ta eht dlo esuohthgil retfa thgindim dna gnirb eht ,pam eht yek dna a .hcrot"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+kind = "single"
 name = "binary"
 layers = ["Binary"]
 input = "01001101 01100101 01100101 01110100 00100000 01101101 01100101 00100000 01100001 01110100 00100000 01110100 01101000 01100101 00100000 01101111 01101100 01100100 00100000 01101100 01101001 01100111 01101000 01110100 01101000 01101111 01110101 01110011 01100101 00100000 01100001 01100110 01110100 01100101 01110010 00100000 01101101 01101001 01100100 01101110 01101001 01100111 01101000 01110100 00100000 01100001 01101110 01100100 00100000 01100010 01110010 01101001 01101110 01100111 00100000 01110100 01101000 01100101 00100000 01101101 01100001 01110000 00101100 00100000 01110100 01101000 01100101 00100000 01101011 01100101 01111001 00100000 01100001 01101110 01100100 00100000 01100001 00100000 01110100 01101111 01110010 01100011 01101000 00101110"
@@ -1096,6 +1103,14 @@ name = "soundex_base64"
 layers = ["Soundex", "Base64"]
 input = "TTMwMCBNMDAwIEEzMDAgVDAwMCBPNDMwIEwyMzIgQTEzNiBNMzUyIEE1MzAgQjY1MiBUMDAwIE0xMDAsIFQwMDAgSzAwMCBBNTMwIEEwMDAgVDYyMC4="
 expected = "meet me at the old lights after midnight and bring the movie, the key and a truck."
+
+[[case]]
+# base64.b64encode of search/single/reverse_each_word
+kind = "multi"
+name = "reverse_each_word_base64"
+layers = ["Reverse each word", "Base64"]
+input = "dGVlTSBlbSB0YSBlaHQgZGxvIGVzdW9odGhnaWwgcmV0ZmEgdGhnaW5kaW0gZG5hIGduaXJiIGVodCAscGFtIGVodCB5ZWsgZG5hIGEgLmhjcm90"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
 kind = "multi"
