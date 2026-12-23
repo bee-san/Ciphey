@@ -110,9 +110,6 @@ crossbeam = "0.8"
 dirs = "7.0.0"
 env_logger = "0.11.10"
 memmap2 = "0.9.10"
-# pywhat compiles its regexes on rayon's thread pool (warm_up) and searches long texts in
-# parallel. Not on WebAssembly, which has no threads.
-pywhat = { version = "=6.0.0-alpha.2", default-features = false, features = ["parallel"] }
 rayon = "1.12.0"
 rusqlite = { version = "0.41", features = ["bundled"] }
 text_io = "0.1.13"

@@ -1687,7 +1687,6 @@ checksum = "aadfdcc0d0c27b8dd3122486d48eaa6a74cdf7d999e568b58236c283a5874122"
 dependencies = [
  "aho-corasick",
  "fancy-regex",
- "rayon",
  "regex",
  "regex-syntax",
  "serde_json",

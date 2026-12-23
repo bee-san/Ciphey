@@ -34,7 +34,6 @@ library needs it:
 | The human checker | asks on the terminal | accepts every candidate, as in API mode, whatever `human_checker_on` says |
 | Config file, first-run setup, wordlist files | `~/.ciphey/config.toml`, `--wordlist` (read with memmap2) | none: set the `Config` fields, and pass a wordlist as a `HashSet` (`Config::wordlist`, `DetectOptions::wordlist`) |
 | `top_results` mode | prints the results at the timeout | prints nothing (they are in `storage::wait_athena_storage`), and ends early when the search space is exhausted |
-| LemmeKnow's regexes | compiled on rayon's pool before the first check | compiled when a check first needs them |
 | Colours | ANSI escape codes | none |
 | The `ciphey` binary | the CLI | prints that the CLI doesn't run on WebAssembly |
 | `ciphey-mcp` (`--features mcp`) | the MCP server | not available |

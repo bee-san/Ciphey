@@ -5,31 +5,9 @@ use gibberish_or_not::Sensitivity;
 use once_cell::sync::Lazy;
 use pywhat::{Identifier, RegexEntry};
 use regex::Regex;
-#[cfg(not(target_family = "wasm"))]
-use std::sync::Once;
 
 /// Patterns rarer than this are ignored: they match too much ordinary text.
 const MIN_RARITY: f64 = 0.1;
-
-/// Starts compiling the checker's regexes on the rayon pool and returns at once.
-///
-/// pywhat compiles each regex the first time a check needs it, so the first check in a
-/// process would compile all of them, which is most of a `ciphey` run on a new input.
-/// `Identifier::warm_up` compiles the regexes that the checker's identifier uses, in
-/// parallel. A check that needs a regex before it is compiled compiles it itself: this
-/// only changes when and on which thread the regexes are compiled, not what is matched.
-///
-/// WebAssembly has no other thread to compile them on, so there this does nothing and
-/// each regex is compiled when a check first needs it.
-pub fn warm_up() {
-    #[cfg(not(target_family = "wasm"))]
-    {
-        static STARTED: Once = Once::new();
-        STARTED.call_once(|| {
-            rayon::spawn(|| Checker::<LemmeKnow>::new().lemmeknow_config.warm_up());
-        });
-    }
-}
 
 /// The LemmeKnow Checker checks if the text matches a known Regex pattern: one of pyWhat's,
 /// through its Rust crate. It is named after lemmeknow, the Rust port of pyWhat it used first.
@@ -947,10 +925,7 @@ mod tests {
     const CHARSET_ONLY: [&str; 2] = ["4111111111111111", "8888888888"];
 
     #[test]
-    fn checks_after_warm_up_match_as_before() {
-        warm_up();
-        // A second call does nothing
-        warm_up();
+    fn known_formats_are_identified() {
         let checker = Checker::<LemmeKnow>::new();
         for text in IDENTIFIABLE {
             assert_eq!(
