@@ -12,7 +12,7 @@ export default defineConfig({
   plugins: [
     shell({
       versionsFile: resolve(import.meta.dirname, "src/wasm/versions.json"),
-      fonts: ["src/styles/tron-ui/fonts", "src/styles/evangelion/fonts", "src/styles/miku/fonts", "src/styles/barbie/fonts"].map((dir) => resolve(import.meta.dirname, dir)),
+      fonts: ["src/styles/tron-ui/fonts", "src/styles/evangelion/fonts", "src/styles/miku/fonts", "src/styles/barbie/fonts", "src/styles/lumon/fonts"].map((dir) => resolve(import.meta.dirname, dir)),
       commit: process.env.GITHUB_SHA,
     }),
   ],
