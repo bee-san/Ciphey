@@ -45,7 +45,7 @@ class FakeBench implements Workbench {
   stop() {}
 }
 
-const SETTINGS: AiSettings = { baseUrl: "https://ai.example/v1", apiKey: "sk-test-0123456789abcdef", model: "some-model", maxSteps: 6 };
+const SETTINGS: AiSettings = { baseUrl: "https://ai.example/v1", apiKey: "sk-test-0123456789abcdef", remember: false, model: "some-model", maxSteps: 6 };
 
 type Said = { content?: string; calls?: Array<[name: string, args: unknown]> };
 interface Sent {
@@ -371,6 +371,39 @@ describe("a run", () => {
       thinking.abort();
     }));
     expect(await run(thinking, new FakeBench())).toEqual({ kind: "stopped" });
+  });
+  it("goes on from where it was, with a hint, and without an answer that was wrong", async () => {
+    const search = new AiSearch(INPUT, new FakeBench(), 0);
+    const again = (hint?: string) => decodeWithAi({ search, settings: SETTINGS, signal: forget(), hint });
+    model({ calls: [["run_decoder", { text_name: "T0", decoder: "Base64", why: "" }], ["declare_plaintext", { text_name: "T1", begins: "", confidence: 0.3, why: "" }]] });
+    expect(await again()).toMatchObject({ kind: "plaintext", node: 1 });
+
+    let sent = model({ calls: [["run_decoder", { text_name: "T1", decoder: "Reverse", why: "" }], ["declare_plaintext", { text_name: "T2", begins: "", confidence: 0.3, why: "" }]] });
+    expect(await again(" It’s about a general. ")).toMatchObject({ kind: "plaintext", node: 2 });
+    const first = String(sent[0]?.messages[1]?.content);
+    expect(first).toContain("T1 was taken for the plaintext before, and that was wrong.");
+    expect(first).toContain("What is known about it: It’s about a general.");
+    expect(first).toMatch(/The search so far:\nT0: .*Tried: Base64\.\n {2}T1 by Base64/);
+    expect(first).toContain("Step 1 of 6.");
+    expect(search.tree.session.answers).toEqual([2]);
+    expect(search.tree.get(1)?.plain).toBeUndefined();
+
+    sent = model({ calls: [["give_up", { why: "" }]] });
+    expect((await again()).kind).toBe("gave_up");
+    expect(sent[0]?.messages[1]?.content).toMatch(/T1 was taken.*\nT2 was taken/);
+    expect(sent[0]?.messages[1]?.content).not.toContain("What is known");
+    expect(search.tree.session.answers).toEqual([]);
+  });
+  it("keeps a log of the conversation, without the key, and passes on the token counts", async () => {
+    const usage = { prompt_tokens: 900, completion_tokens: 12 };
+    const reply = { choices: [{ message: { content: null, tool_calls: [{ id: "a", type: "function", function: { name: "give_up", arguments: "{}" } }] }, finish_reason: "tool_calls" }], usage };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(reply), { headers: { "content-type": "application/json" } })));
+    const log: ChatMessage[] = [];
+    const events: AiEvent[] = [];
+    await decodeWithAi({ search: new AiSearch(INPUT, new FakeBench(), 0), settings: SETTINGS, signal: forget(), log, onEvent: (e) => events.push(e) });
+    expect(log.map((m) => m.role)).toEqual(["system", "user", "assistant"]);
+    expect(JSON.stringify(log)).not.toContain(SETTINGS.apiKey);
+    expect(events).toContainEqual({ type: "usage", input: 900, output: 12 });
   });
   it("says so when Ciphey itself can’t run", async () => {
     const bench = new FakeBench();

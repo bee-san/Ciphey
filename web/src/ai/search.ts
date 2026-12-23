@@ -75,6 +75,8 @@ export class AiSearch {
   private readonly known = new Map<string, number>();
   private readonly facts = new Map<number, Facts>();
   private readonly tries = new Map<number, Try[]>();
+  /** Texts that were taken for the plaintext, and weren't. */
+  private readonly wrong = new Set<number>();
   /** What every decoder made of a text, for the model that asks for more. */
   private readonly ranked = new Map<number, { all: Candidate[]; unfinished: string[] }>();
 
@@ -124,6 +126,19 @@ export class AiSearch {
     this.tree.session.ending = "found";
     this.tree.remarkPaths();
     return node;
+  }
+
+  /** Takes back the answer, for a search that goes on after it, and returns every text that was one. */
+  reject(): number[] {
+    const { session } = this.tree;
+    for (const id of session.answers) {
+      delete this.tree.get(id)?.plain;
+      this.wrong.add(id);
+    }
+    session.answers = [];
+    session.ending = null;
+    this.tree.remarkPaths();
+    return [...this.wrong];
   }
 
   /** The first message: the text, and what can be done with it. */

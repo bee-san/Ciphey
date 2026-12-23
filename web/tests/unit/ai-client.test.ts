@@ -4,7 +4,7 @@ import { AI_DEFAULTS, type AiSettings, checkAiSettings, endpoint, forgetAiSettin
 import { TOOLS } from "../../src/ai/tools";
 
 const KEY = "sk-test-0123456789abcdef";
-const SETTINGS: AiSettings = { baseUrl: "https://ai.example/v1", apiKey: KEY, model: "some-model", maxSteps: 5 };
+const SETTINGS: AiSettings = { baseUrl: "https://ai.example/v1", apiKey: KEY, remember: true, model: "some-model", maxSteps: 5 };
 const QUESTION: Question = { settings: SETTINGS, messages: [{ role: "user", content: "hello" }], tools: TOOLS };
 
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
@@ -76,7 +76,7 @@ describe("the settings", () => {
   it("say what's missing, by field", () => {
     expect(checkAiSettings(SETTINGS)).toEqual({});
     expect(checkAiSettings({ ...SETTINGS, apiKey: "" })).toEqual({}); // a local server needs none
-    expect(Object.keys(checkAiSettings({ baseUrl: "x", apiKey: "sk-“quoted”", model: " ", maxSteps: 0 }))).toEqual(["baseUrl", "apiKey", "model", "maxSteps"]);
+    expect(Object.keys(checkAiSettings({ baseUrl: "x", apiKey: "sk-“quoted”", remember: false, model: " ", maxSteps: 0 }))).toEqual(["baseUrl", "apiKey", "model", "maxSteps"]);
     expect(checkAiSettings({ ...SETTINGS, maxSteps: 2.5 })).toHaveProperty("maxSteps");
   });
   it("are checked field by field when they're read back", () => {
@@ -85,17 +85,40 @@ describe("the settings", () => {
     expect(parseAiSettings({ baseUrl: 3, apiKey: ["a"], model: {}, maxSteps: "9" })).toEqual(AI_DEFAULTS);
     expect(parseAiSettings({ ...SETTINGS, apiKey: ` ${KEY}\n`, maxSteps: 1000 })).toEqual({ ...SETTINGS, maxSteps: AI_DEFAULTS.maxSteps });
   });
-  it("are kept in localStorage alone, under one name, until they're forgotten", () => {
-    const kept = new Map<string, string>();
-    const session = { setItem: vi.fn() };
-    vi.stubGlobal("localStorage", { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v), removeItem: (k: string) => kept.delete(k) });
-    vi.stubGlobal("sessionStorage", session);
+  it("are kept in this browser, the key only for the tab unless it’s to be remembered", () => {
+    const fake = () => {
+      const kept = new Map<string, string>();
+      return { kept, getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v), removeItem: (k: string) => kept.delete(k) };
+    };
+    const [local, tab] = [fake(), fake()];
+    vi.stubGlobal("localStorage", local);
+    vi.stubGlobal("sessionStorage", tab);
+    const forNow = { ...SETTINGS, remember: false };
+    expect(saveAiSettings(forNow)).toBe(true);
+    expect([...local.kept.keys()]).toEqual(["ciphey-ai"]);
+    expect([...local.kept.values()].join()).not.toContain(KEY);
+    expect([...tab.kept]).toEqual([["ciphey-ai", KEY]]);
+    expect(loadAiSettings()).toEqual(forNow);
+
     expect(saveAiSettings(SETTINGS)).toBe(true);
-    expect([...kept.keys()]).toEqual(["ciphey-ai"]);
+    expect(tab.kept.size).toBe(0);
     expect(loadAiSettings()).toEqual(SETTINGS);
+    // Switched off again, it's gone from localStorage
+    expect(saveAiSettings(forNow)).toBe(true);
+    expect([...local.kept.values()].join()).not.toContain(KEY);
+    // In a new tab
+    tab.kept.clear();
+    expect(loadAiSettings()).toEqual({ ...forNow, apiKey: "" });
+
+    saveAiSettings(SETTINGS);
     forgetAiSettings();
-    expect(kept.size).toBe(0);
-    expect(session.setItem).not.toHaveBeenCalled();
+    expect(local.kept.size + tab.kept.size).toBe(0);
+  });
+  it("say so when they can’t be kept", () => {
+    vi.stubGlobal("localStorage", undefined);
+    vi.stubGlobal("sessionStorage", undefined);
+    expect(saveAiSettings({ ...SETTINGS, remember: false })).toBe(false);
+    expect(loadAiSettings()).toEqual(AI_DEFAULTS);
   });
 });
 
@@ -208,6 +231,26 @@ describe("a reply", () => {
       tool_calls: [{ id: "a", type: "function", extra_content: extra, function: { name: "x", arguments: "{}" } }],
     });
   });
+  it("counts its tokens, where the server does, before the end or after it", async () => {
+    const usage = { prompt_tokens: 1200, completion_tokens: 34, total_tokens: 1234 };
+    const count = async (response: Response) => {
+      stubFetch(response);
+      const seen: unknown[] = [];
+      expect((await ask(QUESTION, { signal: signal(), onUsage: (u) => seen.push(u) })).content).toBe("hi");
+      return seen;
+    };
+    const want = [{ input: 1200, output: 34 }];
+    expect(await count(json({ choices: [{ message: { content: "hi" }, finish_reason: "stop" }], usage }))).toEqual(want);
+    expect(await count(stream(chunk({ content: "hi" }, "stop"), `data: ${JSON.stringify({ choices: [], usage })}\n\n`, DONE))).toEqual(want);
+    expect(await count(stream(chunk({ content: "hi" }, "stop"), DONE))).toEqual([]);
+  });
+  it("doesn’t wait for a server that says nothing more and doesn’t hang up", async () => {
+    vi.useFakeTimers();
+    stubFetch(new Response(new ReadableStream({ start: (c) => c.enqueue(new TextEncoder().encode(chunk({ content: "hi" }, "stop"))) }), { headers: { "content-type": "text/event-stream" } }));
+    const asked = ask(QUESTION, { signal: signal() });
+    await vi.advanceTimersByTimeAsync(1_100);
+    expect((await asked).content).toBe("hi");
+  });
   it("is cut off when a model goes on and on", async () => {
     let cancelled = false;
     let sent = 0;
@@ -252,8 +295,8 @@ describe("what goes wrong", () => {
     expect(error.message).toMatch(/ai\.example|some-model/);
   });
   it("never repeats the key, whole or in part", async () => {
-    stubFetch(json({ error: { message: `Incorrect API key provided: ${KEY.slice(0, 8)}***cdef.` } }, 401), json({ error: { message: `Bad request by ${KEY}, sorry` } }, 422));
-    expect((await failed(ask(QUESTION, { signal: signal() }))).detail).toBeNull();
+    stubFetch(json({ error: { message: `Incorrect API key provided: ${KEY.slice(0, 8)}***cdef. Find it at https://ai.example.` } }, 401), json({ error: { message: `Bad request by ${KEY}, sorry` } }, 422));
+    expect((await failed(ask(QUESTION, { signal: signal() }))).detail).toBe("Incorrect API key provided: … Find it at https://ai.example.");
     const error = await failed(ask(QUESTION, { signal: signal() }));
     expect(error.detail).toBe("Bad request by …, sorry");
     expect(JSON.stringify([error, error.message, error.stack])).not.toContain(KEY);
@@ -334,6 +377,14 @@ describe("asking again", () => {
     expect((await asked).kind).toBe("server");
     expect(waits).toEqual(RETRY_MS);
     expect(mock).toHaveBeenCalledTimes(RETRY_MS.length + 1);
+  });
+  it("doesn't wait any longer when it's told to go on", async () => {
+    const mock = stubFetch(json({}, 503), good());
+    const asked = askPatiently(QUESTION, { signal: signal(), known: false, onWait: (_ms, _error, now) => queueMicrotask(now) });
+    await vi.advanceTimersByTimeAsync(10);
+    expect((await asked).content).toBe("hi");
+    await vi.runAllTimersAsync();
+    expect(mock).toHaveBeenCalledTimes(2);
   });
   it("doesn't wait hours for a daily limit", async () => {
     const mock = stubFetch(json({}, 429, { "retry-after": "43200" }));

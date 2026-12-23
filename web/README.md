@@ -129,10 +129,15 @@ const outcome = await decodeWithAi({ search, settings: loadAiSettings(), signal,
   which only offers the two ways to end; 15 seconds for a decoder and 25 for all of them; three
   minutes of silence from the server. A busy server or a lost connection is asked again up to four
   times. Every other error ends the run with an `AiError`, whose message is for the page.
-- **The API key** is kept in `localStorage` (`ciphey-ai`), like the settings around it. It's sent
-  in the `Authorization` header to the address it was entered with and nowhere else: only over
-  `https:`, or to this computer; never in an address, after a redirect, or in an error message.
-  The other sites on this origin can read it there (see Security and privacy).
+- **Going on.** A run on a search that has been steered before continues it with new steps, and
+  with a hint if there is one. If it had an answer, the model is told that it was wrong. `log`
+  gets the whole conversation, which never has the key in it.
+- **The API key** is kept in `sessionStorage` and gone with the tab. Only with `remember` it's in
+  `localStorage`, where the other sites on this origin can read it (see Security and privacy).
+  The settings around it are in `localStorage` (`ciphey-ai`). It's sent in the `Authorization`
+  header to the address it was entered with and nowhere else: only over `https:`, or to this
+  computer; never in an address or after a redirect. A server that repeats it in an error message
+  doesn't get it onto the page.
 
 A page that uses it sends the text, and what is decoded from it, to that address. It has to say
 so, the privacy policy too, and its Content Security Policy needs `connect-src` to have `https:`

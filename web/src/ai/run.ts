@@ -1,7 +1,7 @@
 // The loop: the model is shown the search so far, chooses what Ciphey does next, sees what came
 // of it, and so on until it names a text as the plaintext, gives up, or has used its steps.
 
-import { AiError, askPatiently, type ChatMessage, type Reply, type ToolCall } from "./client";
+import { AiError, askPatiently, type ChatMessage, type Reply, type ToolCall, type Usage } from "./client";
 import type { AiSearch, Doing } from "./search";
 import type { AiSettings } from "./settings";
 import { type Action, ENDING_TOOLS, parseCall, TOOLS } from "./tools";
@@ -13,8 +13,10 @@ export type AiEvent =
   | { type: "step"; step: number; of: number }
   /** More of its reply to this step: what it thinks, or says. Not every model shows either. */
   | { type: "thinking" | "text"; text: string }
-  /** The server is busy or the connection dropped. It's asked again in `ms`, and this step's reply starts over. */
-  | { type: "waiting"; ms: number; error: AiError }
+  /** The server is busy or the connection dropped. It's asked again in `ms`, or when `now` is called, and this step's reply starts over. */
+  | { type: "waiting"; ms: number; error: AiError; now: () => void }
+  /** The tokens this step's request cost, if the server counts them. */
+  | ({ type: "usage" } & Usage)
   /** It chose this, and Ciphey is doing it. */
   | { type: "action"; action: Action }
   /** Decoders tried, while it runs them all. */
@@ -43,11 +45,16 @@ export type Outcome =
   | { kind: "error"; error: AiError };
 
 export interface RunOptions {
+  /** One that has been steered before goes on from where it was, with new steps. If it had an answer, that was wrong. */
   search: AiSearch;
   settings: AiSettings;
   /** Stops the run. */
   signal: AbortSignal;
+  /** What the reader knows about the text. */
+  hint?: string;
   onEvent?: (event: AiEvent) => void;
+  /** Gets every message as it's added, for a log. The key isn't in any of them. */
+  log?: ChatMessage[];
 }
 
 /** Calls done of one reply; a model that asks for more at once is told to choose. */
@@ -122,13 +129,17 @@ export async function decodeWithAi(options: RunOptions): Promise<Outcome> {
   }
 }
 
-async function loop({ search, settings, signal, onEvent = () => undefined }: RunOptions): Promise<Outcome> {
+async function loop({ search, settings, signal, hint = "", onEvent = () => undefined, log = [] }: RunOptions): Promise<Outcome> {
   signal.throwIfAborted();
   const { decoders, text } = await search.start();
-  const history: ChatMessage[] = [
-    { role: "system", content: systemPrompt(decoders) },
-    { role: "user", content: text },
-  ];
+  const history: ChatMessage[] = [];
+  const add = (message: ChatMessage) => {
+    history.push(message);
+    log.push(message);
+  };
+  add({ role: "system", content: systemPrompt(decoders) });
+  const wrong = search.reject().map((id) => `T${id} was taken for the plaintext before, and that was wrong.`);
+  add({ role: "user", content: [text, ...wrong, ...(hint.trim() ? [`What is known about it: ${hint.trim()}`] : [])].join("\n") });
   const calls = new Calls(search, signal, onEvent);
   let silent = 0;
 
@@ -142,14 +153,15 @@ async function loop({ search, settings, signal, onEvent = () => undefined }: Run
         signal,
         known: step > 1,
         onPart: (kind, more) => onEvent({ type: kind, text: more }),
-        onWait: (ms, error) => onEvent({ type: "waiting", ms, error }),
+        onUsage: (usage) => onEvent({ type: "usage", ...usage }),
+        onWait: (ms, error, now) => onEvent({ type: "waiting", ms, error, now }),
       },
     );
-    history.push(kept(reply));
+    add(kept(reply));
 
     if (!reply.tool_calls?.length) {
       if (++silent >= MAX_SILENT) throw new AiError("no_tools", `${settings.model} answers without using its tools, so it can’t work with Ciphey. Choose a model that can.`, reply.content?.slice(0, 300) || null);
-      history.push({ role: "user", content: NUDGE });
+      add({ role: "user", content: NUDGE });
       continue;
     }
     silent = 0;
@@ -157,7 +169,7 @@ async function loop({ search, settings, signal, onEvent = () => undefined }: Run
       const answer = i < MAX_CALLS ? await calls.do(call) : calls.misstep(`Only ${MAX_CALLS} calls are done at a time. Look at what the others made first.`);
       if (typeof answer !== "string") return answer;
       // Every call needs an answer, or the server refuses the next request
-      history.push({ role: "tool", tool_call_id: call.id, content: answer });
+      add({ role: "tool", tool_call_id: call.id, content: answer });
     }
   }
   return { kind: "out_of_steps" };

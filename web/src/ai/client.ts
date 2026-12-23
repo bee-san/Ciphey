@@ -72,11 +72,18 @@ export interface Question {
   tools: readonly Tool[];
 }
 
+export interface Usage {
+  input: number;
+  output: number;
+}
+
 export interface AskOptions {
   /** Stops the request. */
   signal: AbortSignal;
   /** More of the reply: what the model thinks, or says. */
   onPart?: (kind: "thinking" | "text", more: string) => void;
+  /** The tokens read and written for this reply, if the server counts them. */
+  onUsage?: (usage: Usage) => void;
   /** The longest silence, before the reply or in the middle of it. Local models can take minutes to start. */
   timeoutMs?: number;
 }
@@ -85,6 +92,7 @@ const TIMEOUT_MS = 180_000;
 /** A reply longer than this is a model repeating itself. */
 const MAX_REPLY_CHARS = 200_000;
 const MAX_DETAIL_CHARS = 300;
+const LAST_WORDS_MS = 1_000;
 
 type Json = Record<string, unknown>;
 const isRecord = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -114,7 +122,7 @@ export function buildRequest({ settings, messages, tools }: Question): { url: st
 }
 
 /** Asks once. Throws an `AiError`, or whatever `signal` was stopped with. */
-export async function ask(question: Question, { signal, onPart, timeoutMs = TIMEOUT_MS }: AskOptions): Promise<Reply> {
+export async function ask(question: Question, { signal, onPart, onUsage, timeoutMs = TIMEOUT_MS }: AskOptions): Promise<Reply> {
   const { settings } = question;
   const { url, init } = buildRequest(question);
   const host = new URL(url).host;
@@ -137,7 +145,7 @@ export async function ask(question: Question, { signal, onPart, timeoutMs = TIME
     const response = await fetch(url, { ...init, signal: stop.signal });
     heard();
     if (!response.ok) throw failure(response.status, await response.text(), settings, host, retryAfter(response.headers.get("retry-after")));
-    return await readReply(response, settings, host, heard, onPart);
+    return await readReply(response, settings, host, heard, { onPart, onUsage });
   } catch (error) {
     signal.throwIfAborted();
     if (silent) throw new AiError("timeout", `${host} took too long to answer.`);
@@ -153,7 +161,7 @@ export async function ask(question: Question, { signal, onPart, timeoutMs = TIME
 
 // --- The reply ----------------------------------------------------------------------------------
 
-async function readReply(response: Response, settings: AiSettings, host: string, heard: () => void, onPart: AskOptions["onPart"]): Promise<Reply> {
+async function readReply(response: Response, settings: AiSettings, host: string, heard: () => void, { onPart, onUsage }: Pick<AskOptions, "onPart" | "onUsage">): Promise<Reply> {
   const reply = new Assembler(onPart);
   const notChat = () => new AiError("bad_reply", `${host} answered with something that isn’t a chat completion. Check the address.`);
   /** Whether that was the end of the reply. */
@@ -167,6 +175,10 @@ async function readReply(response: Response, settings: AiSettings, host: string,
     if (!isRecord(chunk)) throw notChat();
     // An error after the reply has begun can only be in the stream, under a status of 200
     if (chunk.error) throw failure(Number(isRecord(chunk.error) ? chunk.error.code : NaN) || 500, data, settings, host, null);
+    const { usage } = chunk;
+    if (isRecord(usage) && typeof usage.prompt_tokens === "number" && typeof usage.completion_tokens === "number") {
+      onUsage?.({ input: usage.prompt_tokens, output: usage.completion_tokens });
+    }
     const choice: unknown = Array.isArray(chunk.choices) ? chunk.choices[0] : undefined;
     if (!isRecord(choice)) return false; // the tokens used, say
     const part = choice.delta ?? choice.message;
@@ -183,9 +195,11 @@ async function readReply(response: Response, settings: AiSettings, host: string,
   const reader = response.body?.getReader();
   const decoder = new TextDecoder();
   let rest = "";
+  /** The reply is whole. What can still come is the count of its tokens, and [DONE]. */
   let ended = false;
-  while (reader && !ended) {
-    const { done, value } = await reader.read();
+  let closed = false;
+  while (reader && !closed) {
+    const { done, value } = await (ended ? Promise.race([reader.read(), nothing(LAST_WORDS_MS)]) : reader.read());
     heard();
     rest += done ? `${decoder.decode()}\n` : decoder.decode(value, { stream: true });
     const lines = rest.split(/\r\n|\n|\r(?!$)/);
@@ -193,14 +207,18 @@ async function readReply(response: Response, settings: AiSettings, host: string,
     for (const line of lines) {
       // Other lines are comments that keep the connection open, and the names of events
       const data = line.startsWith("data:") ? line.slice(5).trim() : "";
-      if (data) ended = (data === "[DONE]" || take(data)) || ended;
+      if (data === "[DONE]") closed = ended = true;
+      else if (data && take(data)) ended = true;
     }
-    if (done) break;
+    closed ||= done || reply.length > MAX_REPLY_CHARS;
   }
   void reader?.cancel().catch(() => undefined);
   if (!ended) throw new AiError("unreachable", `The connection to ${host} was lost in the middle of an answer.`);
   return reply.message();
 }
+
+/** The end of a stream that has said all that matters, after `ms`. */
+const nothing = (ms: number): Promise<{ done: true; value: undefined }> => new Promise((resolve) => setTimeout(() => resolve({ done: true, value: undefined }), ms));
 
 /** The fields servers put the model's reasoning in. Some want it back with the results of its tool calls. */
 const REASONING = ["reasoning_content", "reasoning"] as const;
@@ -311,13 +329,15 @@ function failure(status: number, body: string, settings: AiSettings, host: strin
   const { code, said } = reason(body);
   const all = `${code} ${said}`;
   const { apiKey, model } = settings;
-  const detail = (apiKey ? said.replaceAll(apiKey, "…") : said).slice(0, MAX_DETAIL_CHARS) || null;
+  // Servers repeat the key they refuse, whole or as sk-ab***yz
+  const words = (apiKey ? said.replaceAll(apiKey, "…") : said).split(" ").map((w) => (w.includes("**") ? "…" : w));
+  const detail = words.join(" ").slice(0, MAX_DETAIL_CHARS) || null;
   const is = (kind: AiErrorKind, message: string) => new AiError(kind, message, detail, retryAfterMs);
 
   if (status === 402 || /insufficient_(quota|balance|credit)/i.test(code)) return is("credit", `The account of this API key has no credit left at ${host}.`);
-  // Gemini and xAI answer a wrong key with 400. What a server says of a key can have part of it in, so it isn't passed on
+  // Gemini and xAI answer a wrong key with 400
   if (status === 401 || (status === 400 && /api[ _-]?key/i.test(all))) {
-    return new AiError("key", apiKey ? `${host} didn’t accept the API key. Check that it’s whole, and that it belongs to this address.` : `${host} needs an API key.`);
+    return is("key", apiKey ? `${host} didn’t accept the API key. Check that it’s whole, and that it belongs to this address.` : `${host} needs an API key.`);
   }
   if (status === 403) return is("key", `${host} doesn’t allow this with this API key.`);
   if (status === 429) return is("rate_limited", `${host} limits how often it can be asked, and that limit is reached. Try again later.`);
@@ -338,8 +358,8 @@ const MAX_WAIT_MS = 60_000;
 export interface PatientOptions extends AskOptions {
   /** Whether this server has answered before, so a lost connection is worth another try. */
   known: boolean;
-  /** It will be asked again in `ms`. Whatever came of its reply so far is void. */
-  onWait?: (ms: number, error: AiError) => void;
+  /** It will be asked again in `ms`, or at once if `now` is called. Whatever came of its reply so far is void. */
+  onWait?: (ms: number, error: AiError, now: () => void) => void;
 }
 
 /** Asks, and asks again when the server is busy or the connection drops. */
@@ -352,23 +372,25 @@ export async function askPatiently(question: Question, options: PatientOptions):
       const passing = error.kind === "rate_limited" || error.kind === "server" || (error.kind === "unreachable" && options.known);
       const ms = error.retryAfterMs ?? RETRY_MS[tries] ?? 0;
       if (!passing || tries >= RETRY_MS.length || ms > MAX_WAIT_MS) throw error;
-      options.onWait?.(ms, error);
-      await pause(ms, options.signal);
+      await pause(ms, options.signal, (now) => options.onWait?.(ms, error, now));
     }
   }
 }
 
-function pause(ms: number, signal: AbortSignal): Promise<void> {
+/** Waits `ms`, or until what it gives `started` is called. */
+function pause(ms: number, signal: AbortSignal, started: (now: () => void) => void): Promise<void> {
   return new Promise((resolve, reject) => {
+    const end = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", stopped);
+      resolve();
+    };
     const stopped = () => {
       clearTimeout(timer);
       reject(signal.reason);
     };
-    const timer = setTimeout(() => {
-      signal.removeEventListener("abort", stopped);
-      resolve();
-    }, ms);
-    if (signal.aborted) stopped();
-    else signal.addEventListener("abort", stopped, { once: true });
+    const timer = setTimeout(end, ms);
+    signal.addEventListener("abort", stopped, { once: true });
+    started(end);
   });
 }
