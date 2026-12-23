@@ -86,6 +86,10 @@ const MIN_MARGIN: f64 = 1.0;
 /// The least [`evidence`] a decryption needs for each letter.
 const MIN_EVIDENCE_PER_LETTER: f64 = 0.14;
 
+/// How much more [`evidence`] a decryption needs than what Playfair makes of the same text with one
+/// of the squares: see [`Pairing::solution`].
+const PLAYFAIR_MARGIN: f64 = 2.0;
+
 /// Fitness, the average log10 probability of a decryption's quadgrams, at which the annealing has
 /// found the squares.
 const ANNEALING_FITNESS: f64 = -4.7;
@@ -531,11 +535,45 @@ impl<'a> Pairing<'a> {
         }
     }
 
-    /// The decryption of the whole ciphertext, `letters`, with the best squares.
+    /// The decryption of the whole ciphertext, `letters`, with the best squares, unless it looks
+    /// like Playfair. Two-square with the same square twice, or two that are almost the same,
+    /// decrypts most pairs of a Playfair ciphertext, so it reads like English with a few typos.
     fn solution(&self, letters: &[u8], layout: Layout) -> Option<Solution> {
         let squares = self.best?;
         let names = squares.map(|square| square.word);
-        Some(Solution::new(letters, layout, squares, names))
+        let solution = Solution::new(letters, layout, squares, names);
+        let is_playfair = squares.iter().any(|square| {
+            let plaintext = layout
+                .pairs(letters)
+                .into_iter()
+                .flat_map(|pair| decrypt_as_playfair(pair, square, layout))
+                .map(|letter| b'A' + letter);
+            evidence(plaintext) > solution.evidence - PLAYFAIR_MARGIN
+        });
+        (!is_playfair).then_some(solution)
+    }
+}
+
+/// Decrypts a pair of letters the way Playfair does with one `square`. The only difference to
+/// [`decrypt`] with it as both squares is that two letters in the same row or column are replaced
+/// with the ones before them.
+fn decrypt_as_playfair(pair: [u8; 2], square: &Square, layout: Layout) -> [u8; 2] {
+    let [(row, column), (other_row, other_column)] = pair.map(|letter| square.position(letter));
+    if row != other_row && column != other_column {
+        return split(decrypt(pair, [square; 2]));
+    }
+    let [first, second] = pair.map(|letter| {
+        let (letter_row, letter_column) = square.position(letter);
+        if row == other_row {
+            square.row(row)[(letter_column + 4) % 5]
+        } else {
+            square.row((letter_row + 4) % 5)[column]
+        }
+    });
+    if layout.horizontal {
+        [second, first]
+    } else {
+        [first, second]
     }
 }
 
@@ -1293,6 +1331,15 @@ mod tests {
         layout: "horizontal",
     };
 
+    /// The same keyword for both squares, which decrypts the same way in both layouts.
+    const SAME_KEYWORD: Vector = Vector {
+        ciphertext: "VYGMHNVCOXEESEAEANLKDTCFEAPOSSIBLE",
+        plaintext: "WHENYOUHAVEELIMINATEDTHEIMPOSSIBLE",
+        squares: ["MONARCHYBDEFGIKLPQSTUVWXZ", "MONARCHYBDEFGIKLPQSTUVWXZ"],
+        keywords: Some("MONARCHY MONARCHY"),
+        layout: "horizontal",
+    };
+
     /// Two words of the dictionary (`medium` in `benches/data/decoders.toml`).
     const DICTIONARY: Vector = Vector {
         ciphertext: "KFUBKFUCLCOSGMIMLALCAOOJULLLKGGIMDLAGCNDDOHIIALKNTMBLKKEXBNDUCSOBT",
@@ -1348,11 +1395,12 @@ mod tests {
         layout: "horizontal",
     };
 
-    const VECTORS: [Vector; 9] = [
+    const VECTORS: [Vector; 10] = [
         ISSUE,
         SIDE_BY_SIDE,
         TEXTBOOK,
         COMMON,
+        SAME_KEYWORD,
         DICTIONARY,
         REVERSED,
         CIPHEY,
@@ -1510,6 +1558,8 @@ mod tests {
             "FYGMKYHOBXMFKKKIMD",  // four-square
             "JDHUJDHONBTLFIFTSTNBJURDLHRNNFENFBSTKNFNIPEKEPADBDPOADJMVNFNHOCUGA", // four-square
             "ZGROZBMOVKEIPMOLYRAFLYQMOMBVDM", // Playfair
+            "TNMHKSARSEBCAKVKBCCUWDAEGBAIQA", // Playfair with TEST, nearly TEST twice
+            "PLBDBGFAPUILDMMLDCARKFMRHDCUBDKHIY", // Playfair with DARKNESS
             "XQKZXQKZXQKZXQKZXQKZXQKZXQKZXQKZXQKZXQKZXQKZ", // the same pairs again and again
             DICTIONARY.plaintext,
             PRIDE.plaintext,
