@@ -29,7 +29,10 @@ microseconds.
    `filter_and_get_decoders`, whose comments say why each decoder is where it is), and
    `result_passes_sanity` rejects results no answer could look like: under 3 characters,
    mostly unprintable, under 5% of the input's length, an English hit that is more than a
-   third punctuation, or a flag without a flag word when the input was flag-shaped.
+   third punctuation, or a flag without a flag word when the input was flag-shaped. It also
+   rejects answers behind too many decoders that can bend any text into words
+   (`src/decoders/freedom.rs`; [benchmark-e2e.md](benchmark-e2e.md#inputs-with-no-answer-the-release-gate)
+   has the rule and what it costs).
 5. **The human checker** (`src/checkers/human_checker.rs`) has the last word: Ciphey shows
    the candidate and asks y/N. `-d` (and API mode) turns it off, so the first candidate the
    checkers accept is the answer. A candidate the human rejected is never asked about again.
@@ -456,8 +459,11 @@ code on fixed inputs; compare versions with alternating runs (see `benches/READM
 
 ## Current numbers
 
-From `cargo bench --bench plaintext -- --e2e=3` on a shared 64-core Linux host (load 50 to
-70), with gibberish-or-not 6.0. Accuracy is deterministic; times depend on the machine.
+From `cargo bench --bench plaintext -- --e2e=3` on master at `8e072cb4` (0.13.0),
+2026-12-23, on a GitHub Actions runner with 4 logical CPUs (AMD EPYC 9V74), with
+gibberish-or-not 6.0 and pywhat 6.0.0-alpha.2. Accuracy is deterministic; times depend on the
+machine. Whole searches on the end-to-end benchmark's corpus are in
+[benchmark-e2e.md](benchmark-e2e.md#current-numbers-2026-12-23).
 
 **Checkers** (2,609 positives and 20,785 negatives; train 1,140 / 9,957, heldout 1,469 / 10,828):
 
@@ -466,7 +472,7 @@ From `cargo bench --bench plaintext -- --e2e=3` on a shared 64-core Linux host (
 | Athena@Low | 97.7% / 96.6% / 0.971 | 98.6% / 96.6% / 0.976 | 26 + 20 |
 | Athena@Medium | 96.7% / 97.3% / 0.970 | 97.5% / 97.5% / 0.975 | 38 + 36 |
 | Athena@High | 94.7% / 97.5% / 0.961 | 95.5% / 97.5% / 0.965 | 62 + 67 |
-| English@Medium | 96.8% / 82.9% / 0.893 | 97.7% / 89.8% / 0.936 | 31 + 31 |
+| English@Medium | 96.8% / 82.7% / 0.892 | 97.7% / 89.8% / 0.936 | 31 + 31 |
 | gibberish-or-not@Medium (alone) | 95.6% / 84.8% / 0.899 | 96.3% / 91.1% / 0.936 | 45 + 51 |
 | LemmeKnow | 99.3% / 11.9% / 0.213 | 95.1% / 6.7% / 0.125 | 1 + 5 |
 | JSON | 100% / 1.9% | 100% / 0.5% | 0 |
@@ -480,53 +486,65 @@ Vigenère (4% of them are accepted at Medium; the Vigenère decoder itself filte
 wrong railfence keys (0.5%) and reversed common passwords. Other languages are accepted 31%
 of the time at Medium.
 
-**Time per check** over all samples (median / p99 / mean, three runs): Athena@Medium
-4.6–5.2 µs / 24–29 µs / 5.3–6.0 µs, the English checker 0.84–0.88 µs / 19–21 µs /
-1.9–2.1 µs, gibberish-or-not alone 0.8 µs / 18 µs / 1.9 µs, LemmeKnow 2.4 µs / 7.0 µs /
-2.7 µs (with lemmeknow 0.8; pywhat's median is about 10% higher), JSON 21 ns, the password
-list 26 ns, code 295 ns.
+**Time per check** over all samples (median / p99 / mean, one run): Athena@Medium
+5.4 µs / 29 µs / 6.5 µs, the English checker 0.92 µs / 12 µs / 1.7 µs, gibberish-or-not
+alone 0.74 µs / 12 µs / 1.5 µs, LemmeKnow (pywhat) 2.6 µs / 20 µs / 3.4 µs, and medians of
+20 ns for JSON, 22 ns for the password list and 299 ns for code.
 
 **Decoders** (`crack()` with Athena), held-out split, right / wrong plaintext / nothing:
 Caesar 92% / 0.2% / 8%, ROT47 95% / 0% / 5%, Atbash 95% / 0% / 5%, railfence 86% / 0.9%
 / 13%, Vigenère 29% / 0.8% / 70% (its key search, not detection, is the limit).
 
-**End to end** (3 s timeout, six runs: the range):
+**End to end** (3 s timeout; six runs, all with the same answers):
 
 | set | cases | correct | wrong (false positive) | nothing found |
 |---|---|---|---|---|
 | regression | 18 | 18 | 0 | 0 |
-| search.toml | 113 | 112–113 | 0–1 | 0 |
-| issue1031 | 26 | 26 | 0 | 0 |
-| flags | 72 | 68 | 3 | 1 |
+| search.toml | 205 | 205 | 0 | 0 |
+| issue1031 | 26 | 25 | 0 | 1 |
+| flags | 72 | 67 | 0 | 5 |
 | ctf | 17 | 16 | 1 | 0 |
 | plaintext_input | 10 | 10 | 0 | 0 |
-| no_answer | 40 | 20–24 | 16–20 | 0 |
-| all | 296 | 271–275 | 20–24 | 1 |
+| no_answer | 40 | 37 | 3 | 0 |
+| all | 388 | 378 | 4 | 6 |
 
-The wrong answers: wrong decoders' output on 16 to 20 of the inputs with no plaintext
-(which ones depends on how far a search gets in 3 s), three `SEKAI{...}` flags under shift
-ciphers (they need a crib), and picoCTF's `l3arn_th3_r0p35` (leetspeak without a flag around
-it). The one missed: `SEKAI{...}` under Caesar.
+The wrong answers: T9 reads a card number as `496 a us won by`, and picoCTF's
+`l3arn_th3_r0p35` (leetspeak without a flag around it) comes back as `learn_the_ropes`. The
+other two are right: the hash cracker, which is newer than the data set, finds that the MD5
+and SHA-1 hashes in `no_answer` are of `ciphey`.
+
+Nothing found: `SEKAI{...}` under ROT13, Caesar, Atbash, the rail fence, and ROT13 inside
+Base64 (a crib finds all five), and #1031's Vigenère sentence, see below.
 
 ## Known weaknesses
 
 - **Other languages** are mostly missed: French, German and Spanish sentences pass only
   when gibberish-or-not's English pack takes them (31% of the informational set at Medium),
   until their own packs are measured and compiled in ([Languages](#languages)).
-- **Short plaintext** is ambiguous: four-letter words aren't accepted from Caesar, ROT47,
-  railfence or Vigenère, single words of three letters (`yes`) never, and a Caesar shift of
-  a five-letter word can be another word (`Lorry` and `Fills`).
-- **Inputs with no plaintext** still often end on a wrong decoder's output that reads as
-  words (`dolenisatirsifmatini`, `sway awed`), mostly from the newer decoders (Keyboard
-  shift, Affine, Hill, T9) chained after ROT47 or railfence.
+- **Short plaintext** ([#1255](https://github.com/bee-san/Ciphey/issues/1255)): 6 of corpus v1's
+  15 short cases aren't found. A single word of one to three letters is never accepted, not
+  even behind one encoding (`dog` in Base64, `yes` URL-encoded, `OK` in octal), nor are two
+  words without one of three letters (`go on`), and the short-word list, from old books, lacks
+  `hi`, `ok` and `mom` (`hi mom`). Four-letter words aren't accepted from Caesar, ROT47,
+  railfence or Vigenère, and a Caesar shift of a five-letter word can be another word (`Lorry`
+  and `Fills`).
+- **Vigenère** ([#1254](https://github.com/bee-san/Ciphey/issues/1254)): the decoder's key search
+  is weaker than Beaufort's. The search used to make up for it with Atbash and then Beaufort,
+  which undoes Vigenère too, but the rule in `src/decoders/freedom.rs` rejects that path. Of
+  100 held-out sentences of 30 letters or more, 28 are found, against 62 before the rule, and
+  with the ciphertext reversed none, against 62. A crib switches the rule off.
+- **Inputs with no plaintext** ([#1256](https://github.com/bee-san/Ciphey/issues/1256)) seldom get
+  an answer since that rule: 2 of corpus v1's 39 do, and 6 of 390 made the same way with other
+  seeds. Most of what is left needs one key-fitting cracker (Hill, the null cipher, T9 on
+  digits) or Baconian behind ROT47 (`FLUB`).
 - **Partly decrypted Vigenère** (a key with one wrong letter) is accepted by the English
   checker 4% of the time at Medium; only the Vigenère decoder's own word-ratio rule keeps
   it out of results.
 - **Flags without a flag word** whose contents aren't words (`SEKAI{7e1b9e3a}`) and any
-  such flag under Caesar, ROT13 or Atbash need a crib.
-- **Formats**: dates of birth, social security numbers and AWS keys are among the patterns
-  that are ignored because they only check characters and length; and the `lemmeknow_*`
-  config keys have no effect.
+  such flag under Caesar, ROT13, Atbash or the rail fence need a crib.
+- **Formats**: dates of birth, social security numbers and AWS secret keys are among the
+  patterns that are ignored because they only check characters and length (AWS access key IDs,
+  `AKIA...`, are identified); and the `lemmeknow_*` config keys have no effect.
 - **Words**: rare words and names count as unknown unless gibberish-or-not's word list has
   them (`cryptography`) or, for 10+ letters, they score well (`decompresses`): `Ciphey
   rocks` is two words that aren't both words.
