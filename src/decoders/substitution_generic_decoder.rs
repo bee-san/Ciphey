@@ -5,7 +5,7 @@ use crate::checkers::CheckerTypes;
 use crate::decoders::binary_decoder::BinaryDecoder;
 use crate::decoders::morse_code::MorseCodeDecoder;
 use log::trace;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 /// Substitution Generic Decoder
 pub struct SubstitutionGenericDecoder;
@@ -53,7 +53,7 @@ impl Crack for Decoder<SubstitutionGenericDecoder> {
 
         // Generate all possible symbol mappings
         let permutations = generate_permutations(&target_symbols);
-        let mut decoded_strings = HashSet::new();
+        let mut decoded_strings: Vec<String> = Vec::new();
 
         for perm in permutations {
             let mapping: HashMap<_, _> = unique_symbols
@@ -90,14 +90,16 @@ impl Crack for Decoder<SubstitutionGenericDecoder> {
             if let Some(texts) = decoder_result.unencrypted_text {
                 for text in texts {
                     trace!("Found potential decoded string: {}", text);
-                    decoded_strings.insert(text);
+                    if !decoded_strings.contains(&text) {
+                        decoded_strings.push(text);
+                    }
                 }
             }
         }
 
         // Nothing was identified as plaintext; return the decodings for the search to try
         if !decoded_strings.is_empty() {
-            results.unencrypted_text = Some(decoded_strings.into_iter().collect());
+            results.unencrypted_text = Some(decoded_strings);
         }
 
         results
