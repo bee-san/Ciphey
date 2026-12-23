@@ -359,7 +359,8 @@ fn accepted_by_crib_or_wordlist(step: &crate::CrackResult) -> bool {
 }
 
 /// Reject results of a path that is too free (see [`too_free`]), unless a crib or wordlist
-/// accepted them: on inputs with no plaintext those were nearly every wrong answer.
+/// accepted them: on inputs with no plaintext those were nearly every wrong answer. In
+/// `top_results` mode they are kept, since the user asked for every candidate.
 ///
 /// Reject results no correct answer could look like: under 3 chars, mostly non-printable,
 /// from a step that shrank its text too much (see [`shrinks_too_much`]), an English-checker
@@ -375,7 +376,8 @@ fn result_passes_sanity(node: &AStarNode, input_is_flag: bool) -> bool {
         return false;
     }
     let names: Vec<&str> = node.state.path.iter().map(|step| step.decoder).collect();
-    if too_free(&names)
+    if !get_config().top_results
+        && too_free(&names)
         && !node
             .state
             .path
@@ -425,11 +427,11 @@ fn expand_node(
     };
     let last_decoder = current_node.state.path.last();
     let decoders = get_all_decoders();
-    // Without a crib or a wordlist, results of a path that is too free are rejected
-    // (`result_passes_sanity`), so a step that makes the path too free leads nowhere
+    // Without a crib, a wordlist or `top_results`, results of a path that is too free are
+    // rejected (`result_passes_sanity`), so a step that makes the path too free leads nowhere
     let prune_free = {
         let config = get_config();
-        config.regex.is_none() && config.wordlist.is_none()
+        config.regex.is_none() && config.wordlist.is_none() && !config.top_results
     };
     let path_names: Vec<&str> = current_node
         .state
