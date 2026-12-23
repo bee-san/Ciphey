@@ -23,6 +23,7 @@ use crate::decoders::big_integer_decoder::BigIntegerDecoder;
 use crate::decoders::binary_decoder::BinaryDecoder;
 use crate::decoders::bitwise_rotate_decoder::BitwiseRotateDecoder;
 use crate::decoders::bubble_babble_decoder::BubbleBabbleDecoder;
+use crate::decoders::burrows_wheeler_decoder::BurrowsWheelerDecoder;
 use crate::decoders::bzip2_decoder::Bzip2Decoder;
 use crate::decoders::decimal_decoder::DecimalDecoder;
 use crate::decoders::dna_codon_decoder::DnaCodonDecoder;
@@ -341,6 +342,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let ook = Decoder::<OokDecoder>::new();
     let jsfuck = Decoder::<JsFuckDecoder>::new();
     let hill = Decoder::<HillDecoder>::new();
+    let burrows_wheeler = Decoder::<BurrowsWheelerDecoder>::new();
     let route_transposition = Decoder::<RouteTranspositionDecoder>::new();
     let skip = Decoder::<SkipDecoder>::new();
     let columnar_transposition = Decoder::<ColumnarTranspositionDecoder>::new();
@@ -532,6 +534,10 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // and Vigenère Autokey for the same reason: Hill turns away their ciphertexts
             // before its key search, or finds no key that reads as English.
             Box::new(hill),
+            // Before the transposition ciphers and Vigenere, which can turn a transform into
+            // English-looking junk: when two decoders find plaintext in the same step, the search
+            // reports the one listed first. Few other texts can be a transform at all.
+            Box::new(burrows_wheeler),
             // Before Vigenere: results found in the same step tie on checker class and
             // cost and keep this order, and Vigenere keys turn an unspaced transposition
             // into English-looking junk that the English checker accepts. Route
