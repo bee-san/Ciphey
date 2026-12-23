@@ -21,6 +21,7 @@
   "devDependencies": {
     "@types/node": "24.19.2",
     "axe-core": "4.14.0",
+    "postcss": "8.5.32",
     "puppeteer-core": "25.16.0",
     "typescript": "7.0.2",
     "vite": "8.3.5",
