@@ -1,0 +1,600 @@
+<!doctype html>
+<!--
+  The design of the AI page (web/design/ai/README.md), as one file to open in a browser: no
+  build, no network, no real AI. The bar at the top is the mockup's own. It switches between
+  the page's states, and #<state> in the address opens one of them.
+
+  Every decoder's output and every checker's answer here is what Ciphey 0.12.1 gives. The AI's
+  sentences, the times and the token counts were written for the mockup.
+-->
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: Decode With an AI — Ciphey</title>
+<style>
+/* ==== 1. The site's own styles, shortened (src/styles/base.css, components.css, app.css).
+   The page uses those files; don't copy this part. ==== */
+:root {
+  --bg: light-dark(#eff0f1, #202326); --surface: light-dark(#ffffff, #141618); --button: light-dark(#fcfcfc, #292c30);
+  --text: light-dark(#232629, #fcfcfc); --text-muted: light-dark(#616364, #b6b7b8);
+  --surface-sunken: light-dark(#f7f8f8, #1a1c1f); --surface-hover: light-dark(#d8effb, #1e3c4c);
+  --accent: #3daee9; --on-accent: #232629; --accent-soft: light-dark(#c1e5f8, #234d63); --accent-border: light-dark(#3392c4, #3daee9);
+  --success: light-dark(#1b7842, #27ae60); --success-soft: light-dark(#d8f0e2, #173125);
+  --danger: light-dark(#b53845, #e7858f); --danger-soft: light-dark(#f8dde0, #381e23);
+  --warning: light-dark(#d66500, #f67400); --warning-soft: light-dark(#fde6d1, #3d2714);
+  --border: light-dark(#c6c8c9, #4c4e51); --border-strong: light-dark(#898a8b, #737577); --edge: light-dark(#898a8b, #737577);
+  --line-strong: light-dark(#3392c4, #3daee9); --focus: light-dark(#2f86b3, #3daee9); --link: light-dark(#246fa1, #1d99f3);
+  --font-sans: "Noto Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Liberation Sans", Arial, sans-serif;
+  --font-mono: "Hack", ui-monospace, "SF Mono", Menlo, "Cascadia Mono", "DejaVu Sans Mono", "Liberation Mono", Consolas, monospace;
+  --small: 4px; --medium: 6px; --large: 8px; --grid: 18px; --radius: 5px; --control: 36px; --page-width: 1206px; --gutter: clamp(8px, 3vw, 18px);
+}
+@media (pointer: coarse) { :root { --control: 44px; } }
+[data-theme="light"] { color-scheme: light; }
+[data-theme="dark"] { color-scheme: dark; }
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 400 0.9375rem/1.5 var(--font-sans); }
+h1, h2, h3, p { margin: 0; font-weight: 400; line-height: 1.3; }
+p { line-height: 1.5; }
+h1 { font-size: 1.35rem; } h2 { font-size: 1.2rem; } h3 { font-size: 0.9375rem; font-weight: 700; }
+a { color: var(--link); text-underline-offset: 0.18em; }
+code, .mono { font-family: var(--font-mono); font-size: 0.92em; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; border-radius: var(--radius); }
+[hidden] { display: none !important; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.muted { color: var(--text-muted); }
+.icon { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.site-header { border-bottom: 1px solid var(--border); }
+.site-header__inner { max-width: var(--page-width); margin: 0 auto; padding: var(--small) var(--gutter); display: flex; flex-wrap: wrap; align-items: center; gap: var(--small) var(--grid); }
+.brand { display: inline-flex; align-items: center; gap: var(--medium); font-size: 1.2rem; color: var(--text); text-decoration: none; }
+.tools-nav { display: flex; flex-wrap: wrap; gap: var(--medium); }
+.tools-nav a { display: flex; align-items: center; min-height: var(--control); padding: 0 var(--large); color: var(--text); text-decoration: none; }
+.page { flex: 1; max-width: var(--page-width); width: 100%; margin: 0 auto; padding: var(--grid) var(--gutter) calc(2 * var(--grid)); }
+.field__hint { color: var(--text-muted); font-size: 0.8125rem; max-width: 85ch; }
+.field__error { color: var(--danger); font-size: 0.8125rem; max-width: 85ch; }
+textarea, input:not([type="checkbox"]), select { width: 100%; min-height: var(--control); padding: 0 var(--large); border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); }
+textarea { display: block; min-height: calc(7 * var(--grid)); padding: var(--medium) var(--large); font: 0.875rem/1.5 var(--font-mono); resize: vertical; overflow-wrap: anywhere; }
+textarea::placeholder, input::placeholder { color: var(--text-muted); opacity: 1; }
+[aria-invalid="true"] { border-color: var(--danger) !important; }
+.button { display: inline-flex; align-items: center; justify-content: center; gap: var(--small); min-height: var(--control); padding: 0 var(--large); border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--button); white-space: nowrap; }
+.button:hover { border-color: var(--accent-border); }
+.button--primary { background: var(--accent-soft); border-color: var(--accent-border); }
+.button--flat { border-color: transparent; background: transparent; }
+.icon-button { flex: none; display: inline-grid; place-items: center; width: var(--control); height: var(--control); border: 1px solid transparent; border-radius: var(--radius); background: transparent; }
+.icon-button:hover, .button--flat:hover { background: var(--surface-hover); border-color: var(--accent-border); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--medium); }
+.disclosure { border: 1px solid var(--border); border-radius: var(--radius); }
+.disclosure > summary { list-style: none; display: flex; align-items: center; gap: var(--medium); min-height: var(--control); padding: 0 var(--large); border-radius: var(--radius); }
+.disclosure > summary::-webkit-details-marker { display: none; }
+.disclosure > summary::before { content: ""; width: 6px; height: 6px; border: solid var(--text); border-width: 0 1px 1px 0; transform: rotate(-45deg); margin-right: var(--small); }
+.disclosure[open] > summary::before { transform: rotate(45deg); }
+.disclosure > summary:hover { background: var(--surface-hover); }
+.disclosure__summary { margin-left: auto; min-width: 0; color: var(--text-muted); font-size: 0.8125rem; text-align: right; overflow-wrap: anywhere; }
+.disclosure__body { padding: var(--large) var(--large) var(--grid); }
+.form { display: grid; grid-template-columns: minmax(0, calc(5 * var(--grid))) minmax(0, 1fr); gap: var(--large); align-items: start; }
+.form__label { min-height: var(--control); display: flex; align-items: center; justify-content: flex-end; text-align: right; }
+.form__control { display: grid; gap: var(--small); min-width: 0; justify-items: start; }
+.input-suffix { display: flex; align-items: center; gap: var(--medium); color: var(--text-muted); }
+.input-suffix input { width: 6.5rem; color: var(--text); }
+.check { display: flex; align-items: center; gap: var(--medium); min-height: var(--control); }
+input.switch { appearance: none; flex: none; position: relative; width: calc(2 * var(--grid)); height: var(--grid); margin: 0; border: 1px solid var(--border-strong); border-radius: var(--grid); background: var(--surface); }
+input.switch::after { content: ""; position: absolute; top: -1px; left: -1px; width: var(--grid); height: var(--grid); border: 1px solid var(--border-strong); border-radius: 50%; background: var(--button); }
+input.switch:checked { background: var(--accent); border-color: var(--accent-border); }
+input.switch:checked::after { left: calc(var(--grid) - 1px); }
+.composer__note { flex: 1 1 200px; min-width: 0; font-size: 0.8125rem; color: var(--text-muted); }
+.answer__card { display: flex; flex-wrap: wrap; gap: var(--large); padding: var(--large); border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); }
+.answer__main { flex: 1 1 280px; min-width: 0; display: grid; gap: var(--small); }
+.answer__title { font-weight: 700; }
+.answer__text { font: 1.1rem/1.4 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.notice--error { border-color: var(--danger); background: var(--danger-soft); }
+.progress { display: flex; flex-wrap: wrap; align-items: center; gap: var(--medium) var(--large); min-height: var(--control); font-variant-numeric: tabular-nums; }
+.progress p { flex: 1 1 200px; min-width: 0; }
+progress { appearance: none; flex: none; width: calc(8 * var(--grid)); height: var(--medium); border: 1px solid var(--border-strong); border-radius: 3px; background: var(--surface); overflow: hidden; }
+progress::-webkit-progress-bar { background: var(--surface); }
+progress::-webkit-progress-value { background: var(--accent); }
+progress::-moz-progress-bar { background: var(--accent); }
+.spinner { flex: none; width: var(--grid); height: var(--grid); border: 2px solid var(--border); border-top-color: var(--accent-border); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.sample { font: 0.8125rem/1.5 var(--font-mono); padding: var(--small) var(--large); max-height: calc(8 * var(--grid)); overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); white-space: pre-wrap; overflow-wrap: anywhere; }
+.facts { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--small) var(--large); font-size: 0.8125rem; }
+.facts dt { color: var(--text-muted); text-align: right; }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.site-footer { border-top: 1px solid var(--border); font-size: 0.875rem; color: var(--text-muted); }
+.site-footer p { max-width: var(--page-width); margin: 0 auto; padding: var(--grid) var(--gutter); }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; border-right-color: var(--accent-border); } }
+
+/* ==== 2. What is new for this page (for src/styles/ai.css) ==== */
+
+.ai { display: grid; gap: var(--grid); align-content: start; }
+.ai > * { min-width: 0; }
+.ai__intro { display: grid; gap: var(--small); max-width: 85ch; }
+.ai__bar { display: flex; align-items: flex-start; gap: var(--medium); }
+.ai__bar .disclosure { flex: 1; min-width: 0; }
+.ai__connection { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(22 * var(--grid))), 1fr)); gap: var(--large) calc(2 * var(--grid)); align-items: start; }
+.ai__key { display: flex; gap: var(--small); width: 100%; }
+.ai__composer, .ai__run, .hint { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--large); }
+.ai__run { gap: var(--grid); }
+.hint label { font-size: 0.8125rem; color: var(--text-muted); }
+.hint__row { display: flex; flex-wrap: wrap; gap: var(--medium); }
+.hint__row input { flex: 1 1 240px; width: auto; min-width: 0; }
+
+/* The status stays in reach, so Stop is always there */
+.ai__status:not(:empty) { position: sticky; top: 0; z-index: 5; padding: var(--small) 0; background: var(--bg); }
+.ai__status ul { margin: 0; padding-left: 1.2em; display: grid; gap: var(--small); }
+
+/* The verdict: whose word each part is stands beside it */
+.verdict--good { border-color: var(--success); background: var(--success-soft); }
+.verdict > .icon { width: 22px; height: 22px; margin-top: 2px; }
+.verdict--good > .icon { color: var(--success); }
+.evidence { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--large); margin: var(--small) 0; }
+.evidence dt { color: var(--text-muted); }
+.evidence dd { margin: 0; overflow-wrap: anywhere; }
+
+.ai__columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--large) var(--grid); align-items: start; }
+@media (min-width: 960px) {
+  .ai__columns { grid-template-columns: minmax(0, 1fr) calc(24 * var(--grid)); }
+}
+.steps-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--medium); margin-bottom: var(--medium); min-height: var(--control); }
+
+/* The steps: a list, with the tree they make drawn in a rail at its left */
+.steps { --rail: calc((var(--lanes, 1) + 0.75) * var(--grid)); position: relative; list-style: none; margin: 0; padding: var(--small) 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.steps__rail { position: absolute; inset: 0 auto auto 0; overflow: visible; pointer-events: none; }
+.steps__line { fill: none; stroke: var(--edge); stroke-width: 1; }
+.steps__line--path { stroke: var(--line-strong); stroke-width: 2; }
+.steps__dot { fill: var(--surface); stroke: var(--edge); stroke-width: 1; }
+.steps__dot--path { fill: var(--line-strong); stroke: var(--line-strong); }
+.steps__dot--answer { fill: var(--success); stroke: var(--success); }
+.step { padding: var(--medium) var(--large) var(--medium) var(--rail); display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.step:hover { background: var(--surface-hover); }
+.step--shown, .step--shown:hover { background: var(--accent-soft); }
+.step--answer { background: var(--success-soft); }
+.step__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--large); }
+.step__name { padding: 0; border: 0; background: none; text-align: left; }
+.step--shown .step__name { font-weight: 700; }
+.step__from, .step__mark { font-size: 0.8125rem; color: var(--text-muted); }
+.step__mark { margin-left: auto; }
+.step__mark--good { color: var(--success); font-weight: 700; }
+/* What the AI says is in quotation marks; what a decoder made is in the fixed-width font */
+.step__why { color: var(--text-muted); max-width: 85ch; }
+.step--shown .step__why, .step--shown .step__from { color: var(--text); }
+.step__text { font: 0.8125rem/1.5 var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: isolate; }
+.step--off .step__text, .step--off .step__name { color: var(--text-muted); }
+.step__none { font-size: 0.8125rem; color: var(--text-muted); }
+.step--waiting { position: relative; min-height: calc(2 * var(--grid)); color: var(--text-muted); }
+.step--waiting:hover { background: none; }
+.step--waiting .spinner { position: absolute; left: 5px; top: 8px; }
+
+.ai__panel { display: flex; flex-direction: column; gap: calc(2 * var(--large)); padding: var(--large); border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; }
+.ai__panel p { font-size: 0.8125rem; overflow-wrap: anywhere; }
+.ai__panel h3 { margin-bottom: var(--small); }
+/* Beside the list, level with its first row; on a narrow window, inside the selected step */
+@media (min-width: 960px) { .ai__columns > .ai__panel { position: sticky; top: calc(3 * var(--grid)); margin-top: calc(var(--control) + var(--medium)); } }
+.step .ai__panel { margin: var(--medium) 0; background: var(--bg); cursor: auto; }
+.texts { list-style: none; margin: 0; padding: 0; max-height: calc(16 * var(--grid)); overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.texts li { display: grid; grid-template-columns: 4.5em minmax(0, 1fr); gap: var(--medium); padding: 2px var(--large); font-size: 0.8125rem; }
+.texts li + li { border-top: 1px solid var(--border); }
+.texts code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 600px) {
+  .form { grid-template-columns: minmax(0, 1fr); gap: var(--small); }
+  .form__label { justify-content: flex-start; min-height: 0; margin-top: var(--large); text-align: left; }
+  .form__label:empty { display: none; }
+  .ai__bar { flex-direction: column; align-items: stretch; }
+  .ai__bar .button { align-self: flex-start; }
+  .step__text { white-space: normal; overflow-wrap: anywhere; }
+}
+
+/* ==== 3. The mockup's own bar ==== */
+.mock { display: flex; flex-wrap: wrap; align-items: center; gap: var(--small) var(--large); padding: var(--small) var(--gutter); background: #3b2f63; color: #ffffff; font-size: 0.8125rem; }
+.mock select { width: auto; min-height: 28px; color: #232629; background: #ffffff; }
+.mock :focus-visible { outline-color: #ffffff; }
+</style>
+</head>
+<body>
+
+<div class="mock" role="region" aria-label="Mockup controls">
+  <strong>Mockup</strong>
+  <label for="mock-state">State:</label><select id="mock-state"></select>
+  <label for="mock-theme">Theme:</label><select id="mock-theme"><option value="light">Light</option><option value="dark">Dark</option></select>
+  <span>In “Ready”, Start plays the whole run.</span>
+</div>
+
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="#first">
+      <svg viewBox="0 0 64 64" width="32" height="32" aria-hidden="true"><path d="M47.5 47.5l10 10" stroke="#7f8c8d" stroke-width="9" stroke-linecap="round"/><path d="M43.15 12.85A21.5 21.5 0 1 0 43.15 43.15" fill="none" stroke="#2f8fcb" stroke-width="9" stroke-linecap="round"/><path d="M28 17a6 6 0 0 1 3.4 10.95l2.3 8.05a1.6 1.6 0 0 1-1.5 2h-8.4a1.6 1.6 0 0 1-1.5-2l2.3-8.05A6 6 0 0 1 28 17z" fill="#2f8fcb"/></svg>
+      Ciphey</a>
+    <nav class="tools-nav" aria-label="Tools"><a href="#first">Home</a><a href="#first">Identify</a><a href="#first">Is It Language?</a></nav>
+  </div>
+</header>
+
+<main class="page ai" id="main">
+  <div class="ai__intro" id="intro">
+    <h1>Decode With an AI</h1>
+    <p>A language model picks Ciphey’s decoders one at a time, says why, and decides which text is the plaintext. It works with any service that speaks OpenAI’s API, and with models on this device.</p>
+  </div>
+
+  <div class="ai__bar">
+    <button type="button" class="button" id="new" data-icon="add">New</button>
+    <details class="disclosure" id="connection">
+      <summary>Connection <span class="disclosure__summary" id="connection-summary"></span></summary>
+      <div class="disclosure__body ai__connection">
+        <div class="form">
+        <label class="form__label" for="service">Service:</label>
+        <div class="form__control">
+          <select id="service">
+            <optgroup label="Online"><option>OpenRouter</option><option>OpenAI</option><option>Anthropic</option><option>Google Gemini</option><option>DeepSeek</option><option>Groq</option><option>Mistral</option><option>xAI</option></optgroup>
+            <optgroup label="On This Device"><option>Ollama</option><option>LM Studio</option></optgroup>
+            <option>Other</option>
+          </select>
+        </div>
+        <label class="form__label" for="address">Address:</label>
+        <div class="form__control"><input type="text" id="address" class="mono" spellcheck="false" value="https://openrouter.ai/api/v1"></div>
+        <label class="form__label" for="key">API key:</label>
+        <div class="form__control">
+          <div class="ai__key"><input type="password" id="key" class="mono" autocomplete="off" aria-describedby="key-error key-hint"><button type="button" class="icon-button" aria-label="Show Key" title="Show Key" data-icon="eye"></button></div>
+          <p class="field__error" id="key-error" hidden></p>
+          <p class="field__hint" id="key-hint">Sent only to <span data-host></span>. Forgotten when this tab is closed.</p>
+          <div class="check"><input type="checkbox" role="switch" class="switch" id="remember" aria-describedby="remember-hint"><label for="remember">Remember the key in this browser</label></div>
+          <p class="field__hint" id="remember-hint">Other pages on bee-san.github.io could then read it. Use a key with a spending limit.</p>
+        </div>
+        </div>
+        <div class="form">
+        <label class="form__label" for="model">Model:</label>
+        <div class="form__control"><input type="text" id="model" class="mono" list="models" spellcheck="false" placeholder="Search models…" aria-describedby="model-hint"><datalist id="models"><option value="openai/gpt-6.2-sol"></option><option value="anthropic/claude-sonnet-5.6"></option></datalist>
+          <p class="field__hint" id="model-hint">It has to be able to call tools.</p></div>
+        <label class="form__label" for="limit">Request limit:</label>
+        <div class="form__control"><div class="input-suffix"><input type="number" id="limit" min="1" max="100" value="20" aria-describedby="limit-hint"><span>requests</span></div>
+          <p class="field__hint" id="limit-hint">The AI is asked once or more per step. Each request is paid for, and is a little longer than the last.</p></div>
+        <span class="form__label"></span>
+        <div class="form__control"><div class="actions"><button type="button" class="button" data-icon="link">Check Connection</button><span class="muted" role="status" id="checked"></span></div></div>
+        </div>
+      </div>
+    </details>
+  </div>
+
+  <form class="ai__composer" id="composer">
+    <label class="visually-hidden" for="input">Text to decode</label>
+    <textarea id="input" spellcheck="false" placeholder="Paste any text, or drop a file here"></textarea>
+    <div class="hint"><label for="hint">Hint for the AI (optional):</label><input type="text" id="hint" placeholder="Where the text is from, a flag format, a word it should contain…"></div>
+    <div class="actions">
+      <button type="button" class="button" data-icon="open">Open File…</button>
+      <span class="composer__note">The text and every step are sent to <span data-host></span>.</span>
+      <button type="submit" class="button button--primary" id="start" data-icon="run">Start</button>
+    </div>
+  </form>
+
+  <section class="ai__run" id="run" aria-labelledby="run-title" hidden>
+    <h1 class="visually-hidden" id="run-title">Decode With an AI</h1>
+    <div class="ai__status" id="status"></div>
+    <div id="verdict"></div>
+    <div class="ai__columns">
+      <section aria-labelledby="steps-title">
+        <div class="steps-head"><h2 id="steps-title">Steps</h2><button type="button" class="button button--flat" id="path-only" data-icon="filter">Show Path Only</button></div>
+        <ol class="steps" id="steps"></ol>
+      </section>
+      <aside class="ai__panel" id="panel" aria-labelledby="panel-title"></aside>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer"><p>On this page, texts are sent to the AI service set under Connection, and nowhere else. The decoders run in the browser. No analytics, no cookies.</p></footer>
+
+<script>
+"use strict";
+const ICONS = {
+  add: "M8 3v10M3 8h10", open: "M2.5 12.5v-9h4l1.5 2h5.5v7z", run: "M4.5 3l8 5-8 5z", stop: "M4.5 4.5h7v7h-7z", filter: "M2.5 3.5h11l-4 5v4l-3 1v-5z",
+  tree: "M2.5 6.5h4v3h-4zM9.5 2.5h4v3h-4zM9.5 10.5h4v3h-4zM6.5 8H8M9.5 4H8v8h1.5", copy: "M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3", download: "M8 2.5v8M4.5 7 8 10.5 11.5 7M2.5 13.5h11",
+  json: "M6.5 2.5h-1a1 1 0 0 0-1 1v3L3 8l1.5 1.5v3a1 1 0 0 0 1 1h1M9.5 2.5h1a1 1 0 0 1 1 1v3L13 8l-1.5 1.5v3a1 1 0 0 1-1 1h-1", again: "M13 8a5 5 0 1 1-1.5-3.5M12.5 2v3h-3",
+  link: "M6.5 9.5a2.8 2.8 0 0 0 4 0l2-2a2.8 2.8 0 0 0-4-4l-.7.7M9.5 6.5a2.8 2.8 0 0 0-4 0l-2 2a2.8 2.8 0 0 0 4 4l.7-.7", eye: "M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8zM10 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0z",
+  ok: "M13.5 8a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0zM5.5 8.2l1.8 1.8 3.2-3.6", info: "M13.5 8a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0zM8 7.5V11M8 5v.5", warning: "M8 2.5l6 11H2zM8 6.5V10M8 11.5v.5",
+};
+const SVG = "http://www.w3.org/2000/svg";
+const $ = (id) => document.getElementById(id);
+function s(tag, attrs) {
+  const el = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+}
+function icon(name) {
+  const el = s("svg", { class: "icon", viewBox: "0 0 16 16", "aria-hidden": "true" });
+  el.append(s("path", { d: ICONS[name] }));
+  return el;
+}
+/** Text goes in as text, never as HTML: the AI's words and the decoders' output are both data. */
+function h(tag, attrs, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs ?? {})) {
+    if (typeof v === "function") el.addEventListener(k.slice(2), v);
+    else if (v !== null && v !== false) el.setAttribute(k, v);
+  }
+  el.append(...children.filter((c) => c !== null && c !== undefined && c !== false));
+  return el;
+}
+const button = (label, name, onclick, primary) => h("button", { type: "button", class: `button${primary ? " button--primary" : ""}`, onclick: onclick ?? null }, icon(name), label);
+const chars = (t) => `${t.length} ${t.length === 1 ? "character" : "characters"}`;
+
+// --- The runs -------------------------------------------------------------------------------
+// `from` is the step whose text the AI went on from (0 is the text itself).
+
+const shift = (text, by) => text.replace(/[a-z]/gi, (c) => {
+  const a = c <= "Z" ? 65 : 97;
+  return String.fromCharCode(((c.charCodeAt(0) - a + by) % 26) + a);
+});
+const BACKWARDS = "aonpukpt ah lzbvoaonps ksv loa ah lt allT";
+const MAIN = {
+  text: "NjE2ZjZlNzA3NTZiNzA3NDIwNjE2ODIwNmM3YTYyNzY2ZjYxNmY2ZTcwNzMyMDZiNzM3NjIwNmM2ZjYxMjA2MTY4MjA2Yzc0MjA2MTZjNmM1NA==",
+  steps: [
+    { from: 0, name: "Base64", why: "Upper and lower case letters and digits, and == at the end. Base64 is the first thing to rule out.", text: "616f6e70756b7074206168206c7a62766f616f6e7073206b7376206c6f61206168206c7420616c6c54", how: "Every 4 Base64 characters hold 3 bytes of text." },
+    { from: 1, name: "Hexadecimal", why: "Only 0 to 9 and a to f, and an even number of them.", text: BACKWARDS, how: "Every 2 hex digits are one byte." },
+    { from: 2, name: "Caesar", why: "The spaces are intact and the words have the lengths of English ones, so the letters were swapped. A shift is the cheapest to test.", texts: Array.from({ length: 25 }, (_, i) => ({ key: i + 1, text: shift(BACKWARDS, i + 1) })), how: "Every letter moves the same number of places in the alphabet. Ciphey tried all 25 keys." },
+    { from: 2, name: "Reverse", why: "None of the 25 shifts reads. But the only capital is the last letter, as if the sentence ran backwards.", text: "Tlla tl ha aol vsk spnoaovbzl ha tpkupnoa", how: "The text is read backwards, so the last character comes first." },
+    { from: 4, name: "Caesar", key: "19", why: "The capital is in front now. Same test as before.", text: "Meet me at the old lighthouse at midnight", accepted: "English words", how: "Every letter moves the same number of places in the alphabet. Ciphey tried all 25 keys." },
+  ],
+  verdict: { step: 5, confidence: "High", why: "A whole sentence that makes sense, and every layer was undone exactly." },
+};
+const WEAK = {
+  text: "Z3JpZCA1Mi4wIE4gNC4zIEU=",
+  steps: [{ from: 0, name: "Base64", why: "The = at the end is Base64’s padding.", text: "grid 52.0 N 4.3 E", how: "Every 4 Base64 characters hold 3 bytes of text." }],
+  verdict: { step: 1, confidence: "High", why: "A map position: latitude 52.0 north, longitude 4.3 east. There is nothing left to decode." },
+};
+const NOTHING = {
+  text: "8d3bb974942ebf44a51a34de04c5d1c80b1bf8b5a0d8a1b8b5a2c9d6e7f80912",
+  steps: [
+    { from: 0, name: "Hexadecimal", why: "64 characters, all of them hex digits.", text: "·;¹t·.¿D¥·4Þ·ÅÑÈ··øµ\u00a0Ø¡¸µ¢ÉÖçø\t·", how: "Every 2 hex digits are one byte." },
+    { from: 0, name: "Base64", why: "Those bytes aren’t text. Hex digits are Base64 characters too, so that is worth one step.", none: true },
+  ],
+  gaveUp: "64 hex digits are 32 bytes, the size of a SHA-256 hash. A hash can’t be decoded, only guessed.",
+};
+
+// --- The states -----------------------------------------------------------------------------
+
+const HOST = "openrouter.ai";
+const LOCAL = "localhost:11434";
+const STATES = {
+  first: { label: "First Visit", view: "new" },
+  ready: { label: "Ready", view: "new", input: MAIN.text },
+  running: { label: "Running", run: MAIN, shown: 3, status: "waiting", said: "No shift gives English words. The words keep their lengths, and the one capital is at the very end, so maybe the" },
+  limited: { label: "Rate Limited", run: MAIN, shown: 3, status: "limited" },
+  done: { label: "Answer", run: MAIN },
+  weak: { label: "Answer the Checker Doesn’t Know", run: WEAK },
+  nothing: { label: "Nothing Found", run: NOTHING },
+  stopped: { label: "Stopped", run: MAIN, shown: 3, status: "stopped" },
+  limit: { label: "Request Limit", run: MAIN, shown: 4, status: "limit", limit: 4 },
+  badkey: { label: "Bad Key", run: MAIN, shown: 0, status: "badkey" },
+  unreachable: { label: "Can’t Reach the Service", run: MAIN, shown: 0, status: "unreachable", host: LOCAL },
+};
+let state = STATES.first;
+let shown = 0;
+let selected = null;
+let pathOnly = false;
+let timer = 0;
+
+/** The steps from the text down to `n`. */
+function pathTo(steps, n) {
+  const path = [];
+  for (let i = n; i > 0; i = steps[i - 1].from) path.unshift(i);
+  return [0, ...path];
+}
+
+/**
+ * The lane of each step in the rail: 0 for the way to `path`'s end, and for every other step the
+ * first lane that is free from its parent's row down to its own.
+ */
+function lanes(steps, path) {
+  const lane = [0];
+  const taken = [];
+  steps.forEach(({ from }, i) => {
+    const n = i + 1;
+    if (path.includes(n)) {
+      lane[n] = 0;
+      return;
+    }
+    const free = (l) => !taken.some((t) => t.lane === l && t.from < n && from < t.to);
+    let l = Math.max(1, lane[from]);
+    while (!free(l)) l++;
+    lane[n] = l;
+    taken.push({ lane: l, from, to: n });
+  });
+  return lane;
+}
+
+const UNIT = 18;
+/** Branches with a lane of their own. Any more share the last one, so the rail fits a phone. */
+const MAX_LANE = 5;
+/** Draws the lines and dots beside the rows that are on the page. */
+function drawRail() {
+  const list = $("steps");
+  list.querySelector(".steps__rail")?.remove();
+  const rows = [...list.querySelectorAll("[data-step]")];
+  if (!rows.length) return;
+  const svg = s("svg", { class: "steps__rail", "aria-hidden": "true", width: 1, height: 1 });
+  const at = new Map(rows.map((r) => [Number(r.dataset.step), { x: 14 + UNIT * Number(r.dataset.lane), y: r.offsetTop + 17, row: r }]));
+  const lines = { off: "", on: "" };
+  for (const { x, y, row } of at.values()) {
+    const from = at.get(Number(row.dataset.from));
+    if (!from) continue;
+    lines[row.dataset.path ? "on" : "off"] += from.x === x ? `M${x} ${from.y}V${y}` : `M${from.x} ${from.y}H${x - 6}Q${x} ${from.y} ${x} ${from.y + 6}V${y}`;
+  }
+  svg.append(s("path", { class: "steps__line", d: lines.off }), s("path", { class: "steps__line steps__line--path", d: lines.on }));
+  for (const { x, y, row } of at.values()) {
+    const kind = row.dataset.answer ? " steps__dot--answer" : row.dataset.path ? " steps__dot--path" : "";
+    svg.append(s("circle", { class: `steps__dot${kind}`, cx: x, cy: y, r: 4.5 }));
+  }
+  list.prepend(svg);
+}
+
+const nameOf = (step) => (step.key ? `${step.name}, key ${step.key}` : step.name);
+const outcome = (step) => {
+  if (step.none) return h("p", { class: "step__none" }, "It can’t read this text.");
+  if (step.texts) return h("p", { class: "step__none" }, `${step.texts.length} texts. None reads as language.`);
+  return h("p", { class: "step__text" }, step.text);
+};
+
+function drawSteps() {
+  const { run } = state;
+  const steps = run.steps.slice(0, shown);
+  const over = shown === run.steps.length && !state.status;
+  const path = pathTo(steps, over ? (run.verdict?.step ?? 0) : shown);
+  const lane = lanes(steps, path).map((l) => Math.min(l, MAX_LANE));
+  const answer = over && run.verdict?.step;
+  const narrow = !window.matchMedia("(min-width: 960px)").matches;
+  // Beside the list the panel follows the AI; inside the list it only opens when a step is pressed
+  const current = selected ?? (narrow ? null : answer || shown);
+  const list = $("steps");
+  list.style.setProperty("--lanes", Math.max(...lane) + 1);
+  const rows = [{ name: "Text", text: run.text, from: null }, ...steps].flatMap((step, n) => {
+    const on = path.includes(n);
+    if (pathOnly && !on) return [];
+    const isAnswer = answer === n && n > 0;
+    const li = h("li", { class: `step${on ? "" : " step--off"}${isAnswer ? " step--answer" : ""}${n === current ? " step--shown" : ""}`, "data-step": n, "data-lane": lane[n], "data-from": step.from ?? "", "data-path": on && "1", "data-answer": isAnswer && "1" },
+      h("div", { class: "step__head" },
+        h("button", { type: "button", class: "step__name", "aria-pressed": String(n === current) }, n ? `${n}. ${nameOf(step)}` : step.name),
+        n && step.from !== n - 1 ? h("span", { class: "step__from" }, step.from ? `from step ${step.from}` : "from the text") : null,
+        isAnswer ? h("span", { class: "step__mark step__mark--good" }, "✓ Answer") : step.accepted ? h("span", { class: "step__mark step__mark--good" }, `✓ ${step.accepted}`) : h("span", { class: "step__mark" }, !n ? chars(step.text) : on ? "" : "dead end")),
+      step.why ? h("p", { class: "step__why" }, `“${step.why}”`) : null,
+      outcome(step));
+    li.addEventListener("click", (e) => {
+      if (e.target.closest(".ai__panel")) return;
+      selected = narrow && selected === n ? null : n;
+      draw();
+    });
+    return [li];
+  });
+  if (state.status === "waiting") rows.push(h("li", { class: "step step--waiting" }, h("span", { class: "spinner", "aria-hidden": "true" }), "Choosing the next step…", state.said ? h("p", { class: "step__why" }, `“${state.said}…”`) : null));
+  list.parentElement.after($("panel"));
+  list.replaceChildren(...rows);
+  $("path-only").replaceChildren(icon(pathOnly ? "tree" : "filter"), pathOnly ? "Show All Steps" : "Show Path Only");
+  $("path-only").hidden = path.length === shown + 1;
+  $("panel").hidden = current === null;
+  if (current !== null) drawPanel(steps, current);
+  if (narrow) list.querySelector(".step--shown")?.append($("panel"));
+  else list.parentElement.after($("panel"));
+  drawRail();
+}
+
+function drawPanel(steps, n) {
+  const step = n ? steps[n - 1] : null;
+  const before = step && (step.from ? steps[step.from - 1].text : state.run.text);
+  const sample = (title, text) => h("div", {}, h("h3", {}, `${title} (${chars(text)})`), h("div", { class: "sample", tabindex: 0, role: "group", "aria-label": title }, text));
+  const facts = step && !step.none
+    ? h("dl", { class: "facts" }, h("dt", {}, "Checker:"), h("dd", {}, step.accepted ?? "Not language, and no known format"))
+    : null;
+  $("panel").replaceChildren(
+    ...[
+      h("div", {}, h("h2", { id: "panel-title" }, step ? nameOf(step) : "Text"), h("p", { class: "muted" }, step ? `Step ${n}, from ${step.from ? `step ${step.from}` : "the text"}` : "The original text")),
+      step ? sample("Before", before) : sample("Text", state.run.text),
+      step?.text ? sample("After", step.text) : null,
+      step?.texts ? h("div", {}, h("h3", {}, `After (${step.texts.length} texts)`), h("ul", { class: "texts", tabindex: 0, "aria-label": "Texts" }, ...step.texts.map((t) => h("li", {}, h("span", { class: "muted" }, `key ${t.key}`), h("code", {}, t.text))))) : null,
+      step?.none ? h("p", {}, "This decoder can’t read the text, so there is nothing after it.") : null,
+      step?.how && !step.none ? h("div", {}, h("h3", {}, "How It Was Decoded"), h("p", {}, step.how)) : null,
+      facts,
+    ].filter(Boolean),
+  );
+}
+
+function hintForm(label) {
+  return h("div", { class: "hint" }, h("label", { for: "more" }, "Hint for the AI (optional):"), h("div", { class: "hint__row" }, h("input", { type: "text", id: "more", placeholder: "What to try, or what is wrong with the answer…" }), button(label, "run", null, true)));
+}
+
+function verdictCard() {
+  const { verdict: v, gaveUp, steps } = state.run;
+  if (gaveUp) {
+    return h("div", { class: "answer__card verdict" }, icon("info"), h("div", { class: "answer__main" }, h("p", { class: "answer__title" }, "No Plaintext Found"), h("p", {}, `“${gaveUp}”`), h("div", { class: "actions" }, button("Copy Log", "json"), button("Search With Ciphey", "again")), hintForm("Continue")));
+  }
+  const step = steps[v.step - 1];
+  const names = pathTo(steps, v.step).slice(1).map((n) => nameOf(steps[n - 1])).join(" → ");
+  return h("div", { class: `answer__card verdict${step.accepted ? " verdict--good" : ""}` },
+    icon(step.accepted ? "ok" : "info"),
+    h("div", { class: "answer__main" },
+      h("p", { class: "answer__title" }, step.accepted ? "Plaintext Found" : "Probable Plaintext"),
+      h("p", { class: "answer__text" }, step.text),
+      h("dl", { class: "evidence" },
+        h("dt", {}, "Steps:"), h("dd", {}, names),
+        h("dt", {}, "Checker:"), h("dd", {}, step.accepted ?? "Doesn’t recognise it as language or a known format"),
+        h("dt", {}, "AI:"), h("dd", {}, `${v.confidence} confidence. “${v.why}”`)),
+      h("div", { class: "actions" }, button("Copy", "copy"), button("Download SVG", "download"), button("Copy Log", "json"), button("Keep Looking…", "again", (e) => { e.currentTarget.closest(".answer__main").append(hintForm("Continue")); e.currentTarget.remove(); $("more").focus(); }))));
+}
+
+const note = (title, ...body) => h("div", { class: "answer__card notice--error", role: "alert" }, icon("warning"), h("div", { class: "answer__main" }, h("p", { class: "answer__title" }, title), ...body));
+const ended = (title, text, label) => h("div", { class: "answer__card" }, icon("info"), h("div", { class: "answer__main" }, h("p", { class: "answer__title" }, title), h("p", {}, text), hintForm(label)));
+const STATUS = {
+  waiting: () => h("div", { class: "progress" }, h("progress", { max: 20, value: shown, "aria-label": "Requests used" }), h("p", {}, `Request ${shown + 1} of up to 20. Waiting for openai/gpt-6.2-sol, 4 seconds. ${(1180 + 740 * shown).toLocaleString("en")} tokens so far.`), button("Stop", "stop", () => { STATES.stopped.shown = shown; show("stopped"); })),
+  limited: () => h("div", { class: "progress" }, h("progress", { max: 20, value: 12, "aria-label": "Time until the next try" }), h("p", {}, `${HOST} is limiting requests. Trying again in 8 seconds.`), button("Try Now", "again"), button("Stop", "stop")),
+  stopped: () => ended("Stopped", "The steps are kept, and the AI can go on from them.", "Continue"),
+  limit: () => ended("Stopped After 4 Requests", "The limit was reached before the AI decided. The steps are kept, and the AI can go on from them.", "Continue for 4 More"),
+  badkey: () => note(`${HOST} Refused the Key`, h("p", {}, "Change it under Connection, then continue. Nothing is lost."), h("div", { class: "actions" }, button("Continue", "run", null, true))),
+  unreachable: () => note(`Couldn’t Reach ${LOCAL}`,
+    h("p", {}, "The browser doesn’t say why. For Ollama, it’s usually one of these:"),
+    h("ul", {}, h("li", {}, "Ollama isn’t running."), h("li", {}, "Ollama doesn’t accept this site yet. Start it with ", h("code", {}, "OLLAMA_ORIGINS=https://bee-san.github.io ollama serve"), "."), h("li", {}, "The browser asked to reach other apps on this device, and that was refused.")),
+    h("div", { class: "actions" }, button("Try Again", "again", null, true))),
+};
+
+function draw() {
+  const isNew = state.view === "new";
+  const connected = state !== STATES.first;
+  $("intro").hidden = !isNew;
+  $("composer").hidden = !isNew;
+  $("run").hidden = isNew;
+  $("new").hidden = isNew;
+  const host = state.host ?? HOST;
+  for (const el of document.querySelectorAll("[data-host]")) el.textContent = connected ? host : "the service above";
+  $("connection-summary").textContent = connected ? `${state.host ? "qwen4:14b" : "openai/gpt-6.2-sol"} at ${host}` : "Not set up";
+  $("checked").textContent = state === STATES.ready ? "The model answered in 0.8 seconds." : "";
+  const bad = state.status === "badkey";
+  $("key").setAttribute("aria-invalid", String(bad));
+  $("key-error").hidden = !bad;
+  $("key-error").textContent = bad ? `${HOST} says: “Invalid API key”` : "";
+  if (isNew) return;
+  $("status").replaceChildren(...(state.status ? [STATUS[state.status]()] : []));
+  $("verdict").replaceChildren(...(state.status ? [] : [verdictCard()]));
+  $("verdict").hidden = Boolean(state.status);
+  $("status").hidden = !state.status;
+  drawSteps();
+}
+
+function show(id) {
+  window.clearTimeout(timer);
+  state = STATES[id];
+  shown = state.shown ?? state.run?.steps.length ?? 0;
+  selected = null;
+  pathOnly = false;
+  $("mock-state").value = id;
+  $("connection").open = id === "first" || id === "badkey";
+  $("input").value = state.input ?? "";
+  $("key").value = state === STATES.first ? "" : "not-a-real-key";
+  $("limit").value = state.limit ?? 20;
+  $("model").value = state === STATES.first ? "" : "openai/gpt-6.2-sol";
+  draw();
+}
+
+/** Plays the main run a step at a time, as it would look with a real model. */
+function play() {
+  state = { ...STATES.running, said: null };
+  shown = 0;
+  selected = null;
+  const next = () => {
+    if (shown === MAIN.steps.length) return show("done");
+    shown++;
+    draw();
+    timer = window.setTimeout(next, 1800);
+  };
+  draw();
+  timer = window.setTimeout(next, 1200);
+}
+
+for (const el of document.querySelectorAll("[data-icon]")) el.prepend(icon(el.dataset.icon));
+for (const [id, { label }] of Object.entries(STATES)) $("mock-state").append(h("option", { value: id }, label));
+$("mock-state").addEventListener("change", (e) => { window.location.hash = e.target.value; });
+$("mock-theme").addEventListener("change", (e) => { document.documentElement.dataset.theme = e.target.value; });
+$("new").addEventListener("click", () => show("ready"));
+$("path-only").addEventListener("click", () => { pathOnly = !pathOnly; draw(); });
+$("composer").addEventListener("submit", (e) => { e.preventDefault(); play(); });
+window.addEventListener("resize", () => state.run && drawSteps());
+const fromHash = () => show(Object.hasOwn(STATES, window.location.hash.slice(1)) ? window.location.hash.slice(1) : "first");
+window.addEventListener("hashchange", fromHash);
+fromHash();
+</script>
+</body>
+</html>
