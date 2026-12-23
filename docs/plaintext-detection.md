@@ -70,11 +70,11 @@ decoder junk matches them. Ignored:
 
 - every pattern pyWhat tags `Charset Only` (SHA-1-like keys, ASINs, Turkish ID numbers, …)
   or `Credit Card`;
-- by name: phone numbers, the Azure Cosmos DB key (any 64 bytes in Base64), the Bitcoin
-  Cash, Litecoin, Ripple and Dogecoin wallets, and two characters followed by a character
-  class: the Google ReCaptcha key (`6L` and 38), the Facebook Access Token (`EA` and 190+)
-  and the AWS Organization ID (`o-` and 10 to 32); and JSON Web Tokens, which the JWT
-  decoder decodes;
+- by name: phone numbers, the Azure Cosmos DB key (any 64 bytes in Base64), the Anypoint
+  Platform client ID (any UUID, and Caesar shifts of one), the Bitcoin Cash, Litecoin,
+  Ripple and Dogecoin wallets, and two characters followed by a character class: the Google
+  ReCaptcha key (`6L` and 38), the Facebook Access Token (`EA` and 190+) and the AWS
+  Organization ID (`o-` and 10 to 32); and JSON Web Tokens, which the JWT decoder decodes;
 - IPv6 addresses that are eight bytes with colons between them, in hex or in decimal
   (`68:65:6c:6c:6f:20:6d:65` is `hello me`);
 - URLs without `://` or a leading `www.`;

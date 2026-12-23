@@ -41,13 +41,15 @@ pub struct LemmeKnow;
 /// every SHA-1 hash is a "Bitly Secret Key", and Caesar shifts such as `BYFFIQILFX` are
 /// Amazon product numbers. pyWhat tags those "Charset Only", and the others are here.
 /// See <https://github.com/bee-san/Ciphey/issues/1031>.
-const EXCLUDED: [&str; 12] = [
+const EXCLUDED: [&str; 13] = [
     pywhat::CHARSET_ONLY,
     // One digit string in ten passes a card number's check digit
     "Credit Card",
     "Phone Number",
     // Any 64 bytes in Base64
     "Azure Cosmos DB Key",
+    // Every UUID, and every Caesar shift of one: it takes any letters, not only hex
+    "Anypoint Platform Client ID",
     "Bitcoin Cash (BCH) Wallet Address",
     "Litecoin (LTC) Wallet Address",
     "Ripple (XRP) Wallet Address",
@@ -608,9 +610,15 @@ mod tests {
             // `hello me` in hex and in decimal, with colons: IPv6 addresses
             "68:65:6c:6c:6f:20:6d:65",
             "104:101:108:108:111:32:109:101",
+            // ROT13 of a UUID: "Anypoint Platform Client ID"
+            "550r8400-r29o-41q4-n716-446655440000",
         ] {
             assert_eq!(identify(encoded), None, "{encoded}");
         }
+        assert_eq!(
+            identify("550e8400-e29b-41d4-a716-446655440000").as_deref(),
+            Some("UUID")
+        );
         for address in [
             "2001:db8::ff00:42:8329",
             "2001:db8:0:0:0:ff00:42:8329",

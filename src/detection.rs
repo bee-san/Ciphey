@@ -30,7 +30,7 @@
 //!
 //! 1. [`CheckerKind::Regex`](crate::detection::CheckerKind::Regex): a crib, text matching a regular expression;
 //! 2. [`CheckerKind::Wordlist`](crate::detection::CheckerKind::Wordlist): exact matches from a wordlist;
-//! 3. [`CheckerKind::LemmeKnow`](crate::detection::CheckerKind::LemmeKnow): over a hundred formats, from IP addresses to API keys, and CTF flags in any format;
+//! 3. [`CheckerKind::LemmeKnow`](crate::detection::CheckerKind::LemmeKnow): over 350 formats, from IP addresses to API keys, and CTF flags in any format;
 //! 4. [`CheckerKind::Json`](crate::detection::CheckerKind::Json): JSON objects and arrays;
 //! 5. [`CheckerKind::Password`](crate::detection::CheckerKind::Password): a list of common passwords;
 //! 6. [`CheckerKind::English`](crate::detection::CheckerKind::English): English text;
@@ -87,7 +87,7 @@ pub enum CheckerKind {
     #[serde(rename = "wordlist")]
     Wordlist,
     /// [pyWhat](https://github.com/bee-san/pyWhat)'s Rust crate (before it, LemmeKnow): over
-    /// a hundred formats, such as IP and email addresses, URLs, API keys and crypto
+    /// 350 formats, such as IP and email addresses, URLs, API keys and crypto
     /// wallet addresses, and CTF flags in any format (`picoCTF{...}`). The whole text has
     /// to be the match. Patterns that only check which characters a text has and how
     /// long it is (card and phone numbers) are ignored.
