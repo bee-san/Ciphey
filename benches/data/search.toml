@@ -347,6 +347,14 @@ input = "𝐌𝐞𝐞𝐭 𝐦𝐞 𝐚𝐭 𝐭𝐡𝐞 𝐨𝐥𝐝 𝐥𝐢�
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# zalgofy 1.0.1 from npm
+kind = "single"
+name = "zalgo_text"
+layers = ["Zalgo Text"]
+input = "\u0360\u031B\u035A\u0352M\u0339\u0330\u030B\u032De\u0334\u0317\u036F\u031Ce\u0340\u032A\u0318\u0318t \u0303\u0355\u0304\u032Em\u036A\u0365\u0361\u030Ae \u031C\u0340\u0337\u0353a\u034C\u0348\u0322\u030Et \u0365\u0320\u0334\u035Et\u0353\u030B\u0320\u0337h\u035F\u0367\u0304\u0330e \u032B\u031C\u0304\u0354o\u035B\u0301\u0317\u0316l\u0305\u0336\u0324\u034Ad \u030A\u0318\u0319\u0321l\u0320\u030D\u035E\u035Ei\u0351\u0360\u0306\u0344g\u0328\u0355\u031D\u036Bh\u0326\u0315\u035E\u031At\u030B\u0364\u0368\u0358h\u0347\u033D\u0338\u0328o\u035B\u032B\u032D\u0315u\u0307\u0325\u031D\u035Ds\u0342\u0361\u035A\u031Be \u032A\u0336\u0321\u033Aa\u0338\u0345\u034D\u035Bf\u0328\u0359\u0311\u0306t\u0334\u031F\u0331\u035Ee\u0343\u0356\u0358\u035Er \u0331\u0304\u0329\u0363m\u030D\u0335\u0352\u0310i\u0341\u0352\u032C\u032Ed\u0317\u0335\u0368\u0336n\u0339\u0311\u0328\u0341i\u0320\u0333\u0357\u0338g\u036E\u0354\u0369\u034Dh\u036B\u0302\u0360\u036Ft \u0362\u0356\u0301\u0308a\u031E\u030D\u0350\u0344n\u0366\u0321\u034D\u0362d \u0342\u0330\u0327\u0336b\u0320\u030C\u036B\u0327r\u0341\u0337\u0359\u032Fi\u0304\u0322\u032E\u030An\u0316\u0322\u0324\u0343g \u0304\u0349\u0368\u035Et\u0305\u031D\u0360\u035Eh\u0311\u035A\u032C\u035Ee \u0324\u0363\u0328\u0367m\u0336\u030B\u036F\u035Fa\u033B\u0340\u0355p, \u0320\u0366\u036C\u0327t\u031A\u036B\u0331h\u0353\u0348\u036C\u0361e \u032B\u0336\u0363\u0335k\u0348\u0338\u032Be\u0354\u030B\u035C\u0336y \u034A\u0341\u031A\u031Ba\u0345\u0368\u0338\u035Dn\u0330\u033B\u0360\u030Dd \u0347\u030C\u0357\u0363a \u0356\u032C\u0340\u0340t\u0301\u035E\u0334\u031Eo\u033B\u0356\u0328\u0361r\u0335\u0309\u0306\u0322c\u030B\u032D\u0309\u0341h."
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 # transform() of upsidedown 0.4 from PyPI
 kind = "single"
 name = "upside_down_text"
@@ -1019,6 +1027,14 @@ kind = "multi"
 name = "unicode_fancy_text_base64"
 layers = ["Unicode Fancy Text", "Base64"]
 input = "8J2QjPCdkJ7wnZCe8J2QrSDwnZCm8J2QniDwnZCa8J2QrSDwnZCt8J2QofCdkJ4g8J2QqPCdkKXwnZCdIPCdkKXwnZCi8J2QoPCdkKHwnZCt8J2QofCdkKjwnZCu8J2QrPCdkJ4g8J2QmvCdkJ/wnZCt8J2QnvCdkKsg8J2QpvCdkKLwnZCd8J2Qp/CdkKLwnZCg8J2QofCdkK0g8J2QmvCdkKfwnZCdIPCdkJvwnZCr8J2QovCdkKfwnZCgIPCdkK3wnZCh8J2QniDwnZCm8J2QmvCdkKksIPCdkK3wnZCh8J2QniDwnZCk8J2QnvCdkLIg8J2QmvCdkKfwnZCdIPCdkJog8J2QrfCdkKjwnZCr8J2QnPCdkKEu"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# Base64 of the UTF-8 of the zalgo_text input
+kind = "multi"
+name = "zalgo_text_base64"
+layers = ["Zalgo Text", "Base64"]
+input = "zaDMm82azZJNzLnMsMyLzK1lzLTMl82vzJxlzYDMqsyYzJh0IMyDzZXMhMyubc2qzaXNocyKZSDMnM2AzLfNk2HNjM2IzKLMjnQgzaXMoMy0zZ50zZPMi8ygzLdozZ/Np8yEzLBlIMyrzJzMhM2Ub82bzIHMl8yWbMyFzLbMpM2KZCDMisyYzJnMoWzMoMyNzZ7NnmnNkc2gzIbNhGfMqM2VzJ3Nq2jMpsyVzZ7MmnTMi82kzajNmGjNh8y9zLjMqG/Nm8yrzK3MlXXMh8ylzJ3NnXPNgs2hzZrMm2UgzKrMtsyhzLphzLjNhc2NzZtmzKjNmcyRzIZ0zLTMn8yxzZ5lzYPNls2YzZ5yIMyxzITMqc2jbcyNzLXNksyQac2BzZLMrMyuZMyXzLXNqMy2bsy5zJHMqM2BacygzLPNl8y4Z82uzZTNqc2NaM2rzILNoM2vdCDNos2WzIHMiGHMnsyNzZDNhG7NpsyhzY3NomQgzYLMsMynzLZizKDMjM2rzKdyzYHMt82ZzK9pzITMosyuzIpuzJbMosykzYNnIMyEzYnNqM2edMyFzJ3NoM2eaMyRzZrMrM2eZSDMpM2jzKjNp23MtsyLza/Nn2HMu82AzZVwLCDMoM2mzazMp3TMms2rzLFozZPNiM2szaFlIMyrzLbNo8y1a82IzLjMq2XNlMyLzZzMtnkgzYrNgcyazJthzYXNqMy4zZ1uzLDMu82gzI1kIM2HzIzNl82jYSDNlsyszYDNgHTMgc2ezLTMnm/Mu82WzKjNoXLMtcyJzIbMomPMi8ytzInNgWgu"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
