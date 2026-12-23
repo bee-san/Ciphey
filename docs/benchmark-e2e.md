@@ -325,7 +325,8 @@ times don't compare.
 
 **Still missed**, by category:
 
-* `hash`: the four NTLM hashes ([#1029](https://github.com/bee-san/Ciphey/issues/1029)).
+* `hash`: the four NTLM hashes. [#1251](https://github.com/bee-san/Ciphey/pull/1251), merged after
+  this run, cracks them: 16 of 16.
 * `language`: German, French and Italian pass in every form, Spanish only as hex, the other eight
   languages not at all ([#1161](https://github.com/bee-san/Ciphey/issues/1161)).
 * `short`: the same six cases as in the baseline ([#1255](https://github.com/bee-san/Ciphey/issues/1255)).
