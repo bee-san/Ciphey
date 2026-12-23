@@ -1,0 +1,73 @@
+{
+  "manifest_version": "0.3",
+  "name": "ciphey",
+  "display_name": "Ciphey",
+  "version": "0.0.0",
+  "description": "Decodes text without knowing how it was encoded: Base64, hex, Morse code, Caesar, Vigenère and many more, also in layers. Runs on your computer.",
+  "long_description": "Give Claude a piece of encoded or encrypted text and Ciphey works out what was done to it. It searches through chains of decoders (for example Base64, then hex, then a Caesar shift), breaks classical ciphers without the key, and stops when it finds plaintext.\n\nEvery answer lists the decoders that were used, with their keys, and has a picture of the steps. Claude can also run one decoder by name, with or without a key, and ask whether a text is already plaintext.\n\nCiphey runs on your computer. It makes no network connections and stores nothing.",
+  "author": {
+    "name": "bee-san",
+    "url": "https://github.com/bee-san"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bee-san/Ciphey.git"
+  },
+  "homepage": "https://github.com/bee-san/Ciphey",
+  "documentation": "https://github.com/bee-san/Ciphey#use-ciphey-from-ai-assistants",
+  "support": "https://github.com/bee-san/Ciphey/issues",
+  "icon": "icon.png",
+  "server": {
+    "type": "binary",
+    "entry_point": "server/start.sh",
+    "mcp_config": {
+      "command": "${__dirname}/server/start.sh",
+      "args": [],
+      "env": {},
+      "platform_overrides": {
+        "win32": {
+          "command": "${__dirname}/server/ciphey-mcp-windows-x86_64.exe"
+        }
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "decode",
+      "description": "Decode or decrypt text when you don't know how it was encoded: searches chains of encodings and ciphers."
+    },
+    {
+      "name": "decode_with",
+      "description": "Run one decoder or cipher chosen by name, with a key or without one."
+    },
+    {
+      "name": "detect_plaintext",
+      "description": "Check whether text is already plaintext, and what it is."
+    },
+    {
+      "name": "list_decoders",
+      "description": "List the encodings and ciphers Ciphey supports."
+    }
+  ],
+  "keywords": [
+    "decode",
+    "decrypt",
+    "base64",
+    "cipher",
+    "caesar",
+    "vigenere",
+    "cryptography",
+    "ctf"
+  ],
+  "license": "MIT",
+  "privacy_policies": [
+    "https://bee-san.github.io/Ciphey/privacy.html"
+  ],
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ]
+  }
+}
