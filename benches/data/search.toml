@@ -602,6 +602,13 @@ kind = "single"
 name = "burrows_wheeler"
 layers = ["Burrows-Wheeler Transform"]
 input = "deytededetre,gta.ph$    m  rnnlismhhhMtekaniicttttggmnlr o    aaid thaeobuheaf   h oe"
+
+[[case]]
+# Rows of 6 characters under the keyword CIPHER, spaces included
+kind = "single"
+name = "columnar_transposition"
+layers = ["Columnar Transposition"]
+input = "Meh hamh  aeat  lherinn tyahttogsenaie e ce elofitbtp noea iutd rh,kdrmtdt  gdgmh  ."
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
@@ -979,6 +986,13 @@ kind = "multi"
 name = "burrows_wheeler_base64"
 layers = ["Burrows-Wheeler Transform", "Base64"]
 input = "ZGV5dGVkZWRldHJlLGd0YS5waCQgICAgbSAgcm5ubGlzbWhoaE10ZWthbmlpY3R0dHRnZ21ubHIgbyAgICBhYWlkIHRoYWVvYnVoZWFmICAgaCBvZQ=="
+
+[[case]]
+# base64.b64encode of search/single/columnar_transposition
+kind = "multi"
+name = "columnar_transposition_base64"
+layers = ["Columnar Transposition", "Base64"]
+input = "TWVoIGhhbWggIGFlYXQgIGxoZXJpbm4gdHlhaHR0b2dzZW5haWUgZSBjZSBlbG9maXRidHAgbm9lYSBpdXRkIHJoLGtkcm10ZHQgIGdkZ21oICAu"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]

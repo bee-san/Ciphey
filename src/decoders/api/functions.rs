@@ -50,6 +50,7 @@ use crate::decoders::caesar_decoder::CaesarDecoder;
 use crate::decoders::chuck_norris_decoder::ChuckNorrisDecoder;
 use crate::decoders::cisco_type7_decoder::CiscoType7Decoder;
 use crate::decoders::citrix_ctx1_decoder::CitrixCTX1Decoder;
+use crate::decoders::columnar_transposition_decoder::ColumnarTranspositionDecoder;
 use crate::decoders::core_socialist_values_decoder::CoreSocialistValuesDecoder;
 use crate::decoders::decimal_decoder::DecimalDecoder;
 use crate::decoders::dna_codon_decoder::DnaCodonDecoder;
@@ -648,6 +649,19 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "hello world");
     /// ```
     citrix_ctx1: CitrixCTX1Decoder, aliases ["ctx1"], key None;
+
+    /// Cracks the columnar transposition, which writes the text in rows under a keyword and
+    /// reads the columns in the alphabetical order of its letters. Ciphey finds the order
+    /// without the keyword, for up to 12 columns, with English letter statistics.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::columnar_transposition("EVLNACDTESEAROFODEECWIREE");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "WEAREDISCOVEREDFLEEATONCE");
+    /// // The numbers under the letters of ZEBRAS
+    /// assert_eq!(plaintext.key.as_deref(), Some("columns=6, order=6-3-2-4-1-5"));
+    /// ```
+    columnar_transposition: ColumnarTranspositionDecoder, aliases ["columnar"], key None;
 
     /// Decodes the Core Socialist Values encoding (社会主义核心价值观编码): the UTF-8
     /// bytes of the text as base-12 digits, each written as one of the twelve
