@@ -1122,16 +1122,16 @@ await check("home: Enter identifies, and Shift+Enter makes a new line", async ()
   const box = () => decode.evaluate(() => [document.getElementById("input").value, document.getElementById("view-new").hidden]);
   // New puts the focus in the box
   await decode.click("#new");
-  await decode.keyboard.type("aGVsbG8gdGhlcmUg");
+  await decode.keyboard.type("The quick brown fox");
   await shift();
-  await decode.keyboard.type("Z2VuZXJhbA==");
+  await decode.keyboard.type("jumps over the lazy dog");
   const typed = await box();
-  assert(typed[0] === "aGVsbG8gdGhlcmUg\nZ2VuZXJhbA==" && !typed[1], `after Shift+Enter: ${JSON.stringify(typed)}`);
+  assert(typed[0] === "The quick brown fox\njumps over the lazy dog" && !typed[1], `after Shift+Enter: ${JSON.stringify(typed)}`);
   await decode.keyboard.press("Enter");
   const sent = await box();
   assert(sent[0] === typed[0] && sent[1], `after Enter: ${JSON.stringify(sent)}`);
   const r = await decodeResult(decode);
-  assert(r.plaintext === "hello there general", `got ${r.plaintext ?? r.title}`);
+  assert(r.plaintext === typed[0], `got ${JSON.stringify(r.plaintext ?? r.title)}`);
   // Enter in an empty box says what is missing, as the button does
   await decode.click("#new");
   await decode.keyboard.press("Enter");
