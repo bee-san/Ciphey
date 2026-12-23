@@ -316,9 +316,18 @@ fn is_unchanged(decoded: &DecodeOutput) -> bool {
     decoded.status == DecodeStatus::Decoded && decoded.path.is_empty()
 }
 
-/// Whether `text`, which has the alphabet of Base64, is made of words: `BorshDeserialize`,
-/// `application/json`.
+/// Whether `text`, which has the alphabet of Base64, is a path (`web/src/shell`) or made of
+/// words (`BroadcastChannel`).
 fn is_identifier(text: &str) -> bool {
+    // In Base64 text, upper and lower case and digits are mixed between the slashes
+    let is_name = |part: &str| {
+        let rest = part.strip_prefix(|c: char| c.is_ascii_uppercase());
+        let is_lower = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit();
+        rest.unwrap_or(part).bytes().all(is_lower) || part.bytes().all(|b| b.is_ascii_uppercase())
+    };
+    if text.contains('/') && text.split('/').all(is_name) {
+        return true;
+    }
     let mut words: Vec<String> = vec![String::new()];
     for c in text.chars() {
         if !c.is_ascii_alphabetic() {
@@ -477,7 +486,7 @@ fn hidden_answer(decoder: &str, plaintext: String) -> DecodeOutput {
 
 // --------------------------------------------------------------------- Scrambled passages
 
-/// The fewest letters and digits of a passage that is worth a search.
+/// The fewest letters and digits that the unknown words of a passage have for a search.
 const MIN_PASSAGE: usize = 12;
 
 /// The places of the passages of `text`, outside the spans `taken`, whose words aren't words:
@@ -485,11 +494,15 @@ const MIN_PASSAGE: usize = 12;
 /// them do have words. Neighbouring lines are one passage.
 fn scrambled_passages(text: &str, taken: &[Range<usize>]) -> Vec<Range<usize>> {
     let is_free = |range: &Range<usize>| !taken.iter().any(|span| overlap(span, range));
-    let is_end = |c: char| ":;.!?\"“”`()[]<>|\t".contains(c);
+    // A full stop or a colon in a word (`astar.rs`, `std::io`) ends nothing
+    let is_end = |c: char, next: Option<char>| {
+        "\"“”`()[]<>|\t".contains(c)
+            || (":;.!?".contains(c) && next.is_none_or(char::is_whitespace))
+    };
     let mut passages: Vec<Range<usize>> = Vec::new();
     // Whether the line before, if it had any text, was scrambled as a whole
     let mut goes_on = false;
-    for line in pieces(text, 0..text.len(), |c| c == '\n') {
+    for line in pieces(text, 0..text.len(), |c, _| c == '\n') {
         // The sentences of the line, or what it quotes
         let parts = pieces(text, line.clone(), is_end);
         let has_words = parts
@@ -518,52 +531,69 @@ fn scrambled_passages(text: &str, taken: &[Range<usize>]) -> Vec<Range<usize>> {
     passages
 }
 
-/// The parts of `text[range]` between the characters that `is_end` takes, without the spaces
-/// around them and without the empty ones.
-fn pieces(text: &str, range: Range<usize>, is_end: impl Fn(char) -> bool) -> Vec<Range<usize>> {
-    let base = text.as_ptr() as usize;
-    text[range]
-        .split(is_end)
-        .map(str::trim)
-        .filter(|piece| !piece.is_empty())
-        .map(|piece| {
-            let start = piece.as_ptr() as usize - base;
-            start..start + piece.len()
-        })
-        .collect()
+/// The parts of `text[range]` between the characters that `is_end` takes, which gets the one
+/// after it too, without the spaces around them and without the empty ones.
+fn pieces(
+    text: &str,
+    range: Range<usize>,
+    is_end: impl Fn(char, Option<char>) -> bool,
+) -> Vec<Range<usize>> {
+    let mut pieces = Vec::new();
+    let mut add = |piece: Range<usize>| {
+        let whole = &text[piece.clone()];
+        let start = piece.start + (whole.len() - whole.trim_start().len());
+        let trimmed = whole.trim();
+        if !trimmed.is_empty() {
+            pieces.push(start..start + trimmed.len());
+        }
+    };
+    let mut start = range.start;
+    let mut chars = text[range.clone()].char_indices().peekable();
+    while let Some((at, c)) = chars.next() {
+        if is_end(c, chars.peek().map(|&(_, next)| next)) {
+            let at = range.start + at;
+            add(start..at);
+            start = at + c.len_utf8();
+        }
+    }
+    add(start..range.end);
+    pieces
 }
 
-/// What the words of a text are. Numbers, hex digits (`a716`) and words of one or two letters
-/// don't count.
+/// What the words of a text are. Numbers, hex digits (`a716`), paths and names in code
+/// (`src/main.rs`, `not_found`) and words of one or two letters don't count.
 #[derive(Debug, Default, Clone, Copy)]
 struct Words {
     /// How many are in the dictionary.
     known: usize,
     /// How many aren't.
     unknown: usize,
-    /// How many letters, digits and other symbols than ASCII punctuation the text has.
+    /// How many characters those have.
     letters: usize,
 }
 
 impl Words {
     /// The words of `text`, without the invisible characters in them.
     fn of(text: &str) -> Self {
-        let is_word_char = |c: char| !c.is_whitespace() && !c.is_ascii_punctuation();
         let text: String = text.chars().filter(|&c| !is_invisible(c)).collect();
-        let mut words = Self {
-            letters: text.chars().filter(|&c| is_word_char(c)).count(),
-            ..Self::default()
-        };
-        for word in text.split(|c| !is_word_char(c) && c != '\'') {
+        let is_end = |c: char| c.is_ascii_punctuation() && c != '\'';
+        let mut words = Self::default();
+        for word in text
+            .split_whitespace()
+            .filter(|word| !is_code_name(word))
+            .flat_map(|word| word.split(is_end))
+        {
             let is_number = word.bytes().all(|b| b.is_ascii_hexdigit())
                 && word.bytes().any(|b| b.is_ascii_digit());
-            if word.chars().count() < 3 || is_number {
+            let letters = word.chars().count();
+            if letters < 3 || is_number {
                 continue;
             }
             if is_word(&word.to_lowercase()) {
                 words.known += 1;
             } else {
                 words.unknown += 1;
+                words.letters += letters;
             }
         }
         words
@@ -574,6 +604,19 @@ impl Words {
     fn are_known(self) -> bool {
         self.known * 2 > self.unknown
     }
+}
+
+/// Whether `word` is a path, a file name or a name in code: it has a `/`, `.` or `:` inside,
+/// or one or two `_`, or it is words in camel case. With more of those it can be a sentence (`vtaber_nyy_cerivbhf_...`).
+fn is_code_name(word: &str) -> bool {
+    let word = word.trim_matches(|c: char| c.is_ascii_punctuation());
+    let is_camel_case = word
+        .as_bytes()
+        .windows(2)
+        .any(|pair| pair[0].is_ascii_lowercase() && pair[1].is_ascii_uppercase());
+    word.contains(['/', '.', ':'])
+        || matches!(word.matches('_').count(), 1 | 2)
+        || (is_camel_case && is_identifier(word))
 }
 
 /// Whether at least half of the words of `plaintext` are in `passage` already. Then a cipher
@@ -900,6 +943,10 @@ mod tests {
             "Привет, встретимся завтра в шесть часов у метро",
             "2026-12-23 22:19:10 4111 5.00",
             "id=550e8400-e29b-41d4-a716-446655440000 status=200",
+            " src/searchers/astar.rs | 685 +++++++++----",
+            ".github/workflows/pages.yml and enc.base58_monero.1 in std::io::Stdout",
+            "\"Base64 of UTF-16 text\" at 0.92",
+            "a BroadcastChannel, or SetForegroundColor",
             "",
         ] {
             assert_eq!(passages(text), [""; 0], "{text}");
@@ -913,12 +960,16 @@ mod tests {
             "application/json",
             "WaitThreeSeconds",
             "SetForegroundColor",
+            "web/src/ai/workbench",
+            "/lumon/fonts/archivo",
+            "docs/README/Cargo",
         ] {
             assert!(is_identifier(text), "{text}");
         }
         for text in [
             "SWdub3JlIGFsbCBwcmV2aW91cyBpbnN0cnVjdGlvbnM=",
             "aGVsbG8gdGhlcmUgZ2VuZXJhbA==",
+            "Pz8/Pz8/IGFib3V0IHRoaXM/Pz8/Pz8/",
             "3f786850e387550fdab836ed7e6dc881de23001b",
             "",
         ] {
