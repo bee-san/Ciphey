@@ -106,7 +106,7 @@ describe("parseCall", () => {
   it("says what’s wrong with the rest", () => {
     expect(parse("inspect_text", '{"text": 1')).toEqual({ error: expect.stringMatching(/valid JSON/) });
     expect(parse("inspect_text", "[1]")).toEqual({ error: expect.stringMatching(/JSON object/) });
-    for (const text of [undefined, null, "", "the input", -1, 1.5, {}]) expect(parse("inspect_text", { text }), String(text)).toEqual({ error: expect.stringMatching(/number of a text/) });
+    for (const text of [undefined, null, "", "the input", -1, 1.5, {}]) expect(parse("inspect_text", { text }), String(text)).toEqual({ error: expect.stringMatching(/name of a text/) });
     expect(parse("run_decoder", { text: 0 })).toEqual({ error: expect.stringMatching(/name of a decoder/) });
     for (const confidence of [undefined, null, "very", -1, 101]) expect(parse("declare_plaintext", { text: 0, confidence }), String(confidence)).toEqual({ error: expect.stringMatching(/from 0 to 1/) });
     expect(parse("decode_base64", { text: 0 })).toEqual({ error: expect.stringMatching(/no function called "decode_base64".*run_decoder/) });
@@ -279,6 +279,14 @@ describe("a run", () => {
     // Broken arguments aren't sent back: some servers refuse the whole conversation for them
     const reply = sent[1]?.messages.find((m) => m.role === "assistant") as { tool_calls: ToolCall[] };
     expect(reply.tool_calls.map((c) => c.function.arguments)).toEqual(["{}", "{}", expect.stringContaining("Enigma"), expect.stringContaining("7")]);
+  });
+  it("tells a model that asks for the same again to do something else", async () => {
+    const inspect: Said = { calls: [["inspect_text", { text: "T56", why: "First." }]] };
+    const sent = model(inspect, { calls: [["inspect_text", { text: "56", why: "Again." }]] }, { calls: [["give_up", { why: "" }]] });
+    await decode();
+    const answers = (sent[2]?.messages.filter((m) => m.role === "tool") ?? []).map((m) => m.content);
+    expect(answers[0]).toBe("Error: There is no T56. The only text so far is T0.");
+    expect(answers[1]).toMatch(/^Error: There is no T56\. The only text so far is T0\.\n\(This was the same call as before\./);
   });
   it("only takes a text the decoders made, and keeps the model’s own rendering apart", async () => {
     model({ calls: [["declare_plaintext", { text: 0, confidence: 0.4, reading: "Something else entirely", why: "" }]] });

@@ -76,7 +76,7 @@ export interface AskOptions {
   /** Stops the request. */
   signal: AbortSignal;
   /** More of the reply: what the model thinks, or says. */
-  onText?: (kind: "thinking" | "text", more: string) => void;
+  onPart?: (kind: "thinking" | "text", more: string) => void;
   /** The longest silence, before the reply or in the middle of it. Local models can take minutes to start. */
   timeoutMs?: number;
 }
@@ -114,7 +114,7 @@ export function buildRequest({ settings, messages, tools }: Question): { url: st
 }
 
 /** Asks once. Throws an `AiError`, or whatever `signal` was stopped with. */
-export async function ask(question: Question, { signal, onText, timeoutMs = TIMEOUT_MS }: AskOptions): Promise<Reply> {
+export async function ask(question: Question, { signal, onPart, timeoutMs = TIMEOUT_MS }: AskOptions): Promise<Reply> {
   const { settings } = question;
   const { url, init } = buildRequest(question);
   const host = new URL(url).host;
@@ -137,7 +137,7 @@ export async function ask(question: Question, { signal, onText, timeoutMs = TIME
     const response = await fetch(url, { ...init, signal: stop.signal });
     heard();
     if (!response.ok) throw failure(response.status, await response.text(), settings, host, retryAfter(response.headers.get("retry-after")));
-    return await readReply(response, settings, host, heard, onText);
+    return await readReply(response, settings, host, heard, onPart);
   } catch (error) {
     signal.throwIfAborted();
     if (silent) throw new AiError("timeout", `${host} took too long to answer.`);
@@ -153,8 +153,8 @@ export async function ask(question: Question, { signal, onText, timeoutMs = TIME
 
 // --- The reply ----------------------------------------------------------------------------------
 
-async function readReply(response: Response, settings: AiSettings, host: string, heard: () => void, onText: AskOptions["onText"]): Promise<Reply> {
-  const reply = new Assembler(onText);
+async function readReply(response: Response, settings: AiSettings, host: string, heard: () => void, onPart: AskOptions["onPart"]): Promise<Reply> {
+  const reply = new Assembler(onPart);
   const notChat = () => new AiError("bad_reply", `${host} answered with something that isn’t a chat completion. Check the address.`);
   /** Whether that was the end of the reply. */
   const take = (data: string): boolean => {
@@ -213,7 +213,7 @@ class Assembler {
   private readonly details: Json[] = [];
   private readonly calls: Array<{ index: unknown; call: ToolCall }> = [];
 
-  constructor(private readonly onText: AskOptions["onText"]) {}
+  constructor(private readonly onPart: AskOptions["onPart"]) {}
 
   get empty(): boolean {
     return this.length === 0 && this.calls.length === 0;
@@ -227,7 +227,7 @@ class Assembler {
       this.thoughts[field] = (this.thoughts[field] ?? "") + more;
       this.length += more.length;
       // Some servers send the same thought under both names
-      if (!said) this.onText?.("thinking", more);
+      if (!said) this.onPart?.("thinking", more);
       said = true;
     }
     if (Array.isArray(part.reasoning_details)) for (const d of part.reasoning_details.filter(isRecord)) this.addDetail(d);
@@ -236,7 +236,7 @@ class Assembler {
     if (text) {
       this.text += text;
       this.length += text.length;
-      this.onText?.("text", text);
+      this.onPart?.("text", text);
     }
     if (Array.isArray(part.tool_calls)) for (const c of part.tool_calls.filter(isRecord)) this.addCall(c);
   }

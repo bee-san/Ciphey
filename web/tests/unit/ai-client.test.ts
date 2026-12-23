@@ -157,7 +157,7 @@ describe("a reply", () => {
       });
       stubFetch(new Response(body, { headers: { "content-type": "text/event-stream" } }));
       const heard = { thinking: "", text: "" };
-      expect(await ask(QUESTION, { signal: signal(), onText: (kind, more) => (heard[kind] += more) }), `${size} bytes at a time`).toEqual(want);
+      expect(await ask(QUESTION, { signal: signal(), onPart: (kind, more) => (heard[kind] += more) }), `${size} bytes at a time`).toEqual(want);
       expect(heard).toEqual({ thinking: "It ends with =.", text: "Base64, évidemment." });
     }
   });

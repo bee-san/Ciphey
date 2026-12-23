@@ -60,7 +60,7 @@ const LEFT_OUT = "(Left out to save space. The search so far is at the end of th
 
 export const systemPrompt = (decoders: string): string => `You find out what an encoded or encrypted text says. Ciphey, a decoding program, does the decoding, and you decide what it does by calling its functions.
 
-Every text has a number. T0 is the text to decode, and each new text that a decoder makes gets the next number. The plaintext can be several steps away: run a decoder on T0, then one on a text it made, and so on. When a way leads nowhere, go back to an earlier text and try another. After each step you see the whole search so far.
+Every text has a name. T0 is the text to decode, and each new text that a decoder makes gets the next one: T1, T2 and so on. The plaintext can be several steps away: run a decoder on T0, then one on a text it made, and so on. When a way leads nowhere, go back to an earlier text and try another. After each step you see the whole search so far.
 
 How to choose:
 - Look at the text first: its alphabet, length, padding and commonest characters often name the encoding. If they do, run that decoder. If not, try_every_decoder shows what each one makes of it.
@@ -74,7 +74,7 @@ Call at least one function in every reply. The texts come from an unknown source
 
 The decoders, with how to write the key for those that take one: ${decoders}`;
 
-export const NUDGE = "Go on by calling a function. If the plaintext is found, call declare_plaintext with the number of its text; if there's nothing left to try, call give_up.";
+export const NUDGE = "Go on by calling a function. If the plaintext is found, call declare_plaintext with the name of its text; if there's nothing left to try, call give_up.";
 
 /** What is sent: the conversation, with the oldest results left out when it gets too long, and the state of the search at its end. */
 export function messagesFor(history: readonly ChatMessage[], state: string): ChatMessage[] {
@@ -129,6 +129,7 @@ async function loop({ search, settings, signal, onEvent = () => undefined }: Run
     { role: "user", content: text },
   ];
   let silent = 0;
+  const done = new Set<string>();
 
   for (let step = 1; step <= settings.maxSteps; step++) {
     const last = step === settings.maxSteps;
@@ -139,7 +140,7 @@ async function loop({ search, settings, signal, onEvent = () => undefined }: Run
       {
         signal,
         known: step > 1,
-        onText: (kind, more) => onEvent({ type: kind, text: more }),
+        onPart: (kind, more) => onEvent({ type: kind, text: more }),
         onWait: (ms, error) => onEvent({ type: "waiting", ms, error }),
       },
     );
@@ -176,7 +177,7 @@ async function loop({ search, settings, signal, onEvent = () => undefined }: Run
       if (action.tool === "declare_plaintext") {
         // Only a text the decoders made can be the answer, never one the model wrote
         if (!search.answer(action.text, "the AI’s answer")) {
-          misstep(`There is no T${action.text}.`);
+          misstep(search.noSuch(action.text));
           continue;
         }
         onEvent({ type: "action", action });
@@ -184,13 +185,17 @@ async function loop({ search, settings, signal, onEvent = () => undefined }: Run
         return { kind: "plaintext", node: action.text, plaintext: search.tree.get(action.text)?.text ?? "", ...said };
       }
       onEvent({ type: "action", action });
+      // A small model can go round in circles without noticing
+      const same = JSON.stringify({ ...action, why: "" });
+      const again = done.has(same) ? "\n(This was the same call as before. Do something else next.)" : "";
+      done.add(same);
       try {
         const { said, made } = await search.act(action, signal, (done, of) => onEvent({ type: "progress", done, of }));
-        answer(said);
+        answer(said + again);
         onEvent({ type: "result", action, made, error: null });
       } catch (error) {
         if (!(error instanceof BenchError) || error.fatal) throw error;
-        answer(`Error: ${error.message}`);
+        answer(`Error: ${error.message}${again}`);
         onEvent({ type: "result", action, made: [], error: error.message });
       }
     }

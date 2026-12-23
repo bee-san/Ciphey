@@ -1078,19 +1078,31 @@ mod tests {
     fn one_decoder_runs_with_the_searchs_options() {
         let options: JsSearchOptions = serde_json::from_str(r#"{"wordlist": ["qwpzx7"]}"#).unwrap();
         let search = Search::new("", search_options(options).unwrap()).unwrap();
-        let found = decodings(&search, "Base64", "cXdwejh4").unwrap();
+        let found = decodings(&search, "Base64", "cXdwejh4", None).unwrap();
         assert_eq!((found.len(), found[0].text.as_str()), (1, "qwpz8x"));
         assert_eq!(found[0].checker, None);
-        let found = decodings(&search, "b64", "cXdweng3").unwrap();
+        let found = decodings(&search, "b64", "cXdweng3", None).unwrap();
         assert_eq!(found[0].text, "qwpzx7");
         assert_eq!(found[0].checker, Some("wordlist"));
-        assert!(decodings(&search, "Base64", "not base64!")
+        assert!(decodings(&search, "Base64", "not base64!", None)
             .unwrap()
             .is_empty());
-        assert!(decodings(&search, "nope", "x").is_err());
+        assert!(decodings(&search, "nope", "x", None).is_err());
         let json = serde_json::to_value(&found[0]).unwrap();
         assert_eq!(json["checkerName"], "Wordlist Checker");
         assert_eq!(json["key"], serde_json::Value::Null);
+    }
+
+    #[test]
+    fn one_decoder_runs_with_a_key() {
+        let search = Search::new("", SearchOptions::default()).unwrap();
+        let with =
+            |decoder, key: &str| decodings(&search, decoder, "Rijvs uyvjn", Some(key.into()));
+        let found = with("Vigenere", "key").unwrap();
+        assert_eq!(found[0].text, "Hello world");
+        assert_eq!(found[0].key.as_deref(), Some("KEY"));
+        assert!(with("Base64", "key").is_err());
+        assert!(with("caesar", "lemon").is_err());
     }
 
     #[test]

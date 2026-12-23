@@ -94,6 +94,12 @@ export class AiSearch {
     return [...this.tries.keys()];
   }
 
+  /** What to say of a text that isn't there: which ones are. */
+  noSuch(id: number): string {
+    const last = this.tree.session.nodes.length - 1;
+    return `There is no T${id}. ${last ? `The texts are T0 to T${last}` : "The only text so far is T0"}.`;
+  }
+
   /** Marks text `id` as the answer, and the way to it. False if there's no such text. */
   answer(id: number, label: string): boolean {
     const node = this.tree.get(id);
@@ -116,7 +122,7 @@ export class AiSearch {
   /** Does what the model asked, and says what came of it. `onProgress` follows a run of every decoder. */
   async act(action: Doing, signal: AbortSignal, onProgress: (done: number, of: number) => void = () => undefined): Promise<{ said: string; made: number[] }> {
     const node = this.tree.get(action.text);
-    if (!node) throw new BenchError(`There is no T${action.text}.`);
+    if (!node) throw new BenchError(this.noSuch(action.text));
     if (action.tool === "inspect_text") return { said: this.inspect(node, action.from), made: [] };
     if (chars(node.text).length < node.length) throw new BenchError(`T${node.id} is too long to decode further.`);
     return action.tool === "run_decoder" ? this.runOne(node, action, signal) : this.runAll(node, action.skip, signal, onProgress);

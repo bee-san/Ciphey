@@ -15,7 +15,8 @@ export type Action =
   /** Ends the search without one. */
   | { tool: "give_up"; why: string };
 
-const TEXT = { type: "integer", description: "The number of the text: 3 for T3." };
+/** Not a number: a small model took the 56 of "T0, 56 characters" for one. */
+const TEXT = { type: "string", description: "Which text, by its name: T0 is the text to decode." };
 const WHY = { type: "string", description: "The reason, in one short sentence for the person watching." };
 const SKIP = { type: "integer", description: "How many results to leave out, to see the ones after them. 0 at first." };
 
@@ -84,7 +85,7 @@ export function parseCall({ function: { name, arguments: json } }: ToolCall): Ac
     return Number.isInteger(n) && n >= 0 ? n : NaN;
   };
   const text = whole("text");
-  if (name !== "give_up" && Number.isNaN(text)) return { error: "`text` has to be the number of a text, such as 3 for T3." };
+  if (name !== "give_up" && Number.isNaN(text)) return { error: "`text` has to be the name of a text, such as T0." };
 
   switch (name) {
     case "try_every_decoder":
