@@ -36,7 +36,7 @@ use crate::checkers::checker_type::{Check, Checker};
 ///    `ThI2THAtThE2THe0`), **one or two words**: only a single dictionary word passes, of
 ///    five or more letters at Low.
 /// 5. **Everything else**: rejected if its letters' quadgram score is below
-///    `quadgram_veto`, far from any natural language (wrong Caesar shifts such as
+///    `quadgram_veto`, far from English (wrong Caesar shifts such as
 ///    `Max mkxtlnkx bl unkbxw ngwxk`), if no word is English, or if fewer than
 ///    `min_known_ratio` of the words are and it isn't in another language (reversed text,
 ///    wrong railfence keys, partly decrypted Vigenère); otherwise gibberish-or-not decides.
@@ -65,12 +65,13 @@ const SPACELESS_SPLIT_MIN_SCORE: f64 = -5.6;
 /// gibberish-or-not is asked: space-less text, and text with spaces of at least
 /// [`QUADGRAM_VETO_MIN_LETTERS`] letters. Wrong Caesar shifts such as `Max mkxtlnkx bl
 /// unkbxw ngwxk`, reversed text and most wrong railfence keys score below. English, even
-/// ALL CAPS, names and code, scores above -5.3 in the #1031 corpora, and French, German and
-/// Spanish above -6.5. With gibberish-or-not 6 the veto changes no verdict on the
-/// benchmark's data set (the rules after it reject the same texts); it is kept because it
-/// is much cheaper than they are, and almost everything a search checks is junk. High, the
-/// most lenient sensitivity, only vetoes text further away. A language pack for a language
-/// whose letters score lower would need the veto measured again.
+/// ALL CAPS, names and code, scores above -5.3 in the #1031 corpora. With gibberish-or-not 6
+/// the veto changes no verdict on the benchmark's data set (the rules after it reject the
+/// same texts); it is kept because it is much cheaper than they are, and almost everything a
+/// search checks is junk. High, the most lenient sensitivity, only vetoes text further away.
+///
+/// The veto says nothing about other languages, so their packs are still asked: half of
+/// Polish text scores below -6.5, and one in seven Dutch and Turkish texts.
 fn quadgram_veto(sensitivity: Sensitivity) -> f64 {
     match sensitivity {
         Sensitivity::Low | Sensitivity::Medium => -6.5,
@@ -96,6 +97,13 @@ static OTHER_LANGUAGES: Lazy<Vec<Lang>> = Lazy::new(|| {
 /// sensitivity: [`language`] compares the score with the sensitivity asked for.
 static ALL_LANGUAGES: Lazy<Detector> = Lazy::new(|| Detector::new().sensitivity(Sensitivity::High));
 
+/// gibberish-or-not with English only, at its most lenient sensitivity.
+static ENGLISH_DETECTOR: Lazy<Detector> = Lazy::new(|| {
+    Detector::new()
+        .languages(&[Lang::En])
+        .sensitivity(Sensitivity::High)
+});
+
 /// gibberish-or-not with the [`OTHER_LANGUAGES`] only (none while Ciphey compiles in English
 /// only), at its most lenient sensitivity.
 static OTHER_LANGUAGE_DETECTOR: Lazy<Detector> = Lazy::new(|| {
@@ -114,6 +122,29 @@ fn language(detector: &Detector, text: &str, sensitivity: Sensitivity) -> Option
     } else {
         None
     }
+}
+
+/// Which of the language packs Ciphey compiles in to ask.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Packs {
+    /// All of them
+    All,
+    /// Only English
+    English,
+    /// Only the [`OTHER_LANGUAGES`]
+    Others,
+}
+
+/// The language that `packs` find `text` to be at `sensitivity`, if any.
+fn ask_packs(packs: Packs, text: &str, sensitivity: Sensitivity) -> Option<Lang> {
+    let detector = match packs {
+        Packs::All => &ALL_LANGUAGES,
+        // It is all of them, which are asked first
+        Packs::English if OTHER_LANGUAGES.is_empty() => return None,
+        Packs::English => &ENGLISH_DETECTOR,
+        Packs::Others => &OTHER_LANGUAGE_DETECTOR,
+    };
+    language(detector, text, sensitivity)
 }
 
 /// What the checker reports text in `language` as: `Words` for English, `Words (French)`
@@ -175,16 +206,16 @@ pub(crate) fn is_english(text: &str, sensitivity: Sensitivity) -> bool {
 /// The language `text` is written in at `sensitivity`, if it is natural language: see
 /// [`EnglishChecker`].
 pub(crate) fn identify(text: &str, sensitivity: Sensitivity) -> Option<Lang> {
-    identify_with(text, sensitivity, &ALL_LANGUAGES, &OTHER_LANGUAGE_DETECTOR)
+    identify_with(text, sensitivity, |packs, text| {
+        ask_packs(packs, text, sensitivity)
+    })
 }
 
-/// [`identify`], with gibberish-or-not's detectors for all of Ciphey's languages and for the
-/// ones other than English.
+/// [`identify`], with `ask` for what the language packs say of a text.
 fn identify_with(
     text: &str,
     sensitivity: Sensitivity,
-    all_languages: &Detector,
-    other_languages: &Detector,
+    ask: impl Fn(Packs, &str) -> Option<Lang>,
 ) -> Option<Lang> {
     // Control characters (other than tabs and line breaks) are decoder bytes, not writing:
     // `hello\u{17}world` is a wrong decoding of `hello world`
@@ -210,12 +241,14 @@ fn identify_with(
     }
     let spaceless = !trimmed.contains(char::is_whitespace);
     if spaceless && is_mostly_letters(trimmed) {
-        // Cheapest first, as for text with spaces below: gibberish-or-not takes nothing
-        // this far from English, and scoring space-less text costs it a few microseconds
+        // Cheapest first, as for text with spaces below: gibberish-or-not's English pack takes
+        // nothing this far from English, and scoring space-less text costs it a few
+        // microseconds. What the English rules reject, here and below, may still be another
+        // language.
         if quadgram_score(trimmed).is_some_and(|score| score < quadgram_veto(sensitivity)) {
-            return None;
+            return ask(Packs::Others, text);
         }
-        return language(all_languages, trimmed, sensitivity);
+        return ask(Packs::All, trimmed);
     }
 
     let words: Vec<&str> = normalised.split(' ').collect();
@@ -230,14 +263,14 @@ fn identify_with(
     // (`Hello,world!How`), and numbers count against them: `9=inn@on` and
     // `SO[\OTSTONTNOTTR` are junk
     let candidates: &[&str] = if spaceless { &words } else { &alpha_words };
-    // Cheapest first: a quadgram score far from any language rejects text with spaces
-    // before its words are looked up
+    // Cheapest first: a quadgram score far from English rejects text with spaces before its
+    // words are looked up
     if !spaceless {
         let (score, letters) = quadgram_score_and_letters(trimmed);
         if letters >= QUADGRAM_VETO_MIN_LETTERS
             && score.is_some_and(|score| score < quadgram_veto(sensitivity))
         {
-            return None;
+            return ask(Packs::Others, text);
         }
     }
     let known = known_words(candidates, min_known_ratio(sensitivity));
@@ -248,12 +281,11 @@ fn identify_with(
     {
         return Some(Lang::En);
     }
-    // What the English rules below reject may still be another language
     let english = |accepted: bool| {
         if accepted {
             Some(Lang::En)
         } else {
-            language(other_languages, text, sensitivity)
+            ask(Packs::Others, text)
         }
     };
     if spaceless {
@@ -271,10 +303,16 @@ fn identify_with(
         );
     }
     if known == Known::None || (known == Known::Few && !is_other_language(&alpha_words)) {
-        return english(false);
+        return ask(Packs::Others, text);
     }
     // gibberish-or-not reads the text as written: it splits words at punctuation itself
-    language(all_languages, text, sensitivity)
+    ask(Packs::All, text).or_else(|| {
+        // The pack whose letters fit a long text best also decides for the packs after it. With
+        // the Spanish one, `Zoë and Björn met at the Straße café in München.` was gibberish
+        (known == Known::Enough)
+            .then(|| ask(Packs::English, text))
+            .flatten()
+    })
 }
 
 /// How many bytes of `text` `matches` accepts.
@@ -1141,36 +1179,46 @@ mod tests {
 
     #[test]
     fn other_languages_are_reported() {
-        let french = Detector::empty()
+        let detector = Detector::empty()
             .with_pack(relabelled_english_pack(b"fr"))
             .sensitivity(Sensitivity::High);
-        assert_eq!(french.enabled().collect::<Vec<_>>(), [Lang::Fr]);
+        assert_eq!(detector.enabled().collect::<Vec<_>>(), [Lang::Fr]);
+        let french = |text: &str| language(&detector, text, Sensitivity::Medium);
         // What gibberish-or-not decides is labelled with its language
-        let text = "Ciphey decompresses lzma files too";
         assert_eq!(
-            identify_with(text, Sensitivity::Medium, &french, &french),
+            identify_with(
+                "Ciphey decompresses lzma files too",
+                Sensitivity::Medium,
+                |_, text| french(text)
+            ),
             Some(Lang::Fr)
         );
         // Text the English rules reject (two words that aren't both words) is still the
         // other language's if its pack takes it
-        let none = Detector::empty();
         assert_eq!(
-            identify_with("Ciphey rocks", Sensitivity::Medium, &none, &none),
+            identify_with("Ciphey rocks", Sensitivity::Medium, |_, _| None),
             None
         );
         assert_eq!(
-            identify_with("Ciphey rocks", Sensitivity::Medium, &none, &french),
+            identify_with("Ciphey rocks", Sensitivity::Medium, |packs, text| {
+                (packs == Packs::Others).then(|| french(text)).flatten()
+            }),
             Some(Lang::Fr)
         );
         // Without other languages, what the English rules reject stays rejected
-        let reversed = "rood eht nepo ,edistuo m'i";
         assert_eq!(
-            identify_with(reversed, Sensitivity::Medium, &french, &none),
+            identify_with(
+                "rood eht nepo ,edistuo m'i",
+                Sensitivity::Medium,
+                |packs, text| (packs != Packs::Others).then(|| french(text)).flatten()
+            ),
             None
         );
         // What the English rules accept on their own is English
         assert_eq!(
-            identify_with("hello there general", Sensitivity::Low, &french, &french),
+            identify_with("hello there general", Sensitivity::Low, |_, text| french(
+                text
+            )),
             Some(Lang::En)
         );
         assert_eq!(words_in(Lang::Fr), "Words (French)");
@@ -1179,6 +1227,57 @@ mod tests {
         assert!(OTHER_LANGUAGES.is_empty());
         let english = Checker::<EnglishChecker>::new().check("hello there general");
         assert_eq!(english.description, "Words");
+    }
+
+    #[test]
+    fn every_language_reaches_its_pack() {
+        let ask = |text, sensitivity| {
+            identify_with(text, sensitivity, |packs, _| {
+                (packs == Packs::Others).then_some(Lang::Pl)
+            })
+        };
+        for text in [
+            // The quadgram score of these is under -7.5, like that of a wrong Caesar shift
+            "Przepraszam, gdzie jest dworzec?",
+            "PRZEPRASZAMGDZIEJESTDWORZEC",
+            "Köpeğim bütün gün uyuyor.",
+            "Hij zegt dat zij zich vergist.",
+            // One word, two words, no English word
+            "Dziękuję",
+            "Dzień dobry",
+            "Завтра утром мы поедем на поезде в Москву.",
+            "我们明天早上八点在火车站见面。",
+            "明日の朝、駅で友達に会います。",
+            "내일 아침에 기차역에서 친구를 만날 거예요.",
+        ] {
+            for sensitivity in [Sensitivity::Low, Sensitivity::Medium, Sensitivity::High] {
+                assert_eq!(ask(text, sensitivity), Some(Lang::Pl), "{text}");
+            }
+        }
+        // Decoder output is rejected in every language
+        for text in ["dzień\u{17}dobry", "hHeREoUtHo", "[dzień dobry"] {
+            assert_eq!(ask(text, Sensitivity::High), None, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn another_languages_pack_does_not_reject_english() {
+        // Together the packs reject all of these; the English one takes them all
+        let ask = |text| {
+            identify_with(text, Sensitivity::Medium, |packs, _| {
+                (packs == Packs::English).then_some(Lang::En)
+            })
+        };
+        // Six of nine words are English
+        assert_eq!(
+            ask("Zoë and Björn met at the Straße café in München."),
+            Some(Lang::En)
+        );
+        // Under half, so it's for the other languages' packs
+        assert_eq!(
+            ask("Das Wetter ist heute schön, deshalb gehen wir in den Park."),
+            None
+        );
     }
 
     #[test]

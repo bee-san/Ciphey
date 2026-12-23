@@ -3,7 +3,7 @@
 //! cache can't answer. Before the fixes from that issue only 6 came back right. Some CTF
 //! flags under ciphers that keep a flag's shape follow.
 //!
-//! The two inputs that still fail are `#[ignore]`d with the reason; run them with
+//! The input that still fails is `#[ignore]`d with the reason; run it with
 //! `cargo test --test plaintext_detection -- --ignored`.
 //!
 //! On Windows `dirs::home_dir()` ignores `HOME`, so these only run on Unix.
@@ -107,7 +107,6 @@ cases! {
     base64_short_phrase: "Y2FsbCBtZQ==" => "call me";
     // Was `ToEterNth2EtkoLhALNhE2NheHIoNAE1NGDttHriNHmeSR==` (Vigenere)
     base64_french: "SmUgbmUgc2FpcyBwYXMgY2UgcXVlIHR1IHZldXggZGlyZQ==" => "Je ne sais pas ce que tu veux dire";
-    #[ignore = "German isn't recognised as plaintext, so the search goes on and may settle on junk"]
     base64_german: "V2lyIHRyZWZmZW4gdW5zIG1vcmdlbiBhbSBCYWhuaG9m" => "Wir treffen uns morgen am Bahnhof";
 
     // CTF flags. A Caesar shift or Atbash keeps a flag's shape, so these check that the
@@ -126,6 +125,9 @@ cases! {
     rot13_email: "uryyb@jbeyq.pbz" => "hello@world.com";
     // Was `0b=m1m=rn` (junk): form data reads as neither English nor a known format
     base64_query_string: "bnVtYmVyXzE9MSZudW1iZXJfMj0wJm9wZXJhdGlvbj0vCg==" => "number_1=1&number_2=0&operation=/";
+    // Found nothing: a third of its characters are Cyrillic letters, which counted as
+    // unprintable
+    base64_russian_json: "eyLQuNC80Y8iOiLQmNCy0LDQvSJ9" => "{\"имя\":\"Иван\"}";
     // A shell command, found by the code checker now that most of its words aren't
     // English words
     base64_shell_command: "Y3VybCAtcyBodHRwczovL2V4YW1wbGUuY29tL2FwaS92MS9zdGF0dXM=" => "curl -s https://example.com/api/v1/status";
@@ -151,4 +153,28 @@ fn a_crib_finds_a_flag_without_a_flag_word() {
         ),
         "SEKAI{y0u_f0und_m3}"
     );
+}
+
+/// Answers that are mostly letters of another script were thrown away, crib or not.
+#[test]
+fn a_crib_finds_text_in_any_script() {
+    for (name, input, crib, expected) in [
+        (
+            "crib_russian",
+            "0JfQsNCy0YLRgNCwINGD0YLRgNC+0Lwg0LzRiyDQv9C+0LXQtNC10Lwg0L3QsCDQv9C+0LXQt9C00LUg0LIg0JzQvtGB0LrQstGDLg==",
+            "Москв",
+            "Завтра утром мы поедем на поезде в Москву.",
+        ),
+        (
+            "crib_chinese",
+            "e68891e4bbace6988ee5a4a9e697a9e4b88ae585abe782b9e59ca8e781abe8bda6e7ab99e8a781e99da2e38082",
+            "明天",
+            "我们明天早上八点在火车站见面。",
+        ),
+    ] {
+        assert_eq!(
+            decode_with(name, input, &["-c", "20", "--regex", crib]),
+            expected
+        );
+    }
 }
