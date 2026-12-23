@@ -1,14 +1,15 @@
 # The Ciphey website
 
 The site at <https://bee-san.github.io/Ciphey/>: Ciphey, pyWhat and gibberish-or-not in the
-browser. The home page tells you what a text is and decodes it if it's encoded; the other two
-pages go deeper into one tool each:
+browser. The home page tells you what a text is and decodes it if it's encoded; two more pages
+go deeper into one tool each, and on a fourth a language model does the decoding:
 
 | Page | Path | Runs |
 | --- | --- | --- |
 | Home | `/Ciphey/` | Ciphey's search, through its browser API (`wasm/`, [docs/wasm.md](../docs/wasm.md)), and pyWhat |
 | Identify | `/Ciphey/identify/` | [pyWhat](https://github.com/bee-san/pyWhat)'s `wasm` feature |
 | Is it language? | `/Ciphey/language/` | [gibberish-or-not](https://github.com/bee-san/gibberish-or-not)'s `wasm` feature |
+| Decode with an AI | `/Ciphey/ai/` | Ciphey's decoders, one at a time, as a model at a service of the reader's choice says. It's a trial: no page links to it, and it's `noindex` |
 
 The privacy policy, `/Ciphey/privacy.html`, is a page of text. It covers the site, the MCP server
 and the command-line program, and the listings of Ciphey's Claude plugin link to it
@@ -17,8 +18,9 @@ changes.
 
 Everything runs in the browser. There's no server, no analytics and no cookies: fonts are the
 system's (the Tron themes' two are files of the site), icons are inline SVG, and the pages'
-Content Security Policy only allows the site's own files, and word lists from GitHub. There are
-two ways out, and both have to be pressed. Importing a word list in Settings asks GitHub for
+Content Security Policy only allows the site's own files, and word lists from GitHub. The AI page
+is the exception: it's there to send texts to an AI service, and says so. Elsewhere there are two
+ways out, and both have to be pressed. Importing a word list in Settings asks GitHub for
 that file, and sends it nothing else. And some of pyWhat's formats come with a lookup link
 (Shodan for an IP address, a block explorer for a wallet), which sends that match to the site it
 names.
@@ -103,8 +105,8 @@ it.
 ## Decoding with an AI
 
 `src/ai/` lets a language model steer Ciphey instead of the search: it sees every text made so
-far, chooses which decoder runs on which of them, and says which text is the plaintext. No page
-uses it yet. It has no DOM code:
+far, chooses which decoder runs on which of them, and says which text is the plaintext. The page
+at `/Ciphey/ai/` shows it at work. The engine has no DOM code:
 
 ```ts
 const search = new AiSearch(input, new CipheyBench());
@@ -142,9 +144,26 @@ const outcome = await decodeWithAi({ search, settings: loadAiSettings(), signal,
   computer; never in an address or after a redirect. A server that repeats it in an error message
   doesn't get it onto the page.
 
-A page that uses it sends the text, and what is decoded from it, to that address. It has to say
-so, the privacy policy too, and its Content Security Policy needs `connect-src` to have `https:`
-and `http://localhost:*`.
+### Its page
+
+[design/ai/](design/ai/README.md) has the design and the reasons for it. In code:
+
+- `connection.ts` is the form with the service, the key and the model. A key belongs to the host
+  it was typed for: at another address the field is empty, and it's back when the address is.
+  The service's list of models is only asked for once the Model field is used. Check Connection
+  asks the model for a word, with tools to call, and hangs up when the answer begins.
+- `steps.ts` turns the run's events into the numbered steps of the list, without the DOM: which
+  step each went on from, what came of it in words, and the lane of its branch. The step that made
+  a text first is the one it's from, as in the tree, so the list, the verdict and the SVG agree.
+- `steps-view.ts` draws the list, its rail and the panel. A row that says the same as before
+  isn't touched, so the focus and what is being read stay while the AI goes on.
+- `main.ts` has the run, its status and the verdict; `words.ts` what they say; `services.ts` the
+  services in the list. To add one, measure first what a browser may do with it.
+
+The page sends the text, what is decoded from it and the hint to the address under Connection.
+It says so beside Start and in a footer of its own, and the privacy policy does too. Its
+`connect-src` allows `https:`, `http://localhost:*` and `http://127.0.0.1:*`, since that address
+can be any. A run isn't kept: it's gone when the page is closed.
 
 ## Design
 
@@ -228,33 +247,34 @@ npm run preview        # serves dist/ as GitHub Pages does, at http://127.0.0.1:
 ## How it fits together
 
 ```
-index.html, identify/index.html, language/index.html   the pages; the header and footer come
-                                                        from scripts/shell.ts at build time
+index.html, identify/index.html, language/index.html,  the pages; the header and footer come
+ai/index.html, privacy.html                             from scripts/shell.ts at build time
 src/decode/, src/identify/, src/language/               each page's code (main.ts)
 src/workers/*.worker.ts                                  one Web Worker per tool: loads its
                                                         WebAssembly module and does the work
 src/lib/                                                 logic without the DOM (unit-tested)
 src/ai/                                                  the search steered by a language model
-                                                        (no page uses it yet; unit-tested)
+                                                        (unit-tested), and its page (main.ts)
 src/shell/                                               what every page shares: theme, DOM
                                                         helpers, the worker client
-src/styles/                                              the pages' stylesheet and the home
-                                                        page's (app.css); tokens in base.css
+src/styles/                                              the pages' stylesheet, the home page's
+                                                        (app.css, which the AI page has too) and
+                                                        the AI page's; tokens in base.css
 src/styles/tron-ui/, scripts/tron.ts                     the Tron themes' stylesheet and fonts,
                                                         and what fits them to the site
 engine/                                                  the Rust crates for pyWhat's and
                                                         gibberish-or-not's modules
 scripts/build-wasm.sh                                    builds the three modules
 tests/unit/, tests/e2e/                                  the tests
-design/                                                  designs of pages that aren't built yet:
-                                                        ai/, where a language model drives Ciphey
+design/                                                  the design of the AI page, with a mockup of
+                                                        every state
 ```
 
 - **The stack** is vanilla TypeScript and Vite, with no framework. The most
   involved part, the live search tree, redraws many times a second, which is simplest as
   direct DOM updates batched per frame. A framework
   would add a dependency to keep up to date and kilobytes to load for little gain. Vite builds
-  the three pages, bundles each worker with its module, and fingerprints every file.
+  the pages, bundles each worker with its module, and fingerprints every file.
 - **Workers.** Every WebAssembly call runs in a worker, so the page never freezes. The home
   page runs Ciphey's `Search` a step (40 ms) at a time and posts the tree's new nodes after each,
   and the page draws them once per frame. Stop tells the worker to stop between two steps;
@@ -324,10 +344,12 @@ design/                                                  designs of pages that a
   headers):
   `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'`.
   On the home page, `connect-src` also has `https://raw.githubusercontent.com`, for importing
-  word lists. There are no inline scripts or styles (`public/theme.js`, which applies the saved
+  word lists, and on the AI page `https: http://localhost:* http://127.0.0.1:*`, for the service
+  the reader names. There are no inline scripts or styles (`public/theme.js`, which applies the saved
   theme before the first paint, is a file for this reason), and the pages can't send anything
   anywhere but the site itself, which only serves static files, and that one host, which gets
-  the address of the file asked for, without cookies or a referrer. A `<meta>` policy doesn't
+  the address of the file asked for, without cookies or a referrer. (The AI page can, and does:
+  see [Its page](#its-page).) A `<meta>` policy doesn't
   reach into the workers, which do the WebAssembly work: their own code is what keeps them on
   the site (they fetch only their `.wasm` file), and the end-to-end test checks it.
 - Everything the engines return is data: the pages insert it with `textContent`, never as
@@ -335,8 +357,9 @@ design/                                                  designs of pages that a
   where only `http(s)` links become links. The links in pyWhat's results open in a new tab
   with `rel="noopener noreferrer"`, and every page sets `referrer: no-referrer`.
 - What the site stores, all of it in this browser: in `localStorage`, `ciphey-theme`,
-  `ciphey-settings`, `ciphey-word-lists` and `ciphey-history`; in `sessionStorage`, the
-  hand-off between tools. The history holds the texts checked, their plaintexts and the start
+  `ciphey-settings`, `ciphey-word-lists` and `ciphey-history`, and from the AI page `ciphey-ai`,
+  its connection, with the key only if it's to be remembered; in `sessionStorage`, the hand-off
+  between tools. The history holds the texts checked, their plaintexts and the start
   of the other texts tried, for the newest 100 texts or 2 million characters. Each can be
   removed on its own, Settings clears them all, and "Keep a history in this browser" turns it
   off. A word list from GitHub is kept with the repository and path it came from. Whatever is read back is checked field by field (`parseHistory`, `parseSettings`).
@@ -353,8 +376,8 @@ design/                                                  designs of pages that a
   [data sources](https://github.com/bee-san/pyWhat/blob/main/docs/data-sources.md) and
   gibberish-or-not's NOTICE have the rest.
 - The end-to-end test fails if any request (WebSockets included, from the pages or the
-  workers) leaves the site's origin, but for the word lists it imports (it answers those
-  itself, so it never asks GitHub), if a built page's policy isn't exactly this one and its
+  workers) leaves the site's origin, but for the word lists it imports and the AI page's
+  service (it answers those itself, so it never asks either), if a built page's policy isn't exactly this one and its
   first element, if the policy blocks anything, if hostile input becomes markup, or if the
   console shows an error.
 
@@ -438,6 +461,11 @@ The target is WCAG 2.2 AA.
   limit counts characters; typing is announced once it pauses; and its filters, sorting and
   `#text=` links work;
 - Is it language? says a sentence is language and a keyboard mash and a Caesar shift aren't;
+- on the AI page, a scripted model steers the real decoders to a plaintext, and every step is
+  listed with its reason and its branch; it can be stopped, gone on with after a wrong answer or
+  at the limit, and brought back after New; a refused key, a busy service and a model that can't be
+  reached are explained where they can be put right; the key is only in one header, goes to one
+  service, and isn't stored unless it's to be remembered; and no other page links to it;
 - and the accessibility and privacy checks above pass.
 
 The examples' inputs were made without Ciphey (`python3 scripts/make-examples.py` makes

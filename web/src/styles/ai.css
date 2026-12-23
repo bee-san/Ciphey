@@ -1,0 +1,92 @@
+/* The page where a language model drives Ciphey (web/design/ai/). It also has the home page's
+   answer card, progress, form and panel parts, from app.css. */
+
+.ai { display: grid; gap: var(--grid); align-content: start; }
+.ai > * { min-width: 0; }
+.ai h1:focus { outline: none; }
+.ai__intro { display: grid; gap: var(--small); max-width: 85ch; }
+.ai__bar { display: flex; align-items: flex-start; gap: var(--medium); }
+.ai__bar .disclosure { flex: 1; min-width: 0; }
+.ai .disclosure__summary { min-width: 0; overflow-wrap: anywhere; }
+.ai__connection { padding-bottom: var(--grid); grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(22 * var(--grid))), 1fr)); gap: var(--large) calc(2 * var(--grid)); align-items: start; }
+.ai__connection .form { grid-template-columns: minmax(0, calc(5.5 * var(--grid))) minmax(0, 1fr); }
+.ai__connection .form__control input:is([type="text"], [type="password"]) { max-width: none; }
+.ai__key { display: flex; gap: var(--small); width: 100%; }
+.ai__key input { flex: 1; min-width: 0; }
+#checked { display: grid; gap: var(--small); font-size: 0.8125rem; }
+#checked ul { margin: 0; padding-left: 1.2em; }
+.ai__composer, .ai__run, .hint { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--large); }
+.ai__composer textarea { min-height: calc(7 * var(--grid)); }
+.ai__run { gap: var(--grid); }
+.hint { gap: var(--small); }
+.hint label { font-size: 0.8125rem; color: var(--text-muted); }
+.hint__row { display: flex; flex-wrap: wrap; gap: var(--medium); }
+.hint__row input { flex: 1 1 240px; width: auto; min-width: 0; }
+
+/* The status stays in reach, so Stop is always there */
+.ai__status { position: sticky; top: 0; z-index: 5; padding: var(--small) 0; background: var(--bg); }
+#verdict:empty { display: none; }
+
+/* The verdict: whose word each part is stands beside it. The card itself does nothing here */
+.ai .answer__card:hover { border-color: var(--success); }
+.ai .answer__main { gap: var(--large); }
+.evidence { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--large); margin: 0; }
+.evidence dt { color: var(--text-muted); }
+.evidence dd { margin: 0; overflow-wrap: anywhere; }
+
+.ai__columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--large) var(--grid); align-items: start; }
+@media (min-width: 960px) {
+  .ai__columns { grid-template-columns: minmax(0, 1fr) calc(24 * var(--grid)); }
+}
+.steps-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--medium); margin-bottom: var(--medium); min-height: var(--control); }
+
+/* The steps: a list, with the tree they make drawn in a rail at its left */
+.steps { --rail: calc((var(--lanes, 1) + 0.75) * var(--grid)); position: relative; list-style: none; margin: 0; padding: var(--small) 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.steps__rail { position: absolute; inset: 0 auto auto 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+.steps__line { fill: none; stroke: var(--edge); stroke-width: 1; }
+.steps__line--path { stroke: var(--line-strong); stroke-width: 2; }
+.steps__dot { fill: var(--surface); stroke: var(--edge); stroke-width: 1; }
+.steps__dot--path { fill: var(--line-strong); stroke: var(--line-strong); }
+.steps__dot--answer { fill: var(--success); stroke: var(--success); }
+.step { padding: var(--medium) var(--large) var(--medium) var(--rail); display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.step[data-step]:hover { background: var(--surface-hover); }
+.step.step--shown { background: var(--accent-soft); }
+.step.step--answer { background: var(--success-soft); }
+.step__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--large); }
+.step__name { padding: 0; border: 0; background: none; text-align: left; overflow-wrap: anywhere; }
+.step--shown .step__name { font-weight: 700; }
+.step__from, .step__mark, .step__none, .step__busy { font-size: 0.8125rem; color: var(--text-muted); }
+.step__mark { margin-left: auto; }
+.step__mark--good { color: var(--success); font-weight: 700; }
+/* What the AI says is in quotation marks; what a decoder made is in the fixed-width font */
+.step__why { color: var(--text-muted); max-width: 85ch; overflow-wrap: anywhere; }
+.step--shown :is(.step__why, .step__from, .step__none) { color: var(--text); }
+.step__text { font: 0.8125rem/1.5 var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: isolate; }
+.step--off:not(.step--shown) :is(.step__text, .step__name), .step--read .step__name { color: var(--text-muted); }
+.step__busy { display: flex; align-items: center; gap: var(--medium); }
+.step--waiting { position: relative; min-height: calc(2 * var(--grid)); color: var(--text-muted); }
+.step--waiting > .spinner { position: absolute; left: 5px; top: 8px; }
+
+.ai__panel { display: flex; flex-direction: column; gap: calc(2 * var(--large)); padding: var(--large); border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; }
+.ai__panel > * { min-width: 0; }
+.ai__panel :is(h2, p) { overflow-wrap: anywhere; }
+.ai__panel p { font-size: 0.8125rem; }
+.ai__panel h3 { font-size: 0.9375rem; font-weight: 700; margin-bottom: var(--small); }
+/* Beside the list, level with its first row; on a narrow window, inside the selected step */
+@media (min-width: 960px) {
+  .ai__columns > .ai__panel { position: sticky; top: calc(3 * var(--grid)); max-height: calc(100vh - 4 * var(--grid)); overflow-y: auto; margin-top: calc(var(--control) + var(--medium)); }
+}
+.step .ai__panel { margin: var(--medium) 0; background: var(--bg); }
+.texts { list-style: none; margin: 0; padding: 0; max-height: calc(16 * var(--grid)); overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.texts li { display: grid; grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr); gap: var(--medium); padding: 2px var(--large); font-size: 0.8125rem; }
+.texts li + li { border-top: 1px solid var(--border); }
+.texts span { overflow-wrap: anywhere; }
+.texts strong { color: var(--success); }
+.texts code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: isolate; }
+
+@media (max-width: 600px) {
+  .ai__connection .form { grid-template-columns: minmax(0, 1fr); }
+  .ai__bar { flex-direction: column; align-items: stretch; }
+  .ai__bar .button { align-self: flex-start; }
+  .step__text { white-space: normal; overflow-wrap: anywhere; }
+}

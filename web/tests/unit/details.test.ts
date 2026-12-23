@@ -90,7 +90,7 @@ describe("everything about a box", () => {
       "Decoder’s internal name": ["caesar"],
       Key: ["13"],
       Step: ["2"],
-      Rule: ["Every letter moves back 13 places in the alphabet. Ciphey tried all 25 keys."],
+      Rule: ["Every letter moves on 13 places in the alphabet. Ciphey tried all 25 keys."],
       "About the decoder": ["Shifts every letter."],
       "Decoder’s tags": ["caesar, shift"],
       "Read more": ["https://en.wikipedia.org/wiki/Caesar_cipher"],

@@ -115,7 +115,7 @@
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 fieldset > legend { padding: 0; margin-bottom: var(--small); }
 
-textarea, input[type="text"], input[type="number"], input[type="search"], select {
+textarea, input[type="text"], input[type="password"], input[type="number"], input[type="search"], select {
   width: 100%;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
@@ -125,7 +125,7 @@ textarea, input[type="text"], input[type="number"], input[type="search"], select
   min-height: var(--control);
 }
 textarea, input, select { transition: border-color var(--short); }
-textarea:hover, input[type="text"]:hover, input[type="number"]:hover, input[type="search"]:hover, select:hover { border-color: var(--accent-border); }
+textarea:hover, input[type="text"]:hover, input[type="password"]:hover, input[type="number"]:hover, input[type="search"]:hover, select:hover { border-color: var(--accent-border); }
 textarea {
   display: block;
   min-height: 9.5rem;

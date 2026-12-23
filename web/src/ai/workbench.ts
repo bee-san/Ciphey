@@ -6,11 +6,15 @@ import type { DecodeEvent, DecoderInfo, DecodeRequest, LanguageEvent, LanguageRe
 import { DEFAULTS } from "../lib/settings";
 import { EngineClient } from "../shell/engine";
 
-/** A decoder that can't do what was asked, in words for the model. `fatal` if Ciphey can't run at all. */
+/**
+ * A decoder that can't do what was asked, in words for the model. `fatal` if Ciphey can't run at
+ * all, `failed` if the decoder was at work and didn't get through.
+ */
 export class BenchError extends Error {
   constructor(
     message: string,
     readonly fatal = false,
+    readonly failed = false,
   ) {
     super(message);
     this.name = "BenchError";
@@ -54,7 +58,7 @@ export class CipheyBench implements Workbench {
       else if (event.type === "ran" && event.id === this.running?.id) this.running.settle(event.made);
       else if (event.type === "error") {
         // Without an id it didn't load; with a kind, the module aborted
-        const error = new BenchError(event.message, event.id === null);
+        const error = new BenchError(event.message, event.id === null, event.kind === "crash" || event.kind === "memory");
         const { loaded, running } = this;
         if (event.id === null || event.kind) this.drop();
         loaded?.settle(error);
@@ -100,7 +104,7 @@ export class CipheyBench implements Workbench {
       // A decoder can't be interrupted, only dropped with its worker
       const timer = setTimeout(() => {
         this.drop();
-        settle(null, new BenchError(`It took longer than ${Math.round(timeoutMs / 1000)} seconds and was stopped.`));
+        settle(null, new BenchError(`It took longer than ${Math.round(timeoutMs / 1000)} seconds and was stopped.`, false, true));
       }, timeoutMs);
       const stopped = () => {
         this.drop();

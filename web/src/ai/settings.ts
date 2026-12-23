@@ -17,7 +17,7 @@ export interface AiSettings {
 
 export const AI_KEY = "ciphey-ai";
 export const MAX_STEPS = 100;
-export const AI_DEFAULTS: Readonly<AiSettings> = { baseUrl: "https://api.openai.com/v1", apiKey: "", remember: false, model: "", maxSteps: 20 };
+export const AI_DEFAULTS: Readonly<AiSettings> = { baseUrl: "https://openrouter.ai/api/v1", apiKey: "", remember: false, model: "", maxSteps: 20 };
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -75,6 +75,6 @@ export function checkAiSettings(s: AiSettings): Partial<Record<keyof AiSettings,
     // A header can't hold anything else, and fetch's own complaint would quote the key
     ...(/[^\x21-\x7e]/.test(s.apiKey) && { apiKey: "The API key has a character in it that no key has. Copy it again." }),
     ...(!s.model.trim() && { model: "Enter the name of a model that can use tools." }),
-    ...(!(Number.isInteger(s.maxSteps) && s.maxSteps >= 1 && s.maxSteps <= MAX_STEPS) && { maxSteps: `The number of steps is from 1 to ${MAX_STEPS}.` }),
+    ...(!(Number.isInteger(s.maxSteps) && s.maxSteps >= 1 && s.maxSteps <= MAX_STEPS) && { maxSteps: `The limit is a whole number from 1 to ${MAX_STEPS}.` }),
   };
 }

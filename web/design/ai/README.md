@@ -4,13 +4,14 @@ A page where a language model drives Ciphey. It picks a decoder, sees what came 
 next one or goes back, and decides which text is the plaintext. The reader brings a key for any
 service that speaks OpenAI's API, or a model on their own computer.
 
-This folder is the design. Nothing in it is built into the site. The page itself will be at
-`/Ciphey/ai/`, and nothing will link to it: it's there to try the idea.
+This folder is the design. Nothing in it is built into the site. The page itself is at
+`/Ciphey/ai/` ([ai/index.html](../../ai/index.html), [src/ai/](../../src/ai/)), and nothing links
+to it: it's there to try the idea.
 
 - [`mockup.html`](mockup.html) is the page with every state, as one file. Open it in a browser
   and choose a state in the bar at the top, or choose Ready and press Start to watch a run.
-- The part of its stylesheet marked "new" is meant to be copied into `src/styles/ai.css`. The
-  rest is the site's own styles, shortened.
+- The part of its stylesheet marked "new" became `src/styles/ai.css`. The rest is the site's own
+  styles, shortened.
 
 | While it runs | The answer | On a phone |
 | --- | --- | --- |
@@ -119,7 +120,7 @@ The model decides, and the card shows who vouches for what:
 | Remember the key | off: the key isn't stored, and gone when the page is closed or reloaded. On: it's in `localStorage` |
 | Model | a text field with the service's list of models to choose from |
 | Request limit | 1 to 100, and 20 at first |
-| Check Connection | asks the model for one token. That tests the address, the key and the model |
+| Check Connection | asks the model for a word, with tools to call, and hangs up when the answer begins. That tests the address, the key, the model and whether it takes tools |
 
 Errors stand at the field they are about. A refused key opens Connection with the service's own
 words under the key.
@@ -167,8 +168,8 @@ reach another program on the device.
 | Can't be reached | an error with the likely causes for that service | Try Again |
 | Text too long | an error with the size | New |
 
-An error never takes the steps away, and Continue goes on from them. A page that is closed or
-reloaded does lose them: runs aren't kept in the history yet.
+An error never takes the steps away, and Continue goes on from them. New can be undone for ten
+seconds. A page that is closed or reloaded does lose them: runs aren't kept in the history yet.
 
 ## Words
 
@@ -188,19 +189,19 @@ As in the [site's README](../../README.md#accessibility), and:
   row does the same.
 - The live region says each step in a few words ("Step 4, Reverse, from step 2") and the verdict
   in full. The reasons aren't announced: they would talk over each other.
-- Ctrl+Enter starts, Escape stops. The focus never moves by itself, except to a field with an
-  error after Start.
+- Enter in the box starts, as on the home page, and Shift+Enter is a new line; Ctrl+Enter starts
+  from anywhere. Escape stops. The focus never moves by itself, except to a field with an error
+  after Start, and to the run's title when the button that was pressed goes away.
 - The mockup has no axe-core violations in any state, in light and dark, at 1,280, 390 and 320
   px, and doesn't scroll sideways.
 
 ## Privacy and security
 
 - **The promise is different here, so the page says so** next to Start ("The text and every step
-  are sent to openrouter.ai.") and in the footer. The privacy policy gets a paragraph when the
-  page is built.
+  are sent to openrouter.ai.") and in the footer. The privacy policy has a paragraph on it.
 - **The key** goes to the address under Connection, in a header, and nowhere else. Services
   repeat keys in their error messages, so the page takes the key out of whatever it shows or
-  copies.
+  copies. A key stays with the service it was typed for: choosing another one empties the field.
 - **The site shares its origin** with the other pages on bee-san.github.io, and they can read its
   `localStorage`. That is why remembering the key is off at first, and why the form suggests a
   key with a spending limit.

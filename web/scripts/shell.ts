@@ -7,9 +7,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "vite";
 
-export type PageId = "decode" | "identify" | "language" | "privacy";
+export type PageId = "decode" | "identify" | "language" | "ai" | "privacy";
 
-/** The tools, in the header's order. */
+/** The tools, in the header's order. The AI page isn't one of them: it's a trial, and nothing links to it. */
 const PAGES: ReadonlyArray<{ id: PageId; path: string; label: string }> = [
   { id: "decode", path: "", label: "Home" },
   { id: "identify", path: "identify/", label: "Identify" },
@@ -17,12 +17,20 @@ const PAGES: ReadonlyArray<{ id: PageId; path: string; label: string }> = [
 ];
 
 /**
+ * What a page may fetch besides the site's own files. The home page's settings import word
+ * lists from GitHub, whose raw files all come from one host. The AI page asks the service the
+ * reader names, at any address, or a model on this device.
+ */
+const CONNECT: Partial<Record<PageId, string>> = {
+  decode: " https://raw.githubusercontent.com",
+  ai: " https: http://localhost:* http://127.0.0.1:*",
+};
+
+/**
  * GitHub Pages can't send headers, so the policy is a <meta> tag (which can't set
  * frame-ancestors or report-uri). Scripts, styles, workers and fetches are same-origin only,
- * and nothing is inline. The one exception is the home page's connect-src: its settings import
- * word lists from GitHub, whose raw files all come from one host. WebAssembly runs in the
- * workers, which the page's policy doesn't cover; their code is ours and only fetches its own
- * .wasm file.
+ * and nothing is inline. The exceptions are in CONNECT. WebAssembly runs in the workers, which
+ * the page's policy doesn't cover; their code is ours and only fetches its own .wasm file.
  */
 export const csp = (page: PageId): string =>
   [
@@ -31,7 +39,7 @@ export const csp = (page: PageId): string =>
     "style-src 'self'",
     "img-src 'self'",
     "font-src 'self'",
-    `connect-src 'self'${page === "decode" ? " https://raw.githubusercontent.com" : ""}`,
+    `connect-src 'self'${CONNECT[page] ?? ""}`,
     "worker-src 'self'",
     "manifest-src 'self'",
     "base-uri 'none'",
@@ -89,10 +97,14 @@ function versionsLine(base: string, v: Versions, commit: string | undefined): st
   return `<a href="https://github.com/bee-san/Ciphey">Ciphey</a> ${esc(v.ciphey)} · <a href="https://github.com/bee-san/pyWhat">pyWhat</a> ${esc(v.pywhat)} · <a href="https://github.com/bee-san/gibberish-or-not">gibberish-or-not</a> ${esc(v.gibberish)} · MIT licence${built} · <a href="${base}privacy.html">Privacy Policy</a>`;
 }
 
-export function footer(base: string, v: Versions, commit: string | undefined): string {
+const PROMISE = "Everything runs in the browser: no server, no analytics, no cookies. Pasted text stays on this page, except that opening one of Identify’s lookup links sends that match to the site it names.";
+/** The AI page can't promise that. */
+const AI_PROMISE = "On this page, texts are sent to the AI service set under Connection, and nowhere else. The decoders run in the browser. No analytics, no cookies.";
+
+export function footer(base: string, v: Versions, commit: string | undefined, page: PageId): string {
   return `<footer class="site-footer">
   <div class="site-footer__inner">
-    <p class="site-footer__privacy">Everything runs in the browser: no server, no analytics, no cookies. Pasted text stays on this page, except that opening one of Identify’s lookup links sends that match to the site it names.</p>
+    <p class="site-footer__privacy">${page === "ai" ? AI_PROMISE : PROMISE}</p>
     <p class="site-footer__meta">${versionsLine(base, v, commit)}</p>
     <details class="site-footer__credits">
       <summary>Credits & Data Licences</summary>
@@ -133,11 +145,11 @@ export function shell(options: { versionsFile: string; fonts: string; commit?: s
       }
     },
     transformIndexHtml(html, ctx) {
-      const page: PageId = ctx.path.endsWith("/privacy.html") ? "privacy" : ctx.path.includes("/identify/") ? "identify" : ctx.path.includes("/language/") ? "language" : "decode";
+      const page: PageId = ctx.path.endsWith("/privacy.html") ? "privacy" : ctx.path.includes("/identify/") ? "identify" : ctx.path.includes("/language/") ? "language" : ctx.path.includes("/ai/") ? "ai" : "decode";
       const versions = readVersions(options.versionsFile);
       let out = html
         .replace("<!--shell:header-->", header(base, page))
-        .replace("<!--shell:footer-->", footer(base, versions, options.commit))
+        .replace("<!--shell:footer-->", footer(base, versions, options.commit, page))
         .replace("<!--shell:home-footer-->", homeFooter(base, versions, options.commit));
       // Vite's dev server injects inline scripts, which the policy (rightly) forbids
       if (build) out = out.replace("<!--shell:csp-->", `<meta http-equiv="Content-Security-Policy" content="${csp(page)}">`);

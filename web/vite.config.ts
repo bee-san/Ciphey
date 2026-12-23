@@ -20,12 +20,14 @@ export default defineConfig({
   build: {
     target: "es2022",
     // Three tools, each a page with its own worker and WebAssembly module, loaded only there,
-    // and the privacy policy
+    // the page where an AI drives the first of them (nothing links to it yet), and the privacy
+    // policy
     rollupOptions: {
       input: {
         decode: resolve(import.meta.dirname, "index.html"),
         identify: resolve(import.meta.dirname, "identify/index.html"),
         language: resolve(import.meta.dirname, "language/index.html"),
+        ai: resolve(import.meta.dirname, "ai/index.html"),
         privacy: resolve(import.meta.dirname, "privacy.html"),
       },
     },

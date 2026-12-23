@@ -10,7 +10,7 @@ import { SENSITIVITIES } from "../lib/protocol";
 import { activeWords } from "../lib/settings";
 import { answerOf, type Ending, Graft, isWhole, newSession, type Session, type SessionNode, Tree } from "../lib/session";
 import { choiceField, decodeHash, intField, MAX_SHARE_CHARS, shareUrl } from "../lib/share";
-import { announce, button, byId, copyButton, copyText, drawIcons, h, icon, notify, printable, readTextFile, showBlocks, wireFileInput } from "../shell/dom";
+import { announce, button, byId, copyButton, copyText, drawIcons, h, icon, notify, printable, readTextFile, setError, showBlocks, wireFileInput } from "../shell/dom";
 import { EngineClient } from "../shell/engine";
 import { handOff, pickUp } from "../shell/handoff";
 import { DetailsDialog } from "./details-dialog";
@@ -21,7 +21,7 @@ import { HistoryView } from "./history-view";
 import { identifies } from "./keys";
 import { Panel } from "./panel";
 import { type PictureHost, pictureButtons, syncPictureButtons } from "./picture-buttons";
-import { setError, SettingsView } from "./settings-view";
+import { SettingsView } from "./settings-view";
 import { checkInput, CRIB_INVALID, inputLimit, MAX_INPUT_CHARS, memoryBudget, nothingFound } from "./words";
 
 const input = byId<HTMLTextAreaElement>("input");
