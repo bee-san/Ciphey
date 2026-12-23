@@ -78,6 +78,8 @@ pub use hash_decoder::{identify_hash, HashCandidate};
 pub mod a1z26_decoder;
 /// The aaencode_decoder module decodes AAEncode (JavaScript written as Japanese emoticons)
 pub mod aaencode_decoder;
+/// The adfgx_decoder module cracks the ADFGX and ADFGVX ciphers
+pub mod adfgx_decoder;
 /// The affine_decoder module cracks the affine cipher
 pub mod affine_decoder;
 /// The ascii85_decoder module decodes Ascii85 (Adobe / btoa Base85)
@@ -344,6 +346,7 @@ pub mod vigenere_decoder;
 /// The vigenere_autokey_decoder module cracks the Vigenère autokey (autoclave) cipher
 pub mod vigenere_autokey_decoder;
 
+use adfgx_decoder::AdfgxDecoder;
 use ascii85_decoder::Ascii85Decoder;
 /// The zlib_decoder module inflates zlib (RFC 1950) streams
 pub mod zlib_decoder;
@@ -704,6 +707,8 @@ pub enum DecoderType {
     PortaDecoder(porta_decoder::PortaDecoder),
     /// Trithemius (progressive Caesar) cracker
     TrithemiusDecoder(trithemius_decoder::TrithemiusDecoder),
+    /// ADFGX / ADFGVX cracker
+    AdfgxDecoder(adfgx_decoder::AdfgxDecoder),
     /// railfence decoder
     RailfenceDecoder(railfence_decoder::RailfenceDecoder),
     /// Burrows-Wheeler transform decoder
@@ -1054,6 +1059,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "Trithemius",
             DecoderBox::new(Decoder::<TrithemiusDecoder>::new()),
+        ),
+        (
+            "ADFGX / ADFGVX",
+            DecoderBox::new(Decoder::<AdfgxDecoder>::new()),
         ),
         ("Affine", DecoderBox::new(Decoder::<AffineDecoder>::new())),
         ("Hill", DecoderBox::new(Decoder::<HillDecoder>::new())),
