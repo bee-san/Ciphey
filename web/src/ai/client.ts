@@ -192,7 +192,7 @@ async function readReply(response: Response, settings: AiSettings, host: string,
     rest = lines.pop() ?? "";
     for (const line of lines) {
       // Other lines are comments that keep the connection open, and the names of events
-      const data = /^data:\s*(.*)$/.exec(line)?.[1]?.trim();
+      const data = line.startsWith("data:") ? line.slice(5).trim() : "";
       if (data) ended = (data === "[DONE]" || take(data)) || ended;
     }
     if (done) break;

@@ -314,6 +314,11 @@ describe("a run", () => {
     expect(sent[1]?.messages.map((m) => m.role)).toEqual(["system", "user", "assistant", "user"]);
     expect(lastOf(sent[1])).toContain(NUDGE);
 
+    // A reply with nothing in it isn't sent back empty: some servers refuse that
+    sent = model({}, { calls: [["give_up", { why: "" }]] });
+    await decode();
+    expect(sent[1]?.messages[2]).toEqual({ role: "assistant", content: "…" });
+
     sent = model({ content: "It says hello." });
     expect((await decode()).outcome).toMatchObject({ kind: "error", error: { kind: "no_tools", detail: "It says hello." } });
     expect(sent).toHaveLength(3);

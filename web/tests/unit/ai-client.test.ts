@@ -54,6 +54,7 @@ describe("the settings", () => {
       [" https://openrouter.ai/api/v1/ ", "https://openrouter.ai/api/v1/chat/completions"],
       ["https://api.deepseek.com", "https://api.deepseek.com/chat/completions"],
       ["https://api.openai.com/v1/chat/completions", "https://api.openai.com/v1/chat/completions"],
+      ["https://ai.example/chat/completions/", "https://ai.example/chat/completions"],
       ["http://localhost:11434/v1", "http://localhost:11434/v1/chat/completions"],
       ["http://127.0.0.1:1234/v1", "http://127.0.0.1:1234/v1/chat/completions"],
       ["http://[::1]:8080/v1", "http://[::1]:8080/v1/chat/completions"],

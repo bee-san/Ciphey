@@ -58,8 +58,9 @@ export function endpoint(baseUrl: string): { url: string } | { error: string } {
     return { error: "The address can’t have a user name, a ? or a # in it. The API key has a field of its own." };
   }
   // The whole address, copied from a provider's example, works too
-  const path = url.pathname.replace(/\/+$/, "").replace(/\/chat\/completions$/, "");
-  return { url: `${url.origin}${path}/chat/completions` };
+  const path = url.pathname.split("/").filter(Boolean).join("/");
+  const base = path === "chat/completions" || path.endsWith("/chat/completions") ? path.slice(0, -"/chat/completions".length) : path;
+  return { url: `${url.origin}${base && "/"}${base}/chat/completions` };
 }
 
 /** What is wrong with the settings, by field; empty if a run can start. */

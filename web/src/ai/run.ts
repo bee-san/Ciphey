@@ -1,8 +1,8 @@
 // The loop: the model is shown the search so far, chooses what Ciphey does next, sees what came
 // of it, and so on until it names a text as the plaintext, gives up, or has used its steps.
 
-import { AiError, askPatiently, type ChatMessage, type Reply } from "./client";
-import type { AiSearch } from "./search";
+import { AiError, askPatiently, type ChatMessage, type Reply, type ToolCall } from "./client";
+import type { AiSearch, Doing } from "./search";
 import type { AiSettings } from "./settings";
 import { type Action, ENDING_TOOLS, parseCall, TOOLS } from "./tools";
 import { BenchError } from "./workbench";
@@ -99,7 +99,8 @@ export function messagesFor(history: readonly ChatMessage[], state: string): Cha
 
 /** What goes back to the server of its reply: broken arguments would make some refuse the whole conversation. */
 function kept(reply: Reply): Reply {
-  if (!reply.tool_calls) return { ...reply, content: reply.content ?? "" };
+  // Nor do some take an empty one
+  if (!reply.tool_calls) return { ...reply, content: reply.content || "…" };
   const valid = (json: string): boolean => {
     try {
       return typeof JSON.parse(json) === "object";
@@ -128,8 +129,8 @@ async function loop({ search, settings, signal, onEvent = () => undefined }: Run
     { role: "system", content: systemPrompt(decoders) },
     { role: "user", content: text },
   ];
+  const calls = new Calls(search, signal, onEvent);
   let silent = 0;
-  const done = new Set<string>();
 
   for (let step = 1; step <= settings.maxSteps; step++) {
     const last = step === settings.maxSteps;
@@ -146,60 +147,69 @@ async function loop({ search, settings, signal, onEvent = () => undefined }: Run
     );
     history.push(kept(reply));
 
-    const calls = reply.tool_calls ?? [];
-    if (!calls.length) {
+    if (!reply.tool_calls?.length) {
       if (++silent >= MAX_SILENT) throw new AiError("no_tools", `${settings.model} answers without using its tools, so it can’t work with Ciphey. Choose a model that can.`, reply.content?.slice(0, 300) || null);
       history.push({ role: "user", content: NUDGE });
       continue;
     }
     silent = 0;
-
-    for (const [i, call] of calls.entries()) {
+    for (const [i, call] of reply.tool_calls.entries()) {
+      const answer = i < MAX_CALLS ? await calls.do(call) : calls.misstep(`Only ${MAX_CALLS} calls are done at a time. Look at what the others made first.`);
+      if (typeof answer !== "string") return answer;
       // Every call needs an answer, or the server refuses the next request
-      const answer = (content: string) => history.push({ role: "tool", tool_call_id: call.id, content });
-      const misstep = (error: string) => {
-        onEvent({ type: "misstep", error });
-        answer(`Error: ${error}`);
-      };
-      if (i >= MAX_CALLS) {
-        misstep(`Only ${MAX_CALLS} calls are done at a time. Look at what the others made first.`);
-        continue;
-      }
-      const action = parseCall(call);
-      if ("error" in action) {
-        misstep(action.error);
-        continue;
-      }
-      if (action.tool === "give_up") {
-        onEvent({ type: "action", action });
-        return { kind: "gave_up", why: action.why };
-      }
-      if (action.tool === "declare_plaintext") {
-        // Only a text the decoders made can be the answer, never one the model wrote
-        const meant = search.meant(action.text, action.begins);
-        if ("error" in meant) {
-          misstep(meant.error);
-          continue;
-        }
-        const { confidence, reading, why } = action;
-        onEvent({ type: "action", action: { ...action, text: meant.id } });
-        return { kind: "plaintext", node: meant.id, plaintext: search.answer(meant.id, "the AI’s answer").text, reading, confidence, why };
-      }
-      onEvent({ type: "action", action });
-      // A small model can go round in circles without noticing
-      const same = JSON.stringify({ ...action, why: "" });
-      const again = done.has(same) ? "\n(This was the same call as before. Do something else next.)" : "";
-      done.add(same);
-      try {
-        const { said, made } = await search.act(action, signal, (done, of) => onEvent({ type: "progress", done, of }));
-        answer(said + again);
-        onEvent({ type: "result", action, made, error: null });
-      } catch (error) {
-        if (!(error instanceof BenchError) || error.fatal) throw error;
-        answer(`Error: ${error.message}${again}`);
-        onEvent({ type: "result", action, made: [], error: error.message });
-      }
+      history.push({ role: "tool", tool_call_id: call.id, content: answer });
     }
   }
   return { kind: "out_of_steps" };
+}
+
+/** Does what the model calls for. */
+class Calls {
+  private readonly before = new Set<string>();
+
+  constructor(
+    private readonly search: AiSearch,
+    private readonly signal: AbortSignal,
+    private readonly onEvent: (event: AiEvent) => void,
+  ) {}
+
+  /** What to answer a call that made no sense. */
+  misstep(error: string): string {
+    this.onEvent({ type: "misstep", error });
+    return `Error: ${error}`;
+  }
+
+  /** The answer to a call or, if it ends the run, the outcome. */
+  async do(call: ToolCall): Promise<string | Outcome> {
+    const action = parseCall(call);
+    if ("error" in action) return this.misstep(action.error);
+    if (action.tool === "declare_plaintext") return this.declare(action);
+    this.onEvent({ type: "action", action });
+    return action.tool === "give_up" ? { kind: "gave_up", why: action.why } : this.act(action);
+  }
+
+  private declare(action: Extract<Action, { tool: "declare_plaintext" }>): string | Outcome {
+    // Only a text the decoders made can be the answer, never one the model wrote
+    const meant = this.search.meant(action.text, action.begins);
+    if ("error" in meant) return this.misstep(meant.error);
+    const { confidence, reading, why } = action;
+    this.onEvent({ type: "action", action: { ...action, text: meant.id } });
+    return { kind: "plaintext", node: meant.id, plaintext: this.search.answer(meant.id, "the AI’s answer").text, reading, confidence, why };
+  }
+
+  private async act(action: Doing): Promise<string> {
+    // A small model can go round in circles without noticing
+    const same = JSON.stringify({ ...action, why: "" });
+    const again = this.before.has(same) ? "\n(This was the same call as before. Do something else next.)" : "";
+    this.before.add(same);
+    try {
+      const { said, made } = await this.search.act(action, this.signal, (done, of) => this.onEvent({ type: "progress", done, of }));
+      this.onEvent({ type: "result", action, made, error: null });
+      return said + again;
+    } catch (error) {
+      if (!(error instanceof BenchError) || error.fatal) throw error;
+      this.onEvent({ type: "result", action, made: [], error: error.message });
+      return `Error: ${error.message}${again}`;
+    }
+  }
 }
