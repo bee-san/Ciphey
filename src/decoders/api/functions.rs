@@ -120,6 +120,7 @@ use crate::decoders::xz_decoder::XzDecoder;
 use crate::decoders::yenc_decoder::YencDecoder;
 use crate::decoders::yunying_decoder::YunyingDecoder;
 use crate::decoders::z85_decoder::Z85Decoder;
+use crate::decoders::zalgo_text_decoder::ZalgoTextDecoder;
 use crate::decoders::zero_width_decoder::ZeroWidthDecoder;
 use crate::decoders::zlib_decoder::ZlibDecoder;
 use crate::decoders::zstandard_decoder::ZstandardDecoder;
@@ -1475,6 +1476,16 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "Hello World!");
     /// ```
     z85: Z85Decoder, aliases [], key None;
+
+    /// Removes the combining marks piled on every character of Zalgo (cursed, glitch) text.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::zalgo_text(
+    ///     "h\u{300}\u{30d}e\u{307}\u{321}l\u{30e}\u{31b}l\u{315}\u{32f}o\u{31c}\u{336}",
+    /// );
+    /// assert_eq!(decoded.candidates[0].text, "hello");
+    /// ```
+    zalgo_text: ZalgoTextDecoder, aliases ["zalgo", "cursed_text", "glitch_text"], key None;
 
     /// Reads a message hidden as zero-width Unicode characters in a cover text, or in a
     /// bare run of them: binary with or without a byte separator (as Steganographr
