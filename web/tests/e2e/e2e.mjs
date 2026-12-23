@@ -8,7 +8,7 @@
 // Home: every example is identified or decoded; the tree grows while a search runs; a search
 // can be stopped, and one with no plaintext ends with advice; a selected box says how it was
 // made and can be decoded further; the answer's card opens everything known about it, to copy
-// or share; the history, the word lists and the themes are kept; a bad
+// or share; the steps can be saved as an SVG; the history, the word lists and the themes are kept; a bad
 // crib is reported at the crib; a share link opens and runs its search. Identify: a few strings are
 // identified and highlighted, and the filters and sorting work. Is it language?: a sentence
 // is language, a keyboard mash isn't. On every page: axe-core finds no WCAG 2.2 A/AA or
@@ -16,10 +16,11 @@
 // visible; nothing is requested from another origin, but for the word lists a test imports from
 // GitHub (which this test answers itself); no CSP violations or console errors.
 // Prints PASS/FAIL per check; exits 1 if any failed.
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import puppeteer from "puppeteer-core";
 import { COMMON_LISTS } from "../../src/decode/common-lists.ts";
 import { EXAMPLES } from "../../src/decode/examples.ts";
@@ -432,6 +433,99 @@ await check("home: the answer’s card opens everything known about it, to copy 
     assert(dragged[0] !== "" && plaintext.startsWith(dragged[0]) && !dragged[1], `after a drag: ${dragged}`);
     return `${labels.length} fields, ${md.length} characters of Markdown, ${json.length} of JSON`;
   } finally {
+    await page.closeAll();
+  }
+});
+
+/** Opens an SVG file by itself, as from a folder: what it says, box by box, and its size. */
+async function openSvg(file) {
+  const context = await browser.createBrowserContext();
+  try {
+    const page = await context.newPage();
+    const asked = [];
+    page.on("request", (r) => asked.push(r.url()));
+    await page.goto(pathToFileURL(file).href, { waitUntil: "load" });
+    const svg = await page.evaluate(() => ({
+      root: document.documentElement.nodeName,
+      error: document.querySelector("parsererror")?.textContent ?? null,
+      about: document.querySelector("svg > desc")?.textContent,
+      boxes: [...document.querySelectorAll("svg > g")].map((g) => ({ name: g.querySelector("text").textContent, tooltip: g.querySelector("title").textContent, all: g.textContent })),
+      width: document.documentElement.getBoundingClientRect().width,
+    }));
+    assert(svg.root === "svg" && svg.error === null && svg.width > 300, `not a picture: ${JSON.stringify(svg).slice(0, 200)}`);
+    assert(asked.length === 1, `the file asked for ${asked}`);
+    return svg;
+  } finally {
+    await context.close();
+  }
+}
+
+await check("home: the steps can be kept as an SVG, which opens by itself and has the answer", async () => {
+  const page = await open("");
+  const dir = mkdtempSync(join(tmpdir(), "ciphey-svg-"));
+  try {
+    await page.browserContext().overridePermissions(origin, ["clipboard-read", "clipboard-sanitized-write"]);
+    const client = await page.createCDPSession();
+    await client.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: dir, browserContextId: page.browserContext().id });
+    await page.bringToFront();
+    await engineReady(page);
+    const run = async (input) => {
+      await submit(page, input);
+      return decodeResult(page);
+    };
+    const download = async (where, name) => {
+      const file = join(dir, name);
+      await page.click(`${where} [data-picture="download"]`);
+      const end = Date.now() + 30_000;
+      // Chrome writes it under another name first
+      while (!existsSync(file) && Date.now() < end) await new Promise((r) => setTimeout(r, 50));
+      assert(existsSync(file), `no ${name}, but ${readdirSync(dir)}`);
+      return file;
+    };
+    const copy = async (where) => {
+      const button = await page.waitForSelector(`${where} [data-picture="copy"]:not(:disabled)`);
+      await button.click();
+      await page.waitForFunction((el) => el.textContent === "Copied", { timeout: 30_000 }, button);
+      return page.evaluate(() => navigator.clipboard.readText());
+    };
+    const example = (id) => EXAMPLES.find((e) => e.id === id);
+
+    // One step
+    const morse = example("morse");
+    await run(morse.input);
+    const file = await download(".graph-tools", "ciphey-ciphey-decodes-morse-code-as-well.svg");
+    await page.waitForFunction(() => document.getElementById("announcer").textContent === "SVG downloaded", { timeout: 5_000 });
+    const one = await openSvg(file);
+    assert(one.boxes[0].tooltip === `Input\n${morse.input}` && one.boxes[1].tooltip === `Morse Code\n${morse.plaintext}`, `boxes ${JSON.stringify(one.boxes.slice(0, 2))}`);
+    assert(one.boxes[1].all.includes("✓ Decoded") && one.boxes[1].all.includes("Accepted by English Checker"), `the answer’s box says ${one.boxes[1].all}`);
+    const source = readFileSync(file, "utf8");
+    assert((await copy(".graph-tools")) === source, "Copy SVG copied something else");
+
+    // The same from the details
+    await page.click("#details-open");
+    await detailsReady(page);
+    assert((await copy("#details")) === source, "Copy SVG in the details copied something else");
+    await page.waitForFunction(() => document.querySelector("#details [role=status]").textContent === "SVG copied", { timeout: 5_000 });
+    rmSync(file);
+    assert(readFileSync(await download("#details", "ciphey-ciphey-decodes-morse-code-as-well.svg"), "utf8") === source, "the details download something else");
+    await page.keyboard.press("Escape");
+
+    // Three steps, then none
+    const { path } = await run(example("base64x3").input);
+    const three = await openSvg(await download(".graph-tools", "ciphey-ciphey-peels-back-every-layer-of-encoding.svg"));
+    assert(three.boxes.slice(0, 4).map((b) => b.name).join(" > ") === path && three.boxes[3].tooltip === `Base64\n${example("base64x3").plaintext}`, `the way is ${JSON.stringify(three.boxes.slice(0, 4))}`);
+    await run("hello there general kenobi");
+    const none = await openSvg(await download(".graph-tools", "ciphey-hello-there-general-kenobi.svg"));
+    assert(none.boxes[0].all.includes("✓ Identified") && /^Input\. Accepted by .+: hello there general kenobi$/.test(none.about), `plaintext: ${none.about}`);
+
+    // Nothing found
+    await settings(page, { timeout: 1, crib: NEVER });
+    await run(HARD);
+    const off = await page.$$eval("[data-picture]", (els) => els.map((el) => `${el.textContent}: ${el.disabled}, ${el.dataset.tip}`));
+    assert(off.join("; ") === ["Download SVG", "Copy SVG"].map((b) => `${b}: true, Nothing to save: no answer was found`).join("; "), `with no answer: ${off}`);
+    return `${one.boxes.length}, ${three.boxes.length} and ${none.boxes.length} boxes, ${source.length} characters for the first`;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
     await page.closeAll();
   }
 });
