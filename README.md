@@ -316,6 +316,8 @@ This plugin has everything in it too, for Linux, macOS and Windows:
 /plugin install ciphey --marketplace bee-san/Ciphey
 ```
 
+It also has a [skill](claude/plugin/skills/ciphey/SKILL.md) that tells Claude when to use Ciphey and how to read its answers.
+
 Or, with a `ciphey-mcp` you installed yourself, in your shell:
 
 ```sh
@@ -360,6 +362,14 @@ Most MCP clients take the same `mcpServers` entry: a stdio server started by `ci
     }
   }
 }
+```
+
+Clients that install servers from the [MCP registry](https://registry.modelcontextprotocol.io) find Ciphey as `io.github.bee-san/ciphey`.
+
+The skill of the Claude Code plugin works in every agent that supports [Agent Skills](https://agentskills.io). This adds it to the project you are in (Node.js 22 or later):
+
+```sh
+npx skills add bee-san/Ciphey
 ```
 
 ### Install `ciphey-mcp`

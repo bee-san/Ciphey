@@ -1,0 +1,30 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.bee-san/ciphey",
+  "title": "Ciphey",
+  "description": "Decode text without knowing how it was encoded: Base64, hex, Morse, Caesar, Vigenère and many more",
+  "version": "0.0.0",
+  "repository": {
+    "url": "https://github.com/bee-san/Ciphey",
+    "source": "github"
+  },
+  "websiteUrl": "https://github.com/bee-san/Ciphey#use-ciphey-from-ai-assistants",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/bee-san/Ciphey/master/claude/directory-plugin/logo.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "512x512"
+      ]
+    }
+  ],
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/bee-san/Ciphey/releases/download/v0.0.0/ciphey.mcpb",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
