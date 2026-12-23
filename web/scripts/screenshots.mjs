@@ -19,9 +19,11 @@ const DESKTOP = { width: 1280, height: 900, deviceScaleFactor: 1 };
 // A phone at 2x: 390 x 640 CSS px, 780 x 1280 image px
 const PHONE = { width: 390, height: 640, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 
-async function shot(name, path, viewport, theme, prepare) {
+/** `theme` is the device's, light or dark, and `saved` one picked in the settings before. */
+async function shot(name, path, viewport, theme, prepare, saved) {
   const context = await browser.createBrowserContext();
   const page = await context.newPage();
+  if (saved) await page.evaluateOnNewDocument((t) => localStorage.setItem("ciphey-theme", t), saved);
   await page.setViewport(viewport);
   await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: theme }]);
   await page.goto(base + path, { waitUntil: "load" });
@@ -88,28 +90,28 @@ await shot("home-settings", "", DESKTOP, "light", async (p) => {
   await setValue(p, "#words", "correct horse\nbattery staple");
   await p.click("#add-words");
 });
-for (const [id, name] of [["capptucin", "Capptucin"], ["darcula", "Darcula"], ["girly", "Girly Pop"]]) {
+for (const [id, name] of [["capptucin", "Capptucin"], ["darcula", "Darcula"], ["girly", "Girly Pop"], ["tron-legacy", "Tron Legacy"], ["tron-clu", "Tron CLU"], ["tron-encom", "Tron ENCOM"]]) {
   await shot(`home-theme-${id}`, "", DESKTOP, "dark", async (p) => {
     await check(p, "base64x3");
     await pickTheme(p, name);
   });
 }
-for (const theme of ["light", "dark"]) {
-  await shot(`identify-${theme}-desktop`, "identify/", DESKTOP, theme, async (p) => {
+for (const [name, theme, saved] of [["light", "light"], ["dark", "dark"], ["tron", "dark", "tron-legacy"]]) {
+  await shot(`identify-${name}-desktop`, "identify/", DESKTOP, theme, async (p) => {
     await p.click("#examples .chip");
     await p.waitForSelector("#matches:not([hidden]) .match");
     await p.hover("#matches .match:nth-child(3)");
-  });
+  }, saved);
 }
 await shot("identify-light-mobile", "identify/", PHONE, "light", async (p) => {
   await p.click("#examples .chip:nth-child(2)");
   await p.waitForSelector("#matches:not([hidden]) .match");
 });
-for (const theme of ["dark", "light"]) {
-  await shot(`language-${theme}-desktop`, "language/", DESKTOP, theme, async (p) => {
-    await p.click(theme === "dark" ? "#examples .chip" : "#examples .chip:nth-child(2)");
+for (const [name, theme, saved] of [["dark", "dark"], ["light", "light"], ["tron", "dark", "tron-legacy"]]) {
+  await shot(`language-${name}-desktop`, "language/", DESKTOP, theme, async (p) => {
+    await p.click(name === "light" ? "#examples .chip:nth-child(2)" : "#examples .chip");
     await p.waitForFunction(() => document.getElementById("verdict-title").textContent !== "Type some text");
-  });
+  }, saved);
 }
 
 await browser.close();

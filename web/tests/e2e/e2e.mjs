@@ -12,7 +12,7 @@
 // crib is reported at the crib; a share link opens and runs its search. Identify: a few strings are
 // identified and highlighted, and the filters and sorting work. Is it language?: a sentence
 // is language, a keyboard mash isn't. On every page: axe-core finds no WCAG 2.2 A/AA or
-// best-practice violations, in both themes, at desktop and phone widths; keyboard focus is
+// best-practice violations, in every theme, at desktop and phone widths; keyboard focus is
 // visible; nothing is requested from another origin, but for the word lists a test imports from
 // GitHub (which this test answers itself); no CSP violations or console errors.
 // Prints PASS/FAIL per check; exits 1 if any failed.
@@ -100,8 +100,9 @@ function assert(condition, message) {
  * A fresh page (own cache and storage), recording requests, console errors and CSP violations.
  * `github` answers the page's requests to GitHub: raw URLs and what to respond, or a function
  * that returns it. A request to any other URL there counts as one that left the site.
+ * `theme` is the device's, and `saved` one picked in the settings before.
  */
-async function open(path, { width = 1280, height = 900, theme = "light", reducedMotion = false, deviceMemory, userAgent, on = browser, github } = {}) {
+async function open(path, { width = 1280, height = 900, theme = "light", saved, reducedMotion = false, deviceMemory, userAgent, on = browser, github } = {}) {
   const context = await on.createBrowserContext();
   const page = await context.newPage();
   if (userAgent) await page.setUserAgent(userAgent);
@@ -109,6 +110,7 @@ async function open(path, { width = 1280, height = 900, theme = "light", reduced
   if (deviceMemory !== undefined) {
     await page.evaluateOnNewDocument((m) => Object.defineProperty(Navigator.prototype, "deviceMemory", { get: () => m ?? undefined }), deviceMemory);
   }
+  if (saved) await page.evaluateOnNewDocument((t) => localStorage.setItem("ciphey-theme", t), saved);
   await page.setViewport({ width, height, deviceScaleFactor: 1 });
   await page.emulateMediaFeatures([
     { name: "prefers-color-scheme", value: theme },
@@ -926,10 +928,10 @@ await check("settings: every theme changes the colours, and the choice is rememb
     await button.click();
     seen.add(await decode.evaluate(() => getComputedStyle(document.body).backgroundColor));
   }
-  assert(seen.size === 5, `${seen.size} different backgrounds (Match device is Light here)`);
+  assert(seen.size === 8, `${seen.size} different backgrounds (Match device is Light here)`);
   await decode.reload({ waitUntil: "load" });
   const kept = await decode.evaluate(() => document.documentElement.dataset.theme);
-  assert(kept === "girly", `after a reload: ${kept}`);
+  assert(kept === "tron-encom", `after a reload: ${kept}`);
   await decode.click("#open-settings");
   await decode.click("#themes .theme");
   assert((await decode.evaluate(() => document.documentElement.dataset.theme)) === undefined, "Match device keeps a theme");
@@ -1243,8 +1245,8 @@ await check("home: a failed download says so, offers Try again, and recovers", a
  * Tabs through `path` from the skip link, and checks that every stop looks different focused
  * (a ring of 2 px or more, or another change) from how it looks unfocused.
  */
-async function keyboardPass(path, tabs) {
-  const page = await open(path);
+async function keyboardPass(path, tabs, saved) {
+  const page = await open(path, { saved });
   try {
     await engineReady(page);
     await page.keyboard.press("Tab");
@@ -1378,6 +1380,51 @@ await check("identify and language: keyboard focus is visible on every stop", as
   for (const id of ["text", "open-file"]) assert(a.includes(id), `identify: ${id} isn’t reachable: ${a.join(" > ")}`);
   assert(b.includes("text") && b.includes("sens-medium"), `language: ${b.join(" > ")}`);
   return `${a.length} + ${b.length} stops`;
+});
+
+await check("tron: keyboard focus is visible on every stop", async () => {
+  const stops = [];
+  for (const path of ["", "identify/", "language/"]) stops.push(...(await keyboardPass(path, 10, "tron-legacy")));
+  return `${stops.length} stops`;
+});
+
+await check("tron: picked in the settings, it’s on every page and after a reload, and its fonts load only then", async () => {
+  const page = await open("");
+  const look = () =>
+    page.evaluate(async () => {
+      await document.fonts.ready;
+      return {
+        theme: document.documentElement.dataset.theme,
+        font: getComputedStyle(document.body).fontFamily.includes("Chakra Petch"),
+        scanlines: getComputedStyle(document.body, "::after").content !== "none",
+        grid: getComputedStyle(document.body, "::before").content !== "none",
+        files: performance.getEntriesByType("resource").filter((r) => r.name.endsWith(".woff2")).length,
+      };
+    });
+  const isTron = (s) => s.theme === "tron-legacy" && s.font && s.scanlines && s.grid && s.files > 0;
+  try {
+    await engineReady(page);
+    await page.click("#open-settings");
+    // The samples of the Tron themes are on the page now
+    const plain = await look();
+    assert(!plain.theme && !plain.font && !plain.scanlines && !plain.grid && plain.files === 0, `before: ${JSON.stringify(plain)}`);
+    await page.click('#themes input[value="tron-legacy"]');
+    const picked = await look();
+    assert(isTron(picked), `picked: ${JSON.stringify(picked)}`);
+    for (const path of ["", "identify/", "language/"]) {
+      await page.goto(base + path, { waitUntil: "load" });
+      const s = await look();
+      assert(isTron(s), `${path || "home"}: ${JSON.stringify(s)}`);
+    }
+    await page.goto(base, { waitUntil: "load" });
+    await page.click("#open-settings");
+    await page.click('#themes input[value="dark"]');
+    const after = await look();
+    assert(after.theme === "dark" && !after.font && !after.scanlines && !after.grid, `Dark after it: ${JSON.stringify(after)}`);
+    return `${picked.files} font files`;
+  } finally {
+    await page.closeAll();
+  }
 });
 
 await check("theme: the button switches theme and the choice is remembered", async () => {
@@ -1748,13 +1795,11 @@ await axeEverywhere("home (share dialog)", "", async (page) => {
   await page.click("#share");
   await page.waitForSelector("#share-dialog[open]");
 });
-for (const theme of ["capptucin", "darcula", "girly"]) {
+const TRON = ["tron-legacy", "tron-clu", "tron-encom"];
+for (const theme of ["capptucin", "darcula", "girly", ...TRON]) {
   await check(`axe home ${theme}: the box, a result with a box selected, its details, and the settings`, async () => {
-    const page = await open("");
+    const page = await open("", { saved: theme });
     try {
-      await engineReady(page);
-      await page.evaluate((t) => localStorage.setItem("ciphey-theme", t), theme);
-      await page.reload({ waitUntil: "load" });
       await engineReady(page);
       await axe(page, `${theme} box`);
       await submit(page, EXAMPLES.find((e) => e.id === "base64x3").input);
@@ -1773,6 +1818,40 @@ for (const theme of ["capptucin", "darcula", "girly"]) {
     } finally {
       await page.closeAll();
     }
+  });
+}
+// The Tron themes change more than the colours: the other pages too, and a phone's width
+for (const theme of TRON) {
+  await check(`axe tools ${theme}: identify with its filters open, language, and no page scrolls sideways at 320 px`, async () => {
+    for (const [path, prepare] of [
+      ["", async (p) => {
+        await submit(p, EXAMPLES.find((e) => e.id === "base64x3").input);
+        await decodeResult(p);
+        await p.click("#open-settings");
+      }],
+      ["identify/", async (p) => {
+        await p.click("#filters summary");
+        await p.click("#examples .chip");
+        await p.waitForSelector("#matches:not([hidden]) .match");
+      }],
+      ["language/", async (p) => {
+        await p.click("#examples .chip:nth-child(3)");
+        await p.waitForFunction(() => document.getElementById("verdict-title").textContent === "Not language");
+      }],
+    ]) {
+      const page = await open(path, { saved: theme, width: 320, height: 640 });
+      try {
+        await engineReady(page);
+        await prepare(page);
+        await axe(page, `${theme} ${path || "home"}`);
+        axeRuns++;
+        const { overflow, out } = await sideways(page);
+        assert(overflow <= 0, `${path || "home"} scrolls sideways by ${overflow} px (${out})`);
+      } finally {
+        await page.closeAll();
+      }
+    }
+    return "0 violations";
   });
 }
 await axeEverywhere("identify (matches, filters open)", "identify/", async (page) => {
