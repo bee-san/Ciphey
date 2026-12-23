@@ -25,17 +25,17 @@
 //! 3. If none of them works and there are 60 letters or more: any alphabet, by simulated annealing
 //!    over swaps of its letters.
 //!
-//! The more keys are tried, the likelier it is that one of them reads a text as English by chance, so
-//! a message needs more evidence the longer the list is that its keyword came from (see
-//! [`MIN_MARGIN`]). Its evidence is how much likelier its letters are in English, each given the three
-//! before it, than the ciphertext is as random letters, less a penalty for each word that isn't
-//! English.
+//! The more keys are tried, the likelier it is that one of them reads a text as English by chance,
+//! so a message needs more evidence the longer the list is that its keyword came from (see
+//! [`MIN_MARGIN`]). Its evidence is how much likelier its letters are in English, each given the
+//! three before it, than the ciphertext is as random letters, less a penalty for each word that
+//! isn't English.
 //!
 //! In a test with sentences from novels, 9 of 10 messages were read exactly right from 10 letters
 //! of plaintext with `ROUNDTABLE` and from 14 with a word of the dictionary, and 97% from 17. With
 //! a random alphabet it was 27% of messages of 60 letters, 67% of 80, 87% of 100 and 98% of 125 or
-//! more. Of 120,000 texts of 10 to 45 letters that were random, English or in other ciphers, 15
-//! gave a message.
+//! more. Of 132,000 texts that were random, English or in other ciphers, 15 gave a message, all of
+//! them shorter than 16 letters.
 
 use super::bifid_decoder::{excess_repeats, COMMON_KEYWORDS};
 use super::crack_results::CrackResult;
@@ -90,8 +90,8 @@ const COINCIDENCE_SPREAD: f64 = 1.2;
 /// random letters, after dividing by the number of keys it is the best of.
 const MIN_MARGIN: f64 = 3.0;
 
-/// The same for the annealing. Right keys have 12 or more in 99 of 100 texts, 33 on average. Of 3,300
-/// texts in other ciphers one reached it.
+/// The same for the annealing. Right keys have 12 or more in 99 of 100 texts, 33 on average. None of
+/// 12,000 texts of 64 to 300 letters that were random, English or in other ciphers reached it.
 const ANNEALING_MIN_MARGIN: f64 = 12.0;
 
 /// The same for each letter of the ciphertext. Long texts that a similar keyword decrypts in
@@ -121,8 +121,8 @@ const MAX_DIP: f64 = 4.0;
 /// The keyword search reads this many letters. More don't change which key is best.
 const KEYWORD_SEARCH_LETTERS: usize = 100;
 
-/// Fewest letters for the annealing. It hardly ever finds the key of a shorter text, since there are
-/// too few letters to tell the right one from the others.
+/// Fewest letters for the annealing. It hardly ever finds the key of a shorter text, which has too
+/// few letters to tell the right one from the others.
 const ANNEALING_MIN_LETTERS: usize = 60;
 
 /// Pairs of letters have to repeat more often than chance, by one standard deviation for this many
@@ -620,8 +620,8 @@ fn cost(letters: &[u8], key: &Key, max_cost: u32) -> Option<u32> {
     })
 }
 
-/// Whether `ciphertext` is worth annealing: it is long enough, its pairs of letters repeat like those
-/// of this cipher, and it isn't English in Caesar or Atbash.
+/// Whether `ciphertext` is worth annealing: it is long enough, its pairs of letters repeat like
+/// those of this cipher, and it isn't English in Caesar or Atbash.
 fn can_anneal(ciphertext: &[u8]) -> bool {
     if ciphertext.len() < ANNEALING_MIN_LETTERS {
         return false;
