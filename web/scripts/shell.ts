@@ -1,6 +1,8 @@
 // Build-time HTML for the pages: the header and footer Identify, Is it language? and the
-// privacy policy share, the home page's smaller footer, and the Content Security Policy. The pages are plain
-// HTML files with <!--shell:header-->, <!--shell:footer--> and <!--shell:home-footer--> placeholders, so the shell is in the HTML from the first byte (no JavaScript needed to see
+// privacy policy share, the home page's smaller footer, the Content Security Policy, and the
+// tags for link previews. The pages are plain HTML files with <!--shell:header-->,
+// <!--shell:footer-->, <!--shell:home-footer-->, <!--shell:csp--> and <!--shell:social-->
+// placeholders, so the shell is in the HTML from the first byte (no JavaScript needed to see
 // it) and written once, here.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -45,6 +47,51 @@ export const csp = (page: PageId): string =>
     "base-uri 'none'",
     "form-action 'none'",
   ].join("; ");
+
+/** Where the site lives, whatever a build's base path: link previews need whole addresses. */
+const SITE = "https://bee-san.github.io/Ciphey/";
+
+/** Each page's address, and what a link to it says under the page's title. */
+const SOCIAL: Record<PageId, { path: string; description: string }> = {
+  decode: { path: "", description: "Paste any text to see what it is, and what it says if it’s encoded or encrypted. It never leaves the browser." },
+  identify: { path: "identify/", description: "Find the API keys, IP addresses, web addresses, crypto wallets and CTF flags in a text. Runs in the browser." },
+  language: { path: "language/", description: "Real words or a keyboard mash? Type some text to find out. Runs in the browser." },
+  ai: { path: "ai/", description: "A language model picks Ciphey’s decoders one at a time, says why, and decides which text is the plaintext." },
+  privacy: { path: "privacy.html", description: "Ciphey collects no data. It decodes text on the device it runs on." },
+};
+
+/** What public/og.png shows (design/social-card.html). */
+const CARD_ALT = "Ciphey: decode anything, in your browser. A line of Base64 becomes hexadecimal, which becomes flag{c1ph3y_runs_1n_y0ur_br0ws3r}.";
+
+/**
+ * The Open Graph and Twitter Card tags chat apps and social networks make a link's preview
+ * from. Discord also draws the preview's edge in the theme colour, the site's highlight.
+ * `title` is the page's own, as it is in the HTML (already escaped).
+ */
+export function social(page: PageId, title: string): string {
+  const { path, description } = SOCIAL[page];
+  const image = `${SITE}og.png`;
+  const property = (name: string, content: string) => `<meta property="og:${name}" content="${content}">`;
+  const named = (name: string, content: string) => `<meta name="${name}" content="${content}">`;
+  return [
+    property("type", "website"),
+    property("site_name", "Ciphey"),
+    property("title", title),
+    property("description", esc(description)),
+    property("url", SITE + path),
+    property("image", image),
+    property("image:type", "image/png"),
+    property("image:width", "1200"),
+    property("image:height", "630"),
+    property("image:alt", esc(CARD_ALT)),
+    named("twitter:card", "summary_large_image"),
+    named("twitter:title", title),
+    named("twitter:description", esc(description)),
+    named("twitter:image", image),
+    named("twitter:image:alt", esc(CARD_ALT)),
+    named("theme-color", "#3daee9"),
+  ].join("\n");
+}
 
 interface Versions {
   ciphey: string;
@@ -150,7 +197,10 @@ export function shell(options: { versionsFile: string; fonts: readonly string[];
     transformIndexHtml(html, ctx) {
       const page: PageId = ctx.path.endsWith("/privacy.html") ? "privacy" : ctx.path.includes("/identify/") ? "identify" : ctx.path.includes("/language/") ? "language" : ctx.path.includes("/ai/") ? "ai" : "decode";
       const versions = readVersions(options.versionsFile);
+      const title = /<title>(.*?)<\/title>/.exec(html)?.[1];
+      if (!title) throw new Error(`${ctx.path} has no <title>`);
       let out = html
+        .replace("<!--shell:social-->", social(page, title))
         .replace("<!--shell:header-->", header(base, page))
         .replace("<!--shell:footer-->", footer(base, versions, options.commit, page))
         .replace("<!--shell:home-footer-->", homeFooter(base, versions, options.commit));
