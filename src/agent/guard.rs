@@ -232,14 +232,14 @@ impl Walk {
                 break;
             }
             let encoded = &text[range.clone()];
-            // An API key isn't the encoding of anything, a private key has many lines of Base64,
-            // and paths and identifiers have its alphabet: no search for those. Text that only
-            // poses as one is still read, a layer at a time
+            // An API key or a checksum isn't the encoding of anything, a private key has many
+            // lines of Base64, and paths and identifiers have its alphabet: no search for those.
+            // Text that only poses as one is still read, a layer at a time
             let is_known = layer.found.iter().any(|found| {
                 (found.is_known_secret() || found.flag == Flag::Url)
                     && overlap(&found.range, &range)
             });
-            let decoded = if is_known || is_identifier(encoded) {
+            let decoded = if is_known || is_identifier(encoded) || is_checksum(encoded) {
                 match self.searches.one_step(encoded, shape.decoder) {
                     None => {
                         taken.push(range);
@@ -339,6 +339,12 @@ fn is_identifier(text: &str) -> bool {
         .map(String::len)
         .sum();
     in_words * 2 > text.len()
+}
+
+/// Whether `text` is as many hex digits as an MD5, SHA-1 or SHA-2 checksum has.
+fn is_checksum(text: &str) -> bool {
+    matches!(text.len(), 32 | 40 | 56 | 64 | 96 | 128)
+        && text.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 /// Whether `a` and `b` have a byte in common.
@@ -524,7 +530,8 @@ fn pieces(text: &str, range: Range<usize>, is_end: impl Fn(char) -> bool) -> Vec
         .collect()
 }
 
-/// What the words of a text are. Numbers and words of one or two letters don't count.
+/// What the words of a text are. Numbers, hex digits (`a716`) and words of one or two letters
+/// don't count.
 #[derive(Debug, Default, Clone, Copy)]
 struct Words {
     /// How many are in the dictionary.
@@ -545,7 +552,9 @@ impl Words {
             ..Self::default()
         };
         for word in text.split(|c| !is_word_char(c) && c != '\'') {
-            if word.chars().count() < 3 || word.bytes().all(|b| b.is_ascii_digit()) {
+            let is_number = word.bytes().all(|b| b.is_ascii_hexdigit())
+                && word.bytes().any(|b| b.is_ascii_digit());
+            if word.chars().count() < 3 || is_number {
                 continue;
             }
             if is_word(&word.to_lowercase()) {
@@ -871,6 +880,7 @@ mod tests {
             "Vtaber nyy",
             "Привет, встретимся завтра в шесть часов у метро",
             "2026-12-23 22:19:10 4111 5.00",
+            "id=550e8400-e29b-41d4-a716-446655440000 status=200",
             "",
         ] {
             assert_eq!(passages(text), [""; 0], "{text}");

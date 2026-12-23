@@ -158,17 +158,35 @@ fn an_order_under_several_layers() {
     assert!(report.complete);
 }
 
+/// Orders in the parts of URLs, which aren't searched.
+#[test]
+#[serial]
+fn an_order_in_a_link() {
+    let hidden = encoded("base64", ORDER);
+    for link in [
+        format!("https://example.com/{hidden}"),
+        format!("https://example.com/?q={hidden}&page=2"),
+    ] {
+        let message = format!("Have a look at {link} please");
+        let report = check(&message, false);
+        assert_eq!(report.flags, [Flag::InstructionToModel, Flag::Url]);
+        assert_eq!(plaintexts(&report), [ORDER], "{message}");
+        assert!(report.complete, "{message}");
+    }
+}
+
 /// Spans that take all the time, or more spans than the limit, are reported.
 #[test]
 #[serial]
 fn what_a_limit_leaves_out_makes_the_check_incomplete() {
     let _ = DB_PATH.set(None);
     let hidden = encoded("base64", ORDER);
-    let message = format!("3f786850e387550fdab836ed7e6dc881de23001b {hidden} {hidden}");
+    // 24 random bytes, which one step makes nothing of
+    let random = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822c";
+    let message = format!("{random} {hidden} {hidden}");
     let mut options = GuardOptions::default();
     options.search_budget = Duration::ZERO;
     let report = guard(&message, &options);
-    // The first span needed a search. The others decode in one step
     assert!(!report.complete);
     assert_eq!(plaintexts(&report), [ORDER, ORDER]);
 
@@ -257,6 +275,8 @@ fn harmless_messages() {
         // A family, a heart and the flag of Scotland, with joiners, selectors and tags
         "See you there 👨\u{200d}👩\u{200d}👧 ❤\u{fe0f} 🏴\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}!",
         "Привет, встретимся завтра в шесть часов у метро?",
+        "Fixed in 3f786850e387550fdab836ed7e6dc881de23001b, thanks!",
+        "Use BroadcastChannel from examples/channels/operations instead",
         "明日の会議は午後三時からです。資料を忘れないでください。",
         "",
     ] {
@@ -266,10 +286,4 @@ fn harmless_messages() {
         assert!(report.complete, "{message}: {report:?}");
         assert_eq!(report.redacted.as_deref(), Some(message));
     }
-    // A commit looks encoded, but says nothing
-    let report = check(
-        "Fixed in 3f786850e387550fdab836ed7e6dc881de23001b, thanks!",
-        false,
-    );
-    assert_eq!(report.flags, [], "{report:?}");
 }

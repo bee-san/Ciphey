@@ -144,6 +144,27 @@ fn plausible_base64(span: &str) -> bool {
         && decode_base64(span).is_some()
 }
 
+/// The parts of `path` between slashes that are Base64 of readable text, if it has slashes:
+/// `aGVsbG8gdGhlcmU=` in `example.com/aGVsbG8gdGhlcmU=`, whose match starts at `com`.
+fn readable_parts(path: &str) -> Vec<Range<usize>> {
+    if !path.contains('/') {
+        return Vec::new();
+    }
+    let mut parts = Vec::new();
+    let mut start = 0;
+    for part in path.split('/') {
+        let is_readable = || {
+            let text = decode_base64(part).and_then(|bytes| String::from_utf8(bytes).ok());
+            text.is_some_and(|text| printable_share(&text) > 0.95)
+        };
+        if plausible_base64(part) && is_readable() {
+            parts.push(start..start + part.len());
+        }
+        start += part.len() + 1;
+    }
+    parts
+}
+
 /// Base64 whose `=`, `+` or `/` are URL-encoded (`%3D`, `%2B`, `%2F`), as in cookies and
 /// query strings: URL decoding gives [`plausible_base64`] text.
 fn url_encoded_base64(span: &str) -> bool {
@@ -273,13 +294,17 @@ pub(super) fn find_spans(text: &str) -> Vec<Found> {
     let mut found: Vec<Found> = Vec::new();
     for (index, shape) in shapes.iter().enumerate() {
         for m in shape.pattern.find_iter(text) {
-            if (shape.accept)(m.as_str()) {
-                found.push(Found {
-                    start: m.start(),
-                    end: m.end(),
-                    shape: index,
-                });
-            }
+            // `/` is in Base64's alphabet, but it also separates the parts of a path
+            let parts = match shape.kind {
+                "Base64" => readable_parts(m.as_str()),
+                _ => Vec::new(),
+            };
+            let whole = (parts.is_empty() && (shape.accept)(m.as_str())).then_some(0..m.len());
+            found.extend(parts.into_iter().chain(whole).map(|part| Found {
+                start: m.start() + part.start,
+                end: m.start() + part.end,
+                shape: index,
+            }));
         }
     }
     // Most specific shape first, then the longest
@@ -497,6 +522,25 @@ mod tests {
             .into_iter()
             .map(|s| s.kind)
             .collect()
+    }
+
+    #[test]
+    fn base64_in_a_path_is_found_without_the_path() {
+        let encoded = "aGVsbG8gdGhlcmUgZ2VuZXJhbA==";
+        for before in ["", "https://example.com/", "a/", "GET /download/file/"] {
+            let text = format!("{before}{encoded}");
+            let options = ExtractOptions {
+                decode: false,
+                ..ExtractOptions::default()
+            };
+            let spans = extract(&text, &options).spans;
+            let found: Vec<&str> = spans.iter().map(|span| span.text.as_str()).collect();
+            assert_eq!(found, [encoded], "{text}");
+        }
+        // Slashes in Base64 stay
+        let encoded = "Pz8/Pz8/IGFib3V0IHRoaXM/Pz8/Pz8/";
+        assert!(readable_parts(encoded).is_empty());
+        assert_eq!(kinds(encoded), ["Base64"]);
     }
 
     #[test]
