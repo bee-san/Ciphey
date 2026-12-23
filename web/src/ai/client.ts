@@ -177,7 +177,7 @@ async function readReply(response: Response, settings: AiSettings, host: string,
   if (!/^text\/event-stream\b/i.test(response.headers.get("content-type") ?? "")) {
     // A server that doesn't stream answers all at once
     take(await response.text());
-    if (reply.empty) throw notChat();
+    if (!reply.begun) throw notChat();
     return reply.message();
   }
   const reader = response.body?.getReader();
@@ -208,6 +208,8 @@ const REASONING = ["reasoning_content", "reasoning"] as const;
 /** Puts a reply together from its pieces; a reply that comes whole is one piece. */
 class Assembler {
   length = 0;
+  /** Whether there was a reply at all. One can be empty. */
+  begun = false;
   private text = "";
   private readonly thoughts: Partial<Record<(typeof REASONING)[number], string>> = {};
   private readonly details: Json[] = [];
@@ -215,11 +217,8 @@ class Assembler {
 
   constructor(private readonly onPart: AskOptions["onPart"]) {}
 
-  get empty(): boolean {
-    return this.length === 0 && this.calls.length === 0;
-  }
-
   add(part: Json): void {
+    this.begun = true;
     let said = false;
     for (const field of REASONING) {
       const more = str(part[field]);
