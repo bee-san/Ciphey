@@ -919,6 +919,16 @@ fn periodic_table_decodes() {
 }
 
 #[test]
+fn pig_latin_decodes() {
+    assert_plaintext(
+        &pig_latin("Eetmay emay atway ethay oldway ighthouselay"),
+        "Meet me at the old lighthouse",
+    );
+    assert!(pig_latin("Meet me at the old lighthouse").is_empty());
+    assert_eq!(decoder_info("igpay atinlay").unwrap().name, "Pig Latin");
+}
+
+#[test]
 fn playfair_cracks() {
     // Wikipedia's example is far too short to crack: its 26 letters give no candidates
     assert!(playfair("BMODZBXDNABEKUDMUIXMMOUVIF").is_empty());
