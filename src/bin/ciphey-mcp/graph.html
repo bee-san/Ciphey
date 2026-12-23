@@ -28,7 +28,7 @@
   #view:active { cursor: grabbing; }
   #view svg { display: block; width: 100%; height: 100%; }
   #tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; }
-  #status { margin: 0; padding: 8px; }
+  #status { display: block; padding: 8px; }
   #status:empty { display: none; }
   [hidden] { display: none !important; }
   button {
@@ -68,7 +68,7 @@
       <button type="button" id="download">Download SVG</button>
     </div>
   </div>
-  <p id="status" role="status">Decoding…</p>
+  <output id="status">Decoding…</output>
 </main>
 <script>
 "use strict";
