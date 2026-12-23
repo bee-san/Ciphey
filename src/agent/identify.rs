@@ -710,6 +710,7 @@ const CRACKERS: &[(&str, &str, f64, bool)] = &[
     ("Redefence", "Redefence cipher", 0.55, true),
     ("Bifid", "Bifid cipher", 0.6, true),
     ("Trifid", "Trifid cipher", 0.6, true),
+    ("Fractionated Morse", "Fractionated Morse cipher", 0.6, true),
     ("Two-square", "Two-square cipher", 0.6, true),
     ("Four-square", "Four-square cipher", 0.6, true),
     (
