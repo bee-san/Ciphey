@@ -3,7 +3,7 @@
 // HTML files with <!--shell:header-->, <!--shell:footer--> and <!--shell:home-footer--> placeholders, so the shell is in the HTML from the first byte (no JavaScript needed to see
 // it) and written once, here.
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "vite";
 
@@ -88,6 +88,7 @@ const credits = (base: string): string => `<ul>
         <li>gibberish-or-not’s English model is built from <a href="https://tatoeba.org">Tatoeba</a> sentences (CC BY 2.0 FR, by the Tatoeba contributors), public-domain Project Gutenberg books and the public-domain Moby word lists.</li>
         <li>The rest is in pyWhat’s <a href="https://github.com/bee-san/pyWhat/blob/main/docs/data-sources.md">data sources</a> and gibberish-or-not’s <a href="https://github.com/bee-san/gibberish-or-not/blob/main/NOTICE">NOTICE</a>.</li>
         <li>The Tron themes are <a href="https://github.com/bee-san/tron-ui">tron-ui</a>’s (MIT), with the typefaces <a href="${base}fonts/OFL-chakra-petch.txt">Chakra Petch</a> and <a href="${base}fonts/OFL-share-tech-mono.txt">Share Tech Mono</a> (SIL Open Font License).</li>
+        <li>The Evangelion and NERV themes have titles in <a href="${base}fonts/OFL-noto-serif.txt">Noto Serif</a> (SIL Open Font License).</li>
       </ul>`;
 
 function versionsLine(base: string, v: Versions, commit: string | undefined): string {
@@ -127,10 +128,10 @@ export function homeFooter(base: string, v: Versions, commit: string | undefined
 }
 
 /**
- * Fills the placeholders of each page, and adds the CSP to production builds. `fonts` has the
- * licences that must go with the Tron themes' fonts.
+ * Fills the placeholders of each page, and adds the CSP to production builds. `fonts` are the
+ * folders of the themes' fonts, each with the licences that must go with them (OFL-*.txt).
  */
-export function shell(options: { versionsFile: string; fonts: string; commit?: string }): Plugin {
+export function shell(options: { versionsFile: string; fonts: readonly string[]; commit?: string }): Plugin {
   let base = "/";
   let build = false;
   return {
@@ -140,8 +141,10 @@ export function shell(options: { versionsFile: string; fonts: string; commit?: s
       build = config.command === "build";
     },
     generateBundle() {
-      for (const name of ["OFL-chakra-petch.txt", "OFL-share-tech-mono.txt"]) {
-        this.emitFile({ type: "asset", fileName: `fonts/${name}`, source: readFileSync(join(options.fonts, name)) });
+      for (const dir of options.fonts) {
+        for (const name of readdirSync(dir).filter((f) => /^OFL-.*\.txt$/.test(f))) {
+          this.emitFile({ type: "asset", fileName: `fonts/${name}`, source: readFileSync(join(dir, name)) });
+        }
       }
     },
     transformIndexHtml(html, ctx) {
