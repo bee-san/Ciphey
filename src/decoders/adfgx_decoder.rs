@@ -20,12 +20,18 @@
 //!    scored by how uneven the pair symbols are: the right order makes them a
 //!    monoalphabetic substitution of English, whose index of coincidence is about 0.066,
 //!    while a wrong order mixes the coordinates and gives about 1/25 or 1/36.
-//! 2. The square. With the pairs in the right order they are a simple substitution of
-//!    the plaintext, so the Monoalphabetic Substitution cracker finds the square for
-//!    texts of 60 characters or more. Shorter texts are too little for statistics, so
-//!    the standard 5×5 and 6×6 squares and the squares of the published examples
-//!    (Wikipedia's ADFGVX example and pycipher's defaults) are tried instead, with every
-//!    column order up to length 7.
+//! 2. The square. The standard 5×5 and 6×6 squares and the squares of the published
+//!    examples (Wikipedia's ADFGVX example and pycipher's defaults) are tried first, with
+//!    every column order up to length 7. If none of them fits and the text has 60
+//!    characters or more, the Monoalphabetic Substitution cracker looks for the square:
+//!    with the pairs in the right order they are a simple substitution of the plaintext.
+//!    That gives a readable plaintext, sometimes with a few rare letters swapped, for
+//!    about a third of the texts of 60 characters and nine in ten of those of 200.
+//!    Shorter texts are too little for statistics.
+//!
+//! There are so many keys that one of them turns almost any short text into something the
+//! English checker accepts. An answer therefore also has to look more like English the
+//! shorter it is (see [`Bar`]); without that, most random texts of 60 pairs had an answer.
 //!
 //! The key is reported as `square=<square>; key=<keyword>`. The keyword is the canonical
 //! one: column `c` gets the letter of its rank, so `DECFABG` sorts to the same column
@@ -35,8 +41,10 @@
 //! References: <https://en.wikipedia.org/wiki/ADFGVX_cipher>,
 //! <https://www.dcode.fr/adfgvx-cipher> and pycipher's `ADFGX`.
 
+use crate::checkers::human_checker::without_prompts;
 use crate::checkers::CheckerTypes;
-use crate::decoders::interface::{check_string_success, Crack, Decoder};
+use crate::config::get_config;
+use crate::decoders::interface::{Crack, Decoder};
 use crate::decoders::monoalphabetic_substitution_decoder::{
     MonoalphabeticSubstitutionDecoder, QUADGRAMS,
 };
@@ -84,6 +92,38 @@ const BIGRAM_WEIGHT: f64 = 0.05;
 /// log10 probability given to a quadgram with a digit in it when scoring a 6×6
 /// decryption: between English (about -4.3) and random letters (-7).
 const DIGIT_QUADGRAM: f32 = -5.0;
+
+/// How English a plaintext of `n` characters has to look, as the mean log10 probability of
+/// its quadgrams: `base + per_length / n`. English is about -4.1 and random letters -5.7.
+/// The best of many wrong keys looks more like English the shorter the text is.
+struct Bar {
+    /// The bar for a very long text.
+    base: f32,
+    /// How much a short text has to exceed it.
+    per_length: f32,
+}
+
+impl Bar {
+    /// Whether `candidate` looks enough like English for its length.
+    fn passes(&self, candidate: &Candidate) -> bool {
+        candidate.score >= self.base + self.per_length / candidate.plaintext.len() as f32
+    }
+}
+
+/// The bar for the published squares, where only the column order is searched. Of 1,913
+/// random texts of 6 to 50 pairs, 9 are above it and 123 pass the English checker alone.
+const PUBLISHED_BAR: Bar = Bar {
+    base: -5.0,
+    per_length: 8.0,
+};
+
+/// The bar for a square found by the Monoalphabetic Substitution cracker, which has far more
+/// keys to choose from. Of 480 random texts of 60 to 400 pairs, none is above it and 163
+/// pass the English checker alone.
+const SUBSTITUTION_BAR: Bar = Bar {
+    base: -4.9,
+    per_length: 45.0,
+};
 
 /// The standard 5×5 square, without J.
 const STANDARD_5: &str = "ABCDEFGHIKLMNOPQRSTUVWXYZ";
@@ -172,23 +212,15 @@ impl Crack for Decoder<AdfgxDecoder> {
             return results;
         };
         let checker = checker.with_sensitivity(Sensitivity::Low);
-        let pairs_count = scan.coords.len() / 2;
-        let candidates = if pairs_count < SHORT_PAIRS {
-            short_candidates(&scan)
-        } else {
-            long_candidates(&scan, &checker)
-        };
-
-        for candidate in &candidates {
-            if !check_string_success(&candidate.plaintext, text) {
-                continue;
-            }
-            let check = checker.check(&candidate.plaintext);
-            if check.is_identified {
-                debug!("ADFGX / ADFGVX found {}", candidate.key);
-                results.unencrypted_text = Some(vec![candidate.plaintext.clone()]);
-                results.key = Some(candidate.key.clone());
-                results.update_checker(&check);
+        // The published squares first: with the right square, the substitution cracker often
+        // finds one that differs in a rare letter and scores a little better.
+        let candidates = published_square_candidates(&scan);
+        if confirm(&mut results, &candidates, &PUBLISHED_BAR, &checker) {
+            return results;
+        }
+        if scan.coords.len() / 2 >= SHORT_PAIRS {
+            let solved = substitution_candidates(&scan, &checker);
+            if confirm(&mut results, &solved, &SUBSTITUTION_BAR, &checker) {
                 return results;
             }
         }
@@ -227,6 +259,29 @@ impl Crack for Decoder<AdfgxDecoder> {
     fn get_link(&self) -> &str {
         self.link
     }
+}
+
+/// Asks the checker about the candidates that pass `bar`, best first, and puts the first one
+/// it identifies into `results`. A plaintext that matches the user's own regex needs no
+/// other evidence. Returns whether there was one.
+fn confirm(
+    results: &mut CrackResult,
+    candidates: &[Candidate],
+    bar: &Bar,
+    checker: &CheckerTypes,
+) -> bool {
+    let crib = get_config().regex.is_some();
+    for candidate in candidates.iter().filter(|c| crib || bar.passes(c)) {
+        let check = checker.check(&candidate.plaintext);
+        if check.is_identified {
+            debug!("ADFGX / ADFGVX found {}", candidate.key);
+            results.unencrypted_text = Some(vec![candidate.plaintext.clone()]);
+            results.key = Some(candidate.key.clone());
+            results.update_checker(&check);
+            return true;
+        }
+    }
+    false
 }
 
 /// An input that passed the pre-checks.
@@ -617,9 +672,10 @@ fn score_order(
 }
 
 /// Tries the published squares with every column order: all of them up to
-/// [`EXHAUSTIVE_KEY_LEN`], hill-climbing above that. Adds the best candidates to
-/// `candidates`.
-fn published_square_candidates(scan: &Scan, candidates: &mut Vec<Candidate>) {
+/// [`EXHAUSTIVE_KEY_LEN`], hill-climbing above that. Returns the best candidates, best
+/// first.
+fn published_square_candidates(scan: &Scan) -> Vec<Candidate> {
+    let mut candidates: Vec<Candidate> = Vec::new();
     let width = scan.width;
     let squares: &[&str] = if width == 5 { &SQUARES_5 } else { &SQUARES_6 };
     let pairs_count = scan.coords.len() / 2;
@@ -633,7 +689,7 @@ fn published_square_candidates(scan: &Scan, candidates: &mut Vec<Candidate>) {
             let plaintext = decode(pairs, square.as_bytes());
             if let Some(score) = plaintext_score(&plaintext) {
                 push_candidate(
-                    candidates,
+                    &mut candidates,
                     Candidate {
                         score,
                         plaintext,
@@ -658,24 +714,13 @@ fn published_square_candidates(scan: &Scan, candidates: &mut Vec<Candidate>) {
             }
         }
     }
-}
-
-/// Cracks a short text (fewer than [`SHORT_PAIRS`] pairs): the square can't be found by
-/// statistics, so the published squares are tried with every column order. Returns the
-/// best candidates, best first.
-fn short_candidates(scan: &Scan) -> Vec<Candidate> {
-    let mut candidates: Vec<Candidate> = Vec::new();
-    published_square_candidates(scan, &mut candidates);
-    candidates.sort_by(|a, b| b.score.total_cmp(&a.score));
-    candidates.truncate(MAX_CANDIDATES);
     candidates
 }
 
-/// Cracks a long text: tries the published squares with every column order, and solves
-/// the square with the Monoalphabetic Substitution cracker for the best column orders.
-fn long_candidates(scan: &Scan, checker: &CheckerTypes) -> Vec<Candidate> {
+/// Solves the square with the Monoalphabetic Substitution cracker for the best column
+/// orders. Returns the best candidates, best first.
+fn substitution_candidates(scan: &Scan, checker: &CheckerTypes) -> Vec<Candidate> {
     let mut candidates: Vec<Candidate> = Vec::new();
-    published_square_candidates(scan, &mut candidates);
     let width = scan.width;
     let pairs_count = scan.coords.len() / 2;
     let mut stream = Vec::with_capacity(scan.coords.len());
@@ -687,8 +732,6 @@ fn long_candidates(scan: &Scan, checker: &CheckerTypes) -> Vec<Candidate> {
             push_candidate(&mut candidates, candidate);
         }
     }
-    candidates.sort_by(|a, b| b.score.total_cmp(&a.score));
-    candidates.truncate(MAX_CANDIDATES);
     candidates
 }
 
@@ -722,7 +765,10 @@ fn substitution_candidate(
         .iter()
         .map(|&pair| char::from(letter_of[usize::from(pair)]))
         .collect();
-    let result = Decoder::<MonoalphabeticSubstitutionDecoder>::new().crack(&mapped, checker);
+    // Without asking the user about every column order: `confirm` asks about the best answer
+    let result = without_prompts(|| {
+        Decoder::<MonoalphabeticSubstitutionDecoder>::new().crack(&mapped, checker)
+    });
     let plaintext = result.unencrypted_text?.into_iter().next()?;
     if plaintext.len() != pairs.len() {
         return None;
@@ -868,6 +914,19 @@ mod tests {
             let result = crack(text);
             assert!(!result.success, "{text:?}");
             assert!(result.unencrypted_text.is_none(), "{text:?}: {result:?}");
+        }
+    }
+
+    #[test]
+    fn random_coordinates_have_no_confirmed_answer() {
+        // The checker alone accepts a wrong key's plaintext for most texts of these lengths
+        let mut rng = Rng::new(1013);
+        for pairs in [20, 60, 60] {
+            let text: String = (0..2 * pairs)
+                .map(|_| char::from(b"ADFGX"[rng.below(5)]))
+                .collect();
+            let result = crack(&text);
+            assert!(!result.success, "{text:?}: {result:?}");
         }
     }
 
