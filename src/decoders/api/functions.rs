@@ -85,6 +85,7 @@ use crate::decoders::periodic_table_decoder::PeriodicTableDecoder;
 use crate::decoders::playfair_decoder::PlayfairDecoder;
 use crate::decoders::pollux_decoder::PolluxDecoder;
 use crate::decoders::polybius_decoder::PolybiusDecoder;
+use crate::decoders::porta_decoder::PortaDecoder;
 use crate::decoders::punycode_decoder::PunycodeDecoder;
 use crate::decoders::quoted_printable_decoder::QuotedPrintableDecoder;
 use crate::decoders::railfence_decoder::RailfenceDecoder;
@@ -119,6 +120,7 @@ use crate::decoders::xz_decoder::XzDecoder;
 use crate::decoders::yenc_decoder::YencDecoder;
 use crate::decoders::yunying_decoder::YunyingDecoder;
 use crate::decoders::z85_decoder::Z85Decoder;
+use crate::decoders::zalgo_text_decoder::ZalgoTextDecoder;
 use crate::decoders::zero_width_decoder::ZeroWidthDecoder;
 use crate::decoders::zlib_decoder::ZlibDecoder;
 use crate::decoders::zstandard_decoder::ZstandardDecoder;
@@ -1072,6 +1074,19 @@ decoder_functions! {
     /// ```
     polybius: PolybiusDecoder, aliases ["polybius_square"], key None;
 
+    /// Cracks the Porta cipher, a relative of Vigenère with 13 alphabets that swap the two
+    /// halves of A to Z. Ciphey finds the key, which can be a long word if the text is short.
+    /// Two letters of a key stand for each alphabet (A and B, C and D ...), so the key is the
+    /// word that fits, or else the first letter of each pair.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::porta("SYNNJSCVRNRLAHUTUKUCVRYRLANY");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "DEFENDTHEEASTWALLOFTHECASTLE");
+    /// assert_eq!(plaintext.key.as_deref(), Some("FORTIFICATION"));
+    /// ```
+    porta: PortaDecoder, aliases ["della_porta"], key None;
+
     /// Decodes Punycode (RFC 3492), and the `xn--` labels of internationalised domain names
     /// wherever they are in the text.
     ///
@@ -1463,6 +1478,16 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "Hello World!");
     /// ```
     z85: Z85Decoder, aliases [], key None;
+
+    /// Removes the combining marks piled on every character of Zalgo (cursed, glitch) text.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::zalgo_text(
+    ///     "h\u{300}\u{30d}e\u{307}\u{321}l\u{30e}\u{31b}l\u{315}\u{32f}o\u{31c}\u{336}",
+    /// );
+    /// assert_eq!(decoded.candidates[0].text, "hello");
+    /// ```
+    zalgo_text: ZalgoTextDecoder, aliases ["zalgo", "cursed_text", "glitch_text"], key None;
 
     /// Reads a message hidden as zero-width Unicode characters in a cover text, or in a
     /// bare run of them: binary with or without a byte separator (as Steganographr

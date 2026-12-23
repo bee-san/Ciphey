@@ -333,7 +333,7 @@ describe("the details dialog", () => {
     });
     const k = known();
     const closed = vi.fn();
-    const host: DetailsHost = { known: () => k, whole, identify: async () => k.found as Identified, share: () => new El("button") as unknown as HTMLElement, closed };
+    const host: DetailsHost = { known: () => k, whole, identify: async () => k.found as Identified, picture: () => [], share: () => new El("button") as unknown as HTMLElement, closed };
     const view = new DetailsDialog(dialog as unknown as HTMLDialogElement, host);
     const show = () => view.show(k.tree, k.node, opener as unknown as HTMLElement);
     const button = (label: string) => dialog.all.find((e) => e.tag === "button" && (e.textContent === label || e.attrs.get("aria-label") === label)) as El;

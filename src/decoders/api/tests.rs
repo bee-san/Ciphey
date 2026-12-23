@@ -939,6 +939,17 @@ fn polybius_decodes() {
 }
 
 #[test]
+fn porta_cracks() {
+    // pycipher 0.5.2 Porta('SECRET').encipher(...), case and spaces kept
+    let decoded = porta("Vtsl on we fpt fus svdk apzt lfa"); // codespell:ignore fpt
+    assert_plaintext(&decoded, "Meet me at the old east wall now");
+    assert_eq!(plaintext_key(&decoded), "SECRET");
+    assert_eq!(decoder_info("della porta").unwrap().name, "Porta");
+    // ROT13 is a Caesar cipher
+    assert!(porta("Zrrg zr ng gur byq rnfg jnyy abj").is_empty());
+}
+
+#[test]
 fn punycode_decodes() {
     assert_first(&punycode("xn--bcher-kva"), "bücher");
     assert_first(
@@ -1307,6 +1318,20 @@ fn yunying_decodes() {
 #[test]
 fn z85_decodes() {
     assert_plaintext(&z85("nm=QNzY&b1A+]nf"), "Hello World!");
+}
+
+#[test]
+fn zalgo_text_decodes() {
+    // The issue's example (https://github.com/bee-san/Ciphey/issues/972)
+    assert_plaintext(
+        &zalgo_text(
+            "h\u{300}\u{30d}\u{31a}e\u{307}\u{314}\u{321}l\u{30e}\u{31b}\u{328}l\u{315}\u{322}\
+             \u{32f}o\u{31c}\u{329}\u{336} \u{323}\u{330}\u{33d}w\u{32a}\u{337}\u{344}o\u{331}\
+             \u{33e}\u{34b}r\u{338}\u{345}\u{352}l\u{33f}\u{34c}\u{359}d\u{346}\u{353}\u{360}",
+        ),
+        "hello world",
+    );
+    assert!(zalgo_text("cafe\u{301}").is_empty());
 }
 
 #[test]

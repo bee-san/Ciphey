@@ -121,6 +121,20 @@ export interface Decoding {
 /** A decoder to run again, and which of its texts to take. */
 export type ReplayStep = Pick<Decoding, "key" | "text" | "length"> & { decoder: string };
 
+/** A text in the picture of the steps, as the module's `renderGraphSvg` takes it (docs/wasm.md). */
+export interface PictureNode {
+  id: number;
+  parent: number | null;
+  decoder: string | null;
+  key: string | null;
+  /** The start of the text, and the length of all of it, in characters. */
+  text: string;
+  length: number;
+  onPath: boolean;
+  /** Who accepted it as an answer. */
+  checker: string | null;
+}
+
 export type DecodeRequest =
   /** `memoryLimit`: the bytes of WebAssembly memory the search may use (the page decides, see words.ts). */
   | { type: "decode"; id: number; input: string; options: DecodeOptions; memoryLimit: number }
@@ -129,6 +143,8 @@ export type DecodeRequest =
   | { type: "try"; id: number; text: string; decoders: string[]; options: DecodeOptions }
   /** Runs `steps` one after another from `input`, for the whole of a text the page has the start of. */
   | { type: "replay"; id: number; input: string; steps: ReplayStep[]; options: DecodeOptions }
+  /** Draws the texts as an SVG: the input first, and every other text after its parent. */
+  | { type: "draw"; id: number; nodes: PictureNode[] }
   /** Whether Ciphey can read `regex` as a regular expression. */
   | { type: "check-crib"; id: number; regex: string };
 
@@ -150,6 +166,7 @@ export type DecodeEvent =
   /** One decoder's answer to a "try"; `decodings` is empty if it can't read the text. */
   | { type: "tried"; id: number; decoder: string; decodings: Decoding[]; last: boolean }
   | { type: "replayed"; id: number; text: string | null }
+  | { type: "drawn"; id: number; svg: string }
   | { type: "crib-checked"; id: number; ok: boolean }
   | { type: "error"; id: number | null; message: string; kind?: DecodeErrorKind };
 
