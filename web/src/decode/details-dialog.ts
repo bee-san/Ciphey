@@ -15,6 +15,8 @@ export interface DetailsHost {
   /** The whole of a node's text, or null if it can't be made again. */
   whole(tree: Tree, node: SessionNode): Promise<string | null>;
   identify(text: string): Promise<Identified | null>;
+  /** New buttons that save and copy the steps as a picture. */
+  picture(): HTMLElement[];
   /** A new Share… button. */
   share(): HTMLElement;
   closed(): void;
@@ -59,7 +61,7 @@ export class DetailsDialog {
         h("button", { type: "button", class: "icon-button", "aria-label": "Close", "data-tip": "Close", "data-tip-at": "left", "aria-keyshortcuts": "Escape", onclick: () => this.el.close() }, icon("x")),
       ),
       h("p", { class: "muted", id: "details-where" }, whereIs(tree, node)),
-      h("div", { class: "details__actions" }, ...copies, this.host.share()),
+      h("div", { class: "details__actions" }, ...copies, ...this.host.picture(), this.host.share()),
       body,
       // What announce() says while the dialog is open: the page behind it can't be heard
       h("p", { class: "visually-hidden", role: "status" }),
