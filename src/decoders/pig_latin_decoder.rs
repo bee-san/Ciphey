@@ -10,8 +10,9 @@
 //! The way back is ambiguous: `opstay` is `stop` or `tops`, and `asway` is `was` or `as`. Every
 //! word is read in all ways, and dictionary words win. Between those, the one with the most
 //! consonants moved wins (`stop`), except for a few words that are far more common than their
-//! rival (`PREFERRED`), and two where the words next to them decide (`CONFUSABLES`). A text uses one ending for its vowels, so each ending is tried on the
-//! whole text, and the one that leaves the fewest unknown words is kept.
+//! rival (`PREFERRED`), and two where the words next to them decide (`CONFUSABLES`). A text
+//! uses one ending for its vowels, so each ending is tried on the whole text, and the one that
+//! leaves the fewest unknown words is kept.
 //!
 //! References: [Wikipedia](https://en.wikipedia.org/wiki/Pig_Latin),
 //! [dCode](https://www.dcode.fr/pig-latin-language) and
@@ -75,8 +76,7 @@ struct Confusable {
 }
 
 /// `asway` is `was`, but `as` in `such as` and `as if`. `owhay` is `how`, but `who` in `those
-/// who` and `who had`. The neighbours are the ones that settled the most cases in ten novels:
-/// about half of the `as` and `who` that would be read wrongly.
+/// who` and `who had`. The neighbours are the ones that settle the most cases in ten novels.
 const CONFUSABLES: [Confusable; 2] = [
     Confusable {
         word: "was",
@@ -383,8 +383,8 @@ fn candidates(word: &str, vowel_ending: &str) -> Option<Vec<(String, usize)>> {
             }
         }
     }
-    // Only the first letter was moved. If that is a consonant, and a vowel came next, this is
-    // a candidate already.
+    // Only the first letter was moved, whatever it is. Where the consonants at the end can have
+    // been moved, this is a candidate already.
     if candidates.iter().all(|(_, moved)| *moved != 1) {
         let last = stem.char_indices().next_back()?.0;
         let (start, end) = stem.split_at(last);
