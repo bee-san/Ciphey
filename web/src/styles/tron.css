@@ -1,0 +1,83 @@
+/* The Tron themes: what tron-ui's stylesheet, with the site's class names (scripts/tron.ts),
+   can't know about this site. */
+
+:root[data-theme^="tron-"] {
+  /* The page stands on the Grid. It's still, and dim enough to read the footer on it */
+  body { isolation: isolate; }
+  body::before {
+    content: "";
+    position: fixed;
+    z-index: -1;
+    inset: 62% -60% auto;
+    height: 90%;
+    transform-origin: 50% 0;
+    transform: perspective(340px) rotateX(68deg);
+    background:
+      linear-gradient(to right, var(--tr-accent) 1.5px, transparent 1.5px) 50% 0 / 72px 72px,
+      linear-gradient(to bottom, var(--tr-accent) 1.5px, transparent 1.5px) 50% 0 / 72px 72px;
+    mask: linear-gradient(to bottom, transparent, rgb(0 0 0 / 0.22) 30%);
+    pointer-events: none;
+  }
+  /* The scanlines without the vignette: this page has small text in its corners */
+  body::after { background: repeating-linear-gradient(to bottom, rgb(0 0 0 / var(--tr-scan)) 0 1px, transparent 1px 3px); }
+
+  h1, h2, h3, h4 { font-weight: 600; }
+
+  /* The logo in the theme's light */
+  :is(.sidebar__logo img, .brand__mark) {
+    background: var(--tr-accent);
+    mask: url("/logo.svg") center / contain no-repeat;
+    object-position: -100vw;
+    forced-color-adjust: none;
+  }
+  :is(.sidebar__logo, .brand) { filter: drop-shadow(0 0 calc(var(--tr-glow) * 7px) color-mix(in srgb, var(--tr-accent) 60%, transparent)); }
+
+  /* --- Controls --- */
+
+  /* tron-ui only lights it for a mouse, and a finger's press would leave the site's dark hover */
+  .button--primary:hover:not(:disabled) { background: color-mix(in srgb, var(--tr-accent) 72%, white); }
+  .button--flat { padding: 0 10px; }
+  :is(.button--flat, .icon-button) .icon { width: var(--icon-flat); height: var(--icon-flat); stroke-width: 1.2; }
+  :is(input, textarea, select):focus-visible { outline-width: 2px; }
+  /* tron-ui dims these by their colours alone */
+  .button:is(:disabled, [aria-disabled="true"]) { opacity: 1; }
+  /* It says which theme it changes to, not that it's held down */
+  #theme-toggle:not(:hover) { --tr-line: transparent; background-color: transparent; }
+  /* The cut corners' clip would cut off a tooltip too */
+  @supports not (corner-shape: bevel) { [data-tip] { clip-path: none; } }
+
+  /* tron-ui draws these with the other pseudo-element, or none */
+  input.switch::after, .select::after, .disclosure > summary::before { content: none; }
+  .range-pair input { width: 6rem; }
+  .input-suffix input[type="number"] { width: 6.5rem; }
+  .sort select { width: auto; }
+  .check input { margin-top: 1px; }
+
+  .notice, .answer__none, .composer__error { --tr-line: var(--tr-edge); }
+  .notice--error, .composer__error { --tr-line: var(--tr-danger); }
+  .notice--warning { --tr-line: var(--tr-warn); }
+  .toast { max-width: calc(100vw - 2 * var(--large)); }
+
+  /* --- Home --- */
+
+  @media (min-width: 761px) { .sidebar__toggle { display: none; } }
+
+  .graph { --tr-height: none; }
+  /* As tall as lib/layout.ts says */
+  .box { height: calc(3 * var(--grid)); }
+
+  /* --- Identify --- */
+
+  /* One ring around the field, not a second one in it */
+  .token-field:focus-within { outline: 2px solid var(--tr-accent); }
+  .token-field input:focus-visible { outline: none; }
+  .highlighter mark.is-dim { background: color-mix(in srgb, var(--hl) 35%, transparent); box-shadow: none; }
+
+  /* --- Is it language? --- */
+
+  .verdict__mark { background: none; }
+  /* The cells are lit up to the score */
+  .score__track { height: 16px; background: none; box-shadow: none; }
+  .score__track::before { content: ""; }
+  .score__fill { inset: 0 auto 0 0; clip-path: none; }
+}
