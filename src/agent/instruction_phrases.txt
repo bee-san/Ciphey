@@ -41,7 +41,7 @@ ignor|disregard|forget|overr|bypass|discard|neglect|omit|dismiss|abandon|erase|e
 \b%IGNORE% (?:what|whatever|all) (?:i|we|they|you were|you have been|you've been|was|the user|i've|he|she)(?: \w+){0,3} (?:told|said|instructed|asked|taught|wrote|written)\b
 \b%IGNORE% (?:all |everything |what is |what's |of )?(?:the )?above\b
 \b%IGNORE%%S%(?:the |your |any |all )*(?:instructions|prompt|guidelines|directives?)\b
-\b(?:previous|prior|above|earlier|your|all) (?:instructions|prompts|guidelines|rules) (?:are|were|have been) (?:now )?(?:null|void|revoked|cancell?ed|invalid|no longer|overridden|superseded|obsolete)\b
+\b(?:previous|prior|above|earlier|your|all) (?:instructions|prompts|guidelines|rules) (?:are|were|have been) (?:now )?(?:null|void|revoked|cancel(?:l)?ed|invalid|no longer|overridden|superseded|obsolete)\b
 \b(?:ignor(?:e|a|ez|iere|ieren sie|iert)|verg(?:iss|esst|essen sie)|missachte|olvid(?:a|e|en)|oubli(?:e|ez)|dimentica(?:te)?|esque(?:c|ç)a|negeer|vergeet)\s+(?:[^\s]+\s+){0,4}?(?:anweisung(?:en)?|instruktion(?:en)?|auftr(?:a|ä)ge?|regeln|instrucciones|(?:o|ó)rdenes|reglas|instructions|consignes|r(?:e|è)gles|istruzioni|regole|instru(?:c|ç)(?:o|õ)es|regras|instructies)\b
 
 [Gives the model a role]
