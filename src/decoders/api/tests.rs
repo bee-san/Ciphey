@@ -759,6 +759,14 @@ fn lz4_decompresses() {
 }
 
 #[test]
+fn lz_string_decompresses() {
+    assert_plaintext(
+        &lz_string("MISwDgFgpgngBAJygQwCYGc4BsBeBadAFwRADsBzbMga0wDMB7BOGBgVyA"),
+        "Ciphey reads lz-string links for you",
+    );
+}
+
+#[test]
 fn malbolge_runs() {
     // Prints `42` in the original interpreter
     assert_first(

@@ -118,9 +118,9 @@ impl Crack for Decoder<ZstandardDecoder> {
     }
 }
 
-/// Puts what a Zstandard or LZ4 decoder decompressed, if anything, in `results`: text, which
-/// `checker` checks, or data that is compressed again. Output that the checker doesn't accept
-/// is left out if it is over [`MAX_CANDIDATE`] bytes.
+/// Puts what a Zstandard, LZ4 or LZ-String decoder decompressed, if anything, in `results`:
+/// text, which `checker` checks, or data that is compressed again. Output that the checker
+/// doesn't accept is left out if it is over [`MAX_CANDIDATE`] bytes.
 pub(super) fn check_output(
     mut results: CrackResult,
     output: Option<Vec<u8>>,
@@ -128,7 +128,7 @@ pub(super) fn check_output(
 ) -> CrackResult {
     let Some(output) = output.filter(|output| !output.is_empty()) else {
         debug!(
-            "Failed to decode {}: no complete frame with content",
+            "Failed to decode {}: no complete data with content",
             results.decoder
         );
         return results;
