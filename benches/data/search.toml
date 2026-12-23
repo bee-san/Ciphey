@@ -267,6 +267,14 @@ input = "Eetmay emay atway ethay oldway ighthouselay afterway idnightmay andway 
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# LIGHTS is more frequent than LIGHTHOUSE, and MOVIE than MAP
+kind = "single"
+name = "soundex"
+layers = ["Soundex"]
+input = "M300 M000 A300 T000 O430 L232 A136 M352 A530 B652 T000 M100, T000 K000 A530 A000 T620."
+expected = "meet me at the old lights after midnight and bring the movie, the key and a truck."
+
+[[case]]
 kind = "single"
 name = "binary"
 layers = ["Binary"]
@@ -1080,6 +1088,14 @@ name = "pig_latin_base64"
 layers = ["Pig Latin", "Base64"]
 input = "RWV0bWF5IGVtYXkgYXR3YXkgZXRoYXkgb2xkd2F5IGlnaHRob3VzZWxheSBhZnRlcndheSBpZG5pZ2h0bWF5IGFuZHdheSBpbmdicmF5IGV0aGF5IGFwbWF5LCBldGhheSBleWtheSBhbmR3YXkgYXdheSBvcmNodGF5Lg=="
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# base64.b64encode of search/single/soundex
+kind = "multi"
+name = "soundex_base64"
+layers = ["Soundex", "Base64"]
+input = "TTMwMCBNMDAwIEEzMDAgVDAwMCBPNDMwIEwyMzIgQTEzNiBNMzUyIEE1MzAgQjY1MiBUMDAwIE0xMDAsIFQwMDAgSzAwMCBBNTMwIEEwMDAgVDYyMC4="
+expected = "meet me at the old lights after midnight and bring the movie, the key and a truck."
 
 [[case]]
 kind = "multi"
