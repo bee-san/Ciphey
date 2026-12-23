@@ -1,11 +1,12 @@
-// The Evangelion themes: their colours keep WCAG's contrast, and their rules stay off the others.
+// The Evangelion and Hatsune Miku themes: their colours keep WCAG's contrast, and their rules
+// stay off the others.
 import { existsSync, readFileSync } from "node:fs";
-import postcss, { type Rule } from "postcss";
+import postcss, { type AtRule, type Rule } from "postcss";
 import { describe, expect, it } from "vitest";
 
 const web = new URL("../../", import.meta.url).pathname;
 const read = (path: string) => readFileSync(web + path, "utf8");
-const IDS = ["evangelion", "nerv"] as const;
+const IDS = ["evangelion", "nerv", "miku"] as const;
 
 /** The colours a theme sets in base.css, by token. */
 function tokens(id: string): Record<string, string> {
@@ -61,28 +62,46 @@ describe.each(IDS)("%s", (id) => {
   });
 });
 
-describe("evangelion.css", () => {
-  const css = postcss.parse(read("src/styles/evangelion.css"));
+describe.each([
+  { file: "evangelion", themes: ["evangelion", "nerv"], urls: 2, licence: "OFL-noto-serif.txt" },
+  { file: "miku", themes: ["miku"], urls: 6, licence: "OFL-m-plus-rounded-1c.txt" },
+])("$file.css", ({ file, themes, urls, licence }) => {
+  const css = postcss.parse(read(`src/styles/${file}.css`));
 
-  it("only has rules for its two themes", () => {
+  it("only has rules for its own themes", () => {
     const outer: string[] = [];
     css.walkRules((rule) => {
+      if ((rule.parent as AtRule).name === "keyframes") return;
       let up = rule.parent;
       while (up && up.type !== "rule") up = up.parent as Rule["parent"];
       if (!up) outer.push(...rule.selectors);
     });
-    expect(outer.length).toBeGreaterThan(3);
-    expect(outer.filter((s) => !/\[data-theme="(evangelion|nerv)"\]/.test(s))).toEqual([]);
-  });
-  it("has a honeycomb that text can be read on, also where it isn't faded", () => {
-    const line = /stroke="(#[\da-f]{6})"/.exec(read("src/styles/evangelion/hexagons.svg"))?.[1] ?? "";
-    const { text = "", link = "", "text-muted": muted = "" } = tokens("evangelion");
-    expect([text, link, muted].filter((colour) => contrast(colour, line) < 4.5)).toEqual([]);
+    expect(outer.length).toBeGreaterThan(2);
+    expect(outer.filter((s) => !themes.some((id) => s.includes(`[data-theme="${id}"]`)))).toEqual([]);
   });
   it("has the files it names, and the font its licence", () => {
-    const files = [...css.toString().matchAll(/url\("(\.[^"]+)"\)/g)].map((m) => m[1]);
-    expect(files).toHaveLength(2);
-    expect(files.filter((f) => !existsSync(`${web}src/styles/${f}`))).toEqual([]);
-    expect(read("src/styles/evangelion/fonts/OFL-noto-serif.txt")).toMatch(/SIL Open Font License, Version 1\.1/);
+    const files = new Set([...css.toString().matchAll(/url\("(\.[^"]+)"\)/g)].map((m) => m[1]));
+    expect(files.size).toBe(urls);
+    expect([...files].filter((f) => !existsSync(`${web}src/styles/${f}`))).toEqual([]);
+    expect(read(`src/styles/${file}/fonts/${licence}`)).toMatch(/SIL Open Font License, Version 1\.1/);
+  });
+});
+
+describe("what is drawn behind something", () => {
+  /** The colours in one of the themes' drawings. */
+  const colours = (path: string) => [...new Set(read(`src/styles/${path}`).match(/#[\da-f]{6}/g))];
+
+  it("is a honeycomb that text can be read on, also where it isn't faded", () => {
+    const { text = "", link = "", "text-muted": muted = "" } = tokens("evangelion");
+    const lines = colours("evangelion/hexagons.svg");
+    expect(lines).toHaveLength(1);
+    expect([text, link, muted].filter((colour) => lines.some((l) => contrast(colour, l) < 4.5))).toEqual([]);
+  });
+  it("is a piano roll that boxes and the lines between them can be seen on", () => {
+    const { edge = "", "border-strong": frame = "", "line-strong": way = "", success = "" } = tokens("miku");
+    // Its rows. The lines between them are thin, and only have to be weaker than the steps'
+    const rows = [tokens("miku").surface ?? "", /<path d="[^"]+" fill="(#[\da-f]{6})"/.exec(read("src/styles/miku/roll.svg"))?.[1] ?? ""];
+    expect([edge, frame, way, success].filter((colour) => rows.some((r) => contrast(colour, r) < 3))).toEqual([]);
+    for (const line of colours("miku/roll.svg")) expect(contrast(line, rows[0] ?? "")).toBeLessThan(contrast(edge, rows[0] ?? ""));
   });
 });

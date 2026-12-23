@@ -33,6 +33,8 @@ const ABOUT: Readonly<Record<string, string>> = {
     "A signed token that a site gives out at login. Anyone who has it may be able to use the account until it expires, so don’t share it.",
   "Amazon Web Services Access Key":
     "The public half of a key pair for Amazon Web Services. The secret half is stored separately.",
+  "Google Cloud Platform API Key":
+    "A key that apps send with their requests to Google’s services. What they use is billed to the project the key belongs to.",
 };
 
 /** What a format is, from pyWhat's description of it or the page's own. */
