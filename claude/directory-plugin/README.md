@@ -6,7 +6,7 @@ Give Claude a piece of encoded or encrypted text and [Ciphey](https://github.com
 
 The plugin starts `ciphey-mcp`, a program that runs on your computer. Install it first:
 
-1. Download `ciphey-mcp` for your system from [Ciphey's latest release](https://github.com/bee-san/Ciphey/releases/latest) and unpack it into a folder on your `PATH`. With Rust installed, `cargo install ciphey --features mcp --bin ciphey-mcp` does the same.
+1. Download `ciphey-mcp` for your system from [Ciphey's latest release](https://github.com/bee-san/Ciphey/releases/latest), unpack it and move the program to a folder on your `PATH`. With Rust installed, `cargo install ciphey --features mcp --bin ciphey-mcp` does the same.
 2. Check that `ciphey-mcp --version` prints a version in a new terminal.
 3. Install this plugin and restart Claude.
 
@@ -14,9 +14,9 @@ It works in Claude Code, and in Cowork when the session runs on your computer. C
 
 ## Examples
 
-- "Decode this: `NjggNjUgNmMgNmMgNmYgMjAgNzQgNjggNjUgNzIgNjUgMjAgNjcgNjUgNmUgNjUgNzIgNjEgNmM=`"
-- "This is a Vigenère cipher with the key LEMON: `LXFOPV EF RNHR`"
-- "Is `192.168.0.1` plaintext already, and what is it?"
+- "I found this in a CTF challenge. What does it say? `G4ZTOOJWMU3TIN3CG44TMZJWMM3TENRVGY3DKZRWMU3TSNZZGVTDMNZXGU3TENLGGZQTMZJWMM2WMNZRGYZDMYJWGE3WI===`"
+- "This is a Vigenère cipher, but I lost the key. What does it say? `Ahv nsykpnx iom slee ncpvk tf Uvoizdrz aiiuieh. Plzug kis mznnve duglrj bbx uv nfu hycs aezchv lljf ovfbt kis wyhnxf cz gsae.`"
+- "Use Ciphey to decrypt `Xiqh zp ef hup sxr ytkthuzyes` with the Vigenère key LEMON."
 
 ## Tools
 
