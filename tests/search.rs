@@ -12,6 +12,7 @@
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 use wasm_bindgen_test::wasm_bindgen_test as test;
 
+use std::collections::HashSet;
 use std::time::Duration;
 
 use ciphey::detection::{CheckerKind, Sensitivity};
@@ -47,6 +48,7 @@ fn search_api() {
     a_timeout_is_timed_out();
     each_search_has_its_own_options();
     interleaved_searches_keep_their_own_options();
+    a_wordlist_entry_is_plaintext();
     top_results_collects_every_plaintext();
     sensitivity_changes_what_the_english_checker_accepts();
     sensitivity_reaches_the_decoders();
@@ -225,6 +227,29 @@ fn interleaved_searches_keep_their_own_options() {
     }
     assert_eq!(crib.result().unwrap().plaintext, input);
     assert_eq!(plain.result().unwrap().plaintext, "hello there general");
+}
+
+fn a_wordlist_entry_is_plaintext() {
+    // Base64 of "qwpzx7", which no other checker accepts
+    let input = "cXdweng3";
+    let words = HashSet::from(["qwpzx7".to_string()]);
+    let (search, _) = steps(input, options().wordlist(words), Duration::ZERO);
+    let found = search.result().expect("the wordlist's entry");
+    assert_eq!(found.plaintext, "qwpzx7");
+    assert_eq!(
+        found.detection.as_ref().unwrap().checker,
+        CheckerKind::Wordlist
+    );
+    // One decoder, checked with the same options, and not with another search's
+    let decoded = search.run_decoder("base64", input).unwrap();
+    assert!(decoded.candidates[0].is_plaintext());
+    let plain = Search::new("", options()).unwrap();
+    let decoded = plain.run_decoder("base64", input).unwrap();
+    assert!(!decoded.candidates[0].is_plaintext());
+    assert!(matches!(
+        plain.run_decoder("nope", input),
+        Err(CipheyError::UnknownDecoder { .. })
+    ));
 }
 
 fn top_results_collects_every_plaintext() {

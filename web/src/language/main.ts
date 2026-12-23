@@ -1,7 +1,6 @@
 import "../styles/main.css";
-import { duration, fraction } from "../lib/format";
+import { capitalise, duration, fraction } from "../lib/format";
 import versions from "../wasm/versions.json";
-import { capitalise } from "../decode/words";
 import { isLanguageAt, languageName, listNames, THRESHOLDS } from "../lib/language";
 import type { LanguageEvent, LanguageRequest, LanguageVerdict, Sensitivity } from "../lib/protocol";
 import { announce, byId, characterCount, h, icon } from "../shell/dom";
@@ -66,7 +65,7 @@ engine.on((event) => {
     case "error":
       if (event.id === null) {
         ready = false;
-        engineStatus.replaceChildren(h("span", { class: "field__error" }, event.message), " ", h("button", { type: "button", class: "link-button", onclick: () => restart() }, "Try again"));
+        engineStatus.replaceChildren(h("span", { class: "field__error" }, event.message), " ", h("button", { type: "button", class: "link-button", onclick: () => restart() }, "Try Again"));
         loadError = event.message;
         refresh();
       } else {
@@ -174,7 +173,7 @@ function show(v: LanguageVerdict, ms: number): void {
     ? `${v.language ? languageName(v.language) : "A language it knows"}, at ${capitalise(s)} sensitivity`
     : lenient.length
       ? `Language at ${listNames(lenient)} sensitivity, not at ${capitalise(s)}`
-      : "Gibberish, or a language it doesn't know";
+      : "Gibberish, or a language it doesn’t know";
   verdictMeta.textContent = `checked in ${duration(ms)}`;
   scoreValue.textContent = fraction(v.score);
   scoreFill.style.width = `${Math.round(Math.max(0, Math.min(1, v.score)) * 100)}%`;

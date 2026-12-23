@@ -1,0 +1,21 @@
+{
+  "name": "ciphey-mcpb",
+  "private": true,
+  "description": "Builds and checks ciphey.mcpb, the bundle that installs ciphey-mcp in Claude",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "bundle": "node build.mjs",
+    "check": "node check.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/mcpb": "2.1.2"
+  },
+  "overrides": {
+    "tmp": "0.2.7",
+    "zod": "4.6.7"
+  }
+}

@@ -31,10 +31,15 @@ export class EngineClient<Req extends WithId, Ev extends Event> {
     this.worker?.postMessage(request);
   }
 
-  /** Stops the worker (and whatever it was doing) and starts a fresh one. */
-  restart(): void {
+  /** Stops the worker (and whatever it was doing). The next request starts a fresh one. */
+  stop(): void {
     this.worker?.terminate();
     this.worker = null;
+  }
+
+  /** Stops the worker (and whatever it was doing) and starts a fresh one. */
+  restart(): void {
+    this.stop();
     this.start();
   }
 

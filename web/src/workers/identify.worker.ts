@@ -19,8 +19,8 @@ const post = (event: IdentifyEvent) => self.postMessage(event);
 /** Why the module didn't load, in words for the page. */
 function loadFailure(error: unknown, name: string): string {
   return error instanceof WebAssembly.CompileError
-    ? `This browser can't run ${name}. Try a recent Chrome, Firefox or Safari.`
-    : `Couldn't download ${name}. Check your connection, then press Try again.`;
+    ? `This browser can’t run ${name}. Try a recent Chrome, Firefox or Safari.`
+    : `Couldn’t download ${name}. Check the connection, then press Try Again.`;
 }
 
 const PIECE = 10_000;
@@ -43,10 +43,11 @@ self.onmessage = async (event: MessageEvent<IdentifyRequest>) => {
   const started = performance.now();
   const json = identifyOptionsJson(options);
   const matches: IdentifyMatch[] = [];
+  const regexes = new Map<string, string>();
   let capped = false;
   try {
     for (const piece of pieces(text, PIECE, !options.boundaryless)) {
-      const found = flattenMatches(identify(piece, json));
+      const found = flattenMatches(identify(piece, json), regexes);
       if ("error" in found) {
         post({ type: "error", id, message: found.error });
         return;
@@ -60,7 +61,7 @@ self.onmessage = async (event: MessageEvent<IdentifyRequest>) => {
         break;
       }
     }
-    post({ type: "identified", id, matches, capped, elapsedMs: performance.now() - started });
+    post({ type: "identified", id, matches, regexes, capped, elapsedMs: performance.now() - started });
   } catch (error) {
     // A panic aborts the module: the page starts a new worker
     const crashed = error instanceof WebAssembly.RuntimeError;

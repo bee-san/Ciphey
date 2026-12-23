@@ -1,6 +1,8 @@
 use crate::checkers::checker_result::CheckResult;
 use crate::checkers::lemmeknow_checker::{has_control_characters, is_ctf_flag_shaped};
 use crate::decoders::nato_phonetic_decoder::decode_nato;
+use crate::decoders::pig_latin_decoder::is_pig_latin;
+use crate::decoders::xxencode_decoder::is_xxencoded_file;
 use crate::storage::ngrams::{is_short_word, quadgram_score, quadgram_score_and_letters};
 use gibberish_or_not::{is_word, Detector, Lang, Sensitivity};
 use lemmeknow::Identifier;
@@ -18,8 +20,9 @@ use crate::checkers::checker_type::{Check, Checker};
 /// what each is measured to do, and the benchmark, are in `docs/plaintext-detection.md`.
 ///
 /// 1. **Decoder output is rejected first**: control characters, words cased like
-///    `hHeREoUtHo`, mostly symbols such as `!%TOO(NO`, unbalanced brackets, and NATO code
-///    words (`looks_like_decoder_output`, `is_spelled_with_code_words`).
+///    `hHeREoUtHo`, mostly symbols such as `!%TOO(NO`, unbalanced brackets, NATO code
+///    words (`looks_like_decoder_output`, `is_spelled_with_code_words`), and Pig Latin
+///    (`is_pig_latin`).
 /// 2. **Space-less letters** (no whitespace, at least [`SPACELESS_MIN_LETTERS`] letters, at
 ///    least 90% letters), the usual output of Caesar, railfence and other classical
 ///    ciphers: gibberish-or-not decides, unless the quadgram score is far from English
@@ -188,6 +191,10 @@ fn identify_with(
     if has_control_characters(text) {
         return None;
     }
+    // Before the data is skipped as a secret, which leaves `begin`, a file name and `end`
+    if is_xxencoded_file(text) {
+        return None;
+    }
     let without_opaque = without_opaque_tokens(text);
     let text = without_opaque.as_ref();
     let normalised = normalise_string(text);
@@ -195,7 +202,10 @@ fn identify_with(
         return None;
     }
     let trimmed = text.trim();
-    if looks_like_decoder_output(trimmed) || is_spelled_with_code_words(trimmed) {
+    if looks_like_decoder_output(trimmed)
+        || is_spelled_with_code_words(trimmed)
+        || is_pig_latin(trimmed)
+    {
         return None;
     }
     let spaceless = !trimmed.contains(char::is_whitespace);
@@ -1235,6 +1245,28 @@ mod tests {
         }
         // Words that only spell digits are left to the other rules
         assert!(english("one two three four", Sensitivity::Medium));
+    }
+
+    #[test]
+    fn pig_latin_is_not_english() {
+        for text in [
+            // Written by dCode, which leaves words of two letters alone
+            "It is a amily-fay adition-tray",
+            "Atthay ouldway ebay ethay eatestgray isfortunemay ofway allway",
+        ] {
+            assert!(!english(text, Sensitivity::Medium), "{text}");
+        }
+        assert!(english("okay, today is my birthday", Sensitivity::Medium));
+    }
+
+    #[test]
+    fn an_xxencoded_file_is_not_english() {
+        // `Sphinx of black quartz, judge my vow.` to decode
+        let file = "begin 644 message.txt\n\
+                    ZIr-cOKts64xa647gMKBf653pML7oSWkUObJYNqIUPLYURaxr9U++\n+\nend\n";
+        assert!(!english(file, Sensitivity::High));
+        // Without the mode it isn't a file, but a secret between words
+        assert!(english(&file.replace(" 644 ", " "), Sensitivity::Low));
     }
 
     #[test]

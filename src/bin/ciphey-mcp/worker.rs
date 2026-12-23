@@ -2,17 +2,21 @@
 //!
 //! [`ProcessRunner`] starts this executable again with `--worker`, writes a [`WorkerRequest`]
 //! as one line of JSON to its stdin and reads the response, `{"Ok": <result>}` or
-//! `{"Err": <message>}`, from the last line of its stdout. The worker ([`run`]) configures
+//! `{"Err": <message>}`, from the last lines of its stdout. The worker ([`run`]) configures
 //! the library for that one request, runs it, and exits.
+//!
+//! If there is a graph to draw, the worker prints its PNG after the response, as another
+//! line, [`PngLine`]. So whatever goes wrong while it draws, the server has the response.
 
 use std::io::Read;
 use std::path::PathBuf;
 use std::process::{ExitCode, Output, Stdio};
 use std::sync::{Mutex, PoisonError};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ciphey::config::Config;
+use ciphey::graph_svg::DecodeGraph;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use tokio::io::AsyncWriteExt;
@@ -20,11 +24,15 @@ use tokio::sync::Semaphore;
 
 use crate::decode_with::{self, DecodeWithOutput, DecodeWithRequest};
 use crate::detect::{self, DetectOutput, DetectRequest};
+use crate::graph::{self, Answer};
 use crate::server::{BoxFuture, DecodeOutput, DecodeStatus, Runner};
 
 /// How long a worker may run past its time limit before it is killed. Covers process
 /// start-up and a worker too stuck to stop itself.
 const KILL_GRACE: Duration = Duration::from_secs(5);
+/// How long after its time limit a decode may still draw the graph. That takes well under a
+/// second, and has to end before [`KILL_GRACE`] does: a worker that is killed has no answer.
+const DRAW_GRACE: Duration = Duration::from_secs(3);
 /// Decodes allowed to run at once. Each worker already spreads its search over every core.
 const MAX_CONCURRENT_DECODES: usize = 2;
 /// `decode_with` and `detect_plaintext` calls allowed to run at once. They have slots of
@@ -94,10 +102,19 @@ pub struct CrackRequest {
     pub timeout_secs: u32,
     /// Only accept plaintext that matches this regex.
     pub regex: Option<String>,
+    /// Whether to draw the graph of what was found.
+    pub include_svg: bool,
 }
 
 /// What a worker prints: the job's result, or a message saying why it failed.
 type WorkerResponse<T> = Result<T, String>;
+
+/// The line that a worker prints after the response if it has drawn the graph.
+#[derive(Debug, Serialize, Deserialize)]
+struct PngLine {
+    /// The PNG in Base64.
+    png: String,
+}
 
 /// Entry point of `ciphey-mcp --worker`: reads one [`WorkerRequest`] line from stdin and
 /// prints one response line to stdout.
@@ -131,6 +148,7 @@ fn exit_on_eof() {
 /// Runs `request`'s job under its limits and prints the result. Works once per process: the
 /// library's config can only be set once.
 fn run_job(request: WorkerRequest) -> ExitCode {
+    let started = Instant::now();
     watch_memory(
         request.max_memory_bytes,
         over_memory(&request.job, request.max_memory_bytes),
@@ -142,14 +160,20 @@ fn run_job(request: WorkerRequest) -> ExitCode {
     // cache is effectively off and the worker never touches ~/.ciphey/database.sqlite.
     let _ = ciphey::storage::database::DB_PATH.set(None);
     match request.job {
-        Job::Decode(request) => respond(&crack(request)),
+        Job::Decode(request) => {
+            let limit = Duration::from_secs(u64::from(request.timeout_secs)) + DRAW_GRACE;
+            let response = crack(request);
+            let time_left = limit.saturating_sub(started.elapsed());
+            respond_and_draw(response, || watch_time("decode", time_left))
+        }
         Job::DecodeWith(request) => {
             // The decoders' checks follow the config's crib, as they do in a search.
             ciphey::config::set_global_config(Config {
                 regex: request.regex.clone(),
                 ..quiet_config()
             });
-            respond(&decode_with::run(&request))
+            // It draws within the call's time limit, which is being watched already
+            respond_and_draw(decode_with::run(request), || ())
         }
         Job::DetectPlaintext(request) => {
             // detect_plaintext takes its crib from the request, not the config.
@@ -159,7 +183,31 @@ fn run_job(request: WorkerRequest) -> ExitCode {
     }
 }
 
-/// Prints `response` as the worker's one line of output. Only the first call prints: the
+/// Prints the result in `response`, and then the PNG of its graph if it has one. Calls
+/// `before_drawing` in between.
+///
+/// A watchdog that ends the worker while it draws doesn't change the response: see
+/// [`respond`].
+fn respond_and_draw<T: Serialize>(
+    response: WorkerResponse<(T, Option<DecodeGraph>)>,
+    before_drawing: impl FnOnce(),
+) -> ExitCode {
+    let (output, graph) = match response {
+        Ok(result) => result,
+        Err(message) => return fail(message),
+    };
+    let code = respond(&WorkerResponse::Ok(output));
+    if let Some(graph) = graph {
+        before_drawing();
+        let line = graph::png(&graph).map(|png| serde_json::to_string(&PngLine { png }));
+        if let Some(Ok(line)) = line {
+            println!("{line}");
+        }
+    }
+    code
+}
+
+/// Prints `response` as the worker's response line. Only the first call prints: the
 /// watchdogs can race the job to respond.
 fn respond<T: Serialize>(response: &WorkerResponse<T>) -> ExitCode {
     static RESPONDED: Mutex<bool> = Mutex::new(false);
@@ -201,18 +249,25 @@ fn quiet_config() -> Config {
     }
 }
 
-/// Runs the whole search on `request`.
-fn crack(request: CrackRequest) -> WorkerResponse<DecodeOutput> {
+/// Runs the whole search on `request`. Returns the graph as well, if there is one to draw.
+fn crack(request: CrackRequest) -> WorkerResponse<(DecodeOutput, Option<DecodeGraph>)> {
     let config = Config {
         timeout: request.timeout_secs,
         regex: request.regex,
         ..quiet_config()
     };
-    DecodeOutput::from_crack(
-        ciphey::perform_cracking(&request.text, config),
-        request.timeout_secs,
-    )
-    .map(|output| output.or_hash_types(&request.text))
+    let result = ciphey::perform_cracking(&request.text, config);
+    let graph = match &result {
+        Ok(Some(decoded)) if request.include_svg => {
+            Some(DecodeGraph::from_result(&request.text, decoded))
+        }
+        _ => None,
+    };
+    let mut output =
+        DecodeOutput::from_crack(result, request.timeout_secs)?.or_hash_types(&request.text);
+    let graph = graph.filter(|_| output.status == DecodeStatus::Decoded);
+    output.svg = graph.as_ref().map(graph::svg);
+    Ok((output, graph))
 }
 
 /// Ends the worker with the error `message` once its resident memory passes `limit` bytes.
@@ -321,7 +376,7 @@ impl ProcessRunner {
         &self,
         job: Job,
         time_limit: Duration,
-    ) -> WorkerResponse<T> {
+    ) -> WorkerResponse<Answer<T>> {
         let tool = job.tool();
         let request = WorkerRequest {
             job,
@@ -404,7 +459,7 @@ impl ProcessRunner {
 }
 
 impl Runner for ProcessRunner {
-    fn decode(&self, request: CrackRequest) -> BoxFuture<'_, WorkerResponse<DecodeOutput>> {
+    fn decode(&self, request: CrackRequest) -> BoxFuture<'_, WorkerResponse<Answer<DecodeOutput>>> {
         Box::pin(async move {
             let timeout_secs = request.timeout_secs;
             let deadline = Duration::from_secs(u64::from(timeout_secs)) + KILL_GRACE;
@@ -417,10 +472,10 @@ impl Runner for ProcessRunner {
                 Some(output) => parse_output(&output),
                 // The library stops at `timeout_secs` by itself; a worker this late is stuck
                 // inside a decoder. It has been killed.
-                None => Ok(DecodeOutput::without_plaintext(
-                    DecodeStatus::TimedOut,
-                    timeout_secs,
-                )),
+                None => Ok(Answer {
+                    output: DecodeOutput::without_plaintext(DecodeStatus::TimedOut, timeout_secs),
+                    png: None,
+                }),
             }
         })
     }
@@ -428,7 +483,7 @@ impl Runner for ProcessRunner {
     fn decode_with(
         &self,
         request: DecodeWithRequest,
-    ) -> BoxFuture<'_, WorkerResponse<DecodeWithOutput>> {
+    ) -> BoxFuture<'_, WorkerResponse<Answer<DecodeWithOutput>>> {
         Box::pin(self.run_quick(Job::DecodeWith(request), DECODE_WITH_TIME_LIMIT))
     }
 
@@ -436,37 +491,45 @@ impl Runner for ProcessRunner {
         &self,
         request: DetectRequest,
     ) -> BoxFuture<'_, WorkerResponse<DetectOutput>> {
-        Box::pin(self.run_quick(Job::DetectPlaintext(request), DETECT_TIME_LIMIT))
+        Box::pin(async move {
+            let job = Job::DetectPlaintext(request);
+            let answer = self.run_quick(job, DETECT_TIME_LIMIT).await?;
+            Ok(answer.output)
+        })
     }
 }
 
-/// Reads a worker's response from the last non-empty line of its stdout.
-fn parse_output<T: DeserializeOwned>(output: &Output) -> WorkerResponse<T> {
+/// Reads a worker's response, and the PNG after it, from the last lines of its stdout.
+fn parse_output<T: DeserializeOwned>(output: &Output) -> WorkerResponse<Answer<T>> {
     let stdout = String::from_utf8_lossy(&output.stdout);
-    let response = stdout
-        .lines()
-        .rev()
-        .find(|line| !line.trim().is_empty())
-        .and_then(|line| serde_json::from_str::<WorkerResponse<T>>(line).ok());
-    response.unwrap_or_else(|| {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        let stderr = stderr.trim();
-        // Keep the end, where panic messages are.
-        let tail_start = stderr
-            .char_indices()
-            .rev()
-            .nth(STDERR_TAIL_CHARS - 1)
-            .map_or(0, |(index, _)| index);
-        let mut message = format!(
-            "the ciphey worker exited without a result ({})",
-            output.status
-        );
-        if !stderr.is_empty() {
-            message.push_str(": ");
-            message.push_str(&stderr[tail_start..]);
+    let mut png = None;
+    // A worker that was stopped while it printed the PNG leaves a part of that line
+    let response = stdout.lines().rev().find_map(|line| {
+        if let Ok(line) = serde_json::from_str::<PngLine>(line) {
+            png = Some(line.png);
         }
-        Err(message)
-    })
+        serde_json::from_str::<WorkerResponse<T>>(line).ok()
+    });
+    if let Some(response) = response {
+        return response.map(|output| Answer { output, png });
+    }
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stderr = stderr.trim();
+    // Keep the end, where panic messages are.
+    let tail_start = stderr
+        .char_indices()
+        .rev()
+        .nth(STDERR_TAIL_CHARS - 1)
+        .map_or(0, |(index, _)| index);
+    let mut message = format!(
+        "the ciphey worker exited without a result ({})",
+        output.status
+    );
+    if !stderr.is_empty() {
+        message.push_str(": ");
+        message.push_str(&stderr[tail_start..]);
+    }
+    Err(message)
 }
 
 #[cfg(test)]
@@ -487,14 +550,24 @@ mod tests {
     }
 
     #[test]
-    fn parse_output_reads_the_last_line() {
-        let response: WorkerResponse<DecodeOutput> =
-            Ok(DecodeOutput::without_plaintext(DecodeStatus::NotFound, 5));
-        let line = serde_json::to_string(&response).unwrap();
+    fn parse_output_reads_the_last_lines() {
+        let decoded = DecodeOutput::without_plaintext(DecodeStatus::NotFound, 5);
+        let line = serde_json::to_string(&WorkerResponse::Ok(&decoded)).unwrap();
+        let answer = |png: Option<&str>| {
+            Ok(Answer {
+                output: decoded.clone(),
+                png: png.map(str::to_string),
+            })
+        };
         // Stray output from a dependency must not break the protocol.
         let stdout = format!("some library noise\n{line}\n\n");
+        assert_eq!(parse_output(&output(&stdout, "")), answer(None));
 
-        assert_eq!(parse_output(&output(&stdout, "")), response);
+        let drawn = format!("{stdout}{{\"png\":\"aGk=\"}}\n");
+        assert_eq!(parse_output(&output(&drawn, "")), answer(Some("aGk=")));
+        // Stopped while it printed the picture
+        let stopped = format!("{stdout}{{\"png\":\"aG");
+        assert_eq!(parse_output(&output(&stopped, "")), answer(None));
     }
 
     #[test]
@@ -637,6 +710,7 @@ mod tests {
             text: "aGVsbG8=".to_string(),
             timeout_secs: 1,
             regex: None,
+            include_svg: true,
         }
     }
 

@@ -96,6 +96,8 @@ pub mod base32_decoder;
 pub mod base32_variants_decoder;
 /// The base36_decoder module decodes Base36 (bytes as one big-endian radix-36 integer)
 pub mod base36_decoder;
+/// The base45_decoder module decodes Base45 (RFC 9285)
+pub mod base45_decoder;
 /// The base58_bitcoin_decoder module decodes base58 bitcoin
 pub mod base58_bitcoin_decoder;
 /// The base58_monero_decoder module decodes base58 monero
@@ -104,18 +106,32 @@ pub mod base58_monero_decoder;
 pub mod baudot_decoder;
 /// The beaufort_decoder module cracks the Beaufort cipher, the reciprocal Vigenère variant
 pub mod beaufort_decoder;
+/// The bifid_decoder module cracks the Bifid cipher
+pub mod bifid_decoder;
 /// The big_integer_decoder module decodes a big decimal integer to its bytes (long_to_bytes)
 pub mod big_integer_decoder;
 /// The binary_decoder module decodes binary
 pub mod binary_decoder;
+/// The bitwise_rotate_decoder module cracks bytes with rotated, inverted or reversed bits
+pub mod bitwise_rotate_decoder;
+/// The bubble_babble_decoder module decodes Bubble Babble (`ssh-keygen -B` fingerprints)
+pub mod bubble_babble_decoder;
+/// The burrows_wheeler_decoder module undoes the Burrows-Wheeler transform (BWT)
+pub mod burrows_wheeler_decoder;
 /// The bzip2_decoder module decompresses bzip2 given as Base64, hex or raw bytes
 pub mod bzip2_decoder;
 /// The decimal_decoder module decodes decimal character codes
 pub mod decimal_decoder;
 /// The dna_codon_decoder module decodes DNA/RNA codons to one-letter amino-acid codes
 pub mod dna_codon_decoder;
+/// The dna_nucleotide_decoder module decodes bytes written as nucleotides, two bits each
+pub mod dna_nucleotide_decoder;
 /// The dtmf_decoder module decodes DTMF (touch-tone) frequency pairs
 pub mod dtmf_decoder;
+/// The ebcdic_decoder module decodes EBCDIC, the character encoding of IBM mainframes
+pub mod ebcdic_decoder;
+/// The four_square_decoder module cracks the four-square cipher
+pub mod four_square_decoder;
 /// The hash_decoder module identifies hashes and cracks unsalted MD5/SHA ones with a wordlist
 pub mod hash_decoder;
 /// The hexadecimal_decoder module decodes hexadecimal
@@ -124,6 +140,8 @@ pub mod hexadecimal_decoder;
 pub mod hexdump_decoder;
 /// The html_entity_decoder module decodes HTML entities
 pub mod html_entity_decoder;
+/// The jjencode_decoder module decodes JJEncode, JavaScript written with only symbols
+pub mod jjencode_decoder;
 /// The jsfuck_decoder module evaluates JSFuck, JavaScript written with only `[]()!+`
 pub mod jsfuck_decoder;
 /// The keyboard_layout_decoder module decodes text typed on one keyboard layout and read as another
@@ -142,9 +160,15 @@ pub mod base58_ripple_decoder;
 
 /// The base58_flickr decoder module decodes base58 flickr
 pub mod base58_flickr_decoder;
+/// The base62_decoder module decodes Base62 (bytes as one big-endian radix-62 integer)
+pub mod base62_decoder;
 
 /// The base100_decoder module decodes Base100 (emoji)
 pub mod base100_decoder;
+/// The base2048_decoder module decodes Base2048 (11 bits per Unicode character)
+pub mod base2048_decoder;
+/// The base32768_decoder module decodes Base32768 (15 bits per Unicode character)
+pub mod base32768_decoder;
 /// The base64_alt_decoder module decodes Base64 written with a non-standard alphabet
 pub mod base64_alt_decoder;
 /// The base64_decoder module decodes base64
@@ -152,16 +176,26 @@ pub mod base64_alt_decoder;
 pub mod base64_decoder;
 /// The base65536 module decodes base65536
 pub mod base65536_decoder;
+/// The base69_decoder module decodes Base69 (7 bytes as 16 characters)
+pub mod base69_decoder;
 /// The base85_decoder module decodes Base85 with the RFC 1924 alphabet
 pub mod base85_decoder;
 /// The base91_decoder module decodes base91
 pub mod base91_decoder;
 /// The base92_decoder module decodes Base92 (thenoviceoof)
 pub mod base92_decoder;
+/// The base_n_decoder module decodes character codes in base 3 and other uncommon bases
+pub mod base_n_decoder;
+/// The bech32_decoder module decodes Bech32 and Bech32m (`bc1…`, `npub1…`)
+pub mod bech32_decoder;
+/// The chuck_norris_decoder module decodes Chuck Norris unary
+pub mod chuck_norris_decoder;
 /// The cisco_type7_decoder module decodes Cisco IOS type 7 passwords
 pub mod cisco_type7_decoder;
 /// The citrix_ctx1_decoder module decodes citrix ctx1
 pub mod citrix_ctx1_decoder;
+/// The columnar_transposition_decoder module cracks the columnar transposition
+pub mod columnar_transposition_decoder;
 /// The core_socialist_values_decoder module decodes the Core Socialist Values encoding (社会主义核心价值观)
 pub mod core_socialist_values_decoder;
 /// The crack_results module defines the CrackResult
@@ -177,8 +211,20 @@ pub mod jwt_decoder;
 pub mod keyboard_shift_decoder;
 /// The leetspeak_decoder module decodes leetspeak (1337)
 pub mod leetspeak_decoder;
+/// The lz4_decoder module decompresses LZ4 frames
+pub mod lz4_decoder;
+/// The lz_string_decoder module decompresses text compressed with the JavaScript library lz-string
+pub mod lz_string_decoder;
+/// The malbolge_decoder module runs Malbolge programs
+pub mod malbolge_decoder;
+/// The manchester_decoder module decodes Manchester code
+pub mod manchester_decoder;
+/// The microsoft_script_decoder module decodes Microsoft Script Encoder (`.jse` and `.vbe` files)
+pub mod microsoft_script_decoder;
 /// The mime_encoded_word_decoder module decodes MIME encoded-words (RFC 2047)
 pub mod mime_encoded_word_decoder;
+/// The modhex_decoder module decodes Modhex, the hexadecimal that YubiKeys type
+pub mod modhex_decoder;
 /// The multi_tap_decoder module decodes Multi-tap phone keypad text like `44 33 555`
 pub mod multi_tap_decoder;
 /// The punycode_decoder module decodes Punycode and IDNA `xn--` labels
@@ -191,14 +237,24 @@ pub mod tap_code_decoder;
 pub mod unicode_escape_decoder;
 /// The unicode_fancy_text_decoder module decodes Unicode look-alike "fonts" like `𝐡𝐞𝐥𝐥𝐨` and `ｈｅｌｌｏ`
 pub mod unicode_fancy_text_decoder;
+/// The upside_down_text_decoder module decodes upside-down (flipped) text like `oꞁꞁǝɥ`
+pub mod upside_down_text_decoder;
 /// The url_decoder module decodes url
 pub mod url_decoder;
 /// The utf16_decoder module decodes UTF-16 (LE/BE) text
 pub mod utf16_decoder;
+/// The utf7_decoder module decodes UTF-7 and IMAP's variant of it
+pub mod utf7_decoder;
 /// The uuencode_decoder module decodes Uuencode (Unix-to-Unix encoding)
 pub mod uuencode_decoder;
+/// The whitespace_decoder module runs programs in Whitespace, made of spaces, tabs and line feeds
+pub mod whitespace_decoder;
+
 /// The xz_decoder module decompresses XZ and legacy LZMA (`.lzma`) files
 pub mod xz_decoder;
+
+/// The zstandard_decoder module decompresses Zstandard (zstd)
+pub mod zstandard_decoder;
 
 /// The interface module defines the interface for decoders
 /// Each and every decoder has the same struct & traits
@@ -209,6 +265,10 @@ pub mod interface;
 /// It is public as we use it in some tests.
 pub mod reverse_decoder;
 
+/// The reverse_each_word_decoder module decodes text with each word reversed
+/// (`olleh dlrow`)
+pub mod reverse_each_word_decoder;
+
 /// The morse_code module decodes morse code
 /// It is public as we use it in some tests.
 pub mod morse_code;
@@ -218,15 +278,31 @@ pub mod nato_phonetic_decoder;
 
 /// For the caesar cipher decoder
 pub mod caesar_decoder;
+/// The nihilist_substitution_decoder module cracks the Nihilist substitution cipher
+pub mod nihilist_substitution_decoder;
+/// The porta_decoder module cracks the Porta cipher, a relative of Vigenère with 13 alphabets
+pub mod porta_decoder;
+/// The trifid_decoder module cracks the Trifid cipher
+pub mod trifid_decoder;
+/// The trithemius_decoder module cracks the Trithemius cipher (progressive Caesar)
+pub mod trithemius_decoder;
+/// The two_square_decoder module cracks the two-square cipher
+pub mod two_square_decoder;
 
 /// For the railfence cipher decoder
 pub mod railfence_decoder;
+/// The redefence_decoder module cracks Redefence, the rail fence with a key
+pub mod redefence_decoder;
 /// For the ROT5 / ROT18 decoder (digits rotated by 5, letters by a Caesar shift)
 pub mod rot18_decoder;
 /// For the rot47 decoder
 pub mod rot47_decoder;
+/// The rot8000_decoder module decodes ROT8000, the ROT13 of Unicode
+pub mod rot8000_decoder;
 /// The route_transposition_decoder module cracks the scytale, the Caesar box and route ciphers
 pub mod route_transposition_decoder;
+/// The skip_decoder module cracks the skip cipher (decimation)
+pub mod skip_decoder;
 
 /// For the z85 cipher decoder
 pub mod z85_decoder;
@@ -238,9 +314,27 @@ pub mod braille_decoder;
 /// (Minecraft's enchanting table)
 pub mod standard_galactic_alphabet_decoder;
 
+/// The runic_decoder module decodes text written in runes (Elder Futhark)
+pub mod runic_decoder;
+
+/// The periodic_table_decoder module decodes words spelled with atomic numbers
+pub mod periodic_table_decoder;
+
+/// The kenny_code_decoder module decodes the mumbling of South Park's Kenny
+pub mod kenny_code_decoder;
+
+/// The pig_latin_decoder module decodes Pig Latin (`ellohay orldway`)
+pub mod pig_latin_decoder;
+
+/// The soundex_decoder module cracks Soundex codes (`H400 W643`)
+pub mod soundex_decoder;
+
 /// The substitution_generic_decoder module handles generic substitution ciphers
 pub mod substitution_generic_decoder;
 
+/// The brainfuck_dialects_decoder module runs Alphuck, Pikalang, ReverseFuck, Blub!,
+/// Binaryfuck and Spoon programs (Brainfuck with other symbols)
+pub mod brainfuck_dialects_decoder;
 /// A brainfuck interpreter
 pub mod brainfuck_interpreter;
 
@@ -263,6 +357,8 @@ pub mod xor_single_byte_decoder;
 /// The xor_repeating_key_decoder module cracks XOR with a repeating multi-byte key
 pub mod xor_repeating_key_decoder;
 
+/// The zalgo_text_decoder module removes the combining marks of Zalgo text
+pub mod zalgo_text_decoder;
 /// The zero_width_decoder module reads messages hidden as zero-width Unicode characters
 pub mod zero_width_decoder;
 
@@ -271,9 +367,15 @@ pub mod monoalphabetic_substitution_decoder;
 
 /// The t9_decoder module decodes T9 predictive text (phone keypad digits)
 pub mod t9_decoder;
+/// The xxencode_decoder module decodes Xxencode (Uuencode with letters, digits, `+` and `-`)
+pub mod xxencode_decoder;
+/// The yenc_decoder module decodes yEnc (8-bit Usenet encoding)
+pub mod yenc_decoder;
 /// The yunying_decoder module decodes the 01248 (Yunying) cipher, letters as sums of 1, 2, 4 and 8
 pub mod yunying_decoder;
 
+/// The morbit_decoder module cracks the Morbit cipher (pairs of Morse symbols as digits)
+pub mod morbit_decoder;
 /// The null_cipher_decoder module finds messages hidden in null ciphers such as acrostics
 pub mod null_cipher_decoder;
 /// The pollux_decoder module cracks the Pollux cipher (Morse encoded with digits)
@@ -282,21 +384,31 @@ pub mod pollux_decoder;
 use atbash_decoder::AtbashDecoder;
 use backslash_escape_decoder::BackslashEscapeDecoder;
 use baconian_decoder::BaconianDecoder;
+use base2048_decoder::Base2048Decoder;
+use base32768_decoder::Base32768Decoder;
 use base32_decoder::Base32Decoder;
 use base32_variants_decoder::Base32VariantsDecoder;
 use base36_decoder::Base36Decoder;
+use base45_decoder::Base45Decoder;
 use base58_bitcoin_decoder::Base58BitcoinDecoder;
 use base58_flickr_decoder::Base58FlickrDecoder;
 use base58_monero_decoder::Base58MoneroDecoder;
 use base58_ripple_decoder::Base58RippleDecoder;
+use base62_decoder::Base62Decoder;
 use baudot_decoder::BaudotDecoder;
 use beaufort_decoder::BeaufortDecoder;
+use bifid_decoder::BifidDecoder;
 use big_integer_decoder::BigIntegerDecoder;
 use binary_decoder::BinaryDecoder;
+use bitwise_rotate_decoder::BitwiseRotateDecoder;
+use bubble_babble_decoder::BubbleBabbleDecoder;
+use burrows_wheeler_decoder::BurrowsWheelerDecoder;
 use bzip2_decoder::Bzip2Decoder;
 use decimal_decoder::DecimalDecoder;
 use dna_codon_decoder::DnaCodonDecoder;
+use dna_nucleotide_decoder::DnaNucleotideDecoder;
 use dtmf_decoder::DtmfDecoder;
+use ebcdic_decoder::EbcdicDecoder;
 use hexadecimal_decoder::HexadecimalDecoder;
 use hexdump_decoder::HexdumpDecoder;
 use html_entity_decoder::HtmlEntityDecoder;
@@ -310,60 +422,96 @@ use base100_decoder::Base100Decoder;
 use base64_alt_decoder::Base64AltDecoder;
 use base64_decoder::Base64Decoder;
 use base65536_decoder::Base65536Decoder;
+use base69_decoder::Base69Decoder;
 use base85_decoder::Base85Decoder;
 use base91_decoder::Base91Decoder;
 use base92_decoder::Base92Decoder;
+use base_n_decoder::BaseNDecoder;
+use bech32_decoder::Bech32Decoder;
 use braille_decoder::BrailleDecoder;
 use caesar_decoder::CaesarDecoder;
+use chuck_norris_decoder::ChuckNorrisDecoder;
 use cisco_type7_decoder::CiscoType7Decoder;
 use citrix_ctx1_decoder::CitrixCTX1Decoder;
+use columnar_transposition_decoder::ColumnarTranspositionDecoder;
 use core_socialist_values_decoder::CoreSocialistValuesDecoder;
+use four_square_decoder::FourSquareDecoder;
 use gzip_decoder::GzipDecoder;
 use hash_decoder::HashDecoder;
 use hill_decoder::HillDecoder;
+use jjencode_decoder::JJEncodeDecoder;
 use jsfuck_decoder::JsFuckDecoder;
 use jwt_decoder::JwtDecoder;
+use kenny_code_decoder::KennyCodeDecoder;
 use keyboard_layout_decoder::KeyboardLayoutDecoder;
 use keyboard_shift_decoder::KeyboardShiftDecoder;
 use leetspeak_decoder::LeetspeakDecoder;
+use lz4_decoder::Lz4Decoder;
+use lz_string_decoder::LzStringDecoder;
+use malbolge_decoder::MalbolgeDecoder;
+use manchester_decoder::ManchesterDecoder;
+use microsoft_script_decoder::MicrosoftScriptDecoder;
 use mime_encoded_word_decoder::MimeEncodedWordDecoder;
+use modhex_decoder::ModhexDecoder;
 use monoalphabetic_substitution_decoder::MonoalphabeticSubstitutionDecoder;
+use morbit_decoder::MorbitDecoder;
 use morse_code::MorseCodeDecoder;
 use multi_tap_decoder::MultiTapDecoder;
 use nato_phonetic_decoder::NatoPhoneticDecoder;
+use nihilist_substitution_decoder::NihilistSubstitutionDecoder;
 use null_cipher_decoder::NullCipherDecoder;
 use octal_decoder::OctalDecoder;
 use ook_decoder::OokDecoder;
+use periodic_table_decoder::PeriodicTableDecoder;
+use pig_latin_decoder::PigLatinDecoder;
 use playfair_decoder::PlayfairDecoder;
 use pollux_decoder::PolluxDecoder;
 use polybius_decoder::PolybiusDecoder;
+use porta_decoder::PortaDecoder;
 use punycode_decoder::PunycodeDecoder;
 use quoted_printable_decoder::QuotedPrintableDecoder;
 use railfence_decoder::RailfenceDecoder;
 use raw_deflate_decoder::RawDeflateDecoder;
+use redefence_decoder::RedefenceDecoder;
 use reverse_decoder::ReverseDecoder;
+use reverse_each_word_decoder::ReverseEachWordDecoder;
 use rot18_decoder::Rot18Decoder;
 use rot47_decoder::ROT47Decoder;
+use rot8000_decoder::ROT8000Decoder;
 use route_transposition_decoder::RouteTranspositionDecoder;
+use runic_decoder::RunicDecoder;
+use skip_decoder::SkipDecoder;
+use soundex_decoder::SoundexDecoder;
 use standard_galactic_alphabet_decoder::StandardGalacticAlphabetDecoder;
 use substitution_generic_decoder::SubstitutionGenericDecoder;
 use t9_decoder::T9Decoder;
 use tap_code_decoder::TapCodeDecoder;
+use trifid_decoder::TrifidDecoder;
+use trithemius_decoder::TrithemiusDecoder;
+use two_square_decoder::TwoSquareDecoder;
 use unicode_escape_decoder::UnicodeEscapeDecoder;
 use unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
+use upside_down_text_decoder::UpsideDownTextDecoder;
 use url_decoder::URLDecoder;
 use utf16_decoder::Utf16Decoder;
+use utf7_decoder::Utf7Decoder;
 use uuencode_decoder::UuencodeDecoder;
 use vigenere_autokey_decoder::VigenereAutokeyDecoder;
 use vigenere_decoder::VigenereDecoder;
+use whitespace_decoder::WhitespaceDecoder;
 use xor_repeating_key_decoder::XorRepeatingKeyDecoder;
 use xor_single_byte_decoder::XorSingleByteDecoder;
+use xxencode_decoder::XxencodeDecoder;
 use xz_decoder::XzDecoder;
+use yenc_decoder::YencDecoder;
 use yunying_decoder::YunyingDecoder;
 use z85_decoder::Z85Decoder;
+use zalgo_text_decoder::ZalgoTextDecoder;
 use zero_width_decoder::ZeroWidthDecoder;
 use zlib_decoder::ZlibDecoder;
+use zstandard_decoder::ZstandardDecoder;
 
+use brainfuck_dialects_decoder::BrainfuckDialectsDecoder;
 use brainfuck_interpreter::BrainfuckInterpreter;
 
 use once_cell::sync::Lazy;
@@ -394,6 +542,16 @@ pub enum DecoderType {
     BeaufortDecoder(beaufort_decoder::BeaufortDecoder),
     /// Polybius square decoder
     PolybiusDecoder(polybius_decoder::PolybiusDecoder),
+    /// Nihilist substitution cracker
+    NihilistSubstitutionDecoder(nihilist_substitution_decoder::NihilistSubstitutionDecoder),
+    /// Bifid cracker
+    BifidDecoder(bifid_decoder::BifidDecoder),
+    /// Trifid cracker
+    TrifidDecoder(trifid_decoder::TrifidDecoder),
+    /// Four-square cracker
+    FourSquareDecoder(four_square_decoder::FourSquareDecoder),
+    /// Two-square cracker
+    TwoSquareDecoder(two_square_decoder::TwoSquareDecoder),
     /// Playfair cracker
     PlayfairDecoder(playfair_decoder::PlayfairDecoder),
     /// base32 decoder
@@ -402,6 +560,8 @@ pub enum DecoderType {
     Base32VariantsDecoder(base32_variants_decoder::Base32VariantsDecoder),
     /// base36 decoder
     Base36Decoder(base36_decoder::Base36Decoder),
+    /// base45 decoder
+    Base45Decoder(base45_decoder::Base45Decoder),
     /// base58 bitcoin decoder
     Base58BitcoinDecoder(base58_bitcoin_decoder::Base58BitcoinDecoder),
     /// base58 monero decoder
@@ -410,12 +570,18 @@ pub enum DecoderType {
     BigIntegerDecoder(big_integer_decoder::BigIntegerDecoder),
     /// binary decoder
     BinaryDecoder(binary_decoder::BinaryDecoder),
+    /// Bitwise rotate / NOT cracker
+    BitwiseRotateDecoder(bitwise_rotate_decoder::BitwiseRotateDecoder),
     /// decimal decoder
     DecimalDecoder(decimal_decoder::DecimalDecoder),
     /// DNA codon decoder
     DnaCodonDecoder(dna_codon_decoder::DnaCodonDecoder),
+    /// DNA nucleotide (2-bit) decoder
+    DnaNucleotideDecoder(dna_nucleotide_decoder::DnaNucleotideDecoder),
     /// DTMF decoder
     DtmfDecoder(dtmf_decoder::DtmfDecoder),
+    /// EBCDIC decoder
+    EbcdicDecoder(ebcdic_decoder::EbcdicDecoder),
     /// wordlist hash cracker
     HashDecoder(hash_decoder::HashDecoder),
     /// hexadecimal decoder
@@ -430,12 +596,20 @@ pub enum DecoderType {
     Base58RippleDecoder(base58_ripple_decoder::Base58RippleDecoder),
     /// base58 flickr decoder
     Base58FlickrDecoder(base58_flickr_decoder::Base58FlickrDecoder),
+    /// base62 decoder
+    Base62Decoder(base62_decoder::Base62Decoder),
+    /// base69 decoder
+    Base69Decoder(base69_decoder::Base69Decoder),
     /// base64 decoder
     Base64Decoder(base64_decoder::Base64Decoder),
     /// base64 decoder for non-standard alphabets
     Base64AltDecoder(base64_alt_decoder::Base64AltDecoder),
     /// base100 (emoji) decoder
     Base100Decoder(base100_decoder::Base100Decoder),
+    /// base2048 decoder
+    Base2048Decoder(base2048_decoder::Base2048Decoder),
+    /// base32768 decoder
+    Base32768Decoder(base32768_decoder::Base32768Decoder),
     /// base65536 decoder
     Base65536Decoder(base65536_decoder::Base65536Decoder),
     /// base85 (RFC 1924) decoder
@@ -444,6 +618,12 @@ pub enum DecoderType {
     Base91Decoder(base91_decoder::Base91Decoder),
     /// base92 decoder
     Base92Decoder(base92_decoder::Base92Decoder),
+    /// Bech32 decoder
+    Bech32Decoder(bech32_decoder::Bech32Decoder),
+    /// base-N character codes decoder
+    BaseNDecoder(base_n_decoder::BaseNDecoder),
+    /// Chuck Norris unary decoder
+    ChuckNorrisDecoder(chuck_norris_decoder::ChuckNorrisDecoder),
     /// Cisco type 7 password decoder
     CiscoType7Decoder(cisco_type7_decoder::CiscoType7Decoder),
     /// citrix ctx1 decoder
@@ -458,12 +638,22 @@ pub enum DecoderType {
     KeyboardShiftDecoder(keyboard_shift_decoder::KeyboardShiftDecoder),
     /// leetspeak decoder
     LeetspeakDecoder(leetspeak_decoder::LeetspeakDecoder),
+    /// Manchester code decoder
+    ManchesterDecoder(manchester_decoder::ManchesterDecoder),
+    /// Modhex decoder
+    ModhexDecoder(modhex_decoder::ModhexDecoder),
     /// gzip decoder
     GzipDecoder(gzip_decoder::GzipDecoder),
     /// bzip2 decoder
     Bzip2Decoder(bzip2_decoder::Bzip2Decoder),
     /// xz and lzma-alone decoder
     XzDecoder(xz_decoder::XzDecoder),
+    /// zstandard decoder
+    ZstandardDecoder(zstandard_decoder::ZstandardDecoder),
+    /// lz4 decoder
+    Lz4Decoder(lz4_decoder::Lz4Decoder),
+    /// lz-string decoder
+    LzStringDecoder(lz_string_decoder::LzStringDecoder),
     /// Hill cipher cracker
     HillDecoder(hill_decoder::HillDecoder),
     /// url decoder
@@ -474,6 +664,10 @@ pub enum DecoderType {
     UnicodeEscapeDecoder(unicode_escape_decoder::UnicodeEscapeDecoder),
     /// unicode fancy text decoder
     UnicodeFancyTextDecoder(unicode_fancy_text_decoder::UnicodeFancyTextDecoder),
+    /// Zalgo text decoder
+    ZalgoTextDecoder(zalgo_text_decoder::ZalgoTextDecoder),
+    /// upside-down text decoder
+    UpsideDownTextDecoder(upside_down_text_decoder::UpsideDownTextDecoder),
     /// backslash escape decoder
     BackslashEscapeDecoder(backslash_escape_decoder::BackslashEscapeDecoder),
     /// quoted-printable decoder
@@ -482,10 +676,20 @@ pub enum DecoderType {
     MimeEncodedWordDecoder(mime_encoded_word_decoder::MimeEncodedWordDecoder),
     /// UTF-16 decoder
     Utf16Decoder(utf16_decoder::Utf16Decoder),
+    /// UTF-7 decoder
+    Utf7Decoder(utf7_decoder::Utf7Decoder),
+    /// Bubble Babble decoder
+    BubbleBabbleDecoder(bubble_babble_decoder::BubbleBabbleDecoder),
+    /// yEnc decoder
+    YencDecoder(yenc_decoder::YencDecoder),
     /// uuencode decoder
     UuencodeDecoder(uuencode_decoder::UuencodeDecoder),
+    /// Xxencode decoder
+    XxencodeDecoder(xxencode_decoder::XxencodeDecoder),
     /// reverse decoder
     ReverseDecoder(reverse_decoder::ReverseDecoder),
+    /// Reverse each word decoder
+    ReverseEachWordDecoder(reverse_each_word_decoder::ReverseEachWordDecoder),
     /// morse decoder
     MorseCode(morse_code::MorseCodeDecoder),
     /// multi-tap decoder
@@ -496,14 +700,28 @@ pub enum DecoderType {
     NatoPhoneticDecoder(nato_phonetic_decoder::NatoPhoneticDecoder),
     /// caesar decoder
     CaesarDecoder(caesar_decoder::CaesarDecoder),
+    /// Porta cipher cracker
+    PortaDecoder(porta_decoder::PortaDecoder),
+    /// Trithemius (progressive Caesar) cracker
+    TrithemiusDecoder(trithemius_decoder::TrithemiusDecoder),
     /// railfence decoder
     RailfenceDecoder(railfence_decoder::RailfenceDecoder),
+    /// Burrows-Wheeler transform decoder
+    BurrowsWheelerDecoder(burrows_wheeler_decoder::BurrowsWheelerDecoder),
+    /// Redefence (keyed rail fence) cracker
+    RedefenceDecoder(redefence_decoder::RedefenceDecoder),
     /// ROT5 / ROT18 decoder
     Rot18Decoder(rot18_decoder::Rot18Decoder),
     /// rot47 decoder
     Rot47Decoder(rot47_decoder::ROT47Decoder),
+    /// ROT8000 decoder
+    Rot8000Decoder(rot8000_decoder::ROT8000Decoder),
     /// route transposition cracker
     RouteTranspositionDecoder(route_transposition_decoder::RouteTranspositionDecoder),
+    /// columnar transposition cracker
+    ColumnarTranspositionDecoder(columnar_transposition_decoder::ColumnarTranspositionDecoder),
+    /// skip cipher (decimation) cracker
+    SkipDecoder(skip_decoder::SkipDecoder),
     /// ASCII shift cracker
     AsciiShiftDecoder(ascii_shift_decoder::AsciiShiftDecoder),
     /// z85 decoder
@@ -516,12 +734,32 @@ pub enum DecoderType {
     StandardGalacticAlphabetDecoder(
         standard_galactic_alphabet_decoder::StandardGalacticAlphabetDecoder,
     ),
+    /// runic (Elder Futhark) decoder
+    RunicDecoder(runic_decoder::RunicDecoder),
+    /// periodic table (atomic numbers) decoder
+    PeriodicTableDecoder(periodic_table_decoder::PeriodicTableDecoder),
+    /// Kenny code (South Park) decoder
+    KennyCodeDecoder(kenny_code_decoder::KennyCodeDecoder),
+    /// Pig Latin decoder
+    PigLatinDecoder(pig_latin_decoder::PigLatinDecoder),
+    /// Soundex cracker
+    SoundexDecoder(soundex_decoder::SoundexDecoder),
     /// substitution decoder
     SubstitutionGenericDecoder(substitution_generic_decoder::SubstitutionGenericDecoder),
     /// brainfuck interpreter
     BrainfuckInterpreter(brainfuck_interpreter::BrainfuckInterpreter),
+    /// interpreter for Brainfuck with other symbols
+    BrainfuckDialectsDecoder(brainfuck_dialects_decoder::BrainfuckDialectsDecoder),
     /// Ook! interpreter
     OokDecoder(ook_decoder::OokDecoder),
+    /// Whitespace interpreter
+    WhitespaceDecoder(whitespace_decoder::WhitespaceDecoder),
+    /// Malbolge interpreter
+    MalbolgeDecoder(malbolge_decoder::MalbolgeDecoder),
+    /// JJEncode decoder
+    JJEncodeDecoder(jjencode_decoder::JJEncodeDecoder),
+    /// Microsoft Script Encoder decoder
+    MicrosoftScriptDecoder(microsoft_script_decoder::MicrosoftScriptDecoder),
     /// JSFuck decoder
     JsFuckDecoder(jsfuck_decoder::JsFuckDecoder),
     /// vigenere decoder
@@ -546,6 +784,8 @@ pub enum DecoderType {
     NullCipherDecoder(null_cipher_decoder::NullCipherDecoder),
     /// Pollux (Morse with digits) decoder
     PolluxDecoder(pollux_decoder::PolluxDecoder),
+    /// Morbit (pairs of Morse symbols as digits) decoder
+    MorbitDecoder(morbit_decoder::MorbitDecoder),
 }
 
 /// Wrapper struct to hold Decoders for DECODER_MAP
@@ -593,8 +833,13 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<XorRepeatingKeyDecoder>::new()),
         ),
         ("Binary", DecoderBox::new(Decoder::<BinaryDecoder>::new())),
+        (
+            "Bitwise rotate / NOT",
+            DecoderBox::new(Decoder::<BitwiseRotateDecoder>::new()),
+        ),
         ("Decimal", DecoderBox::new(Decoder::<DecimalDecoder>::new())),
         ("DTMF", DecoderBox::new(Decoder::<DtmfDecoder>::new())),
+        ("EBCDIC", DecoderBox::new(Decoder::<EbcdicDecoder>::new())),
         (
             "Big integer to bytes",
             DecoderBox::new(Decoder::<BigIntegerDecoder>::new()),
@@ -602,6 +847,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "DNA Codon",
             DecoderBox::new(Decoder::<DnaCodonDecoder>::new()),
+        ),
+        (
+            "DNA Nucleotide",
+            DecoderBox::new(Decoder::<DnaNucleotideDecoder>::new()),
         ),
         ("Hash", DecoderBox::new(Decoder::<HashDecoder>::new())),
         (
@@ -630,6 +879,8 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             "Base58 Flickr",
             DecoderBox::new(Decoder::<Base58FlickrDecoder>::new()),
         ),
+        ("Base62", DecoderBox::new(Decoder::<Base62Decoder>::new())),
+        ("Base69", DecoderBox::new(Decoder::<Base69Decoder>::new())),
         ("Base64", DecoderBox::new(Decoder::<Base64Decoder>::new())),
         (
             "Base64 Alt",
@@ -638,10 +889,27 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         ("Base85", DecoderBox::new(Decoder::<Base85Decoder>::new())),
         ("Base91", DecoderBox::new(Decoder::<Base91Decoder>::new())),
         ("Base92", DecoderBox::new(Decoder::<Base92Decoder>::new())),
+        ("Bech32", DecoderBox::new(Decoder::<Bech32Decoder>::new())),
         ("Base100", DecoderBox::new(Decoder::<Base100Decoder>::new())),
+        (
+            "Base2048",
+            DecoderBox::new(Decoder::<Base2048Decoder>::new()),
+        ),
+        (
+            "Base32768",
+            DecoderBox::new(Decoder::<Base32768Decoder>::new()),
+        ),
         (
             "Base65536",
             DecoderBox::new(Decoder::<Base65536Decoder>::new()),
+        ),
+        (
+            "Base-N character codes",
+            DecoderBox::new(Decoder::<BaseNDecoder>::new()),
+        ),
+        (
+            "Chuck Norris unary",
+            DecoderBox::new(Decoder::<ChuckNorrisDecoder>::new()),
         ),
         (
             "Cisco Type 7",
@@ -660,9 +928,23 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             "Leetspeak",
             DecoderBox::new(Decoder::<LeetspeakDecoder>::new()),
         ),
+        (
+            "Manchester code",
+            DecoderBox::new(Decoder::<ManchesterDecoder>::new()),
+        ),
+        ("Modhex", DecoderBox::new(Decoder::<ModhexDecoder>::new())),
         ("Gzip", DecoderBox::new(Decoder::<GzipDecoder>::new())),
         ("Bzip2", DecoderBox::new(Decoder::<Bzip2Decoder>::new())),
         ("XZ", DecoderBox::new(Decoder::<XzDecoder>::new())),
+        (
+            "Zstandard",
+            DecoderBox::new(Decoder::<ZstandardDecoder>::new()),
+        ),
+        ("LZ4", DecoderBox::new(Decoder::<Lz4Decoder>::new())),
+        (
+            "LZ-String",
+            DecoderBox::new(Decoder::<LzStringDecoder>::new()),
+        ),
         ("URL", DecoderBox::new(Decoder::<URLDecoder>::new())),
         (
             "Punycode",
@@ -677,6 +959,14 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<UnicodeFancyTextDecoder>::new()),
         ),
         (
+            "Zalgo Text",
+            DecoderBox::new(Decoder::<ZalgoTextDecoder>::new()),
+        ),
+        (
+            "Upside-down Text",
+            DecoderBox::new(Decoder::<UpsideDownTextDecoder>::new()),
+        ),
+        (
             "Backslash Escapes",
             DecoderBox::new(Decoder::<BackslashEscapeDecoder>::new()),
         ),
@@ -689,17 +979,32 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<MimeEncodedWordDecoder>::new()),
         ),
         ("UTF-16", DecoderBox::new(Decoder::<Utf16Decoder>::new())),
+        ("UTF-7", DecoderBox::new(Decoder::<Utf7Decoder>::new())),
         ("Base32", DecoderBox::new(Decoder::<Base32Decoder>::new())),
         (
             "Base32 Variants",
             DecoderBox::new(Decoder::<Base32VariantsDecoder>::new()),
         ),
         ("Base36", DecoderBox::new(Decoder::<Base36Decoder>::new())),
+        ("Base45", DecoderBox::new(Decoder::<Base45Decoder>::new())),
+        (
+            "Bubble Babble",
+            DecoderBox::new(Decoder::<BubbleBabbleDecoder>::new()),
+        ),
+        ("yEnc", DecoderBox::new(Decoder::<YencDecoder>::new())),
         (
             "Uuencode",
             DecoderBox::new(Decoder::<UuencodeDecoder>::new()),
         ),
+        (
+            "Xxencode",
+            DecoderBox::new(Decoder::<XxencodeDecoder>::new()),
+        ),
         ("Reverse", DecoderBox::new(Decoder::<ReverseDecoder>::new())),
+        (
+            "Reverse each word",
+            DecoderBox::new(Decoder::<ReverseEachWordDecoder>::new()),
+        ),
         (
             "Morse Code",
             DecoderBox::new(Decoder::<MorseCodeDecoder>::new()),
@@ -727,22 +1032,55 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<PolybiusDecoder>::new()),
         ),
         (
+            "Nihilist Substitution",
+            DecoderBox::new(Decoder::<NihilistSubstitutionDecoder>::new()),
+        ),
+        ("Bifid", DecoderBox::new(Decoder::<BifidDecoder>::new())),
+        ("Trifid", DecoderBox::new(Decoder::<TrifidDecoder>::new())),
+        (
+            "Four-square",
+            DecoderBox::new(Decoder::<FourSquareDecoder>::new()),
+        ),
+        (
+            "Two-square",
+            DecoderBox::new(Decoder::<TwoSquareDecoder>::new()),
+        ),
+        (
             "Playfair",
             DecoderBox::new(Decoder::<PlayfairDecoder>::new()),
         ),
         ("caesar", DecoderBox::new(Decoder::<CaesarDecoder>::new())),
+        ("Porta", DecoderBox::new(Decoder::<PortaDecoder>::new())),
+        (
+            "Trithemius",
+            DecoderBox::new(Decoder::<TrithemiusDecoder>::new()),
+        ),
         ("Affine", DecoderBox::new(Decoder::<AffineDecoder>::new())),
         ("Hill", DecoderBox::new(Decoder::<HillDecoder>::new())),
         (
             "railfence",
             DecoderBox::new(Decoder::<RailfenceDecoder>::new()),
         ),
+        (
+            "Burrows-Wheeler Transform",
+            DecoderBox::new(Decoder::<BurrowsWheelerDecoder>::new()),
+        ),
+        (
+            "Redefence",
+            DecoderBox::new(Decoder::<RedefenceDecoder>::new()),
+        ),
         ("rot18", DecoderBox::new(Decoder::<Rot18Decoder>::new())),
         ("rot47", DecoderBox::new(Decoder::<ROT47Decoder>::new())),
+        ("ROT8000", DecoderBox::new(Decoder::<ROT8000Decoder>::new())),
         (
             "Route Transposition",
             DecoderBox::new(Decoder::<RouteTranspositionDecoder>::new()),
         ),
+        (
+            "Columnar Transposition",
+            DecoderBox::new(Decoder::<ColumnarTranspositionDecoder>::new()),
+        ),
+        ("Skip", DecoderBox::new(Decoder::<SkipDecoder>::new())),
         (
             "ASCII shift",
             DecoderBox::new(Decoder::<AsciiShiftDecoder>::new()),
@@ -763,6 +1101,20 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             "Standard Galactic Alphabet",
             DecoderBox::new(Decoder::<StandardGalacticAlphabetDecoder>::new()),
         ),
+        ("Runic", DecoderBox::new(Decoder::<RunicDecoder>::new())),
+        (
+            "Periodic table",
+            DecoderBox::new(Decoder::<PeriodicTableDecoder>::new()),
+        ),
+        (
+            "Kenny code",
+            DecoderBox::new(Decoder::<KennyCodeDecoder>::new()),
+        ),
+        (
+            "Pig Latin",
+            DecoderBox::new(Decoder::<PigLatinDecoder>::new()),
+        ),
+        ("Soundex", DecoderBox::new(Decoder::<SoundexDecoder>::new())),
         (
             "simplesubstitution",
             DecoderBox::new(Decoder::<SubstitutionGenericDecoder>::new()),
@@ -771,10 +1123,30 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             "Brainfuck",
             DecoderBox::new(Decoder::<BrainfuckInterpreter>::new()),
         ),
+        (
+            "Brainfuck dialects",
+            DecoderBox::new(Decoder::<BrainfuckDialectsDecoder>::new()),
+        ),
         ("Ook!", DecoderBox::new(Decoder::<OokDecoder>::new())),
+        (
+            "Whitespace",
+            DecoderBox::new(Decoder::<WhitespaceDecoder>::new()),
+        ),
         (
             "AAEncode",
             DecoderBox::new(Decoder::<AAEncodeDecoder>::new()),
+        ),
+        (
+            "Malbolge",
+            DecoderBox::new(Decoder::<MalbolgeDecoder>::new()),
+        ),
+        (
+            "JJEncode",
+            DecoderBox::new(Decoder::<JJEncodeDecoder>::new()),
+        ),
+        (
+            "Microsoft Script Encoder",
+            DecoderBox::new(Decoder::<MicrosoftScriptDecoder>::new()),
         ),
         ("JSFuck", DecoderBox::new(Decoder::<JsFuckDecoder>::new())),
         ("Zlib", DecoderBox::new(Decoder::<ZlibDecoder>::new())),
@@ -804,5 +1176,6 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<NullCipherDecoder>::new()),
         ),
         ("Pollux", DecoderBox::new(Decoder::<PolluxDecoder>::new())),
+        ("Morbit", DecoderBox::new(Decoder::<MorbitDecoder>::new())),
     ])
 });

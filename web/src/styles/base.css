@@ -1,36 +1,38 @@
-/* Design tokens. Colours use light-dark(): the page follows the system theme, and the
-   theme button pins one by setting data-theme on <html> (public/theme.js applies it before
-   the first paint). Every text colour is at least 4.5:1 on the surfaces it is used on, and
-   every control boundary and focus ring at least 3:1 (the numbers are in web/README.md). */
+/* Design tokens, after the KDE Human Interface Guidelines (https://develop.kde.org/hig/).
+   Colours are Breeze Light and Breeze Dark, with the ones that carry text or mark a control
+   moved just far enough to meet WCAG contrast: text is at least 4.5:1 on the surfaces it is
+   used on, and control boundaries and focus rings at least 3:1 (the numbers are in
+   web/README.md). Sizes are Kirigami's units. light-dark() follows the system theme unless
+   data-theme pins one (public/theme.js applies it before the first paint); the attribute
+   works on any element, which is how Settings draws its samples. */
 
-:root {
-  color-scheme: light dark;
-
-  --bg: light-dark(#f7f6f2, #0f1217);
-  --surface: light-dark(#ffffff, #171b22);
-  --surface-sunken: light-dark(#f2f0ea, #0c0e12);
-  --surface-hover: light-dark(#ebe8df, #20252e);
-  --border: light-dark(#dcd8cd, #2b313c);
-  --border-strong: light-dark(#8f8a7c, #67707f);
-  --text: light-dark(#1b1d21, #e7e9ee);
-  --text-muted: light-dark(#575c66, #a1a8b5);
-  --accent: #ffd400;
-  --accent-hover: #ffe14d;
-  --accent-border: light-dark(#8a6d00, #ffd400);
-  --on-accent: #17181b;
-  --accent-text: light-dark(#7a5a00, #ffd84d);
-  --accent-soft: light-dark(#fff4c2, #2e2808);
-  --link: light-dark(#0b6577, #6fd0de);
-  --success: light-dark(#1d6b32, #7ad88e);
-  --success-soft: light-dark(#e3f4e6, #12301b);
-  --danger: light-dark(#b42318, #ff8a80);
-  --danger-soft: light-dark(#fdecea, #3a1714);
-  --info-soft: light-dark(#e6f3f6, #0f2a30);
-  --focus: light-dark(#0b57d0, #8ab4ff);
-  --shadow-1: light-dark(rgb(20 20 10 / 0.06), transparent);
-  --shadow-2: light-dark(rgb(20 20 10 / 0.22), transparent);
-  --shadow: 0 1px 2px var(--shadow-1);
-  --shadow-raised: 0 1px 2px var(--shadow-1), 0 14px 32px -20px var(--shadow-2);
+:root, [data-theme] {
+  --bg: light-dark(#eff0f1, #202326);
+  --surface: light-dark(#ffffff, #141618);
+  --button: light-dark(#fcfcfc, #292c30);
+  --text: light-dark(#232629, #fcfcfc);
+  --surface-sunken: light-dark(#f7f8f8, #1a1c1f);
+  --surface-hover: light-dark(#d8effb, #1e3c4c);
+  --accent-soft: light-dark(#c1e5f8, #234d63);
+  --success-soft: light-dark(#d8f0e2, #173125);
+  --danger-soft: light-dark(#f8dde0, #381e23);
+  --warning-soft: light-dark(#fde6d1, #3d2714);
+  --border: light-dark(#c6c8c9, #4c4e51);
+  --border-strong: light-dark(#898a8b, #737577);
+  --text-muted: light-dark(#616364, #b6b7b8);
+  --accent: #3daee9;
+  --on-accent: #232629;
+  --accent-hover: #6ec2ee;
+  --accent-border: light-dark(#3392c4, #3daee9);
+  --accent-text: light-dark(#25688c, #6ac1ee);
+  --link: light-dark(#246fa1, #1d99f3);
+  --success: light-dark(#1b7842, #27ae60);
+  --danger: light-dark(#b53845, #e7858f);
+  --warning: light-dark(#d66500, #f67400);
+  --edge: light-dark(#898a8b, #737577);
+  --line-strong: light-dark(#3392c4, #3daee9);
+  --focus: light-dark(#2f86b3, #3daee9);
+  --focus-soft: light-dark(#c1e5f8, #234d63);
 
   /* Highlight colours for pyWhat's matches (backgrounds behind text, and their swatches) */
   --hl-1: light-dark(#ffe58a, #5c4a00);
@@ -40,25 +42,172 @@
   --hl-5: light-dark(#ddd4ff, #3d2f79);
   --hl-6: light-dark(#ffd6b3, #6b3814);
 
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", "Liberation Sans", Arial, sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", "SF Mono", Menlo, "Cascadia Mono", "Segoe UI Mono", "Roboto Mono", "DejaVu Sans Mono", "Liberation Mono", Consolas, monospace;
+  --font-sans: "Noto Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Liberation Sans", Arial, sans-serif;
+  --font-mono: "Hack", ui-monospace, "SFMono-Regular", "SF Mono", Menlo, "Cascadia Mono", "Segoe UI Mono", "Roboto Mono", "DejaVu Sans Mono", "Liberation Mono", Consolas, monospace;
 
-  --radius-s: 6px;
-  --radius: 8px;
-  --radius-l: 14px;
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 24px;
-  --space-6: 32px;
-  --space-7: 48px;
-  --page-width: 1200px;
-  --gutter: clamp(16px, 4vw, 32px);
+  /* Kirigami.Units: smallSpacing, mediumSpacing, largeSpacing, gridUnit, cornerRadius */
+  --small: 4px;
+  --medium: 6px;
+  --large: 8px;
+  --grid: 18px;
+  --radius: 5px;
+  /* A control is two grid units tall */
+  --control: 36px;
+  /* Icon sizes: small in raised buttons, smallMedium in flat ones and list items */
+  --icon: 16px;
+  --icon-flat: 22px;
+  /* Durations: short, long */
+  --short: 100ms;
+  --long: 200ms;
+
+  /* The older names, as multiples of the units */
+  --radius-s: 3px;
+  --radius-l: var(--radius);
+  --space-1: var(--small);
+  --space-2: var(--medium);
+  --space-3: var(--large);
+  --space-4: calc(2 * var(--large));
+  --space-5: var(--grid);
+  --space-6: calc(2 * var(--grid));
+  --space-7: calc(3 * var(--grid));
+  --page-width: 1206px;
+  --gutter: clamp(8px, 3vw, 18px);
+}
+/* Fingers need more than a mouse pointer does (Kirigami's tablet mode) */
+@media (pointer: coarse) {
+  :root { --control: 44px; }
 }
 
-:root[data-theme="light"] { color-scheme: light; }
-:root[data-theme="dark"] { color-scheme: dark; }
+:root { color-scheme: light dark; }
+[data-theme="light"] { color-scheme: light; }
+[data-theme="dark"], [data-theme="capptucin"], [data-theme="darcula"], [data-theme="girly"] { color-scheme: dark; }
+
+/* The themes of Ciphey's command line, on dark backgrounds of the same family */
+[data-theme="capptucin"] {
+  --button: #363a4f;
+  --warning: #f5a97f;
+  --warning-soft: #4a3f45;
+  --surface: #24273a;
+  --bg: #1e2030;
+  --surface-sunken: #303449;
+  --surface-hover: #3b3f57;
+  --border: #464b66;
+  --border-strong: #8c92b3;
+  --text: #cad3f5;
+  --line-strong: #f4dbd6;
+  --text-muted: #adb4d3;
+  --accent: #eed49f;
+  --on-accent: #24273a;
+  --accent-border: #eed49f;
+  --accent-text: #eed49f;
+  --accent-soft: #484342;
+  --success: #a6da95;
+  --success-soft: #304039;
+  --edge: #6e7492;
+  --focus: #cad3f5;
+  --focus-soft: #363a54;
+  --danger: #ed8796;
+  --danger-soft: #47303f;
+  --link: #f4dbd6;
+  --accent-hover: color-mix(in srgb, var(--accent) 82%, white);
+}
+[data-theme="darcula"] {
+  --button: #343746;
+  --warning: #ffb86c;
+  --warning-soft: #4b4038;
+  --surface: #282a36;
+  --bg: #21222c;
+  --surface-sunken: #343746;
+  --surface-hover: #414458;
+  --border: #4b4e63;
+  --border-strong: #8f93ad;
+  --text: #f8f8f2;
+  --line-strong: #f8f8f2;
+  --text-muted: #b4b8cf;
+  --accent: #f1fa8c;
+  --on-accent: #282a36;
+  --accent-border: #f1fa8c;
+  --accent-text: #f1fa8c;
+  --accent-soft: #454838;
+  --success: #50fa7b;
+  --success-soft: #264236;
+  --edge: #73778f;
+  --focus: #8be9fd;
+  --focus-soft: #313f4d;
+  --danger: #ff9b9b;
+  --danger-soft: #4c2d36;
+  --link: #8be9fd;
+  --accent-hover: color-mix(in srgb, var(--accent) 82%, white);
+}
+[data-theme="girly"] {
+  --button: #3a1e2f;
+  --warning: #f1daa5;
+  --warning-soft: #4d3530;
+  --surface: #2b1522;
+  --bg: #221019;
+  --surface-sunken: #3a1e2f;
+  --surface-hover: #4a283d;
+  --border: #5c344c;
+  --border-strong: #b0789a;
+  --text: #f3d6f3;
+  --line-strong: #ffe9f8;
+  --text-muted: #d5a6c6;
+  --accent: #ff80b1;
+  --on-accent: #2b1522;
+  --accent-border: #ff80b1;
+  --accent-text: #ff80b1;
+  --accent-soft: #5a2542;
+  --success: #f3d6f3;
+  --success-soft: #4b2443;
+  --edge: #93587b;
+  --focus: #f1daa5;
+  --focus-soft: #46302f;
+  --danger: #f1daa5;
+  --danger-soft: #4d3530;
+  --link: #ff94db;
+  --accent-hover: color-mix(in srgb, var(--accent) 82%, white);
+}
+
+/* tron-ui's three themes: the site's tokens, from tron-ui's own (tron-ui/tron.css) */
+[data-theme^="tron-"] {
+  --bg: var(--tr-bg);
+  --surface: var(--tr-surface);
+  --surface-sunken: var(--tr-sunken);
+  --surface-hover: color-mix(in srgb, var(--tr-accent) 9%, var(--tr-surface));
+  --button: var(--tr-raised);
+  --text: var(--tr-ink);
+  --text-muted: var(--tr-muted);
+  --border: var(--tr-hairline);
+  --border-strong: var(--tr-edge);
+  --edge: var(--tr-edge);
+  --line-strong: var(--tr-accent);
+  --accent: var(--tr-accent);
+  --on-accent: var(--tr-on-accent);
+  --accent-hover: color-mix(in srgb, var(--tr-accent) 72%, white);
+  --accent-border: var(--tr-accent);
+  --accent-text: var(--tr-accent);
+  --accent-soft: color-mix(in srgb, var(--tr-accent) 14%, var(--tr-bg));
+  --link: var(--tr-accent);
+  --focus: var(--tr-ink);
+  --focus-soft: var(--tr-raised);
+  --success: var(--tr-ok);
+  --success-soft: color-mix(in srgb, var(--tr-ok) 10%, var(--tr-bg));
+  --danger: var(--tr-danger);
+  --danger-soft: color-mix(in srgb, var(--tr-danger) 10%, var(--tr-bg));
+  --warning: var(--tr-warn);
+  --warning-soft: color-mix(in srgb, var(--tr-warn) 10%, var(--tr-bg));
+  --hl-1: var(--tr-hl-1);
+  --hl-2: var(--tr-hl-2);
+  --hl-3: var(--tr-hl-3);
+  --hl-4: var(--tr-hl-4);
+  --hl-5: var(--tr-hl-5);
+  --hl-6: var(--tr-hl-6);
+  --font-sans: var(--tr-font-ui);
+  --font-mono: var(--tr-font-mono);
+  --control: var(--tr-control);
+  --radius: 0px;
+  --radius-s: 0px;
+}
 
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -75,16 +224,18 @@ body {
   flex-direction: column;
   background: var(--bg);
   color: var(--text);
-  font: 400 1rem/1.55 var(--font-sans);
+  font: 400 0.9375rem/1.5 var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
 
 main { flex: 1; }
 
-h1, h2, h3, h4 { margin: 0; line-height: 1.2; }
-h1 { font-size: clamp(1.75rem, 1.4rem + 1.5vw, 2.25rem); font-weight: 750; letter-spacing: -0.02em; }
-h2 { font-size: 1.125rem; font-weight: 650; letter-spacing: -0.005em; }
-h3 { font-size: 1rem; font-weight: 650; }
+/* Kirigami.Heading: levels 1 to 4 are 1.35, 1.2, 1.15 and 1.1 times the text, not bold */
+h1, h2, h3, h4 { margin: 0; line-height: 1.3; font-weight: 400; }
+h1 { font-size: 1.35rem; }
+h2 { font-size: 1.2rem; }
+h3 { font-size: 1.15rem; }
+h4 { font-size: 1.1rem; }
 p { margin: 0; }
 
 a { color: var(--link); text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
@@ -94,16 +245,16 @@ code, kbd, pre, samp, textarea.mono { font-family: var(--font-mono); }
 code { font-size: 0.92em; }
 
 button, input, select, textarea { font: inherit; color: inherit; }
-button { cursor: pointer; }
-button:disabled { cursor: not-allowed; }
+/* The pointing hand is for links only */
+button, summary, label { cursor: default; }
 
 :focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
-  border-radius: var(--radius-s);
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+  border-radius: var(--radius);
 }
 
-::selection { background: light-dark(#ffe58a, #6b5800); color: var(--text); }
+::selection { background: var(--accent); color: var(--on-accent); }
 
 .visually-hidden {
   position: absolute !important;
@@ -124,10 +275,9 @@ button:disabled { cursor: not-allowed; }
   left: var(--space-4);
   top: -100px;
   z-index: 10;
-  padding: var(--space-2) var(--space-4);
+  padding: var(--medium) var(--large);
   background: var(--accent);
   color: var(--on-accent);
-  font-weight: 650;
   border-radius: var(--radius);
   text-decoration: none;
 }

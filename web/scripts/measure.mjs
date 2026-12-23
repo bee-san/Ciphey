@@ -7,7 +7,7 @@
 // Without --url it serves dist/ like GitHub Pages does (scripts/serve.mjs: gzip, no brotli).
 // Each run is a new browser context (empty cache). Per page it reports the bytes transferred
 // (compressed, as sent over the network) by kind, the first contentful paint, and "ready":
-// when the page's engine has loaded and the tool can be used (the status line says so).
+// when the page's engine has loaded and the tool can be used (the status line says so, or the home page sets a performance mark).
 // Prints a Markdown table of the medians.
 import puppeteer from "puppeteer-core";
 import { serve } from "./serve.mjs";
@@ -42,9 +42,9 @@ async function once(path, profile) {
   await cdp.send("Network.emulateNetworkConditions", { offline: false, ...PROFILES[profile] });
   const t0 = Date.now();
   await page.goto(base + path, { waitUntil: "load" });
-  await page.waitForFunction(() => /is ready/.test(document.getElementById("engine-status")?.textContent ?? ""), {
+  await page.waitForFunction(() => performance.getEntriesByName("ciphey-ready").length > 0 || /is ready/.test(document.getElementById("engine-status")?.textContent ?? ""), {
     timeout: 120_000,
-    polling: "mutation",
+    polling: 20,
   });
   const ready = await page.evaluate(() => performance.now());
   const fcp = await page.evaluate(() => performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? null);
@@ -78,7 +78,7 @@ for (const profile of profiles) {
   console.log("| Page | Transferred | HTML | CSS | JS | WebAssembly | First paint | Ready |");
   console.log("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
   for (const [name, path] of [
-    ["Decode", ""],
+    ["Home", ""],
     ["Identify", "identify/"],
     ["Is it language?", "language/"],
   ]) {

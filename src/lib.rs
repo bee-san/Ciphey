@@ -11,6 +11,7 @@
 //!   [`detect_plaintext`] and [`is_plaintext`].
 //! * [`search`] runs the search a step at a time, with its own options, and reports the
 //!   search tree as it grows: [`Search`].
+//! * [`graph_svg`] draws how a text was decoded, as an SVG picture.
 //!
 //! ```
 //! let decoded = ciphey::decoders::hexadecimal("3139322e3136382e302e31");
@@ -74,6 +75,8 @@ mod error;
 /// The filtration system builds what decoders to use at runtime
 /// By default it will use them all.
 mod filtration_system;
+/// Draws how a text was decoded, as an SVG picture.
+pub mod graph_svg;
 /// rayon's parallel iterators on native targets, sequential ones on WebAssembly
 mod parallel;
 /// Ciphey's search, a step at a time, with its own options: for showing the search as it

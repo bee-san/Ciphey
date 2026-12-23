@@ -5,9 +5,11 @@
 //!
 //! - `new Search(input, options)` and `search.step(budgetMs)` run the search a step at a
 //!   time and report the search tree as it grows, so a page can show it live;
+//! - `search.runDecoder(name, text)` runs one decoder with the search's options;
 //! - `decode(input, options)` runs a whole search and returns its answer;
 //! - `listDecoders()` lists the decoders;
 //! - `detectPlaintext(text, options)` says whether a text is plaintext, and what it is;
+//! - `renderGraphSvg(graph, options)` draws how a text was decoded, as an SVG picture;
 //! - `cipheyVersion()` is the library's version.
 //!
 //! The JavaScript names don't collide with those of pyWhat's and gibberish-or-not's
@@ -21,10 +23,11 @@
 use std::time::Duration;
 
 use ciphey::detection::{CheckerKind, DetectOptions, Detection, Sensitivity};
+use ciphey::graph_svg::{render_svg, DecodeGraph, SvgOptions};
 use ciphey::search::{
     PathStep, Progress, Search, SearchNode, SearchOptions, SearchResult, SearchState,
 };
-use ciphey::{detect_plaintext, list_decoders as decoders, DecoderInfo};
+use ciphey::{detect_plaintext, list_decoders as decoders, Candidate, DecoderInfo};
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
@@ -47,6 +50,8 @@ export interface SearchOptions {
   timeoutMs?: number;
   /** A crib: only text this regular expression (Rust syntax) matches is plaintext, and the other checkers are off. */
   regex?: string;
+  /** Text that is exactly one of these is plaintext too, checked before the other checkers. A crib turns it off. */
+  wordlist?: string[];
   /** Keep searching after the first plaintext, until the timeout or the end, and report every one. Default false. */
   topResults?: boolean;
   /** The English checker's sensitivity, for the input and the decoders that don't choose (the ciphers do). Default "medium". */
@@ -147,6 +152,19 @@ export interface DecoderInfo {
   keyFormat: string | null;
 }
 
+/** One decoding of a text, from `search.runDecoder`. */
+export interface Decoding {
+  text: string;
+  /** The key that gave this text, such as "13" for a Caesar shift, if the decoder reports one. */
+  key: string | null;
+  /** The id of the checker that accepted it as plaintext, if one did. */
+  checker: CheckerId | null;
+  checkerName: string | null;
+  /** What that checker took it for, such as "Words". */
+  description: string | null;
+  confidence: number | null;
+}
+
 /** Options for `detectPlaintext`. Every field is optional. */
 export interface DetectOptions {
   /** The checkers to run, in Ciphey's order. Default: lemmeknow, json, password, english, code. */
@@ -164,6 +182,39 @@ export interface PlaintextDetection {
   description: string;
   /** For pyWhat's formats, how sure the checker is, from 0 to 1, else null. */
   confidence: number | null;
+}
+
+/** A text in a `DecodeGraph`. */
+export interface GraphNode {
+  /** Unique in the graph. */
+  id: number;
+  /** The id of the text it was decoded from, null for the input. */
+  parent?: number | null;
+  /** The decoder that made it, null for the input. */
+  decoder?: string | null;
+  key?: string | null;
+  /** The text, or the start of it. */
+  text: string;
+  /** How many characters (code points) the whole text has, if `text` is only the start of it. */
+  length?: number | null;
+  /** Whether it is on the path to highlight. The texts it was decoded from are then on it too. */
+  onPath?: boolean;
+  /** The checker that accepted it as plaintext, such as "English Checker". Marks it as the answer. */
+  checker?: string | null;
+}
+
+/** What `renderGraphSvg` draws. */
+export interface DecodeGraph {
+  /** The input first, and every other text after the one it was decoded from. */
+  nodes: GraphNode[];
+}
+
+/** Options for `renderGraphSvg`. Every field is optional. */
+export interface SvgOptions {
+  /** The most boxes to draw, from 3 to 1,000. Default 60. */
+  maxBoxes?: number;
+  /** How many characters of its text a box's tooltip has. Default 1,000. */
+  textChars?: number;
 }
 "#;
 
@@ -198,6 +249,14 @@ extern "C" {
     /// The options of `detectPlaintext`, as JavaScript passes them
     #[wasm_bindgen(typescript_type = "DetectOptions")]
     pub type DetectOptionsArg;
+
+    /// The graph of `renderGraphSvg`, as JavaScript passes it
+    #[wasm_bindgen(typescript_type = "DecodeGraph")]
+    pub type DecodeGraphArg;
+
+    /// The options of `renderGraphSvg`, as JavaScript passes them
+    #[wasm_bindgen(typescript_type = "SvgOptions")]
+    pub type SvgOptionsArg;
 }
 
 /// The version of the ciphey library in this module, such as "0.12.1".
@@ -275,6 +334,18 @@ impl JsSearch {
         status(self.search.state()).to_string()
     }
 
+    /// Runs one decoder on `text`, checking what it makes of it with this search's options.
+    /// Returns every decoding (a Caesar shift for each key, say), an accepted one alone. It
+    /// doesn't change the search.
+    ///
+    /// # Errors
+    ///
+    /// Throws if no decoder has the name `decoder`.
+    #[wasm_bindgen(js_name = runDecoder, unchecked_return_type = "Decoding[]")]
+    pub fn run_decoder(&self, decoder: &str, text: &str) -> Result<JsValue, JsError> {
+        to_js(&decodings(&self.search, decoder, text)?)
+    }
+
     /// The plaintexts found so far, in order.
     ///
     /// # Errors
@@ -322,6 +393,24 @@ pub fn detect_plaintext_js(
     )?)
 }
 
+/// Draws `graph` as an SVG picture, like the "Steps" graph on Ciphey's website, and returns
+/// the SVG's source. It needs nothing else to show, so it can be saved as a file.
+///
+/// # Errors
+///
+/// Throws if the graph or the options aren't valid: an unknown field, a node without an id
+/// or a text.
+#[wasm_bindgen(js_name = renderGraphSvg)]
+pub fn render_graph_svg(
+    graph: DecodeGraphArg,
+    options: Option<SvgOptionsArg>,
+) -> Result<String, JsError> {
+    install_panic_hook();
+    let graph: DecodeGraph = parse_object(&graph, "graph")?;
+    let options = svg_options(from_js(options.map(JsValue::from))?);
+    Ok(render_svg(&graph, &options))
+}
+
 /// The options of `new Search` and `decode`, as JavaScript passes them.
 #[derive(Debug, Default, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
@@ -332,6 +421,8 @@ pub struct JsSearchOptions {
     pub timeout_ms: Option<f64>,
     /// `regex`
     pub regex: Option<String>,
+    /// `wordlist`
+    pub wordlist: Option<Vec<String>>,
     /// `topResults`
     pub top_results: Option<bool>,
     /// `sensitivity`
@@ -350,6 +441,16 @@ pub struct JsDetectOptions {
     pub sensitivity: Option<Sensitivity>,
     /// `regex`
     pub regex: Option<String>,
+}
+
+/// The options of `renderGraphSvg`, as JavaScript passes them.
+#[derive(Debug, Default, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields, default)]
+pub struct JsSvgOptions {
+    /// `maxBoxes`
+    pub max_boxes: Option<usize>,
+    /// `textChars`
+    pub text_chars: Option<usize>,
 }
 
 /// A `PathStep`, as JavaScript gets it.
@@ -577,6 +678,52 @@ impl From<Detection> for JsPlaintextDetection {
     }
 }
 
+/// A `Candidate`, as JavaScript gets it.
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct JsDecoding {
+    /// `text`
+    pub text: String,
+    /// `key`
+    pub key: Option<String>,
+    /// `checker`
+    pub checker: Option<&'static str>,
+    /// `checkerName`
+    pub checker_name: Option<&'static str>,
+    /// `description`
+    pub description: Option<String>,
+    /// `confidence`
+    pub confidence: Option<f32>,
+}
+
+impl From<Candidate> for JsDecoding {
+    fn from(candidate: Candidate) -> Self {
+        let found = candidate.detection.map(JsPlaintextDetection::from);
+        JsDecoding {
+            text: candidate.text,
+            key: candidate.key,
+            checker: found.as_ref().map(|found| found.checker),
+            checker_name: found.as_ref().map(|found| found.checker_name),
+            confidence: found.as_ref().and_then(|found| found.confidence),
+            description: found.map(|found| found.description),
+        }
+    }
+}
+
+/// `search.runDecoder`, on Rust values.
+///
+/// # Errors
+///
+/// If no decoder has the name `decoder`.
+pub fn decodings(search: &Search, decoder: &str, text: &str) -> Result<Vec<JsDecoding>, Error> {
+    let decoded = search.run_decoder(decoder, text)?;
+    Ok(decoded
+        .candidates
+        .into_iter()
+        .map(JsDecoding::from)
+        .collect())
+}
+
 /// `decode`, on Rust values.
 ///
 /// # Errors
@@ -648,6 +795,9 @@ pub fn search_options(options: JsSearchOptions) -> Result<SearchOptions, Error> 
     if let Some(regex) = options.regex {
         search = search.regex(&regex)?;
     }
+    if let Some(words) = options.wordlist {
+        search = search.wordlist(words.into_iter().collect());
+    }
     if let Some(sensitivity) = options.sensitivity {
         search = search.sensitivity(sensitivity);
     }
@@ -655,6 +805,18 @@ pub fn search_options(options: JsSearchOptions) -> Result<SearchOptions, Error> 
         search = search.preview_chars(chars);
     }
     Ok(search)
+}
+
+/// The [`SvgOptions`] `options` asks for.
+pub fn svg_options(options: JsSvgOptions) -> SvgOptions {
+    let mut svg = SvgOptions::new();
+    if let Some(boxes) = options.max_boxes {
+        svg = svg.max_boxes(boxes);
+    }
+    if let Some(chars) = options.text_chars {
+        svg = svg.text_chars(chars);
+    }
+    svg
 }
 
 /// `ms` milliseconds, which JavaScript passed as `name`.
@@ -715,7 +877,7 @@ fn from_js<T: for<'de> Deserialize<'de> + Default>(value: Option<JsValue>) -> Re
         return Ok(T::default());
     };
     if !is_plain_object(&value) {
-        return Err(JsError::new("options: not a plain object"));
+        return Err(not_an_object("options"));
     }
     for entry in js_sys::Object::entries(value.unchecked_ref()).iter() {
         let entry: js_sys::Array = entry.unchecked_into();
@@ -726,9 +888,21 @@ fn from_js<T: for<'de> Deserialize<'de> + Default>(value: Option<JsValue>) -> Re
             )));
         }
     }
-    let json =
-        js_sys::JSON::stringify(&value).map_err(|_| JsError::new("options: not a plain object"))?;
-    serde_json::from_str(&String::from(json)).map_err(|e| JsError::new(&format!("options: {e}")))
+    parse_object(&value, "options")
+}
+
+/// The plain object JavaScript passed as `name`, through JSON (`JSON.stringify`).
+fn parse_object<T: for<'de> Deserialize<'de>>(value: &JsValue, name: &str) -> Result<T, JsError> {
+    if !is_plain_object(value) {
+        return Err(not_an_object(name));
+    }
+    let json = js_sys::JSON::stringify(value).map_err(|_| not_an_object(name))?;
+    serde_json::from_str(&String::from(json)).map_err(|e| JsError::new(&format!("{name}: {e}")))
+}
+
+/// The error for something other than a plain object passed as `name`.
+fn not_an_object(name: &str) -> JsError {
+    JsError::new(&format!("{name}: not a plain object"))
 }
 
 /// Whether `value` is a plain object, `{...}`: its prototype is null or an object without
@@ -885,6 +1059,36 @@ mod tests {
             ..JsDetectOptions::default()
         };
         assert!(detect_with_options("hello", unknown).is_err());
+    }
+
+    #[test]
+    fn one_decoder_runs_with_the_searchs_options() {
+        let options: JsSearchOptions = serde_json::from_str(r#"{"wordlist": ["qwpzx7"]}"#).unwrap();
+        let search = Search::new("", search_options(options).unwrap()).unwrap();
+        let found = decodings(&search, "Base64", "cXdwejh4").unwrap();
+        assert_eq!((found.len(), found[0].text.as_str()), (1, "qwpz8x"));
+        assert_eq!(found[0].checker, None);
+        let found = decodings(&search, "b64", "cXdweng3").unwrap();
+        assert_eq!(found[0].text, "qwpzx7");
+        assert_eq!(found[0].checker, Some("wordlist"));
+        assert!(decodings(&search, "Base64", "not base64!")
+            .unwrap()
+            .is_empty());
+        assert!(decodings(&search, "nope", "x").is_err());
+        let json = serde_json::to_value(&found[0]).unwrap();
+        assert_eq!(json["checkerName"], "Wordlist Checker");
+        assert_eq!(json["key"], serde_json::Value::Null);
+    }
+
+    #[test]
+    fn svg_options_have_defaults() {
+        let options: JsSvgOptions = serde_json::from_str("{}").unwrap();
+        assert_eq!(svg_options(options), SvgOptions::default());
+        let options: JsSvgOptions =
+            serde_json::from_str(r#"{"maxBoxes": 5, "textChars": null}"#).unwrap();
+        assert_eq!(svg_options(options), SvgOptions::new().max_boxes(5));
+        assert!(serde_json::from_str::<JsSvgOptions>(r#"{"maxBoxes": -1}"#).is_err());
+        assert!(serde_json::from_str::<JsSvgOptions>(r#"{"boxes": 5}"#).is_err());
     }
 
     #[test]

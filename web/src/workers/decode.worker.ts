@@ -1,20 +1,32 @@
-// The Decode page's worker: loads Ciphey's WebAssembly module (the ciphey-wasm crate, see
+// The home page's worker: loads Ciphey's WebAssembly module (the ciphey-wasm crate, see
 // docs/wasm.md) and runs a search a step at a time, posting the tree's new nodes after each
 // step, so the page draws the search as it happens and stays responsive. Between steps it
 // reads its messages, so a "cancel" stops the search; the page terminates the worker if a
-// step takes too long to get there.
+// step takes too long to get there. A second worker of the same kind runs single decoders for
+// the panel beside the tree, and draws the steps as an SVG, so neither waits for a search.
 
-import init, { cipheyVersion, listDecoders, Search, type SearchProgress, type SearchResult } from "../wasm/decode/ciphey_wasm.js";
+import init, { cipheyVersion, detectPlaintext, listDecoders, renderGraphSvg, Search, type SearchOptions, type SearchProgress, type SearchResult } from "../wasm/decode/ciphey_wasm.js";
 import wasmUrl from "../wasm/decode/ciphey_wasm_bg.wasm?url";
-import type { DecodeErrorKind, DecodeEvent, DecodeRequest, DecodeResult, DecoderInfo, TreeNode } from "../lib/protocol";
+import {
+  type DecodeErrorKind,
+  type DecodeEvent,
+  type DecodeOptions,
+  type DecodeRequest,
+  type DecodeResult,
+  type DecoderInfo,
+  type Decoding,
+  PREVIEW_CHARS,
+  type ReplayStep,
+  type TreeNode,
+} from "../lib/protocol";
 
 declare const self: DedicatedWorkerGlobalScope;
 
 /** Why the module didn't load, in words for the page. */
 function loadFailure(error: unknown, name: string): string {
   return error instanceof WebAssembly.CompileError
-    ? `This browser can't run ${name}. Try a recent Chrome, Firefox or Safari.`
-    : `Couldn't download ${name}. Check your connection, then press Try again.`;
+    ? `This browser can’t run ${name}. Try a recent Chrome, Firefox or Safari.`
+    : `Couldn’t download ${name}. Check the connection, then press Try Again.`;
 }
 const post = (event: DecodeEvent) => self.postMessage(event);
 
@@ -23,10 +35,6 @@ const STEP_MS = 40;
 /** If the page gives no budget (it always does), the desktop one. */
 const DEFAULT_MEMORY_LIMIT = 2 * 1024 ** 3;
 
-/** Characters of each node's text the page gets (it shows up to 160). */
-const PREVIEW_CHARS = 160;
-
-type Message = DecodeRequest;
 type Decode = Extract<DecodeRequest, { type: "decode" }>;
 
 let current: { id: number; search: Search; texts: Map<number, { parent: number | null; text: string }> } | null = null;
@@ -54,11 +62,11 @@ function describe(error: unknown): { message: string; kind?: DecodeErrorKind } {
     dead = true;
     if (panicked) {
       return {
-        message: "Ciphey crashed on this input. That's a bug in Ciphey: please report it, with the input, at github.com/bee-san/Ciphey/issues.",
+        message: "Ciphey crashed on this input. That’s a bug in Ciphey: please report it, with the input, at github.com/bee-san/Ciphey/issues.",
         kind: "crash",
       };
     }
-    return { message: "Ciphey ran out of memory. Try a shorter time limit, or a crib.", kind: "memory" };
+    return { message: "Ciphey ran out of memory. Try a shorter time limit, or give it part of the answer in Settings.", kind: "memory" };
   }
   return { message: text };
 }
@@ -66,7 +74,7 @@ function describe(error: unknown): { message: string; kind?: DecodeErrorKind } {
 const ready = init({ module_or_path: wasmUrl })
   .then((output) => {
     memory = output.memory;
-    const decoders = (listDecoders() as DecoderInfo[]).map((d) => ({ name: d.name, tags: d.tags }));
+    const decoders = (listDecoders() as DecoderInfo[]).map((d) => ({ name: d.name, tags: d.tags, description: d.description, link: d.link }));
     post({ type: "ready", version: cipheyVersion(), decoders, live: true, reusable: true });
     return true;
   })
@@ -76,6 +84,82 @@ const ready = init({ module_or_path: wasmUrl })
     post({ type: "error", id: null, message: loadFailure(error, "Ciphey") });
     return false;
   });
+
+const searchOptions = (o: DecodeOptions): SearchOptions => ({
+  timeout: o.timeout,
+  regex: o.regex === "" ? undefined : o.regex,
+  topResults: o.topResults,
+  sensitivity: o.sensitivity,
+  wordlist: o.wordlist.length ? o.wordlist : undefined,
+  previewChars: PREVIEW_CHARS,
+});
+
+// --- Single decoders ----------------------------------------------------------------------
+
+const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
+/** The newest "try": an older one stops at its next decoder. */
+let trying = 0;
+
+async function tryDecoders(request: Extract<DecodeRequest, { type: "try" }>): Promise<void> {
+  const { id, text, decoders, options } = request;
+  trying = id;
+  const search = new Search("", searchOptions(options));
+  try {
+    for (const [i, decoder] of decoders.entries()) {
+      const decodings = search
+        .runDecoder(decoder, text)
+        .filter((d) => d.text !== text)
+        .map((d): Decoding => {
+          const chars = Array.from(d.text);
+          return {
+            key: d.key,
+            text: chars.slice(0, PREVIEW_CHARS).join(""),
+            length: chars.length,
+            checker: d.checker,
+            checkerName: d.checkerName,
+            description: d.description,
+          };
+        });
+      post({ type: "tried", id, decoder, decodings, last: i === decoders.length - 1 });
+      await pause();
+      if (trying !== id) return;
+    }
+  } finally {
+    if (!dead) search.free();
+  }
+}
+
+/** A crib nothing matches, so a decoder returns every text it makes and not one it accepted. */
+const NOTHING_ACCEPTED = "[^\\s\\S]";
+
+/** The whole text at the end of `steps`, or null if the decoders don't make those texts (any more). */
+function replay(input: string, steps: readonly ReplayStep[], options: DecodeOptions): string | null {
+  let text = input;
+  for (const step of steps) {
+    let next: string | undefined;
+    for (const regex of [options.regex, NOTHING_ACCEPTED]) {
+      const search = new Search("", searchOptions({ ...options, regex }));
+      try {
+        next = search.runDecoder(step.decoder, text).find((d) => d.text.startsWith(step.text) && Array.from(d.text).length === step.length)?.text;
+      } finally {
+        if (!dead) search.free();
+      }
+      if (next !== undefined) break;
+    }
+    if (next === undefined) return null;
+    text = next;
+  }
+  return text;
+}
+
+function cribIsValid(regex: string): boolean {
+  try {
+    detectPlaintext("", { regex });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** The output of each step of a result's path, from the nodes on its branch. */
 function withStepTexts(r: SearchResult, texts: Map<number, { parent: number | null; text: string }>): DecodeResult {
@@ -111,13 +195,7 @@ async function run(request: Decode): Promise<void> {
   const budget = request.memoryLimit || DEFAULT_MEMORY_LIMIT;
   let search: Search;
   try {
-    search = new Search(input, {
-      timeout: options.timeout,
-      regex: options.regex === "" ? undefined : options.regex,
-      topResults: options.topResults,
-      sensitivity: options.sensitivity,
-      previewChars: PREVIEW_CHARS,
-    });
+    search = new Search(input, searchOptions(options));
   } catch (error) {
     const d = describe(error);
     // Options Ciphey rejects: with a crib set, a crib that doesn't compile
@@ -179,7 +257,12 @@ async function run(request: Decode): Promise<void> {
   }
 }
 
-self.onmessage = async (event: MessageEvent<Message>) => {
+function fail(id: number, error: unknown): void {
+  const d = describe(error);
+  post({ type: "error", id, message: d.message, kind: d.kind });
+}
+
+self.onmessage = async (event: MessageEvent<DecodeRequest>) => {
   const message = event.data;
   if (message.type === "cancel") {
     if (current?.id === message.id) current = null; // run() frees it after its step
@@ -192,7 +275,31 @@ self.onmessage = async (event: MessageEvent<Message>) => {
     post({ type: "error", id: message.id, message: "Ciphey has to restart after a crash." });
     return;
   }
-  if (cancelled.delete(message.id)) return;
-  current = null;
-  void run(message);
+  switch (message.type) {
+    case "decode":
+      if (cancelled.delete(message.id)) return;
+      current = null;
+      void run(message);
+      return;
+    case "try":
+      tryDecoders(message).catch((error: unknown) => fail(message.id, error));
+      return;
+    case "replay":
+      try {
+        post({ type: "replayed", id: message.id, text: replay(message.input, message.steps, message.options) });
+      } catch (error) {
+        fail(message.id, error);
+      }
+      return;
+    case "draw":
+      try {
+        post({ type: "drawn", id: message.id, svg: renderGraphSvg({ nodes: message.nodes }) });
+      } catch (error) {
+        fail(message.id, error);
+      }
+      return;
+    case "check-crib":
+      post({ type: "crib-checked", id: message.id, ok: cribIsValid(message.regex) });
+      return;
+  }
 };

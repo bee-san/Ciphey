@@ -6,6 +6,9 @@ export const SENSITIVITIES: readonly Sensitivity[] = ["low", "medium", "high"];
 
 // --- Decode (Ciphey) ---------------------------------------------------------------------
 
+/** Characters of each text of the search tree the worker reports. */
+export const PREVIEW_CHARS = 160;
+
 export interface DecodeOptions {
   /** Seconds the search may take. */
   timeout: number;
@@ -15,6 +18,8 @@ export interface DecodeOptions {
   topResults: boolean;
   /** How lenient the English checker is (Low is the strictest). */
   sensitivity: Sensitivity;
+  /** Text that is exactly one of these is plaintext too, unless there is a crib. */
+  wordlist: string[];
 }
 
 /** One decoder of a path. */
@@ -93,12 +98,55 @@ export interface SearchUpdate {
 export interface DecoderInfo {
   name: string;
   tags: string[];
+  /** What it decodes, in a sentence or two, and where to read more. */
+  description: string;
+  link: string;
+}
+
+/** What a checker said of a text it accepted, and when the search got there (null if none did). */
+export type Accepted = Pick<DecodeResult, "checker" | "checkerName" | "description" | "confidence"> & { elapsedMs: number | null };
+
+/** What one decoder made of a text. */
+export interface Decoding {
+  key: string | null;
+  /** The start of the text, and the length of all of it, in characters. */
+  text: string;
+  length: number;
+  /** The checker that accepted it as plaintext, if one did. */
+  checker: string | null;
+  checkerName: string | null;
+  description: string | null;
+}
+
+/** A decoder to run again, and which of its texts to take. */
+export type ReplayStep = Pick<Decoding, "key" | "text" | "length"> & { decoder: string };
+
+/** A text in the picture of the steps, as the module's `renderGraphSvg` takes it (docs/wasm.md). */
+export interface PictureNode {
+  id: number;
+  parent: number | null;
+  decoder: string | null;
+  key: string | null;
+  /** The start of the text, and the length of all of it, in characters. */
+  text: string;
+  length: number;
+  onPath: boolean;
+  /** Who accepted it as an answer. */
+  checker: string | null;
 }
 
 export type DecodeRequest =
   /** `memoryLimit`: the bytes of WebAssembly memory the search may use (the page decides, see words.ts). */
   | { type: "decode"; id: number; input: string; options: DecodeOptions; memoryLimit: number }
-  | { type: "cancel"; id: number };
+  | { type: "cancel"; id: number }
+  /** Runs each of `decoders` on `text`, for the list of ways to decode it. A newer one replaces it. */
+  | { type: "try"; id: number; text: string; decoders: string[]; options: DecodeOptions }
+  /** Runs `steps` one after another from `input`, for the whole of a text the page has the start of. */
+  | { type: "replay"; id: number; input: string; steps: ReplayStep[]; options: DecodeOptions }
+  /** Draws the texts as an SVG: the input first, and every other text after its parent. */
+  | { type: "draw"; id: number; nodes: PictureNode[] }
+  /** Whether Ciphey can read `regex` as a regular expression. */
+  | { type: "check-crib"; id: number; regex: string };
 
 /** Why a search failed: a crib that isn't a regex, a panic in Ciphey, or memory running out. */
 export type DecodeErrorKind = "crib" | "crash" | "memory";
@@ -115,6 +163,11 @@ export type DecodeEvent =
     }
   | { type: "update"; id: number; update: SearchUpdate }
   | { type: "cancelled"; id: number }
+  /** One decoder's answer to a "try"; `decodings` is empty if it can't read the text. */
+  | { type: "tried"; id: number; decoder: string; decodings: Decoding[]; last: boolean }
+  | { type: "replayed"; id: number; text: string | null }
+  | { type: "drawn"; id: number; svg: string }
+  | { type: "crib-checked"; id: number; ok: boolean }
   | { type: "error"; id: number | null; message: string; kind?: DecodeErrorKind };
 
 // --- Identify (pyWhat) -------------------------------------------------------------------
@@ -147,18 +200,20 @@ export interface IdentifyMatch {
   fragment: boolean;
 }
 
+/** pyWhat's answer about one text. */
+export interface Identified {
+  matches: IdentifyMatch[];
+  /** The regular expression of each format in `matches`, by its name: too long to repeat in every match. */
+  regexes: ReadonlyMap<string, string>;
+  /** pyWhat stopped at MAX_MATCHES (lib/pieces.ts): the text has more. */
+  capped: boolean;
+}
+
 export type IdentifyRequest = { type: "identify"; id: number; text: string; options: IdentifyOptions };
 
 export type IdentifyEvent =
   | { type: "ready"; version: string; tags: string[] }
-  | {
-      type: "identified";
-      id: number;
-      matches: IdentifyMatch[];
-      /** pyWhat stopped at MAX_MATCHES (lib/pieces.ts): the text has more. */
-      capped: boolean;
-      elapsedMs: number;
-    }
+  | ({ type: "identified"; id: number; elapsedMs: number } & Identified)
   /** `crashed`: the module aborted, and the page must start a new worker. */
   | { type: "error"; id: number | null; message: string; crashed?: boolean };
 

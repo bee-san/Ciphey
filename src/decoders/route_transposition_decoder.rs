@@ -112,7 +112,7 @@ static QUADGRAMS: Lazy<Box<[f32]>> =
     Lazy::new(|| parse_quadgrams(include_str!("../storage/ngrams/english_quadgrams.txt")));
 
 /// Upper-case English words.
-static DICTIONARY: Lazy<Dictionary> =
+pub(super) static DICTIONARY: Lazy<Dictionary> =
     Lazy::new(|| Dictionary::parse(include_str!("../storage/ngrams/english_words.txt")));
 
 /// log10 of the English frequency of each letter A to Z.
@@ -238,7 +238,7 @@ enum Outcome<T> {
 
 /// Why [`crack_text`] failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Reason {
+pub(super) enum Reason {
     /// More than [`MAX_CHARS`] characters.
     TooLong,
     /// Fewer than [`MIN_LETTERS`] ASCII letters.
@@ -338,7 +338,7 @@ fn crack_text<T>(
 /// least 80% of the characters that aren't whitespace. Hexadecimal (11% letters), binary,
 /// Morse code and the benchmark's gibberish (63%) fail; Base64 (86 to 88%) passes and is
 /// left to [`fits_english_letters`]. Returns how often each letter occurs.
-fn check_letters(text: &str) -> Result<[usize; 26], Reason> {
+pub(super) fn check_letters(text: &str) -> Result<[usize; 26], Reason> {
     // A character takes at most four bytes
     if text.len() > 4 * MAX_CHARS {
         return Err(Reason::TooLong);
@@ -372,7 +372,7 @@ fn check_letters(text: &str) -> Result<[usize; 26], Reason> {
 /// their mean log10 English frequency is at most [`LETTER_FIT_SPREAD`] / √letters below
 /// [`ENGLISH_LETTER_FIT`]. A transposition doesn't change the letters, so this rejects
 /// the Base64, Caesar and Vigenère texts a search mostly sees without making a reading.
-fn fits_english_letters(counts: &[usize; 26]) -> bool {
+pub(super) fn fits_english_letters(counts: &[usize; 26]) -> bool {
     let letters: usize = counts.iter().sum();
     if letters == 0 {
         return false;
@@ -489,7 +489,7 @@ impl Ciphertext {
 /// letters in three or more groups that are all the same length apart from a shorter
 /// last one, as ciphertexts are often written (`SXAAU YPOCR DVHFK TGOIB`). Otherwise the
 /// whitespace was transposed with the rest of the text, as a rail fence transposes it.
-fn drops_whitespace(text: &str) -> bool {
+pub(super) fn drops_whitespace(text: &str) -> bool {
     let groups: Vec<&str> = text.split_whitespace().collect();
     let Some((last, rest)) = groups.split_last() else {
         return true;
@@ -784,11 +784,11 @@ fn parse_quadgrams(data: &str) -> Box<[f32]> {
 }
 
 /// Upper-case English words, for telling which readings without spaces read as English.
-struct Dictionary {
+pub(super) struct Dictionary {
     /// The words.
     words: HashSet<&'static str>,
     /// Length of the longest word.
-    longest: usize,
+    pub(super) longest: usize,
 }
 
 impl Dictionary {
@@ -804,7 +804,7 @@ impl Dictionary {
     }
 
     /// Whether the upper-case ASCII letters `word` are a word.
-    fn contains(&self, word: &[u8]) -> bool {
+    pub(super) fn contains(&self, word: &[u8]) -> bool {
         word.len() <= self.longest
             && std::str::from_utf8(word).is_ok_and(|word| self.words.contains(word))
     }
@@ -813,7 +813,7 @@ impl Dictionary {
 /// The share of the letters of `plaintext` that dictionary words can cover, with the
 /// words placed so that they cover as many as possible. Only the first
 /// [`COVERAGE_LETTERS`] letters are looked at.
-fn word_coverage(plaintext: &str) -> f64 {
+pub(super) fn word_coverage(plaintext: &str) -> f64 {
     let letters: Vec<u8> = plaintext
         .bytes()
         .filter(u8::is_ascii_alphabetic)

@@ -92,16 +92,20 @@ link all three.
 | `search.step(budgetMs)` | Searches for about `budgetMs` ms and returns a `SearchProgress`. `Infinity` runs it to its end |
 | `search.status` | `"running"`, `"decoded"`, `"not_found"` (nothing left to try) or `"timed_out"` |
 | `search.results()` | Every `SearchResult` so far |
+| `search.runDecoder(name, text)` | Runs one decoder on `text`, checked with the search's options, without changing the search. Returns `[{text, key, checker, checkerName, description, confidence}]`: every decoding, or the accepted one alone. Throws if there's no such decoder |
 | `search.free()` | Frees the search's memory in the module |
 | `decode(input, options?)` | The whole search at once: the first `SearchResult`, or `null`. Blocks up to the timeout |
 | `listDecoders()` | `[{name, id, aliases, tags, description, link, keyFormat}]` |
 | `detectPlaintext(text, options?)` | What Ciphey's plaintext checkers take `text` for: `{checker, checkerName, description, confidence}` or `null`. Options: `checkers` (ids), `sensitivity`, `regex` |
+| `renderGraphSvg(graph, options?)` | An SVG picture of how a text was decoded, as a string (below) |
 | `cipheyVersion()` | The library's version, such as `"0.12.1"` |
 
 The options of `new Search` and `decode`, all optional:
 
 - `timeout` (seconds) or `timeoutMs`, default 5 s;
 - `regex`: a crib, in Rust's regex syntax; only text it matches is plaintext;
+- `wordlist`: an array of strings; text that is exactly one of them is plaintext too,
+  checked before the other checkers. A crib turns it off;
 - `topResults`: keep searching after the first plaintext, until the timeout or the end;
 - `sensitivity`: `"low"`, `"medium"` or `"high"` for the English checker, where `"low"` is
   the strictest;
@@ -144,6 +148,27 @@ text, 11 to 14 s under Node.js, most of it in the Base58 decoders
 timeout before every decoder. Searches never prompt, use no cache and print nothing. A
 panic is logged to `console.error` before the module aborts; the instance is unusable
 after that, so start a new one.
+
+`renderGraphSvg` draws a tree of texts like the website's Steps graph, with the library's
+`ciphey::graph_svg`, which the MCP server can use too. The SVG needs nothing else to show, so
+a page can offer it as a file:
+
+```js
+const svg = renderGraphSvg({
+  nodes: [
+    { id: 0, text: "dXJ5eWIgamJleXE=" },
+    { id: 1, parent: 0, decoder: "Base64", text: "uryyb jbeyq" },
+    { id: 2, parent: 1, decoder: "caesar", key: "13", text: "hello world", checker: "English Checker" },
+    { id: 3, parent: 0, decoder: "Reverse", text: "=EXelJmagIWe5JXd" }, // tried, off the path
+  ],
+});
+```
+
+A node comes after its parent. `checker` marks the answer, and the way to it is highlighted;
+without an answer, `onPath: true` on the last text of the path does that. `length` is the
+number of characters of the whole text, if `text` is only the start of it. The options are
+`maxBoxes` (default 60) and `textChars`, how much of a text its box's tooltip has (default
+1,000).
 
 ### Memory
 

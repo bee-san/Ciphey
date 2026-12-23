@@ -13,6 +13,9 @@ use crate::cli_pretty_printing::decoded_how_many_times;
 use crate::clock::Deadline;
 use crate::decoders::hash_decoder::may_be_crackable;
 use crate::decoders::interface::Crack;
+use crate::decoders::modhex_decoder::is_modhex;
+use crate::decoders::reverse_each_word_decoder::reads_backwards;
+use crate::decoders::xxencode_decoder::is_xxencoded_file;
 use crate::decoders::DECODER_MAP;
 use crate::filtration_system::get_all_decoders;
 
@@ -189,8 +192,8 @@ fn should_try_decoder(decoder: &(dyn Crack + Sync), last: Option<&crate::CrackRe
 
 /// Whether the decoder of `step` is tagged `program`: its output can be a tiny part of its
 /// input by design. A steganography decoder (Zero-width) returns the hidden message
-/// without its cover text, which can be any length, and an interpreter prints less than
-/// its program.
+/// without its cover text, which can be any length, an interpreter prints less than its
+/// program, and Chuck Norris unary and Manchester code take about 20 characters to write one.
 fn shrinks_by_design(step: &crate::CrackResult) -> bool {
     DECODER_MAP
         .get(step.decoder)
@@ -257,11 +260,18 @@ fn expand_node(
     };
     let last_decoder = current_node.state.path.last();
     let decoders = get_all_decoders();
+    // Modhex is only letters, which most ciphers can turn into English-looking junk
+    let is_modhex = is_modhex(text);
+    // ROT18 changes the digits in a file and keeps the words around the data, which pass for
+    // English then
+    let is_xxencoded_file = is_xxencoded_file(text);
 
     decoders
         .components
         .par_iter()
         .filter(|d| should_try_decoder(d.as_ref(), last_decoder))
+        .filter(|d| !is_modhex || matches!(d.get_name(), "Modhex" | "Reverse"))
+        .filter(|d| !is_xxencoded_file || d.get_name() == "Xxencode")
         .filter(|d| d.get_name() != "Hash" || may_be_crackable(text))
         .flat_map_iter(|decoder| {
             let mut children = Vec::new();
@@ -346,12 +356,15 @@ fn expand_node(
 /// Sort key for competing results from one batch: regex-style checker hits and strict
 /// English hits first, lenient English hits second, then cheaper paths. Without this a
 /// Vigenere output that scrapes past the Medium English check can beat a correct Reverse.
-fn result_confidence(node: &AStarNode) -> (u8, f32) {
+///
+/// Before the cost comes whether a text reached by reversing has its words in the wrong order:
+/// `Reverse → atbash` and `Reverse each word → atbash` give the same words.
+fn result_confidence(node: &AStarNode) -> (u8, bool, f32) {
     let Some(text) = node.state.text.first() else {
-        return (u8::MAX, f32::INFINITY);
+        return (u8::MAX, false, f32::INFINITY);
     };
     let Some(last) = node.state.path.last() else {
-        return (u8::MAX, f32::INFINITY);
+        return (u8::MAX, false, f32::INFINITY);
     };
     let class = if last.checker_name == "English Checker" {
         let strict = Checker::<EnglishChecker>::new().with_sensitivity(Sensitivity::Low);
@@ -363,7 +376,10 @@ fn result_confidence(node: &AStarNode) -> (u8, f32) {
     } else {
         0
     };
-    (class, node.cost)
+    let is_reversed =
+        |step: &crate::CrackResult| matches!(step.decoder, "Reverse" | "Reverse each word");
+    let backwards = node.state.path.iter().any(is_reversed) && reads_backwards(text);
+    (class, backwards, node.cost)
 }
 
 /// Keeps only the first result for each text, in batch order (for one node's results, the
@@ -951,6 +967,21 @@ mod tests {
     }
 
     #[test]
+    fn reversed_words_in_the_right_order_come_first() {
+        let result = |decoder: &'static str, text: &str, cost: f32| {
+            let mut node = result_node(text, decoder, "English Checker");
+            node.cost = cost;
+            node
+        };
+        let in_order = result("Reverse each word", "attack at dawn", 2.5);
+        let backwards = result("Reverse", "dawn at attack", 2.0);
+        assert!(result_confidence(&in_order) < result_confidence(&backwards));
+        // Without a reversal in the path only the cost counts
+        let other = result("caesar", "dawn at attack", 2.0);
+        assert!(result_confidence(&other) < result_confidence(&in_order));
+    }
+
+    #[test]
     fn sanity_rejects_unmarked_flags_from_flag_shaped_input() {
         let flag = |text: &str| AStarNode {
             state: DecoderResult {
@@ -1098,6 +1129,15 @@ mod tests {
             1405,
             false
         ));
+    }
+
+    #[test]
+    fn sanity_lets_chuck_norris_unary_shrink_text() {
+        // `HELLO WORLD` is 223 zeros and spaces: 11 * 20 < 223
+        for (decoder, passes) in [("Chuck Norris unary", true), ("Base64", false)] {
+            let node = result_node("HELLO WORLD", decoder, "English Checker");
+            assert_eq!(result_passes_sanity(&node, 223, false), passes);
+        }
     }
 
     #[test]

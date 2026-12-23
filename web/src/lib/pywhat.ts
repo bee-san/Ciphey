@@ -19,6 +19,7 @@ export function identifyOptionsJson(o: IdentifyOptions): string {
 
 interface RawPattern {
   Name?: unknown;
+  Regex?: unknown;
   Description?: unknown;
   Rarity?: unknown;
   Tags?: unknown;
@@ -38,9 +39,9 @@ const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? 
 /**
  * The matches in pywhat's JSON output, in its order, or the error it reported. A match's link
  * is the one a processor gave it, else the format's URL followed by the match without spaces
- * (pyWhat's `get_link`).
+ * (pyWhat's `get_link`). `regexes` gets the regular expression of each format, by its name.
  */
-export function flattenMatches(json: string): IdentifyMatch[] | { error: string } {
+export function flattenMatches(json: string, regexes?: Map<string, string>): IdentifyMatch[] | { error: string } {
   let parsed: unknown;
   try {
     parsed = JSON.parse(json);
@@ -49,7 +50,7 @@ export function flattenMatches(json: string): IdentifyMatch[] | { error: string 
     void e;
     return {
       error:
-        "This text has more matches than pyWhat can list here. Narrow them down with Filters (raise the rarity's start, or hide tags), or identify a smaller part of the text.",
+        "This text has more matches than pyWhat can list here. Narrow them down with Filters (raise the rarity’s start, or hide tags), or identify a smaller part of the text.",
     };
   }
   if (typeof parsed !== "object" || parsed === null) return { error: "pyWhat returned no result" };
@@ -63,10 +64,13 @@ export function flattenMatches(json: string): IdentifyMatch[] | { error: string 
       const p = raw["Regex Pattern"] ?? {};
       const matched = typeof raw.Matched === "string" ? raw.Matched : "";
       const url = str(p.URL);
+      const name = str(p.Name) ?? "Unknown format";
+      const regex = str(p.Regex);
+      if (regex) regexes?.set(name, regex);
       matches.push({
         id: matches.length,
         matched,
-        name: str(p.Name) ?? "Unknown format",
+        name,
         description: str(p.Description),
         rarity: typeof p.Rarity === "number" ? p.Rarity : 0,
         tags: Array.isArray(p.Tags) ? p.Tags.filter((t): t is string => typeof t === "string") : [],
