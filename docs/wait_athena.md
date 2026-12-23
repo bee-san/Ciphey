@@ -387,7 +387,7 @@ pub fn start(duration: u32) -> Receiver<()> {
             display_wait_athena_results();
         }
         
-        sender.send(()).expect("Timer should send succesfully");
+        sender.send(()).expect("Timer should send successfully");
     });
 
     recv
