@@ -1574,6 +1574,22 @@ success = true
 input = "Mmfmffpfmmfpmppffm mfffmm mmmppp mmmfmffmpppfppmmmmfmpmppmpm mpmmppmmfppfmpmmffpppmfm fmpppfppfpmf. Ffmppffmf mfmmfffpmmpp mfffmp mpppppmmfpffffmpfmfmpmppmpm ppfpff mpppppmmfppfmpmmppmpm fmpmppfpffmp mmmpppmpm mfffmp fmppffmffmppfmm fmpppf fppppfpffpmp ppffmffmp fppmfpmmmfmp fppmmmfmm mpmppfpppmpp fmpppf mfffmp, fppmfffmpmfpppffmffmp ffmppffmf mfpmmmfpmmffpppmfm fmpppf pmppppppffpp fmpmfpmpp pmpmppffm ppfpff mppfpmmppppp fmpmfpmpp mmfmffpfmmfpmpppff. Mfffmp fmmmppmmmpffmmfmfpmppfmm fmpmfppffppffmfmfmmfp ppmmmmpppffm pfmppffmmfmmmffmmppmfmpp mpmmppmmfppfmpmmffpppmfmfmm, mmfmfpmppmmfpmpfmm mppmmmmmfmfp mmfmmmpppmpmmffmpmmmmfmpmpp fmpppf fmmmppmpp fppmfpmppfmpmfpmpppff mfffmp pmfppfppfpmpfmm pmfmffpmpmpp Mpppppmfmpmfmfffmmmfp ppfpff ppmmmmfmpmmfmfpmppfmm mmm pmppppppffppppp pfmmmmfmpfmpmpppffppp fmmfmfmmfmfp mmmfmm mmmppp mppppmmmmmffpmf mmmmpmmpmpffmppfmmfmm, mmmpppmpm fmmfmpppfpfmfmm fppmfpmppppp mfffmp mpfmffpppmpmfmm fmmppfppmmppfmpmfpmffpppmfm fmpmfpmmmfmp pffmppmmmmpmfmm pmfmffpmpmpp pfmpmfmmmmffpppfmpmppfpffmp. Ppmppffmmfmp ppfmpf fmpmfpmpp fmpmffppmmpp fmpmfpmfffmm fmpmmmpmpmppfmm pmfmppfmmfmm fmpmfpmmmppp mmm fmmmppmmfppfpppmpm, fppmfpmffmmfmfp ppmmmmpmpmppfmm mfffmp mfpmmmpppmpmffm mpfppfpff mmfmmmpfmfmpfmfpffmpp fmpmfpmpp mpfpmfmmmmfm mmfmfpmmmpmfpmfmpppppmfmmppfmm, pfmfmfffpffppmfmpp mfpfmfpppfmpfmm mmmpppmpm mpfppfpff mmmpppffmppfpppmpp fppmfpppf fmmfmpfmfppmmmppmfmppfmm mmmmmfpffppffmmfmm mmm fmmfmppffmmmpppmfmmpp fmmfmppffmffpppmfm mffppp mmm pmfppfmfm mpfmffpmfmpp."
 expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
 
+# Pig Latin inputs follow the rules on Omniglot: `way` after a vowel, and y and qu are moved
+# when a word starts with them
+[[case]]
+decoder = "Pig Latin"
+size = "medium"
+success = true
+input = "Eetmay emay atway ethay oldway ighthouselay afterway idnightmay andway ingbray ethay apmay, ethay eykay andway away orchtay."
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+decoder = "Pig Latin"
+size = "long"
+success = true
+input = "Ipheycay isway anway automatedway ecodingday ooltay. Ouyay ivegay itway encryptedway orway encodedway exttay andway itway iestray otay orkway outway atwhay asway oneday otay itway, ithoutway ouyay avinghay otay owknay ethay eykay orway evenway ethay iphercay. Itway earchessay oughthray anymay ossiblepay ecodingsday, eckschay eachway andidatecay otay eesay etherwhay itway ookslay ikelay Englishway orway atchesmay away ownknay atternpay uchsay asway anway emailway addressway, andway opsstay enwhay itway indsfay omethingsay atthay eadsray ikelay aintextplay. Ostmay ofway ethay imetay isthay akestay esslay anthay away econdsay, ichwhay akesmay itway andyhay orfay apturecay ethay agflay allengeschay, uzzlepay untshay andway orfay anyoneway owhay umblesstay acrossway away angestray ingstray inway away oglay ilefay."
+expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
+
 # Every character escaped as \uXXXX: CyberChef's "Escape Unicode Characters" with
 # "Encode all chars" on and the other options at their defaults (prefix \u, padding 4,
 # uppercase hex). Literal strings ('...'), so TOML leaves the backslashes alone.
