@@ -19,19 +19,19 @@
 //! [Wikipedia](https://en.wikipedia.org/wiki/Trifid_cipher), a full stop in the example above,
 //! `#` for the American Cryptogram Association.
 //!
-//! The key is the cube and the period: 2 to 15, or the whole message. In order:
+//! The key is the cube and the period: 2 to 15, or the whole message. These cubes are tried:
 //! 1. The cube of the example above, and about 140 keywords that puzzles like.
 //! 2. The 11,800 words of `src/storage/ngrams/english_words.txt`.
-//! 3. From 200 letters, any cube, by simulated annealing over swaps of its letters. The period
-//!    is known by then: the ciphertext letters that share plaintext letters are a third of a
-//!    period apart, and some pairs of them repeat more often than chance (see
-//!    [`period_evidence`]).
+//! 3. If those don't work and there are 200 letters or more: any cube, by simulated annealing
+//!    over swaps of its letters. The period is known by then, because the ciphertext letters
+//!    that share plaintext letters are a third of a period apart, and some pairs of them repeat
+//!    more often than chance (see [`period_evidence`]).
 //!
 //! The more keys are tried, the likelier it is that one of them turns a text into English by
 //! chance, so a plaintext needs more evidence the longer the list is that its keyword came from
 //! (see [`MIN_MARGIN`]). In practice it takes about 16 letters for 1 and 20 for 2.
 //!
-//! Text that can't be Trifid is rejected in one pass: too few letters, or the letter
+//! Text that can't be Trifid is rejected in one pass: too few letters, many digits, or the letter
 //! frequencies of English.
 //!
 //! Spaces, other punctuation and case stay where they are, unless the spaces only split the
@@ -101,9 +101,10 @@ const RANDOM_LETTER: f64 = 1.431_363_764_158_987_3;
 const EXTRA_EVIDENCE: f64 = -0.27;
 
 /// A key is dropped as soon as what it has read is this many powers of ten likelier as random
-/// letters than as English. For three in four wrong keys the first four letters are enough. One in
-/// 200 English texts that start in the middle of a word dips further, and hardly any others.
-const MAX_DIP: f64 = 2.0;
+/// letters than as English. For two in three wrong keys the first four letters are enough: four
+/// letters that English never has in a row have 3.83. One in 800 sentences dips that far, most of
+/// them because they start with a name. CIPHEYIS has 3.65.
+const MAX_DIP: f64 = 3.7;
 
 /// The numbers in [`EVIDENCE`] are powers of ten times this.
 const EVIDENCE_SCALE: f64 = 20.0;
@@ -470,13 +471,21 @@ fn with_layout_of(text: &str, letters: &[u8], extra: char) -> String {
 
 /// Decrypts `ciphertext`, letters that passed [`parse`], if it finds the key.
 fn solve(ciphertext: &[u8]) -> Option<Solution> {
-    let in_dictionary = || {
-        let enough = ciphertext.len() >= DICTIONARY_MIN_LETTERS;
-        enough.then(|| best_keyword(ciphertext, &DICTIONARY))?
-    };
-    best_keyword(ciphertext, &COMMON)
-        .or_else(in_dictionary)
-        .or_else(|| solve_by_annealing(ciphertext))
+    solve_with_keywords(ciphertext).or_else(|| solve_by_annealing(ciphertext))
+}
+
+/// Looks for a keyword that decrypts `ciphertext`.
+fn solve_with_keywords(ciphertext: &[u8]) -> Option<Solution> {
+    let long_enough = ciphertext.len() >= DICTIONARY_MIN_LETTERS;
+    let dictionary = long_enough.then(|| best_keyword(ciphertext, &DICTIONARY));
+    // A keyword that is similar to the right one decrypts a part of the text, so one that is on
+    // the short list can still lose to one that isn't. It wins a tie
+    let found = [dictionary.flatten(), best_keyword(ciphertext, &COMMON)];
+    let best = found
+        .into_iter()
+        .flatten()
+        .max_by(|a, b| a.0.total_cmp(&b.0));
+    best.map(|(_, solution)| solution)
 }
 
 /// Keywords with their cubes.
@@ -507,8 +516,8 @@ fn periods(letters: usize) -> impl Iterator<Item = usize> {
 }
 
 /// The decryption of `ciphertext` with one of `keywords` that has the most evidence of being
-/// English, if that is enough for so many keys.
-fn best_keyword(ciphertext: &[u8], keywords: &Keywords) -> Option<Solution> {
+/// English, if that is enough for so many keys, and the evidence.
+fn best_keyword(ciphertext: &[u8], keywords: &Keywords) -> Option<(f64, Solution)> {
     let letters = ciphertext.len().min(KEYWORD_SEARCH_LETTERS);
     let coordinates: Vec<(usize, Vec<[Coordinate; 3]>)> = periods(ciphertext.len())
         .map(|period| (period, coordinates(ciphertext, period)))
@@ -527,7 +536,10 @@ fn best_keyword(ciphertext: &[u8], keywords: &Keywords) -> Option<Solution> {
             }
         }
     }
-    best.map(|(word, key, period)| Solution::new(ciphertext, Some(word), key, period))
+    best.map(|(word, key, period)| {
+        let solution = Solution::new(ciphertext, Some(word), key, period);
+        (min_evidence, solution)
+    })
 }
 
 /// How many powers of ten likelier `ciphertext` is as English, or as English with its letters in
@@ -886,6 +898,25 @@ mod tests {
         ..TORCH
     };
 
+    /// A plaintext that starts with a word the quadgrams don't know (`long` in
+    /// `benches/data/decoders.toml`).
+    const VOYAGE: Example = Example {
+        ciphertext: "GFMSAOPPXIRBUIKHAYVVJZSC.LUQFRFFJGZLORBALQDCLMYAUQPSUUVBXCUUPSVH.IXJAPO.SCDHOGEKJTXQHKBTBZIEWUOHMMXIQTOFHKCJGBJYJMCHKZAYJKVRWUVNOHTMSHWJWQROGWMXRDMBHVKXKRHAJWBKOZZAVVUW.DZOIABTRPLLEVFTLCLRJHYBXUJPQRQTTGHH.WEWFNOFHMUPJALGNFWU.IIAVURKVLRIJGRZRLMXWRKBMYLKBHGHWHBMDVSRPAEDPRDETRBHXPWLKDRYQMC.AUICFUIEJIQCGGRFM.JJLGUCWXTDIRNQFQEATUCHIJEBRPATOKGXE..HBOEHXHDOCHSTBKZUHCTUFHO.AFIOXVWPGI.CGJJHGRSVHHLGLGIZYPTJWUPUPNXHEHXKBMBFIOQUJNPIZAVLULADQSSEVARLSXF.HUAALRJJFCCHUTUKVJ.",
+        plaintext: "CIPHEYISANAUTOMATEDDECODINGTOOLYOUGIVEITENCRYPTEDORENCODEDTEXTANDITTRIESTOWORKOUTWHATWASDONETOITWITHOUTYOUHAVINGTOKNOWTHEKEYOREVENTHECIPHERITSEARCHESTHROUGHMANYPOSSIBLEDECODINGSCHECKSEACHCANDIDATETOSEEWHETHERITLOOKSLIKEENGLISHORMATCHESAKNOWNPATTERNSUCHASANEMAILADDRESSANDSTOPSWHENITFINDSSOMETHINGTHATREADSLIKEPLAINTEXTMOSTOFTHETIMETHISTAKESLESSTHANASECONDWHICHMAKESITHANDYFORCAPTURETHEFLAGCHALLENGESPUZZLEHUNTSANDFORANYONEWHOSTUMBLESACROSSASTRANGESTRINGINALOGFILE",
+        keyword: "VOYAGE",
+        extra: '.',
+        period: Some(9),
+    };
+
+    /// WORLD is on the short list and decrypts most of it.
+    const LORDY: Example = Example {
+        ciphertext: "I qehi gmlq pe mkkr, dvr ginax egug, P zeto uum+ rcn z+n.",
+        plaintext: "I have lost no time, and since then, I have seen the spy.",
+        keyword: "LORDY",
+        extra: '+',
+        period: Some(15),
+    };
+
     /// 300 letters of A Tale of Two Cities (chapter 1), encrypted with a random cube.
     const TALE: Example = Example {
         ciphertext: "PVZVMLLMOFLEHVUYGHSTCHWXLTPBMBHFORQXBCFNYIDYSGRO.DVRZIBYTDDQPMCTYDWFD.YKUDZCGBICFYVHXBIREOATCG.PJLIVHO.MSMOJEEC.YXJPQTJYKDRVYKYWYNTYSLCRBB.LRDMUEL.DMGHUFMYXHMACTSBJWKFYSXSPGHTNOCZXLMEYFDRDVXGEEAVUK.UFDOVGME.RQXYBOZCAWGGPPWR.LYOIOFIXTLJDLKXDPDABYGRMBYITNSNGUAY..HABAPYHNEOBBLNGZULTCMSXJNCMWOXYYSYWNKBC",
@@ -958,6 +989,8 @@ mod tests {
             TREASURE,
             TORCH,
             NO_PLUS,
+            VOYAGE,
+            LORDY,
             TALE,
         ] {
             let letters = letters_of(example.plaintext, example.extra);
@@ -1020,6 +1053,8 @@ mod tests {
     fn cracks_keywords() {
         UNDERSCORES.assert_cracked();
         TREASURE.assert_cracked();
+        VOYAGE.assert_cracked();
+        LORDY.assert_cracked();
     }
 
     #[test]
