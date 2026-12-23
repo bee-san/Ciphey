@@ -13,6 +13,7 @@ use crate::cli_pretty_printing::decoded_how_many_times;
 use crate::clock::Deadline;
 use crate::decoders::interface::Crack;
 use crate::decoders::modhex_decoder::is_modhex;
+use crate::decoders::reverse_each_word_decoder::reads_backwards;
 use crate::decoders::xxencode_decoder::is_xxencoded_file;
 use crate::decoders::DECODER_MAP;
 use crate::filtration_system::get_all_decoders;
@@ -353,12 +354,15 @@ fn expand_node(
 /// Sort key for competing results from one batch: regex-style checker hits and strict
 /// English hits first, lenient English hits second, then cheaper paths. Without this a
 /// Vigenere output that scrapes past the Medium English check can beat a correct Reverse.
-fn result_confidence(node: &AStarNode) -> (u8, f32) {
+///
+/// Before the cost comes whether a text reached by reversing has its words in the wrong order:
+/// `Reverse → atbash` and `Reverse each word → atbash` give the same words.
+fn result_confidence(node: &AStarNode) -> (u8, bool, f32) {
     let Some(text) = node.state.text.first() else {
-        return (u8::MAX, f32::INFINITY);
+        return (u8::MAX, false, f32::INFINITY);
     };
     let Some(last) = node.state.path.last() else {
-        return (u8::MAX, f32::INFINITY);
+        return (u8::MAX, false, f32::INFINITY);
     };
     let class = if last.checker_name == "English Checker" {
         let strict = Checker::<EnglishChecker>::new().with_sensitivity(Sensitivity::Low);
@@ -370,7 +374,10 @@ fn result_confidence(node: &AStarNode) -> (u8, f32) {
     } else {
         0
     };
-    (class, node.cost)
+    let is_reversed =
+        |step: &crate::CrackResult| matches!(step.decoder, "Reverse" | "Reverse each word");
+    let backwards = node.state.path.iter().any(is_reversed) && reads_backwards(text);
+    (class, backwards, node.cost)
 }
 
 /// Keeps only the first result for each text, in batch order (for one node's results, the
@@ -955,6 +962,21 @@ mod tests {
         keep_first_of_each_text(&mut results);
         let decoders: Vec<&str> = results.iter().map(|n| n.state.path[0].decoder).collect();
         assert_eq!(decoders, ["Quoted-Printable", "Base64"]);
+    }
+
+    #[test]
+    fn reversed_words_in_the_right_order_come_first() {
+        let result = |decoder: &'static str, text: &str, cost: f32| {
+            let mut node = result_node(text, decoder, "English Checker");
+            node.cost = cost;
+            node
+        };
+        let in_order = result("Reverse each word", "attack at dawn", 2.5);
+        let backwards = result("Reverse", "dawn at attack", 2.0);
+        assert!(result_confidence(&in_order) < result_confidence(&backwards));
+        // Without a reversal in the path only the cost counts
+        let other = result("caesar", "dawn at attack", 2.0);
+        assert!(result_confidence(&other) < result_confidence(&in_order));
     }
 
     #[test]

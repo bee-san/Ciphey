@@ -1053,6 +1053,18 @@ fn reverse_decodes() {
 }
 
 #[test]
+fn reverse_each_word_decodes() {
+    assert_plaintext(&reverse_each_word("siht si sdrawkcab"), "this is backwards");
+    // Not the plaintext, but what was asked for
+    let decoded = reverse_each_word("sdrawkcab si siht");
+    assert!(decoded.plaintext().is_none());
+    assert_eq!(decoded.candidates[0].text, "backwards is this");
+    assert!(reverse_each_word("sdrawkcab").is_empty());
+    let info = decoder_info("reverse words").unwrap();
+    assert_eq!(info.name, "Reverse each word");
+}
+
+#[test]
 fn rot18_cracks() {
     let decoded = rot18("V jnf obea va 6430 naq zbirq gb Ybaqba va 7552");
     assert_plaintext(&decoded, "I was born in 1985 and moved to London in 2007");
