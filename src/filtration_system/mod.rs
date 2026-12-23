@@ -37,6 +37,7 @@ use crate::decoders::periodic_table_decoder::PeriodicTableDecoder;
 use crate::decoders::playfair_decoder::PlayfairDecoder;
 use crate::decoders::pollux_decoder::PolluxDecoder;
 use crate::decoders::polybius_decoder::PolybiusDecoder;
+use crate::decoders::porta_decoder::PortaDecoder;
 use crate::DecoderResult;
 
 use crate::decoders::base58_flickr_decoder::Base58FlickrDecoder;
@@ -339,6 +340,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let four_square = Decoder::<FourSquareDecoder>::new();
     let playfair = Decoder::<PlayfairDecoder>::new();
     let trithemius = Decoder::<TrithemiusDecoder>::new();
+    let porta = Decoder::<PortaDecoder>::new();
     let vigenere_autokey = Decoder::<VigenereAutokeyDecoder>::new();
     let beaufort = Decoder::<BeaufortDecoder>::new();
     let rot18 = Decoder::<Rot18Decoder>::new();
@@ -527,6 +529,11 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // is `ABC...XYZ`): when two decoders find the same plaintext in the same step, the
             // search reports the one listed first.
             Box::new(trithemius),
+            // Before Vigenere, whose keys can turn a Porta ciphertext into English-looking junk
+            // that the English checker accepts. Of the plaintexts found in the same step, the
+            // search reports the one listed first, and Porta only answers when its plaintext is
+            // much more English than the best of as many wrong keys would be.
+            Box::new(porta),
             // Before Vigenere: on unspaced text both can return an English hit from the
             // same step, which ties on checker class and cost and keeps this order, and
             // Vigenere keys can turn an autokey ciphertext into text the English checker

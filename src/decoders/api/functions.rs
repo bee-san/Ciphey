@@ -85,6 +85,7 @@ use crate::decoders::periodic_table_decoder::PeriodicTableDecoder;
 use crate::decoders::playfair_decoder::PlayfairDecoder;
 use crate::decoders::pollux_decoder::PolluxDecoder;
 use crate::decoders::polybius_decoder::PolybiusDecoder;
+use crate::decoders::porta_decoder::PortaDecoder;
 use crate::decoders::punycode_decoder::PunycodeDecoder;
 use crate::decoders::quoted_printable_decoder::QuotedPrintableDecoder;
 use crate::decoders::railfence_decoder::RailfenceDecoder;
@@ -1069,6 +1070,19 @@ decoder_functions! {
     /// assert_eq!(plaintext.key.as_deref(), Some("5x5 I=J, row-column"));
     /// ```
     polybius: PolybiusDecoder, aliases ["polybius_square"], key None;
+
+    /// Cracks the Porta cipher, a relative of Vigenère with 13 alphabets that swap the two
+    /// halves of A to Z. Ciphey finds the key, which can be a long word if the text is short.
+    /// Two letters of a key stand for each alphabet (A and B, C and D ...), so the key is the
+    /// word that fits, or else the first letter of each pair.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::porta("SYNNJSCVRNRLAHUTUKUCVRYRLANY");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "DEFENDTHEEASTWALLOFTHECASTLE");
+    /// assert_eq!(plaintext.key.as_deref(), Some("FORTIFICATION"));
+    /// ```
+    porta: PortaDecoder, aliases ["della_porta"], key None;
 
     /// Decodes Punycode (RFC 3492), and the `xn--` labels of internationalised domain names
     /// wherever they are in the text.

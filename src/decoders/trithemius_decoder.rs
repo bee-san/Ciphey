@@ -19,7 +19,7 @@
 //!
 //! There are 26 starts and 25 steps (step 0 is a Caesar cipher, and a step of -1 is one of
 //! 25), so 1,300 keys with both ways of counting. After cheap checks have turned away text
-//! that can't be Trithemius of English (see [`could_be_trithemius`]):
+//! that can't be Trithemius of English (see [`could_be_polyalphabetic`]):
 //! 1. Every key is scored by the letter pairs of its plaintext. The 26 starts of a step are
 //!    scored together, from one table lookup per pair (see [`SHIFTED_PAIRS`]).
 //! 2. The best [`SHORTLIST`] are decrypted and ranked by their letter quadgrams.
@@ -147,7 +147,7 @@ impl Crack for Decoder<TrithemiusDecoder> {
     fn crack(&self, text: &str, checker: &CheckerTypes) -> CrackResult {
         trace!("Trying Trithemius with text {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
-        if !could_be_trithemius(text) {
+        if !could_be_polyalphabetic(text, MAX_COINCIDENCE) {
             return results;
         }
         let checker = checker.with_sensitivity(Sensitivity::Low);
@@ -257,11 +257,12 @@ impl fmt::Display for Key {
     }
 }
 
-/// Whether `text` could be Trithemius of English: at least [`MIN_LETTERS`] ASCII letters
-/// that make up two thirds of the characters other than whitespace, few changes of case
-/// inside words, none of the letters too common, and not English or JSON already. All but
-/// the last two are one pass over the text.
-fn could_be_trithemius(text: &str) -> bool {
+/// Whether `text` could be English in a cipher that changes its alphabet from letter to letter:
+/// at least [`MIN_LETTERS`] ASCII letters that make up two thirds of the characters other than
+/// whitespace, few changes of case inside words, none of the letters too common, and not
+/// English or JSON already. All but the last two are one pass over the text.
+/// `max_coincidence` is the highest index of coincidence of a long ciphertext.
+pub(super) fn could_be_polyalphabetic(text: &str, max_coincidence: f64) -> bool {
     let (mut letters, mut visible, mut pairs, mut lower_upper) = (0, 0, 0, 0);
     let mut counts = [0; 26];
     let mut previous = ' ';
@@ -281,7 +282,7 @@ fn could_be_trithemius(text: &str) -> bool {
         && letters * 3 >= visible * 2
         && lower_upper * LOWER_UPPER_PAIRS_ONE_IN <= pairs.max(LOWER_UPPER_PAIRS_ONE_IN)
         && index_of_coincidence(&counts, letters)
-            <= MAX_COINCIDENCE + COINCIDENCE_SPREAD / letters as f64
+            <= max_coincidence + COINCIDENCE_SPREAD / letters as f64
         && quadgram_score(text).is_some_and(|fitness| fitness < ENGLISH_FITNESS)
         && !is_json_object_or_array(text)
 }
