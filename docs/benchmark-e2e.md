@@ -408,6 +408,33 @@ python3 benches/e2e/run.py --category no_answer --check --allowed-failures 4 tar
 
 which fails if more than 4 of the 39 get an answer.
 
+## Other languages
+
+The 36 `language` cases: two sentences in each of 12 languages, one of them as plaintext and
+Base64, the other as hex (2026-12-23, `run.py` with its defaults on a GitHub Actions runner).
+"Perfect packs" is a build whose checker accepts exactly these 24 sentences, so it shows how
+many of the cases Ciphey's own rules let a language pack answer.
+
+| language | baseline (2026-11-04) | 0.13.0 | 0.13.0, perfect packs | now, perfect packs |
+|---|---:|---:|---:|---:|
+| German | 1/3 | 3/3 | 3/3 | 3/3 |
+| French | 3/3 | 3/3 | 3/3 | 3/3 |
+| Spanish | 3/3 | 1/3 | 3/3 | 3/3 |
+| Italian | 1/3 | 3/3 | 3/3 | 3/3 |
+| Portuguese | 0/3 | 0/3 | 3/3 | 3/3 |
+| Dutch | 0/3 | 0/3 | 3/3 | 3/3 |
+| Polish | 0/3 | 0/3 | 0/3 | 3/3 |
+| Turkish | 0/3 | 0/3 | 3/3 | 3/3 |
+| Russian | 0/3 | 0/3 | 1/3 | 3/3 |
+| Chinese | 0/3 | 0/3 | 1/3 | 3/3 |
+| Japanese | 0/3 | 0/3 | 1/3 | 3/3 |
+| Korean | 0/3 | 0/3 | 2/3 | 3/3 |
+| **all** | **8/36** | **10/36** | **26/36** | **36/36** |
+
+Without packs the answers are 0.13.0's: gibberish-or-not 6.0 has only an English one, which
+takes some French, German, Italian and Spanish text. What a new pack has to show is in
+[plaintext-detection.md](plaintext-detection.md#adding-a-pack).
+
 ## Limitations
 
 * One machine, shared and busy. Accuracy repeats (see [Determinism](#determinism)); times

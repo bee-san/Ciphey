@@ -445,6 +445,7 @@ def summarize(rows, cases, names, adapters=None):
             cells.append(f"{fmt_s(quantile(ts, 0.5))} / {fmt_s(quantile(ts, 0.9))} / {fmt_s(quantile(ts, 0.99))}")
         lines.append("| time median / p90 / p99 | " + " | ".join(cells) + " |")
         lines.append("")
+    lines += language_table(first, by_id, present)
     # Head to head on the cases every tool ran
     present = [n for n in names if any(t == n for (t, _) in first)]
     if len(present) > 1:
@@ -475,6 +476,23 @@ def summarize(rows, cases, names, adapters=None):
         lines.append(f"Repeats: {len(unstable)} cases whose verdict changed between repeats" + (": " + ", ".join(f"{t}/{i}" for t, i in unstable) if unstable else "."))
         lines.append("")
     return "\n".join(lines)
+
+
+def language_table(first, by_id, names):
+    """Correct answers per language, a column per tool. The ids are `lang.<code>.<form>`."""
+    codes = list(dict.fromkeys(i.split(".")[1] for (_, i) in first if by_id[i].category == "language"))
+    if not codes:
+        return []
+    lines = ["### Languages: correct / cases each tool ran\n"]
+    lines.append("| language | " + " | ".join(names) + " |")
+    lines.append("|---|" + "---:|" * len(names))
+    for code in codes:
+        cells = []
+        for n in names:
+            vs = [r["verdict"] for (t, i), r in first.items() if t == n and i.startswith(f"lang.{code}.")]
+            cells.append(f"{vs.count('correct')}/{len(vs)}" if vs else "-")
+        lines.append(f"| {code} | " + " | ".join(cells) + " |")
+    return lines + [""]
 
 
 def ab_report(rows, cases, a, b):
@@ -762,12 +780,12 @@ def selftest():
     if want not in report:
         failures.append(f"ab_report: want {want!r} in " + report.replace("\n", " ")[:400])
     sum_cases = [Case([f"n{k}", "no_answer", "", "ciphey", "", "none", "", "-", f"in{k}", "-"]) for k in range(3)]
-    sum_cases.append(Case(["x1", "language", "base64", "ciphey", "gon6", "exact", "", "-", "c", "d"]))
+    sum_cases.append(Case(["lang.de.hex", "language", "hex", "ciphey", "gon6", "exact", "", "-", "c", "d"]))
     sum_rows = [{"tool": "T", "id": i, "verdict": v, "seconds": 1.0, "repeat": 1, "path": ""}
-                for i, v in (("n0", "wrong"), ("n1", "wrong"), ("n2", "correct"), ("x1", "correct"))]
+                for i, v in (("n0", "wrong"), ("n1", "wrong"), ("n2", "correct"), ("lang.de.hex", "correct"))]
     text = summarize(sum_rows, sum_cases, ["T"], {"T": "ciphey"})
     for want in ("No-answer inputs (3): 2 false positives (66.7%)", "| no_answer | 3 | 1 (33.3%) | 2 | 0 | - | 1/3 (33.3%) |",
-                 "| language | 1 | 1 (100.0%) | 0 | 0 | 1 (1) | 0/0 (-) |",
+                 "| language | 1 | 1 (100.0%) | 0 | 0 | 1 (1) | 0/0 (-) |", "| de | 1/1 |",
                  "| **all** | 4 | **2 (50.0%)** | 2 | 0 | 1 (1) | **1/3 (33.3%)** |"):
         if want not in text:
             failures.append(f"summarize: no {want!r} in " + text.replace("\n", " ")[:300])
