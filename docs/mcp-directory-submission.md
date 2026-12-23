@@ -6,7 +6,7 @@ What gets submitted is the plugin in [`claude/directory-plugin`](../claude/direc
 
 ## Before submitting
 
-1. **Release a new version of Ciphey.** The plugin's README sends people to the latest release for `ciphey-mcp`, and 0.12.1 doesn't have it. Raise the version in `Cargo.toml` and in `claude/plugin/.claude-plugin/plugin.json` (twice: `version` and the address).
+1. **Release Ciphey with `ciphey-mcp`.** The plugin's README sends people to the latest release for it. 0.13.0 is the first release that has it, so this is done.
 2. **Look at the release's files.** `ciphey.mcpb` and five `ciphey-mcp-*` archives must be there. If they aren't, run the [Release Builds](https://github.com/bee-san/Ciphey/actions/workflows/release-builds.yml) workflow with the release's tag.
 3. **Try it in Claude Desktop**, on macOS or Windows: open `ciphey.mcpb`, then ask the first example below.
 

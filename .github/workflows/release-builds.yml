@@ -2,11 +2,18 @@ name: Release Builds
 
 # Builds what a GitHub release offers for download: `ciphey` (the first job), and the MCP
 # server `ciphey-mcp` with ciphey.mcpb, the bundle that installs it in Claude (the others,
-# claude/README.md). Started by hand without a tag, it only builds and checks the MCP server and the
-# bundle, and keeps them as the run's artifacts.
+# claude/README.md). release.yml calls it for a new tag, and it also runs for a release that is
+# published by hand. Started by hand without a tag, it only builds and checks the MCP server and
+# the bundle, and keeps them as the run's artifacts.
 on:
   release:
     types: [published]
+  workflow_call:
+    inputs:
+      tag:
+        description: Tag of the GitHub release (a draft will do) to build and upload
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       tag:
@@ -19,7 +26,7 @@ permissions:
 
 env:
   # Empty in a trial run
-  RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.release.tag_name }}
+  RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name }}
 
 jobs:
   build:
