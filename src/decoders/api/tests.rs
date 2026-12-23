@@ -204,6 +204,23 @@ fn aaencode_decodes() {
 }
 
 #[test]
+fn adfgx_cracks() {
+    // pycipher's ADFGX example: its default square, key GERMAN
+    let decoded = adfgx("FFDGDFADDFAGAGGDAGAFDXDXDFDGDAXDDAGGDGDFAGDADDGDDADXDXGX");
+    assert_plaintext(&decoded, "DEFENDTHEEASTWALLOFTHECASTLE");
+    assert_eq!(
+        plaintext_key(&decoded),
+        "square=PHQGMEAYLNOFDXKRCVSZWBUTI; key=CBFDAE"
+    );
+    let info = decoder_info("adfgvx").unwrap();
+    assert_eq!(info.name, "ADFGX / ADFGVX");
+    // The Wikipedia ADFGVX example: the checker doesn't take ATTACKAT1200AM for English,
+    // so it comes back as the first unconfirmed candidate
+    assert_first(&adfgx("DGDDDAGDDGAFADDFDADVDVFAADVX"), "ATTACKAT1200AM");
+    assert!(adfgx("hello world").is_empty());
+}
+
+#[test]
 fn affine_cracks() {
     let decoded = affine("Jffg jf dmgfs gaf gxtd edsgp");
     assert_plaintext(&decoded, "Meet me after the toga party");
