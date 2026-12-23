@@ -15,3 +15,17 @@ fn the_claude_code_plugin_installs_this_version() {
         format!("https://github.com/bee-san/Ciphey/releases/download/v{version}/ciphey.mcpb")
     );
 }
+
+/// The skill is in both plugins, as a file in each: the directory takes no symbolic links.
+#[test]
+fn both_plugins_have_the_same_skill_and_it_names_every_tool() {
+    let skill = include_str!("../claude/plugin/skills/ciphey/SKILL.md");
+    let directory = include_str!("../claude/directory-plugin/skills/ciphey/SKILL.md");
+    assert_eq!(skill, directory);
+
+    let bundle: Value = from_str(include_str!("../claude/bundle/manifest.json")).unwrap();
+    for tool in bundle["tools"].as_array().unwrap() {
+        let name = tool["name"].as_str().unwrap();
+        assert!(skill.contains(&format!("`{name}`")), "{name}");
+    }
+}
