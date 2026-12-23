@@ -9,6 +9,9 @@ export const SENSITIVITIES: readonly Sensitivity[] = ["low", "medium", "high"];
 /** Characters of each text of the search tree the worker reports. */
 export const PREVIEW_CHARS = 160;
 
+/** A crib nothing matches, so a decoder returns every text it makes and not one it accepted. */
+export const NOTHING_ACCEPTED = "[^\\s\\S]";
+
 export interface DecodeOptions {
   /** Seconds the search may take. */
   timeout: number;
@@ -101,6 +104,10 @@ export interface DecoderInfo {
   /** What it decodes, in a sentence or two, and where to read more. */
   description: string;
   link: string;
+  /** Other names it goes by, such as "rot13" for caesar. */
+  aliases: string[];
+  /** The key it can decrypt with and how to write it, or null if it takes none. */
+  keyFormat: string | null;
 }
 
 /** What a checker said of a text it accepted, and when the search got there (null if none did). */
@@ -117,6 +124,9 @@ export interface Decoding {
   checkerName: string | null;
   description: string | null;
 }
+
+/** A whole text one decoder made. */
+export type Made = Pick<Decoding, "key" | "text" | "checker" | "checkerName" | "description">;
 
 /** A decoder to run again, and which of its texts to take. */
 export type ReplayStep = Pick<Decoding, "key" | "text" | "length"> & { decoder: string };
@@ -143,6 +153,8 @@ export type DecodeRequest =
   | { type: "try"; id: number; text: string; decoders: string[]; options: DecodeOptions }
   /** Runs `steps` one after another from `input`, for the whole of a text the page has the start of. */
   | { type: "replay"; id: number; input: string; steps: ReplayStep[]; options: DecodeOptions }
+  /** Runs one decoder on `text`, with `key` if there is one, for every whole text it makes (src/ai/). */
+  | { type: "run"; id: number; text: string; decoder: string; key: string | null; options: DecodeOptions }
   /** Draws the texts as an SVG: the input first, and every other text after its parent. */
   | { type: "draw"; id: number; nodes: PictureNode[] }
   /** Whether Ciphey can read `regex` as a regular expression. */
@@ -166,6 +178,7 @@ export type DecodeEvent =
   /** One decoder's answer to a "try"; `decodings` is empty if it can't read the text. */
   | { type: "tried"; id: number; decoder: string; decodings: Decoding[]; last: boolean }
   | { type: "replayed"; id: number; text: string | null }
+  | { type: "ran"; id: number; made: Made[] }
   | { type: "drawn"; id: number; svg: string }
   | { type: "crib-checked"; id: number; ok: boolean }
   | { type: "error"; id: number | null; message: string; kind?: DecodeErrorKind };

@@ -64,6 +64,7 @@ describe("identity", () => {
     expect(explain("Something else", "About it")).toBe("About it");
     expect(acceptedAs({ checker: "english", checkerName: "English Checker", description: "Words" })).toBe("English words");
     expect(acceptedAs({ checker: "regex", checkerName: "Regex Checker", description: "Regex matched: x" })).toBe("matches the required text");
+    expect(acceptedAs({ checker: "hash_match", checkerName: "Hash Match", description: "A wordlist entry whose hash equals the input hash" })).toBe("the text behind the hash");
     expect(acceptedAs({ checker: "lemmeknow", checkerName: "LemmeKnow Checker", description: "Email Address" })).toBe("Email Address");
     expect(acceptedAs({ checker: null, checkerName: "Shiny Checker", description: null })).toBe("Shiny");
   });

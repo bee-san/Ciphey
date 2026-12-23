@@ -23,6 +23,12 @@ It is counted from these sources; no text of the sources is included:
   https://creativecommons.org/licenses/by/2.0/fr/, by the Tatoeba contributors
   (https://tatoeba.org/en/users/all).
 
+Name That Hash (https://github.com/bee-san/Name-That-Hash, GPL-3.0-or-later)
+----------------------------------------------------------------------------
+Its hash type database and checks, from the name-that-hash crate. Parts of them are ports
+of hashcat (https://github.com/hashcat/hashcat), Copyright (c) 2015-2026 Jens Steube, MIT
+License. name-that-hash's NOTICE has the details.
+
 Fonts, in ciphey-mcp only (src/bin/ciphey-mcp/fonts)
 ----------------------------------------------------
 - Noto Sans (https://github.com/notofonts/latin-greek-cyrillic): SIL Open Font License 1.1,

@@ -74,6 +74,7 @@ use crate::decoders::crack_results::CrackResult;
 use crate::decoders::double_transposition_decoder::DoubleTranspositionDecoder;
 use crate::decoders::four_square_decoder::FourSquareDecoder;
 use crate::decoders::gzip_decoder::GzipDecoder;
+use crate::decoders::hash_decoder::HashDecoder;
 use crate::decoders::hill_decoder::HillDecoder;
 use crate::decoders::interface::{Crack, Decoder};
 use crate::decoders::jjencode_decoder::JJEncodeDecoder;
@@ -473,6 +474,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let keyboard_layout = Decoder::<KeyboardLayoutDecoder>::new();
     let keyboard_shift = Decoder::<KeyboardShiftDecoder>::new();
     let null_cipher = Decoder::<NullCipherDecoder>::new();
+    let hash = Decoder::<HashDecoder>::new();
 
     Decoders {
         components: vec![
@@ -480,6 +482,12 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // path cost, then keeps this order. Railfence rearranges a JWT into strings the
             // LemmeKnow checker takes for URLs, which must not beat the decoded JWT.
             Box::new(jwt),
+            // Before the number and hex decoders: a cracked hash is the word itself, and no
+            // other decoder produces a real plaintext from a hash's hex digits, so this only
+            // settles a tie if one ever reads those digits as something the checker accepts.
+            // The search only runs it on the hash of a word in the lists, so it costs the
+            // search next to nothing.
+            Box::new(hash),
             // Before every decoder that reads the cover text around a hidden message
             // (Vigenere, Reverse, the classical ciphers, simplesubstitution): when two find
             // plaintext in the same step, the search reports the one listed first.
