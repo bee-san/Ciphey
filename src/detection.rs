@@ -61,7 +61,7 @@ use crate::checkers::checker_type::{Check, Checker};
 use crate::checkers::code_checker::CodeChecker;
 use crate::checkers::english::EnglishChecker;
 use crate::checkers::json_checker::JsonChecker;
-use crate::checkers::lemmeknow_checker::LemmeKnow;
+use crate::checkers::lemmeknow_checker::{self, LemmeKnow};
 use crate::checkers::password::PasswordChecker;
 use crate::checkers::regex_checker::RegexChecker;
 use crate::checkers::wordlist::WordlistChecker;
@@ -90,8 +90,8 @@ pub enum CheckerKind {
     /// [pyWhat](https://github.com/bee-san/pyWhat)'s Rust crate (before it, LemmeKnow): over
     /// 350 formats, such as IP and email addresses, URLs, API keys and crypto
     /// wallet addresses, and CTF flags in any format (`picoCTF{...}`). The whole text has
-    /// to be the match. Patterns that only check which characters a text has and how
-    /// long it is (card and phone numbers) are ignored.
+    /// to be the match, except for whitespace around it. Patterns that only check which
+    /// characters a text has and how long it is (card and phone numbers) are ignored.
     #[serde(rename = "lemmeknow")]
     LemmeKnow,
     /// A JSON object or array with at least one entry.
@@ -541,9 +541,7 @@ pub(crate) fn for_accepted_decoding(
 
 /// The pyWhat rarity of the format called `name` that LemmeKnow finds in `text`.
 fn lemmeknow_rarity(text: &str, name: &str) -> Option<f32> {
-    Checker::<LemmeKnow>::new()
-        .lemmeknow_config
-        .identify_whole(text)
+    lemmeknow_checker::matches(&Checker::<LemmeKnow>::new().lemmeknow_config, text)
         .into_iter()
         .find(|found| found.regex.name == name)
         .map(|found| found.regex.rarity as f32)
@@ -574,6 +572,7 @@ mod tests {
         "vjkrerkdnxhrfjekfdjexk",
         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaBabyShark",
         "192.168.0.1",
+        "192.168.0.1\n",
         "https://github.com/bee-san/Ciphey",
         "someone@example.com",
         "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2",
@@ -678,6 +677,23 @@ mod tests {
             assert!(!is_plaintext(junk), "{junk:?}");
         }
         assert!(is_plaintext("hello there general"));
+    }
+
+    #[test]
+    fn whitespace_around_a_format_does_not_hide_it() {
+        let options = DetectOptions::default();
+        let expected = detect_plaintext("192.168.0.1", &options);
+        assert!(expected.is_some());
+        for text in [
+            "192.168.0.1\n",
+            "192.168.0.1\r\n",
+            " 192.168.0.1 ",
+            "\t192.168.0.1",
+            "\n192.168.0.1\n\n",
+        ] {
+            // The same checker, description and confidence
+            assert_eq!(detect_plaintext(text, &options), expected, "{text:?}");
+        }
     }
 
     #[test]

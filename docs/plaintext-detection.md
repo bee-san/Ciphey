@@ -63,8 +63,9 @@ is the one that has to be fast.
 
 `src/checkers/lemmeknow_checker.rs`. The [pywhat](https://github.com/bee-san/pyWhat) crate
 (pyWhat's own Rust crate, which replaced [LemmeKnow](https://github.com/swanandx/lemmeknow)
-0.8; the checker keeps its name) matches the whole text against pyWhat's regexes; those with
-a rarity below 0.1, which match by chance (timestamps, `key:value` pairs), are skipped.
+0.8; the checker keeps its name) matches the text, without the whitespace around it, against
+pyWhat's regexes; those with a rarity below 0.1, which match by chance (timestamps,
+`key:value` pairs), are skipped.
 Many of the others only check which characters a string has and how long it is, so
 decoder junk matches them. Ignored:
 
