@@ -294,6 +294,9 @@ pub mod periodic_table_decoder;
 /// The kenny_code_decoder module decodes the mumbling of South Park's Kenny
 pub mod kenny_code_decoder;
 
+/// The pig_latin_decoder module decodes Pig Latin (`ellohay orldway`)
+pub mod pig_latin_decoder;
+
 /// The substitution_generic_decoder module handles generic substitution ciphers
 pub mod substitution_generic_decoder;
 
@@ -417,6 +420,7 @@ use null_cipher_decoder::NullCipherDecoder;
 use octal_decoder::OctalDecoder;
 use ook_decoder::OokDecoder;
 use periodic_table_decoder::PeriodicTableDecoder;
+use pig_latin_decoder::PigLatinDecoder;
 use playfair_decoder::PlayfairDecoder;
 use pollux_decoder::PolluxDecoder;
 use polybius_decoder::PolybiusDecoder;
@@ -657,6 +661,8 @@ pub enum DecoderType {
     PeriodicTableDecoder(periodic_table_decoder::PeriodicTableDecoder),
     /// Kenny code (South Park) decoder
     KennyCodeDecoder(kenny_code_decoder::KennyCodeDecoder),
+    /// Pig Latin decoder
+    PigLatinDecoder(pig_latin_decoder::PigLatinDecoder),
     /// substitution decoder
     SubstitutionGenericDecoder(substitution_generic_decoder::SubstitutionGenericDecoder),
     /// brainfuck interpreter
@@ -981,6 +987,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "Kenny code",
             DecoderBox::new(Decoder::<KennyCodeDecoder>::new()),
+        ),
+        (
+            "Pig Latin",
+            DecoderBox::new(Decoder::<PigLatinDecoder>::new()),
         ),
         (
             "simplesubstitution",
