@@ -571,6 +571,20 @@ fn citrix_ctx1_decodes() {
 }
 
 #[test]
+fn columnar_transposition_cracks() {
+    // http://practicalcryptography.com/ciphers/columnar-transposition-cipher/, key GERMAN
+    let decoded = columnar_transposition("nalcxehwttdttfseeleedsoaxfeahl");
+    assert_plaintext(&decoded, "defendtheeastwallofthecastlexx");
+    assert_eq!(plaintext_key(&decoded), "columns=6, order=3-2-6-4-1-5");
+    assert_eq!(
+        decoder_info("columnar").unwrap().name,
+        "Columnar Transposition"
+    );
+    // Already English
+    assert!(columnar_transposition("defendtheeastwallofthecastle").is_empty());
+}
+
+#[test]
 fn core_socialist_values_decodes() {
     assert_plaintext(
         &core_socialist_values("公正爱国公正平等公正友善公正公正友善公正公正诚信平等文明富强法治法治公正诚信平等法治文明公正诚信文明公正自由"),
