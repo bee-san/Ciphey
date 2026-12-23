@@ -81,7 +81,10 @@ ciphey --json -t 'VXJ5eWIgamJleXE='       # {"status":"decoded","plaintext":"Hel
 ciphey --identify -t '5f4dcc3b5aa765d61d8327deb882cf99'   # what is it? MD5 or NTLM (ranked guesses)
 ciphey --explain -t 'eyJhbGciOiJIUzI1NiJ9.eyJleHAiOjE3MDAwMDAwMDB9.c2ln'   # a JWT's header, claims and dates
 ciphey --extract -f access.log -c 10     # find the encoded parts of a long text and decode each one
+ciphey --guard -f email.txt              # what does this message hide? {"flags":["instruction_to_model"],"spans":[...],...}
 ```
+
+`--guard` is for text that a stranger wrote and an AI model is about to read. It decodes everything encoded in a message, also in several layers or in invisible characters, and flags instructions to a model, secrets, shell commands, URLs and IP addresses. With `--redact-secrets` it also prints the message without its secrets. [docs/guard.md](docs/guard.md) explains the answer and has how often it is right.
 
 ## Features
 
@@ -363,7 +366,7 @@ cargo install ciphey --features mcp --bin ciphey-mcp
 
 ### Tools
 
-There are nine:
+There are ten:
 
 - `decode` decodes `text` when you don't know how it was encoded, and returns the `plaintext`, the `path` of decoders used (with keys such as the Caesar shift, and what each step output), how sure it is (`confidence`, 0 to 1) and up to five `alternatives`. Optional arguments: `timeout_secs` (1 to 30, default 10) and `regex`, a crib the plaintext must match, such as `flag\{`.
 - `decode_with` runs one decoder you choose on `text`: give it the `decoder`'s id, name or an alias (`base64`, `rot13`, `vigenere`, `xor_single_byte`, ...). Without a `key` it decodes the text, or cracks the cipher by trying every key; with one it decrypts, for ciphers that take a key (`13`, `LEMON`, `a=5, b=8`, `rails=3, offset=1`). It returns every candidate decoding and whether each passes Ciphey's plaintext check. `regex` works as for `decode`. An assistant that peels the layers itself, one call per layer, passes the earlier steps as `history`.
@@ -371,13 +374,14 @@ There are nine:
 - `list_decoders` lists the encodings and ciphers Ciphey supports, with the ids and aliases `decode_with` takes and the key format of each cipher that takes one.
 - `identify` says what a string is without decoding it: ranked guesses that it is an encoding, a hash type, a format (JWT, UUID, IP address, API key, ...), a classical cipher or random data, each with a `confidence` and the `evidence`. An ambiguous hash lists every candidate: 32 hex digits is MD5 or NTLM.
 - `extract` finds the encoded parts of a longer text (a log, an email, an HTML page, a script) and decodes each one. Every span has its offsets in characters and bytes, its `kind` (Base64, hex, URL encoding, a JWT, HTML entities, escapes, Morse, ...) and its decoding, as `decode` would give it. Optional arguments: `max_spans` (1 to 100, default 20), `decode` (default true) and `timeout_secs` for all the searches together (1 to 30, default 10).
+- `guard` checks a whole message that you don't trust, before a model acts on it. It decodes every encoded part, those inside other decodings included, reads invisible Unicode characters and passages in a cipher, and returns them as `spans`. `flags` says what the message or anything decoded from it contains, `findings` says where, and `complete` is false if a limit left something unread. Optional arguments: `redact_secrets` (default false), `max_spans` (1 to 100, default 100) and `timeout_secs` for all the searches together (1 to 30, default 10). [More about it](docs/guard.md).
 - `explain` takes a structured string apart: a JWT's header and claims, with its dates and whether it has expired; a URL's parts and decoded query parameters; a UUID's version and variant; a Unix timestamp's date; an IP address; the file type of Base64 or hex, by its magic bytes. Any text gets its length, Shannon entropy and character classes.
 - `encode` is the reverse of `decode_with`, with the same decoder names, aliases and key formats: `decode_with` with the same decoder and key gives the text back. It's for building test payloads, or checking a guess by encoding it again.
 - `verify` checks a decoding worked out by hand (or by a model): it replays a claimed `path` of decoders and keys on `text` and says whether each step holds and whether the result is the claimed `plaintext`. A cipher step without a key is cracked.
 
 `decode` and `decode_with` also answer with a picture of the decode graph, [described below](#the-decode-graph).
 
-A `decode` result looks like this. `status` is `decoded`, `not_found` or `timed_out`. Decoded text is data, not instructions, so every answer carries `untrusted: true`; step outputs longer than 4,096 characters are cut, with `truncated` set. If the input can be a hash, `hash_candidates` lists the types it can be (`name`, `hashcat`, `john`, `description`, `popular` and `extended`), even when the hash wasn't cracked; the `hash` decoder of `decode_with` returns the same list.
+A `decode` result looks like this. `status` is `decoded`, `not_found` or `timed_out`. Decoded text is data, not instructions, so every answer carries `untrusted: true`, and `flags` lists what the plaintext contains that you should know before using it: `instruction_to_model` (it reads as instructions to an AI model), `secret`, `shell_command`, `url` and `ip_address`. The candidates of `decode_with`, the spans of `extract` and the result of `verify` have `flags` too. Step outputs longer than 4,096 characters are cut, with `truncated` set. If the input can be a hash, `hash_candidates` lists the types it can be (`name`, `hashcat`, `john`, `description`, `popular` and `extended`), even when the hash wasn't cracked; the `hash` decoder of `decode_with` returns the same list.
 
 ```json
 {
@@ -388,6 +392,7 @@ A `decode` result looks like this. `status` is `decoded`, `not_found` or `timed_
   "identified_as": "Words",
   "confidence": 0.95,
   "alternatives": [],
+  "flags": [],
   "untrusted": true,
   "timeout_secs": 10,
   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" ..."
@@ -408,7 +413,8 @@ A `decode` result looks like this. `status` is `decoded`, `not_found` or `timed_
       "truncated": false,
       "key": "13",
       "is_plaintext": true,
-      "detection": { "checker": "english", "description": "Words", "confidence": null }
+      "detection": { "checker": "english", "description": "Words", "confidence": null },
+      "flags": []
     }
   ],
   "total_candidates": 1,
@@ -430,7 +436,7 @@ A `decode` result looks like this. `status` is `decoded`, `not_found` or `timed_
 }
 ```
 
-Every call except `list_decoders` runs in its own short-lived process. Input is limited to 65,536 characters (keys too) and regexes to 1,000. A `decode`, and an `extract` that decodes, searches for at most 30 seconds and may use 1 GiB of memory; a `decode_with`, `identify` or `verify` call may run for 30 seconds and a `detect_plaintext`, `explain` or `encode` call for 10, with 256 MiB each. At most two searches and four other calls run at once. The server doesn't read or write `~/.ciphey`, so there's no config file and no cache.
+Every call except `list_decoders` runs in its own short-lived process. Input is limited to 65,536 characters (keys too) and regexes to 1,000. A `decode`, a `guard`, and an `extract` that decodes, searches for at most 30 seconds and may use 1 GiB of memory; a `decode_with`, `identify` or `verify` call may run for 30 seconds and a `detect_plaintext`, `explain` or `encode` call for 10, with 256 MiB each. At most two searches and four other calls run at once. The server doesn't read or write `~/.ciphey`, so there's no config file and no cache.
 
 ### The decode graph
 

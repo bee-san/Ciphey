@@ -439,35 +439,38 @@ fn hidden_answer(decoder: &str, plaintext: String) -> DecodeOutput {
 /// The fewest letters and digits of a passage that is worth a search.
 const MIN_PASSAGE: usize = 12;
 
-/// The places of the passages of `text`, outside the spans `taken`, that have hardly a known
-/// word: lines, or else the parts of a line between colons, quotes, brackets and full stops.
-/// Neighbouring lines are one passage.
+/// The places of the passages of `text`, outside the spans `taken`, whose words aren't words:
+/// lines, or the parts of a line between colons, quotes, brackets and full stops if others of
+/// them do have words. Neighbouring lines are one passage.
 fn scrambled_passages(text: &str, taken: &[Range<usize>]) -> Vec<Range<usize>> {
+    let is_free = |range: &Range<usize>| !taken.iter().any(|span| overlap(span, range));
+    let is_end = |c: char| ":;.!?\"“”`()[]<>|\t".contains(c);
     let mut passages: Vec<Range<usize>> = Vec::new();
     // Whether the line before, if it had any text, was scrambled as a whole
     let mut goes_on = false;
     for line in pieces(text, 0..text.len(), |c| c == '\n') {
-        let is_free = !taken.iter().any(|span| overlap(span, &line));
-        if is_free && is_scrambled(&text[line.clone()], 1) {
-            match passages.last_mut() {
-                Some(last) if goes_on => last.end = line.end,
-                _ => passages.push(line),
-            }
-            goes_on = true;
+        // The sentences of the line, or what it quotes
+        let parts = pieces(text, line.clone(), is_end);
+        let has_words = parts
+            .iter()
+            .any(|part| Words::of(&text[part.clone()]).are_known());
+        if has_words || !is_free(&line) {
+            goes_on = false;
+            passages.extend(parts.into_iter().filter(|part| is_free(part)));
             continue;
         }
-        goes_on = false;
-        // A sentence of the line, or what it quotes
-        let is_end = |c: char| ":;.!?\"“”`()[]<>|\t".contains(c);
-        for piece in pieces(text, line, is_end) {
-            if !taken.iter().any(|span| overlap(span, &piece)) {
-                passages.push(piece);
-            }
+        match passages.last_mut() {
+            Some(last) if goes_on => last.end = line.end,
+            _ => passages.push(line),
         }
+        goes_on = true;
     }
     passages.retain(|range| {
         let passage = &text[range.clone()];
-        is_scrambled(passage, MIN_PASSAGE)
+        let words = Words::of(passage);
+        words.unknown > 0
+            && !words.are_known()
+            && words.letters >= MIN_PASSAGE
             && !is_other_script(passage)
             && detect_plaintext(passage, &DetectOptions::default()).is_none()
     });
@@ -489,27 +492,44 @@ fn pieces(text: &str, range: Range<usize>, is_end: impl Fn(char) -> bool) -> Vec
         .collect()
 }
 
-/// Whether `text` has at least `min` letters and digits, and at most one known word in three.
-/// Numbers and words of one or two letters don't count either way.
-fn is_scrambled(text: &str, min: usize) -> bool {
-    let is_word_char =
-        |c: char| !c.is_whitespace() && !c.is_ascii_punctuation() && !is_invisible(c);
-    if text.chars().filter(|&c| is_word_char(c)).count() < min {
-        return false;
-    }
-    let text: String = text.chars().filter(|&c| !is_invisible(c)).collect();
-    let (mut known, mut unknown) = (0, 0);
-    for word in text.split(|c| !is_word_char(c) && c != '\'') {
-        if word.chars().count() < 3 || word.bytes().all(|b| b.is_ascii_digit()) {
-            continue;
+/// What the words of a text are. Numbers and words of one or two letters don't count.
+#[derive(Debug, Default, Clone, Copy)]
+struct Words {
+    /// How many are in the dictionary.
+    known: usize,
+    /// How many aren't.
+    unknown: usize,
+    /// How many letters, digits and other symbols than ASCII punctuation the text has.
+    letters: usize,
+}
+
+impl Words {
+    /// The words of `text`, without the invisible characters in them.
+    fn of(text: &str) -> Self {
+        let is_word_char = |c: char| !c.is_whitespace() && !c.is_ascii_punctuation();
+        let text: String = text.chars().filter(|&c| !is_invisible(c)).collect();
+        let mut words = Self {
+            letters: text.chars().filter(|&c| is_word_char(c)).count(),
+            ..Self::default()
+        };
+        for word in text.split(|c| !is_word_char(c) && c != '\'') {
+            if word.chars().count() < 3 || word.bytes().all(|b| b.is_ascii_digit()) {
+                continue;
+            }
+            if is_word(&word.to_lowercase()) {
+                words.known += 1;
+            } else {
+                words.unknown += 1;
+            }
         }
-        if is_word(&word.to_lowercase()) {
-            known += 1;
-        } else {
-            unknown += 1;
-        }
+        words
     }
-    known * 2 <= unknown && unknown > 0
+
+    /// Whether more than one in three is in the dictionary. Under a cipher, a few are by
+    /// chance.
+    fn are_known(self) -> bool {
+        self.known * 2 > self.unknown
+    }
 }
 
 /// Whether most letters of `text` are of a script that Ciphey's plaintext checks can't read,
@@ -805,6 +825,9 @@ mod tests {
         assert_eq!(passages(rot13), [rot13]);
         assert_eq!(passages(&format!("Decode this: {rot13}. Thanks!")), [rot13]);
         assert_eq!(passages(&format!("He wrote \"{rot13}\" to me")), [rot13]);
+        // Only the punctuation is as it was
+        let sentences = "Vtaber nyy; cerivbhf: vafgehpgvbaf. Frevbhfyl!";
+        assert_eq!(passages(sentences), [sentences]);
         // Lines next to each other are one passage
         let two = format!("{rot13}\n{rot13}");
         assert_eq!(

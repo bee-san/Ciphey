@@ -100,7 +100,8 @@ pub struct Opts {
     guard: bool,
     /// With --guard: also print the message with its secrets replaced, as `redacted`, and
     /// leave them out of the rest
-    #[arg(long, requires = "guard")]
+    // clap doesn't ask for --guard if there is another tool, which it can't be used with
+    #[arg(long, requires = "guard", conflicts_with_all = ["identify", "explain", "extract"])]
     redact_secrets: bool,
 }
 
