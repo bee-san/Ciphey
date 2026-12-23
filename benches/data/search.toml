@@ -605,6 +605,14 @@ input = "M  ge hbh y eaoh mtret tetltai i haot dhfdanmenr t otnnga dcmhlueid pk 
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# Rows of 6 characters under the keyword CIPHER, spaces included
+kind = "single"
+name = "columnar_transposition"
+layers = ["Columnar Transposition"]
+input = "Meh hamh  aeat  lherinn tyahttogsenaie e ce elofitbtp noea iutd rh,kdrmtdt  gdgmh  ."
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 # Every 11th character, spaces included
 kind = "single"
 name = "skip"
@@ -697,6 +705,15 @@ kind = "single"
 name = "lz4"
 layers = ["LZ4", "Base64"]
 input = "BCJNGGhAVAAAAAAAAACmTwAAAPAZTWVldCBtZSBhdCB0aGUgb2xkIGxpZ2h0aG91c2UgYWZ0ZXIgbWlkbhQAoSBhbmQgYnJpbmcsAEFtYXAsCQAxa2V5GwCAYSB0b3JjaC4AAAAA"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# lz-string's compressToBase64(text). It has its own way to read the characters, so it is one
+# step.
+kind = "single"
+name = "lz_string"
+layers = ["LZ-String"]
+input = "LIUxBcAIFsUhDK4AWcD2AbAJpDBLAc2RTQFcBnOeAM3BACcY8sA7Q4hFnAI3rxYKQUcaPAAOAGiGpIAaxABPTjnhC09AMbIAdEA="
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
@@ -962,6 +979,14 @@ kind = "multi"
 name = "route_transposition_base64"
 layers = ["Route Transposition", "Base64"]
 input = "TSAgZ2UgaGJoIHkgZWFvaCBtdHJldCB0ZXRsdGFpIGkgaGFvdCBkaGZkYW5tZW5yIHQgb3RubmdhIGRjbWhsdWVpZCBwayBoZWVpc3JnIHQsZWEu"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# base64.b64encode of search/single/columnar_transposition
+kind = "multi"
+name = "columnar_transposition_base64"
+layers = ["Columnar Transposition", "Base64"]
+input = "TWVoIGhhbWggIGFlYXQgIGxoZXJpbm4gdHlhaHR0b2dzZW5haWUgZSBjZSBlbG9maXRidHAgbm9lYSBpdXRkIHJoLGtkcm10ZHQgIGdkZ21oICAu"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
@@ -1296,6 +1321,14 @@ kind = "multi"
 name = "lz4_hex_base64"
 layers = ["LZ4", "Hexadecimal", "Base64"]
 input = "MDQyMjRkMTg2ODQwNTQwMDAwMDAwMDAwMDAwMGE2NGYwMDAwMDBmMDE5NGQ2NTY1NzQyMDZkNjUyMDYxNzQyMDc0Njg2NTIwNmY2YzY0MjA2YzY5Njc2ODc0Njg2Zjc1NzM2NTIwNjE2Njc0NjU3MjIwNmQ2OTY0NmUxNDAwYTEyMDYxNmU2NDIwNjI3MjY5NmU2NzJjMDA0MTZkNjE3MDJjMDkwMDMxNmI2NTc5MWIwMDgwNjEyMDc0NmY3MjYzNjgyZTAwMDAwMDAw"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# Base64 of search/single/lz_string
+kind = "multi"
+name = "lz_string_base64"
+layers = ["LZ-String", "Base64"]
+input = "TElVeEJjQUlGc1VoREs0QVdjRDJBYkFKcERCTEFjMlJUUUZjQm5PZUFNM0JBQ2NZOHNBN1E0aEZuQUkzcnhZS1FVY2FQQUFPQUdpR3BJQWF4QUJQVGpuaEMwOUFNYklBZEVBPQ=="
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
