@@ -129,8 +129,8 @@ const MAX_IOC: f64 = 0.056;
 /// Together they let through more than 99.5% of ciphertexts of 10 to 500 letters.
 const IOC_SPREAD: f64 = 1.2;
 
-/// The fewest letters for the annealing. It finds the cube of about a sixth of the texts of this
-/// length, of 40% with 250 letters and of 90% with 500.
+/// The fewest letters for the annealing. It finds the cube of about a quarter of the texts of this
+/// length, and of 19 in 20 with 500 letters.
 const ANNEALING_MIN_LETTERS: usize = 200;
 
 /// Minimum [`period_evidence`] for the annealing. Four in ten random texts have more, but texts
