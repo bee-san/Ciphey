@@ -15,9 +15,10 @@ use wasm_bindgen_test::wasm_bindgen_test as test;
 use std::collections::HashSet;
 use std::time::Duration;
 
+use ciphey::agent::{DecodeOutput, DecodeStatus};
 use ciphey::detection::{CheckerKind, Sensitivity};
 use ciphey::search::{Progress, Search, SearchNode, SearchOptions, SearchResult, SearchState};
-use ciphey::{perform_cracking, CipheyError, DecodeOptions};
+use ciphey::{perform_cracking, perform_cracking_with_alternatives, CipheyError, DecodeOptions};
 
 /// Runs a search on `input` to its end, a step of `budget` at a time, and returns it with
 /// its progress reports.
@@ -58,6 +59,7 @@ fn search_api() {
     a_repeated_search_explores_the_same_tree();
     nodes_count_characters_and_their_own_children();
     perform_cracking_after_a_search_uses_its_own_config();
+    the_answer_is_what_the_command_prints();
 }
 
 fn layered_plaintext_is_found_and_the_tree_reported() {
@@ -488,4 +490,56 @@ fn perform_cracking_after_a_search_uses_its_own_config() {
     };
     let found = perform_cracking(input, config).unwrap().unwrap();
     assert_eq!(found.text[0], "hello there general");
+}
+
+/// `Search::into_answer` gives what `ciphey --json` prints: the same search, step outputs,
+/// confidence, alternatives and hash types.
+fn the_answer_is_what_the_command_prints() {
+    // The config that perform_cracking uses from here on is the one the test before this set
+    let printed = |input: &str, timeout: u32| {
+        let config = ciphey::config::Config {
+            timeout,
+            ..ciphey::config::Config::default()
+        };
+        let found = perform_cracking_with_alternatives(input, config);
+        DecodeOutput::from_crack(found, timeout)
+            .unwrap()
+            .or_hash_types(input)
+    };
+    for (input, status) in [
+        (
+            "NTA3NjYzNzU3MjZjMjA3NjY2MjA2OTcyNjU2YzIwNzM2ZTY2Njc=",
+            DecodeStatus::Decoded,
+        ),
+        // Already plaintext: no steps
+        ("192.168.0.1", DecodeStatus::Decoded),
+        ("", DecodeStatus::NotFound),
+    ] {
+        let search = Search::new(input, options()).unwrap();
+        let answer = search.into_answer();
+        assert_eq!(answer.status, status, "{input:?}");
+        assert_eq!(answer, printed(input, 30), "{input:?}");
+    }
+
+    // A search that has been stepped to its end answers the same, and with its own crib
+    let crib = || options().regex("^aGVs").unwrap();
+    let (search, _) = steps("YUdWc2JHOD0=", crib(), Duration::ZERO);
+    let answer = search.into_answer();
+    assert_eq!(answer.plaintext.as_deref(), Some("aGVsbG8="));
+    assert_eq!(answer.checker.as_deref(), Some("Regex Checker"));
+    assert_eq!(
+        answer.identified_as.as_deref(),
+        Some("Regex matched: ^aGVs")
+    );
+
+    // Nothing found: the hash types the input can be
+    let options = SearchOptions::new()
+        .timeout(Duration::ZERO)
+        .regex("no such plaintext")
+        .unwrap();
+    let answer = Search::new("5f4dcc3b5aa765d61d8327deb882cf99", options)
+        .unwrap()
+        .into_answer();
+    assert_eq!(answer.status, DecodeStatus::TimedOut);
+    assert!(answer.hash_candidates.iter().any(|hash| hash.name == "MD5"));
 }
