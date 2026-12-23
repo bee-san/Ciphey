@@ -39,13 +39,13 @@
     </div>
     <form id="text-form" class="composer dropzone" novalidate>
       <label for="input" class="visually-hidden">Text to identify</label>
-      <textarea id="input" name="input" rows="5" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="Paste any text, or drop a file here" aria-describedby="file-note input-error"></textarea>
+      <textarea id="input" name="input" rows="5" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" enterkeyhint="go" placeholder="Paste any text, or drop a file here" aria-describedby="file-note input-error"></textarea>
       <p class="composer__error" id="input-error" hidden></p>
       <input type="file" id="file" aria-label="File to identify" hidden>
       <div class="composer__actions">
         <button type="button" class="button" id="open-file" data-icon="open">Open File…</button>
         <span class="composer__note" id="file-note">Text files, up to 65,536 characters</span>
-        <button type="submit" class="button button--primary" id="identify" aria-keyshortcuts="Control+Enter Meta+Enter" data-icon="search">Identify</button>
+        <button type="submit" class="button button--primary" id="identify" aria-keyshortcuts="Enter Control+Enter Meta+Enter" data-icon="search">Identify</button>
       </div>
       <div class="dropzone__overlay" aria-hidden="true">Drop the file to identify it</div>
     </form>
