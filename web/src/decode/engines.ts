@@ -1,7 +1,8 @@
 // Two engines that answer questions: pyWhat (what is this text?), and a second Ciphey worker
-// that runs single decoders for the panel. The search has a worker of its own in main.ts.
+// that runs single decoders for the panel and draws the steps as an SVG. The search has a
+// worker of its own in main.ts.
 
-import type { DecodeEvent, DecodeOptions, DecoderInfo, DecodeRequest, Decoding, Identified, IdentifyEvent, IdentifyRequest, ReplayStep } from "../lib/protocol";
+import type { DecodeEvent, DecodeOptions, DecoderInfo, DecodeRequest, Decoding, Identified, IdentifyEvent, IdentifyRequest, PictureNode, ReplayStep } from "../lib/protocol";
 import type { Settings } from "../lib/settings";
 import { EngineClient } from "../shell/engine";
 
@@ -55,7 +56,7 @@ export class Identifier {
   }
 }
 
-/** Ciphey's decoders one at a time. */
+/** Ciphey's decoders one at a time, and its pictures. */
 export class Bench {
   private readonly client = new EngineClient<DecodeRequest, DecodeEvent>(cipheyWorker, "Ciphey");
   private readonly answers = new Map<number, (event: DecodeEvent | null) => void>();
@@ -66,7 +67,7 @@ export class Bench {
     this.client.on((event) => {
       if (event.type === "tried") {
         if (event.id === this.trying?.id) this.trying.onEach(event.decoder, event.decodings, event.last);
-      } else if (event.type === "replayed" || event.type === "crib-checked" || (event.type === "error" && event.id !== null && !event.kind)) {
+      } else if (event.type === "replayed" || event.type === "drawn" || event.type === "crib-checked" || (event.type === "error" && event.id !== null && !event.kind)) {
         this.settle(event.id as number, event);
       } else if (event.type === "error") {
         this.stop();
@@ -104,6 +105,12 @@ export class Bench {
   async replay(input: string, steps: ReplayStep[], options: DecodeOptions): Promise<string | null> {
     const answer = await this.ask({ type: "replay", id: this.nextId++, input, steps, options });
     return answer?.type === "replayed" ? answer.text : null;
+  }
+
+  /** The SVG of `nodes`, or null if it can't be drawn. */
+  async draw(nodes: PictureNode[]): Promise<string | null> {
+    const answer = await this.ask({ type: "draw", id: this.nextId++, nodes });
+    return answer?.type === "drawn" ? answer.svg : null;
   }
 
   /** Whether Ciphey can read `regex`; null if it can't say. */
