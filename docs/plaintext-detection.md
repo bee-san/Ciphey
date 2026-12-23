@@ -99,7 +99,7 @@ the bounded repeat into hundreds of states). Caesar shifts, Atbash and Vigenère
 flag's shape, so:
 
 - A prefix with a **flag word** (ending in `ctf` or `flag`, starting with `flag`, or `htb`,
-  `thm`, `hackthebox`, `tryhackme`) makes any contents a flag: `picoCTF{7e1b9e3a}`.
+  `thm`, `hackthebox`, `tryhackme`, `seccon`) makes any contents a flag: `picoCTF{7e1b9e3a}`.
 - A prefix that is a shift or an Atbash of a flag word (`synt`, `uozt`, `cvpbPGS`) is an
   encoded flag, not a flag.
 - A prefix without a flag word (`SEKAI`, `dice`, `ENO`) needs contents of letters, digits
@@ -517,7 +517,7 @@ it). The one missed: `SEKAI{...}` under Caesar.
 - **Partly decrypted Vigenère** (a key with one wrong letter) is accepted by the English
   checker 4% of the time at Medium; only the Vigenère decoder's own word-ratio rule keeps
   it out of results.
-- **Flags without a flag word** whose contents aren't words (`SECCON{7e1b9e3a}`) and any
+- **Flags without a flag word** whose contents aren't words (`SEKAI{7e1b9e3a}`) and any
   such flag under Caesar, ROT13 or Atbash need a crib.
 - **Formats**: dates of birth, social security numbers and AWS keys are among the patterns
   that are ignored because they only check characters and length; and the `lemmeknow_*`

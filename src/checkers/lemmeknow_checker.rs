@@ -78,8 +78,8 @@ const URL: &str = "Uniform Resource Locator (URL)";
 const CTF_FLAG: &str = "Capture The Flag (CTF) Flag";
 
 /// Whether `text` is a flag in any CTF's format, such as `picoCTF{...}` or `DUCTF{...}`:
-/// `^[A-Za-z][A-Za-z0-9_]{1,19}\{[^{}\n]{1,200}\}$`. pyWhat only knows `flag{}`,
-/// `ctf{}`, `htb{}` and `thm{}`.
+/// `^[A-Za-z][A-Za-z0-9_]{1,19}\{[^{}\n]{1,200}\}$`. pyWhat only knows the
+/// formats of some CTFs.
 ///
 /// Written out by hand because the regex crate compiles a bounded repeat of a Unicode
 /// class like `[^{}\n]{1,200}` into hundreds of states, which took longer than the rest of
@@ -99,8 +99,9 @@ fn matches_flag_pattern(text: &str) -> bool {
         && (1..=200).contains(&contents.chars().count())
 }
 
-/// Flag prefixes that are a flag word on their own (lower case).
-const FLAG_PREFIXES: [&str; 5] = ["htb", "thm", "hackthebox", "tryhackme", "flag"];
+/// Flag prefixes that are a flag word on their own (lower case). With `ctf` and `flag`,
+/// they cover every flag format that pyWhat knows.
+const FLAG_PREFIXES: [&str; 6] = ["htb", "thm", "hackthebox", "tryhackme", "seccon", "flag"];
 
 /// Whether `text` is shaped like a CTF flag, `prefix{...}`, whatever its prefix.
 pub fn is_ctf_flag_shaped(text: &str) -> bool {
@@ -178,8 +179,8 @@ fn is_ctf_flag(text: &str) -> bool {
 /// Vigenère of one keeps its shape but not its words (`QCIYG{u3ja0kc_r0_q3i41}` is a
 /// Caesar shift of `SEKAI{y0u_f0und_m3}`; `NZFVD{t0p_a0piy_h3}` another, with two words by
 /// chance), and wrong ROT47 and railfence keys make flag-shaped junk out of digits
-/// (`wyv{wxwwwyvvyzyvxvy}`). Contents that are random or hex (`SECCON{7e1b9e3a}`) don't
-/// pass; a crib (`--regex 'SECCON\{'`) finds those.
+/// (`wyv{wxwwwyvvyzyvxvy}`). Contents that are random or hex (`SEKAI{7e1b9e3a}`) don't
+/// pass; a crib (`--regex 'SEKAI\{'`) finds those.
 fn flag_contents_are_words(contents: &str) -> bool {
     let score = word_letters(contents);
     if score * 2 < letters_in(contents) || !has_long_word(contents) {
@@ -732,7 +733,7 @@ mod tests {
             "dice{sp4rkl3s}",
             "ENO{w3ll_d0ne!}",
             "DEADFACE{d34d_f4c3}",
-            "SECCON{j4p4n3s3_fl4g}",
+            "hxp{j4p4n3s3_fl4g}",
         ] {
             assert_eq!(identify(flag).as_deref(), Some(CTF_FLAG), "{flag}");
         }
@@ -741,16 +742,18 @@ mod tests {
             "NZFVD{t0p_a0piy_h3}",     // another, with two words by chance
             "wyv{wxwwwyvvyzyvxvy}",    // wrong ROT47 and railfence keys on digits
             "spovwuot{my}",
-            "SECCON{7e1b9e3a}", // hex: can't tell it from a shift of it
+            "SEKAI{7e1b9e3a}", // hex: can't tell it from a shift of it
         ] {
             assert_eq!(identify(junk), None, "{junk}");
         }
         // A flag word makes any contents fine
         assert_eq!(identify("flag{7e1b9e3a}").as_deref(), Some(CTF_FLAG));
+        assert!(identify("SECCON{7e1b9e3a}").is_some());
     }
 
     #[test]
     fn marked_and_unmarked_flags() {
+        assert!(is_marked_ctf_flag("SECCON{x}"));
         assert!(is_marked_ctf_flag("picoCTF{b4s3_64_1s_fun}"));
         assert!(is_marked_ctf_flag("flag{x}"));
         assert!(!is_marked_ctf_flag("SEKAI{x}"));
@@ -819,14 +822,15 @@ mod tests {
 
     #[test]
     fn flags_in_any_ctf_format() {
-        for flag in [
-            "picoCTF{b4s3_64_1s_fun}",
-            "DUCTF{d0wn_und3r}",
-            "csawctf{n0t_s0_h4rd}",
-            "uiuctf{rust_is_great}",
-            "picoCTF{the_answer_is_42}\n",
+        // pyWhat has names for the formats of some CTFs
+        for (flag, name) in [
+            ("picoCTF{b4s3_64_1s_fun}", "picoCTF Flag Format"),
+            ("DUCTF{d0wn_und3r}", "DownUnderCTF Flag Format"),
+            ("csawctf{n0t_s0_h4rd}", CTF_FLAG),
+            ("uiuctf{rust_is_great}", "UIUCTF Flag Format"),
+            ("csawctf{the_answer_is_42}\n", CTF_FLAG),
         ] {
-            assert_eq!(identify(flag).as_deref(), Some(CTF_FLAG), "{flag:?}");
+            assert_eq!(identify(flag).as_deref(), Some(name), "{flag:?}");
         }
         for not_a_flag in [
             "{\"key\": \"value\"}",

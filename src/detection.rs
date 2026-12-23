@@ -647,9 +647,14 @@ mod tests {
         assert_eq!(code.description, "Source code or shell command");
 
         // Any CTF's flag format, not only flag{...}
-        let flag = detect_plaintext("picoCTF{b4s3_64_1s_fun}", &options).unwrap();
-        assert_eq!(flag.checker, CheckerKind::LemmeKnow);
-        assert_eq!(flag.description, "Capture The Flag (CTF) Flag");
+        for (text, name) in [
+            ("picoCTF{b4s3_64_1s_fun}", "picoCTF Flag Format"),
+            ("csawctf{b4s3_64_1s_fun}", "Capture The Flag (CTF) Flag"),
+        ] {
+            let flag = detect_plaintext(text, &options).unwrap();
+            assert_eq!(flag.checker, CheckerKind::LemmeKnow);
+            assert_eq!(flag.description, name);
+        }
 
         for junk in [
             "",
