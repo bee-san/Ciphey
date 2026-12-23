@@ -6,11 +6,11 @@
 #![cfg(all(target_family = "wasm", target_os = "unknown"))]
 
 use ciphey_wasm::{
-    ciphey_version, decode, detect_plaintext_js, list_decoders, DetectOptionsArg, JsSearch,
-    SearchOptionsArg,
+    ciphey_version, decode, detect_plaintext_js, list_decoders, render_graph_svg, DetectOptionsArg,
+    JsSearch, SearchOptionsArg,
 };
 use serde_json::{json, Value};
-use wasm_bindgen::{JsCast, JsValue};
+use wasm_bindgen::{JsCast, JsError, JsValue};
 use wasm_bindgen_test::wasm_bindgen_test as test;
 
 /// `value` as JSON, through `JSON.stringify`
@@ -202,4 +202,39 @@ fn detect_plaintext_and_the_decoder_list() {
     assert_eq!(base64["id"], "base64");
     assert!(base64["keyFormat"].is_null());
     assert_eq!(ciphey_version(), ciphey::VERSION);
+}
+
+/// `renderGraphSvg` with a graph and options from JSON
+fn svg(graph: Value, options: Value) -> Result<String, JsError> {
+    let graph = js_sys::JSON::parse(&graph.to_string()).unwrap();
+    let options = js_sys::JSON::parse(&options.to_string()).unwrap();
+    render_graph_svg(raw(graph), Some(raw(options)))
+}
+
+#[test]
+fn a_graph_is_drawn() {
+    let graph = json!({"nodes": [
+        {"id": 0, "parent": null, "decoder": null, "key": null, "text": "<b>&\u{1F600}"},
+        {"id": 3, "parent": 0, "decoder": "caesar", "key": "13", "text": "hello", "length": 11,
+         "checker": "English Checker"},
+        {"id": 5, "parent": 0, "decoder": "Reverse", "text": "olleh"},
+    ]});
+    let picture = svg(graph.clone(), Value::Null).unwrap();
+    assert!(picture.starts_with("<svg ") && picture.ends_with("</svg>\n"));
+    assert_eq!(picture.matches("<g>").count(), 3);
+    for text in [
+        "Input\n&lt;b&gt;&amp;\u{1F600}<",
+        "Caesar (key 13)\nhello…\n(the first 5 of 11 characters)<",
+        ">Accepted by English Checker<",
+    ] {
+        assert!(picture.contains(text), "{text}: {picture}");
+    }
+    let short = svg(graph.clone(), json!({"textChars": 2, "maxBoxes": null})).unwrap();
+    assert!(short.contains("(the first 2 of 11 characters)"));
+
+    assert!(svg(graph, json!({"boxes": 5})).is_err());
+    for bad in [json!({}), json!([]), json!({"nodes": [{"id": 0}]})] {
+        assert!(svg(bad.clone(), Value::Null).is_err(), "{bad}");
+    }
+    assert!(render_graph_svg(raw(JsValue::UNDEFINED), None).is_err());
 }
