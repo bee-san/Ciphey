@@ -912,6 +912,7 @@ mod tests {
             // Times, IP addresses, hexadecimal
             "12:30:45",
             "192.168.0.1",
+            "192.168.0.1\n",
             "4d656574",
         ] {
             assert_fails(text);

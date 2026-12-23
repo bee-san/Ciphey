@@ -18,6 +18,7 @@ import { Bench, cipheyWorker, Identifier } from "./engines";
 import { EXAMPLES } from "./examples";
 import { Graph } from "./graph";
 import { HistoryView } from "./history-view";
+import { identifies } from "./keys";
 import { Panel } from "./panel";
 import { type PictureHost, pictureButtons, syncPictureButtons } from "./picture-buttons";
 import { setError, SettingsView } from "./settings-view";
@@ -311,9 +312,10 @@ byId<HTMLFormElement>("text-form").addEventListener("submit", (e) => {
 
 document.addEventListener("keydown", (e) => {
   if (document.querySelector("dialog[open]")) return;
-  if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && view === "new") {
+  if (view === "new" && identifies(e, e.target === input)) {
     e.preventDefault();
-    submit(currentOptions());
+    // A key still held from pressing New or Done isn't meant for the box
+    if (!e.repeat) submit(currentOptions());
   } else if (e.key === "Escape") {
     if (view === "result" && shown && (search?.shown === shown || identifying === shown)) {
       e.preventDefault();
