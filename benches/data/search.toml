@@ -597,6 +597,14 @@ input = "M  ge hbh y eaoh mtret tetltai i haot dhfdanmenr t otnnga dcmhlueid pk 
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# The sorted rotations of the text with $ at its end
+kind = "single"
+name = "burrows_wheeler"
+layers = ["Burrows-Wheeler Transform"]
+input = "deytededetre,gta.ph$    m  rnnlismhhhMtekaniicttttggmnlr o    aaid thaeobuheaf   h oe"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 # Every 11th character, spaces included
 kind = "single"
 name = "skip"
@@ -963,6 +971,14 @@ kind = "multi"
 name = "route_transposition_base64"
 layers = ["Route Transposition", "Base64"]
 input = "TSAgZ2UgaGJoIHkgZWFvaCBtdHJldCB0ZXRsdGFpIGkgaGFvdCBkaGZkYW5tZW5yIHQgb3RubmdhIGRjbWhsdWVpZCBwayBoZWVpc3JnIHQsZWEu"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# base64.b64encode of search/single/burrows_wheeler
+kind = "multi"
+name = "burrows_wheeler_base64"
+layers = ["Burrows-Wheeler Transform", "Base64"]
+input = "ZGV5dGVkZWRldHJlLGd0YS5waCQgICAgbSAgcm5ubGlzbWhoaE10ZWthbmlpY3R0dHRnZ21ubHIgbyAgICBhYWlkIHRoYWVvYnVoZWFmICAgaCBvZQ=="
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]

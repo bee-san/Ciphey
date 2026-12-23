@@ -501,6 +501,19 @@ fn bubble_babble_decodes() {
 }
 
 #[test]
+fn burrows_wheeler_decodes() {
+    // The row of the text in the table, counted from 0
+    let decoded = burrows_wheeler("olhdrellwo , 3");
+    assert_plaintext(&decoded, "hello world");
+    assert_eq!(plaintext_key(&decoded), "index=3");
+    assert_eq!(
+        decoder_info("BWT").unwrap().name,
+        "Burrows-Wheeler Transform"
+    );
+    assert!(burrows_wheeler("hello world").is_empty());
+}
+
+#[test]
 fn bzip2_decompresses() {
     // Python: base64.b64encode(bz2.compress(b"flag{bzip2_block_sorting}"))
     assert_plaintext(

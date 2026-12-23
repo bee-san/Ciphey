@@ -44,6 +44,7 @@ use crate::decoders::braille_decoder::BrailleDecoder;
 use crate::decoders::brainfuck_dialects_decoder::BrainfuckDialectsDecoder;
 use crate::decoders::brainfuck_interpreter::BrainfuckInterpreter;
 use crate::decoders::bubble_babble_decoder::BubbleBabbleDecoder;
+use crate::decoders::burrows_wheeler_decoder::BurrowsWheelerDecoder;
 use crate::decoders::bzip2_decoder::Bzip2Decoder;
 use crate::decoders::caesar_decoder::CaesarDecoder;
 use crate::decoders::chuck_norris_decoder::ChuckNorrisDecoder;
@@ -579,6 +580,18 @@ decoder_functions! {
     /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
     /// ```
     bubble_babble: BubbleBabbleDecoder, aliases [], key None;
+
+    /// Undoes the Burrows-Wheeler transform (BWT) of a text with an end marker (`$`, `|`, `#`,
+    /// NUL or ETX) or with its row number after it (`hoell, 1`). Without either, it finds the
+    /// start of English text by its words. The key is `marker='$'` or `index=1`.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::burrows_wheeler("odlh$rellwo ");
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "hello world");
+    /// assert_eq!(plaintext.key.as_deref(), Some("marker='$'"));
+    /// ```
+    burrows_wheeler: BurrowsWheelerDecoder, aliases ["bwt"], key None;
 
     /// Decompresses bzip2 written as Base64 (`QlpoOTFBWSZTW…`), as hex (`425a68…`) or as
     /// raw bytes, including files with several streams.
