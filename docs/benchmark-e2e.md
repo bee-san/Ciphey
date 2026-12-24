@@ -362,16 +362,18 @@ key chosen to make the output read well). Encodings are *fixed*: their input has
 (`--regex`) or a wordlist accepted the plaintext, or `--top-results` asked for all of them:
 
 * Behind one free step, an English answer needs four letters. The checker also takes a letter or two
-  with an accent, which Base91 makes of random text. Four decoders need more, because they made
-  English of random text alone ([#1256](https://github.com/bee-san/Ciphey/issues/1256)): Hill, the
-  null cipher, T9, and Baconian in the letter case of a text behind another cipher. Their answer has
-  to be likelier as English than as chance by a margin, and for Hill also by more than the number of
-  keys (157,248 of 2×2).
+  with an accent, which Base91 makes of random text. Text without spaces also has to be likelier in
+  English than by chance, by more than the number of keys that were tried. So do the answers of four
+  decoders that made English of random text alone
+  ([#1256](https://github.com/bee-san/Ciphey/issues/1256)): Hill (157,248 keys of 2×2), and by a
+  margin of their own the null cipher, T9, and Baconian in the letter case of a text behind another
+  cipher.
 * Behind two, both must be transforms that people stack (Caesar, ROT47, ROT18, Atbash, Reverse,
-  Reverse each word, the rail fence). At least 60% of the words must be known, with six letters or
-  more in those of three letters and up. A CTF flag with a flag word in its prefix will do too.
-* A Vigenère key found after Reverse or Reverse each word will do as well, if the answer has as many
-  known words. The Vigenère cracker only answers with evidence for its key.
+  Reverse each word, the rail fence), or Reverse or Reverse each word and then Affine, Beaufort or
+  Vigenère. The answer has to be 1,000 times likelier in English than the number of readings
+  explains. Behind two transforms, or a reversal and Vigenère, known words will do instead: at least
+  60% of them, with six letters or more in those of three letters and up. So will a CTF flag with a
+  flag word in its prefix behind two transforms.
 * Other paths are never searched. A final Reverse right after a key-fitting step doesn't count as a
   step: "repeating-key XOR, then reverse" is a real layering.
 

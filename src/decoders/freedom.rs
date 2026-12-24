@@ -182,8 +182,8 @@ const MIN_T9_EVIDENCE: f64 = 1.25;
 /// Behind two free steps, the least [`evidence`] once the number of readings is taken off.
 ///
 /// With 3, none of 390 inputs without a plaintext had an answer that needed it, and with 2 one did.
-/// Of 1,800 sentences of 40 to 80 letters behind a reversal and another cipher the right plaintext
-/// had 9 or more, once those of `caesar` and the like are taken off.
+/// Held-out sentences of 40 to 80 letters behind a reversal and Affine all had 9 or more left.
+/// Beaufort has many more keys, and there the one with the least had 2.4.
 const MARGIN: f64 = 3.0;
 
 /// Text without spaces needs [`evidence`] from this many letters on, see [`outweighs_chance`].
@@ -220,10 +220,11 @@ fn log10_readings(step: &CrackResult) -> f64 {
 /// * **Text without spaces**, with any free step. The checker only has its letters to go by, and
 ///   accepts sentences written backwards (`noitisopporehrofootnosaerrehtonasawereht`), pieces of
 ///   sentences from a wrong rail fence and what the substitution cracker makes of random letters.
-///   They have less evidence than there are keys. Of 1,300 sentences behind one cipher all had more.
+///   They have less evidence than there are keys. Of 599 sentences of 40 to 80 letters behind Affine,
+///   Caesar, Atbash, Beaufort and Vigenère all had more.
 /// * **Hill** tries 157,248 keys of 2×2. Of random strings of 20 letters 5% had one that made
-///   English of them (`WRONSOTOWEHAWGHETHEF`), and 0.01% with this rule, which loses 5% of the
-///   plaintexts of 20 letters and under 1% from 30 on.
+///   English of them (`WRONSOTOWEHAWGHETHEF`), and 1 in 6,000 with this rule, which loses 5% of
+///   the plaintexts of 20 letters and under 1% from 30 on.
 /// * **Null cipher** picks a few letters out of a text by 26 rules. Splitting into words isn't
 ///   enough: `YTIETINTAR` is `TIE TIN TAR` and two letters. Of 12,000 texts without a message 68 had
 ///   one, and 8 with this rule, which loses 1% of the messages.
