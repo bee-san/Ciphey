@@ -1,0 +1,72 @@
+name: Bench 1255
+on:
+  push:
+    branches: [tmp/bench-1255-final]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: rust:alpine
+    strategy:
+      matrix:
+        include:
+          - { side: A, ref: a4bfc031b13311264c643ac3cb0aca835de9fca1 }
+          - { side: B, ref: "" }
+    steps:
+      - run: apk add --no-cache git bash musl-dev openssl-dev openssl-libs-static pkgconf gcc g++ make tar
+      - uses: actions/checkout@v4
+        with: { ref: "${{ matrix.ref }}" }
+      - uses: actions/checkout@v4
+        with: { path: this }
+      - run: cp this/examples/zz.rs examples/zz.rs && rm -rf this
+      - run: cargo build --release --locked --bin ciphey --example zz
+      - run: mkdir out && cp target/release/ciphey out/ciphey-${{ matrix.side }} && cp target/release/examples/zz out/zz-${{ matrix.side }}
+      - uses: actions/upload-artifact@v4
+        with: { name: "bin-${{ matrix.side }}", path: out }
+  probe:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { side: A, set: good }
+          - { side: B, set: good }
+          - { side: A, set: junk }
+          - { side: B, set: junk }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: bin, merge-multiple: true }
+      - run: chmod +x bin/* && bin/zz-${{ matrix.side }} < bench1255/${{ matrix.set }}.tsv > ${{ matrix.set }}-${{ matrix.side }}.jsonl
+      - uses: actions/upload-artifact@v4
+        with: { name: "probe-${{ matrix.set }}-${{ matrix.side }}", path: "*.jsonl" }
+  e2e:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: bin, merge-multiple: true }
+      - run: |
+          chmod +x bin/*
+          python3 benches/e2e/run.py --check bin/ciphey-A bin/ciphey-B > e2e.txt 2>&1 || true
+          python3 benches/e2e/run.py --category short bin/ciphey-A bin/ciphey-B > e2e-short.txt 2>&1 || true
+          python3 benches/e2e/run.py --category no_answer bin/ciphey-A bin/ciphey-B > e2e-none.txt 2>&1 || true
+          cat e2e-short.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: e2e, path: "e2e*.txt" }
+  plaintext:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { side: A, ref: a4bfc031b13311264c643ac3cb0aca835de9fca1 }
+          - { side: B, ref: "" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ matrix.ref }}" }
+      - run: cargo bench --color never --locked --bench plaintext -- --e2e=3 > plaintext-${{ matrix.side }}.txt 2> err.txt || tail -50 err.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: "plaintext-${{ matrix.side }}", path: "plaintext-*.txt" }
