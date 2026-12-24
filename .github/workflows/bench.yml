@@ -1,0 +1,73 @@
+name: bench
+on:
+  push:
+    branches: ["tmp/bench-subst-4"]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - {name: pr, sha: de49a9e62c5d7f4e6035eba3c99a499f743fa76a}
+          - {name: master, sha: dfbe74c04245e29fab1d59364d89b30e1cc1def0}
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: subst-2204
+      - run: cargo build --release --locked --bin ciphey
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bin-${{ matrix.name }}
+          path: target/release/ciphey
+  cases:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        set: [forward-a, forward-b, reversed, spaced, common, none, pairs]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        with:
+          ref: de49a9e62c5d7f4e6035eba3c99a499f743fa76a
+          path: clone
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+      - run: |
+          chmod +x bin-*/ciphey
+          mkdir out
+          export CLONE=$PWD/clone
+          for b in master pr; do
+            echo "== $b"
+            python3 ab/ciphey_search_ab.py ab/${{ matrix.set }}.json out/${{ matrix.set }}.$b.json bin-$b/ciphey --jobs 2 --timeout 5
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: out-${{ matrix.set }}
+          path: out
+  corpus:
+    needs: build
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: de49a9e62c5d7f4e6035eba3c99a499f743fa76a
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+      - run: |
+          chmod +x bin-*/ciphey
+          python3 benches/e2e/run.py --check master=bin-master/ciphey pr=bin-pr/ciphey
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: out-corpus
+          path: target/e2e
