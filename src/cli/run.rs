@@ -1,0 +1,103 @@
+//! What the `ciphey` command does: the binary runs it, and so does the `ciphey` command of the
+//! Python package.
+
+use std::ffi::OsString;
+
+use super::{exit_with_json_error, parse_cli_from, print_json_line, AgentTool};
+use crate::agent::{explain, extract, identify, DecodeOutput};
+use crate::cli_pretty_printing::{failed_to_decode, program_exiting_successful_decoding, success};
+use crate::config::{set_global_config, Config};
+use crate::{perform_cracking, perform_cracking_with_alternatives, CipheyError};
+
+/// Runs the `ciphey` command with `args`, the program's name first, and returns its exit code.
+///
+/// It is the whole program: a usage error, `--help` and an unreadable file end the process, and
+/// the options are the process's config, so call it once.
+pub fn run(args: impl IntoIterator<Item = OsString>) -> i32 {
+    // Turn CLI arguments into a library object
+    let request = parse_cli_from(args);
+    if request.json {
+        // No database path: the cache is an empty in-memory database, so ~/.ciphey isn't
+        // touched and the answer doesn't depend on earlier runs.
+        let _ = crate::storage::database::DB_PATH.set(None);
+        return match request.tool {
+            Some(tool) => print_tool(tool, &request.text, request.config),
+            None => print_json(&request.text, request.config),
+        };
+    }
+    let (text, config) = (request.text, request.config);
+    let api_mode = config.api_mode;
+    let result = perform_cracking(&text, config);
+    success(&format!(
+        "DEBUG: run.rs - Result from perform_cracking: {:?}",
+        result.as_ref().map(Option::is_some)
+    ));
+    match result {
+        // TODO: As result have array of CrackResult used,
+        // we can print in better way with more info
+        Ok(Some(result)) => {
+            success(&format!(
+                "DEBUG: run.rs - Got successful result with {} decoders in path",
+                result.path.len()
+            ));
+            program_exiting_successful_decoding(result);
+        }
+        Ok(None) => {
+            success("DEBUG: run.rs - Got None result, calling failed_to_decode");
+            failed_to_decode()
+        }
+        Err(CipheyError::Timeout { secs }) => {
+            failed_to_decode();
+            if !api_mode {
+                eprintln!("Timed out after {secs}s, try a longer --cracking-timeout");
+            }
+        }
+        Err(e) => {
+            eprintln!("Error: {e}");
+            return 1;
+        }
+    }
+    0
+}
+
+/// `ciphey --json`: decodes `text`, prints the answer as one line of JSON and returns the
+/// exit code.
+fn print_json(text: &str, config: Config) -> i32 {
+    let timeout_secs = config.timeout;
+    let found = perform_cracking_with_alternatives(text, config);
+    match DecodeOutput::from_crack(found, timeout_secs) {
+        Ok(answer) => {
+            let answer = answer.or_hash_types(text);
+            print_answer(&answer);
+            answer.status.exit_code()
+        }
+        Err(message) => exit_with_json_error(&message),
+    }
+}
+
+/// `ciphey --identify`, `--explain` or `--extract`: runs `tool` on `text`, prints its
+/// answer as one line of JSON and returns the exit code.
+fn print_tool(tool: AgentTool, text: &str, config: Config) -> i32 {
+    let timeout = config.timeout;
+    set_global_config(config);
+    match tool {
+        AgentTool::Identify => print_answer(&identify::identify(text)),
+        AgentTool::Explain => print_answer(&explain::explain(text)),
+        AgentTool::Extract => {
+            // The timeout is the budget of all the searches; each span gets a short one
+            let mut options = extract::ExtractOptions::default();
+            options.search_budget = std::time::Duration::from_secs(u64::from(timeout));
+            options.search_timeout_secs = options.search_timeout_secs.min(timeout);
+            print_answer(&extract::extract(text, &options));
+        }
+    }
+    0
+}
+
+/// Prints `answer` as one line of JSON, or exits with an error if it can't be encoded.
+fn print_answer<T: serde::Serialize>(answer: &T) {
+    match serde_json::to_string(answer) {
+        Ok(line) => print_json_line(&line),
+        Err(error) => exit_with_json_error(&error.to_string()),
+    }
+}

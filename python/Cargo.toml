@@ -1,0 +1,25 @@
+[package]
+name = "ciphey-python"
+# The version of the Python package `ciphey` on PyPI (docs/python.md), not of the crate:
+# PyPI has Python Ciphey up to 5.14.0
+version = "6.0.0"
+edition = "2021"
+description = "Ciphey for Python: the extension module of the ciphey package on PyPI"
+license = "MIT"
+repository = "https://github.com/bee-san/ciphey"
+# Built by maturin into the Python package (pyproject.toml), not published to crates.io
+publish = false
+
+[lib]
+name = "_ciphey"
+crate-type = ["cdylib"]
+# There is nothing to run natively: python/tests test the built package
+test = false
+doctest = false
+
+[dependencies]
+ciphey = { path = ".." }
+# abi3-py39: one wheel per system for CPython 3.9 and newer
+pyo3 = { version = "0.30.1", features = ["abi3-py39"] }
+serde = "1.0.228"
+serde_json = "1.0"

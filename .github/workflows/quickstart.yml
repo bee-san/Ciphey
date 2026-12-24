@@ -178,3 +178,7 @@ jobs:
 
       - name: Run cargo clippy (the browser API, wasm/)
         run: cargo clippy -p ciphey-wasm --all-targets -- -D warnings
+
+      # python.yml builds and tests it, but not for every pull request
+      - name: Run cargo clippy (the Python package, python/)
+        run: cargo clippy -p ciphey-python -- -D warnings

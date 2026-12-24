@@ -15,7 +15,10 @@
 //!
 //! | Function | Answers |
 //! |---|---|
-//! | [`DecodeOutput::from_crack`] | what does this say? (the search, [`crate::perform_cracking`]) |
+//! | [`Search::into_answer`](crate::Search::into_answer), [`DecodeOutput::from_crack`] | what does this say? (the search) |
+//! | [`DecodeWithOutput::from_decoded`] | what does one decoder make of it? ([`crate::decode_with`]) |
+//! | [`DecoderList::all`] | which decoders are there? |
+//! | [`DetectOutput::new`] | is this plaintext, and what is it? ([`crate::detect_plaintext`]) |
 //! | [`identify::identify`] | what is this string? Ranked guesses, without decoding it |
 //! | [`extract::extract`] | which parts of this longer text are encoded, and what do they say? |
 //! | [`explain::explain`] | what are the parts of this JWT, URL, timestamp or UUID? |
@@ -23,6 +26,8 @@
 //! | [`verify::verify`] | does this decoding path really give this plaintext? |
 
 pub mod decode;
+pub mod decode_with;
+pub mod detect;
 pub mod encode;
 pub mod explain;
 pub mod extract;
@@ -30,6 +35,10 @@ pub mod identify;
 pub mod verify;
 
 pub use decode::{Alternative, DecodeOutput, DecodeStatus, DecodeStep};
+pub use decode_with::{
+    CandidateOutput, DecodeWithOutput, DecodeWithStatus, DecoderInfo, DecoderList,
+};
+pub use detect::{DetectOutput, DetectionOutput};
 
 /// The most characters of one decoding step's output an answer holds. The plaintext
 /// itself is never cut.
