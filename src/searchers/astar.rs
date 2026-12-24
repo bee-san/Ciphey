@@ -40,7 +40,9 @@ use crate::checkers::lemmeknow_checker::{
 };
 use crate::checkers::CheckerTypes;
 use crate::config::get_config;
-use crate::decoders::freedom::{counted_free_steps, freedom, is_dead_end, too_free, Freedom};
+use crate::decoders::freedom::{
+    counted_free_steps, freedom, is_dead_end, outweighs_chance, too_free, Freedom,
+};
 use crate::detection::CheckerKind;
 use crate::searchers::helper_functions::{
     calculate_string_worth, check_if_string_cant_be_decoded, edge_cost, generate_heuristic,
@@ -385,18 +387,26 @@ fn prunes_free_paths() -> bool {
     config.regex.is_none() && config.wordlist.is_none() && !config.top_results
 }
 
-/// Whether `text`, which `checker_name` accepted, is evidence enough for the free steps of a path
-/// of `decoders` (see [`crate::decoders::freedom`]).
+/// Whether `text`, which `checker_name` accepted, is evidence enough for the free steps of `path`,
+/// whose decoders are `decoders` (see [`crate::decoders::freedom`]).
 ///
-/// After one, English needs [`MIN_LETTERS_AFTER_FREE_STEP`] letters. After more, it has to be
+/// After one, English needs [`MIN_LETTERS_AFTER_FREE_STEP`] letters and has to
+/// [outweigh chance](outweighs_chance). After more, it has to be
 /// [convincing](is_convincing), or a CTF flag with a flag word in its prefix if no step fitted a
 /// key that could have made it.
-fn is_evidence(text: &str, checker_name: &str, decoders: &[&str]) -> bool {
+fn is_evidence(
+    text: &str,
+    checker_name: &str,
+    path: &[crate::CrackResult],
+    decoders: &[&str],
+) -> bool {
     match counted_free_steps(decoders).count() {
         0 => true,
         1 => {
             checker_name != "English Checker"
-                || text.chars().filter(|c| c.is_alphabetic()).count() >= MIN_LETTERS_AFTER_FREE_STEP
+                || (text.chars().filter(|c| c.is_alphabetic()).count()
+                    >= MIN_LETTERS_AFTER_FREE_STEP
+                    && outweighs_chance(path, text))
         }
         _ => {
             let fitted = decoders
@@ -433,7 +443,7 @@ fn result_passes_sanity(node: &AStarNode, input_is_flag: bool) -> bool {
         let names: Vec<&str> = node.state.path.iter().map(|step| step.decoder).collect();
         if !get_config().top_results
             && !accepted_by_crib_or_wordlist(last)
-            && (too_free(&names) || !is_evidence(text, last.checker_name, &names))
+            && (too_free(&names) || !is_evidence(text, last.checker_name, &node.state.path, &names))
         {
             return false;
         }
@@ -1526,6 +1536,10 @@ mod tests {
         // One: the checker decides, but two letters and an accent are junk
         assert!(passes(&["rot47", "Base91"], "tend", english));
         assert!(!passes(&["rot47", "Base91"], "S\u{31e}O", english));
+        // and a cracker with many keys needs more than the checker asks for
+        assert!(passes(&["Hill"], "MEETMEATTHEOLDLIGHTHOUSE", english));
+        assert!(!passes(&["Hill"], "WRONSOTOWEHAWGHETHEF", english));
+        assert!(passes(&["Hill"], "WRONSOTOWEHAWGHETHEF", "Regex Checker"));
     }
 
     #[test]

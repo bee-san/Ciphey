@@ -333,8 +333,8 @@ times don't compare.
 * `short`: the same six cases as in the baseline ([#1255](https://github.com/bee-san/Ciphey/issues/1255)).
 * `flag` and `long`: a flag under Vigenère, and a long text in Base64 inside hex.
 * `chain`: 9, 10, 8 and 3 of the ten chains of 2, 3, 4 and 5 layers are solved.
-* `no_answer`: random capitals (Hill) and English-like letters (Baconian behind ROT47)
-  ([#1256](https://github.com/bee-san/Ciphey/issues/1256)).
+* `no_answer`: random capitals (Hill) and English-like letters (Baconian behind ROT47). Neither has
+  an answer since [#1256](https://github.com/bee-san/Ciphey/issues/1256), see below.
 * `encoding` and `classical`: five encodings from the expected failures (UTF-7, Chuck Norris,
   Manchester, Pikalang, Whitespace), T9 with a word outside its dictionary, two zero-width texts
   and the acrostic (the cover text is taken for the plaintext), the 26-letter Baconian (read as
@@ -358,7 +358,11 @@ key chosen to make the output read well). Encodings are *fixed*: their input has
 (`--regex`) or a wordlist accepted the plaintext, or `--top-results` asked for all of them:
 
 * Behind one free step, an English answer needs four letters. The checker also takes a letter or two
-  with an accent, which Base91 makes of random text.
+  with an accent, which Base91 makes of random text. Four decoders need more, because they made
+  English of random text alone ([#1256](https://github.com/bee-san/Ciphey/issues/1256)): Hill, the
+  null cipher, T9, and Baconian in the letter case of a text behind another cipher. Their answer has
+  to be likelier as English than as chance by a margin, and for Hill also by more than the number of
+  keys (157,248 of 2×2).
 * Behind two, both must be transforms that people stack (Caesar, ROT47, ROT18, Atbash, Reverse,
   Reverse each word, the rail fence). At least 60% of the words must be known, with six letters or
   more in those of three letters and up. A CTF flag with a flag word in its prefix will do too.
@@ -412,6 +416,23 @@ allow it behind a reversal. 100 held-out sentences of 30 to 79 letters under `KE
 
 The six that are missing have 30 to 41 letters, too few for a key of five or six. The corpus v1 verdicts
 are the same with the new key search as without it.
+
+**Behind one free step** (2026-12-24, both builds in one run on a GitHub Actions runner; "before" is
+master at `b77524e0`):
+
+| | before | with the evidence |
+|---|---:|---:|
+| `no_answer` answered (false positives) | 2/39 | 0/39 |
+| all cases correct | 315/376 | 317/376 |
+| the 390 inputs without a plaintext answered | 6/390 | 1/390 |
+| pairs of ciphers solved | 216/256 | 217/256 |
+| Hill, held-out text of 20 to 60 letters, right / wrong | 136 / 3 of 150 | 135 / 1 of 150 |
+| T9, first 2 to 10 words of held-out sentences, right / wrong | 80 / 52 of 150 | 77 / 52 of 150 |
+
+The answer that is left is the input itself, which the English checker accepts: `uerous am the e
+whered be s men ttomullyseasththeveve pe of`. The rule loses one Hill plaintext of 20 letters, and
+T9 pairs of three-letter words such as `288 968` (`but you`): one in five random pairs of three
+digits from 2 to 9 reads as two words as well.
 
 **Giving up early.** Most of the search space of an input without a plaintext is paths that the rule
 leaves out, so the search runs out of them and answers "not found" instead of running to the timeout:

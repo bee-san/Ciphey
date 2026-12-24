@@ -495,9 +495,10 @@ In `benches/data/plaintext/`, all checked in, so runs are comparable:
   searches with the answer they should give, `=` for input that already is plaintext and
   `-` for input with no plaintext (any answer is wrong): the #1031 cases, the integration
   tests and README examples, 8 flags under 9 encodings, strings from CTF writeups (the
-  validated cases of the closed CTF-corpus PR #848, picoCTF and OverTheWire), and 40
+  validated cases of the closed CTF-corpus PR #848, picoCTF and OverTheWire), and 38
   inputs with no plaintext (digit strings, hex, hashes, random letters, Base64 of random
-  bytes, card and phone numbers).
+  bytes, card and phone numbers). The other two of `no_answer` are hashes of `ciphey`, which
+  the hash cracker finds.
 
 Every sample is in the **train** or the **heldout** split, by source or by a hash of its
 text. Tune on train; held-out is the check that a change generalises.
@@ -562,7 +563,7 @@ alone 0.74 µs / 12 µs / 1.5 µs, LemmeKnow (pywhat) 2.6 µs / 20 µs / 3.4 µs
 Caesar 92% / 0.2% / 8%, ROT47 95% / 0% / 5%, Atbash 95% / 0% / 5%, railfence 86% / 0.9%
 / 13%, Vigenère 29% / 0.8% / 70% (its key search, not detection, is the limit).
 
-**End to end** (3 s timeout; six runs, all with the same answers):
+**End to end** (3 s timeout):
 
 | set | cases | correct | wrong (false positive) | nothing found |
 |---|---|---|---|---|
@@ -572,13 +573,11 @@ Caesar 92% / 0.2% / 8%, ROT47 95% / 0% / 5%, Atbash 95% / 0% / 5%, railfence 86%
 | flags | 72 | 67 | 0 | 5 |
 | ctf | 17 | 16 | 1 | 0 |
 | plaintext_input | 10 | 10 | 0 | 0 |
-| no_answer | 40 | 37 | 3 | 0 |
-| all | 388 | 378 | 4 | 6 |
+| no_answer | 40 | 40 | 0 | 0 |
+| all | 388 | 381 | 1 | 6 |
 
-The wrong answers: T9 reads a card number as `496 a us won by`, and picoCTF's
-`l3arn_th3_r0p35` (leetspeak without a flag around it) comes back as `learn_the_ropes`. The
-other two are right: the hash cracker, which is newer than the data set, finds that the MD5
-and SHA-1 hashes in `no_answer` are of `ciphey`.
+The wrong answer: picoCTF's `l3arn_th3_r0p35` (leetspeak without a flag around it) comes back
+as `learn_the_ropes`.
 
 Nothing found: `SEKAI{...}` under ROT13, Caesar, Atbash, the rail fence, and ROT13 inside
 Base64 (a crib finds all five), and #1031's Vigenère sentence, which is found since
@@ -601,9 +600,9 @@ Base64 (a crib finds all five), and #1031's Vigenère sentence, which is found s
   and as many with the ciphertext reversed; of sentences with 12 random letters as the key a
   quarter. Behind any other cipher Vigenère needs a crib (`src/decoders/freedom.rs`).
 - **Inputs with no plaintext** ([#1256](https://github.com/bee-san/Ciphey/issues/1256)) seldom get
-  an answer since that rule: 2 of corpus v1's 39 do, and 6 of 390 made the same way with other
-  seeds. Most of what is left needs one key-fitting cracker (Hill, the null cipher, T9 on
-  digits) or Baconian behind ROT47 (`FLUB`).
+  an answer since that rule, which also asks for evidence behind Hill, the null cipher, T9 and
+  Baconian: none of corpus v1's 39 do, and 1 of 390 made the same way with other seeds, whose
+  English-like letters the English checker accepts as they are.
 - **Partly decrypted Vigenère** (a key with one wrong letter) is accepted by the English
   checker 4% of the time at Medium; only the Vigenère decoder's own word-ratio rule keeps
   it out of results.
