@@ -40,7 +40,8 @@ fn short_words_behind_encodings_are_found() {
     for (input, plaintext, decoders) in [
         ("ZG9n", "dog", &["Base64"][..]),
         ("KJ2W4LQ=", "Run.", &["Base32"]),
-        ("%79%65%73", "yes", &["URL"]),
+        // `%` is one of the separators Hexadecimal knows, and it is listed before URL
+        ("%79%65%73", "yes", &["Hexadecimal"]),
         ("117 113", "OK", &["Octal"]),
         ("Z28gb24=", "go on", &["Base64"]),
         ("Wkc5bg==", "dog", &["Base64", "Base64"]),
