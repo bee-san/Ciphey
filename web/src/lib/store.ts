@@ -1,8 +1,12 @@
-// localStorage, which can be blocked, full, or hold anything: the page works without it.
+// localStorage and sessionStorage, which can be blocked, full, or hold anything: the page works
+// without them.
 
-export function load(key: string): unknown {
+/** `localStorage` keeps things in this browser, `sessionStorage` until the tab is closed. */
+type Place = "localStorage" | "sessionStorage";
+
+export function load(key: string, place: Place = "localStorage"): unknown {
   try {
-    const raw = localStorage.getItem(key);
+    const raw = globalThis[place].getItem(key);
     return raw === null ? null : (JSON.parse(raw) as unknown);
   } catch {
     return null;
@@ -10,18 +14,18 @@ export function load(key: string): unknown {
 }
 
 /** Whether it was saved. */
-export function save(key: string, value: unknown): boolean {
+export function save(key: string, value: unknown, place: Place = "localStorage"): boolean {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    globalThis[place].setItem(key, JSON.stringify(value));
     return true;
   } catch {
     return false;
   }
 }
 
-export function forget(key: string): void {
+export function forget(key: string, place: Place = "localStorage"): void {
   try {
-    localStorage.removeItem(key);
+    globalThis[place].removeItem(key);
   } catch {
     // Storage blocked: there was nothing to forget
   }

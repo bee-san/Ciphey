@@ -1,31 +1,35 @@
 // Build-time HTML for the pages: the header and footer Identify, Is it language? and the
 // privacy policy share, the home page's smaller footer, the Content Security Policy, and the
 // tags for link previews. The pages are plain HTML files with <!--shell:header-->,
-// <!--shell:footer-->, <!--shell:home-footer-->, <!--shell:csp--> and <!--shell:social-->
-// placeholders, so the shell is in the HTML from the first byte (no JavaScript needed to see
+// <!--shell:footer-->, <!--shell:home-footer-->, <!--shell:csp-->, <!--shell:social--> and
+// <!--shell:connection--> placeholders, so the shell is in the HTML from the first byte (no JavaScript needed to see
 // it) and written once, here.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "vite";
+import { CONNECTION } from "./connection.ts";
 
-export type PageId = "decode" | "identify" | "language" | "ai" | "privacy";
+export type PageId = "decode" | "chat" | "identify" | "language" | "ai" | "privacy";
 
 /** The tools, in the header's order. The AI page isn't one of them: it's a trial, and nothing links to it. */
 const PAGES: ReadonlyArray<{ id: PageId; path: string; label: string }> = [
   { id: "decode", path: "", label: "Home" },
+  { id: "chat", path: "chat/", label: "Chat" },
   { id: "identify", path: "identify/", label: "Identify" },
   { id: "language", path: "language/", label: "Is It Language?" },
 ];
 
 /**
  * What a page may fetch besides the site's own files. The home page's settings import word
- * lists from GitHub, whose raw files all come from one host. The AI page asks the service the
- * reader names, at any address, or a model on this device.
+ * lists from GitHub, whose raw files all come from one host. The chat and the AI page ask the
+ * service the reader names, at any address, or a model on this device.
  */
+const ANY_SERVICE = " https: http://localhost:* http://127.0.0.1:*";
 const CONNECT: Partial<Record<PageId, string>> = {
   decode: " https://raw.githubusercontent.com",
-  ai: " https: http://localhost:* http://127.0.0.1:*",
+  chat: ANY_SERVICE,
+  ai: ANY_SERVICE,
 };
 
 /**
@@ -54,6 +58,7 @@ const SITE = "https://bee-san.github.io/Ciphey/";
 /** Each page's address, and what a link to it says under the page's title. */
 const SOCIAL: Record<PageId, { path: string; description: string }> = {
   decode: { path: "", description: "Paste any text to see what it is, and what it says if it’s encoded or encrypted. Runs in the browser." },
+  chat: { path: "chat/", description: "Say what a text is, and a language model decodes it with Ciphey. Reply with a hint, and it looks again." },
   identify: { path: "identify/", description: "Find the API keys, IP addresses, web addresses, crypto wallets and CTF flags in a text. Runs in the browser." },
   language: { path: "language/", description: "Real words or a keyboard mash? Type some text to find out. Runs in the browser." },
   ai: { path: "ai/", description: "A language model picks Ciphey’s decoders one at a time, says why, and decides which text is the plaintext." },
@@ -150,13 +155,13 @@ function versionsLine(base: string, v: Versions, commit: string | undefined): st
 }
 
 const PROMISE = "Everything runs in the browser, with no analytics and no cookies. Pasted text stays on this page, except that opening one of Identify’s lookup links sends that match to the site it names.";
-/** The AI page can't promise that. */
+/** The chat and the AI page can't promise that. */
 const AI_PROMISE = "On this page, texts are sent to the AI service set under Connection, and nowhere else. The decoders run in the browser. No analytics, no cookies.";
 
 export function footer(base: string, v: Versions, commit: string | undefined, page: PageId): string {
   return `<footer class="site-footer">
   <div class="site-footer__inner">
-    <p class="site-footer__privacy">${page === "ai" ? AI_PROMISE : PROMISE}</p>
+    <p class="site-footer__privacy">${CONNECT[page] === ANY_SERVICE ? AI_PROMISE : PROMISE}</p>
     <p class="site-footer__meta">${versionsLine(base, v, commit)}</p>
     <details class="site-footer__credits">
       <summary>Credits & Data Licences</summary>
@@ -166,16 +171,23 @@ export function footer(base: string, v: Versions, commit: string | undefined, pa
 </footer>`;
 }
 
-/** The home page's footer: the other two tools, the versions and the credits. */
+/** The home page's footer: the other tools, the versions and the credits. */
 export function homeFooter(base: string, v: Versions, commit: string | undefined): string {
   return `<footer class="home-footer">
-    <p>More tools: <a href="${base}identify/">every match in a long text</a> and <a href="${base}language/">is it language?</a></p>
+    <p>More tools: <a href="${base}chat/">a chat with a language model</a>, <a href="${base}identify/">every match in a long text</a>, and <a href="${base}language/">is it language?</a></p>
     <p>${versionsLine(base, v, commit)}</p>
     <details>
       <summary>Credits & Data Licences</summary>
       ${credits(base)}
     </details>
   </footer>`;
+}
+
+/** The page at a path in the site: `/chat/index.html` is the chat. */
+function pageAt(path: string): PageId {
+  if (path.endsWith("/privacy.html")) return "privacy";
+  const folder = /\/(chat|identify|language|ai)\//.exec(path)?.[1];
+  return (folder as PageId | undefined) ?? "decode";
 }
 
 /**
@@ -199,7 +211,7 @@ export function shell(options: { versionsFile: string; fonts: readonly string[];
       }
     },
     transformIndexHtml(html, ctx) {
-      const page: PageId = ctx.path.endsWith("/privacy.html") ? "privacy" : ctx.path.includes("/identify/") ? "identify" : ctx.path.includes("/language/") ? "language" : ctx.path.includes("/ai/") ? "ai" : "decode";
+      const page = pageAt(ctx.path);
       const versions = readVersions(options.versionsFile);
       const title = /<title>(.*?)<\/title>/.exec(html)?.[1];
       if (!title) throw new Error(`${ctx.path} has no <title>`);
@@ -207,6 +219,7 @@ export function shell(options: { versionsFile: string; fonts: readonly string[];
         .replace("<!--shell:social-->", social(page, title))
         .replace("<!--shell:header-->", header(base, page))
         .replace("<!--shell:footer-->", footer(base, versions, options.commit, page))
+        .replace("<!--shell:connection-->", CONNECTION)
         .replace("<!--shell:home-footer-->", homeFooter(base, versions, options.commit));
       // Vite's dev server injects inline scripts, which the policy (rightly) forbids
       if (build) out = out.replace("<!--shell:csp-->", `<meta http-equiv="Content-Security-Policy" content="${csp(page)}">`);

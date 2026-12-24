@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!--shell:csp-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>Chat — Ciphey</title>
+<meta name="description" content="Say what a text is in plain language, and a language model decodes it with Ciphey. Answer back with a hint, and it looks again.">
+<!--shell:social-->
+<link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+<script src="/theme.js"></script>
+</head>
+<body>
+<!--shell:header-->
+<main id="main" class="page ai chat" tabindex="-1">
+  <h1 class="visually-hidden" id="chat-title" hidden>Chat</h1>
+  <div class="ai__intro" id="intro">
+    <h1>Talk to Ciphey</h1>
+    <p>Paste a text and say what is known about it. A language model runs Ciphey’s decoders until the text can be read. If the answer looks wrong, reply with a hint.</p>
+  </div>
+
+  <div class="ai__bar">
+    <button type="button" class="button" id="new" data-icon="add" hidden>New Chat</button>
+    <!--shell:connection-->
+  </div>
+
+  <div class="examples" id="examples">
+    <h2>Examples</h2>
+    <div class="examples__grid" id="examples-list"></div>
+  </div>
+
+  <!-- What is said in here is chosen: a line about each step and each answer, not all that is added -->
+  <div class="chat__log" id="log" role="log" aria-label="Conversation">
+    <div class="chat__turns" id="turns" aria-live="off"></div>
+    <p class="visually-hidden" role="status" id="announcer"></p>
+  </div>
+
+  <div class="chat__dock" id="dock">
+  <form class="ai__composer chat__composer" id="composer" novalidate>
+    <label class="visually-hidden" for="message">Message</label>
+    <textarea id="message" rows="1" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-describedby="message-error message-note" aria-keyshortcuts="Enter Control+Enter Meta+Enter"></textarea>
+    <p class="composer__error" id="message-error" hidden></p>
+    <div class="composer__actions">
+      <span class="composer__note" id="message-note">Messages and every step are sent to <span data-host>the service above</span>.</span>
+      <button type="submit" class="button button--primary" id="send" data-icon="send">Send</button>
+      <button type="button" class="button button--primary" id="stop" aria-keyshortcuts="Escape" data-icon="stop" hidden>Stop</button>
+    </div>
+  </form>
+  </div>
+</main>
+<!--shell:footer-->
+<script type="module" src="/src/chat/main.ts"></script>
+</body>
+</html>

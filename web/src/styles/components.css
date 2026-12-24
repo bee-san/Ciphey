@@ -68,7 +68,7 @@
   /* Wraps rather than overflows where the system font is wide (DejaVu Sans at 320 px) */
   .tools-nav ul { flex-wrap: wrap; }
 }
-@media (max-width: 360px) {
+@media (max-width: 480px) {
   .tools-nav ul { gap: 0; }
   .tools-nav a { padding: 0 var(--medium); }
 }
@@ -100,7 +100,7 @@
 .site-footer { border-top: 1px solid var(--border); color: var(--text-muted); font-size: 0.875rem; }
 .site-footer__inner { max-width: var(--page-width); margin: 0 auto; padding: var(--grid) var(--gutter) calc(2 * var(--grid)); display: grid; gap: var(--medium); }
 .site-footer__privacy { color: var(--text); max-width: 85ch; }
-.site-footer__credits > summary { width: fit-content; min-height: 24px; border-radius: var(--radius); }
+:is(.site-footer__credits, .home-footer details) > summary { width: fit-content; min-height: 24px; border-radius: var(--radius); }
 .site-footer__credits ul { margin: var(--medium) 0 0; padding-left: 1.2em; display: grid; gap: var(--small); max-width: 85ch; }
 .site-footer a { color: var(--link); }
 

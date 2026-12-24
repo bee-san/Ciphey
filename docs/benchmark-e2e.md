@@ -4,6 +4,7 @@ How well and how fast the `ciphey` binary decodes, measured on a frozen corpus, 
 corpus run through ciphey 0.12.0 (the last release before the baseline), Python Ciphey 5.14.0 and CyberChef's
 Magic. Decoder PRs use its quick subset to show they don't make Ciphey slower or worse
 ([benches/README.md](../benches/README.md#end-to-end-benchmark-the-check-for-decoder-prs)).
+[agent-benchmark.md](agent-benchmark.md) runs language models on the same corpus.
 
 | Path | What |
 |---|---|

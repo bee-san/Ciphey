@@ -97,6 +97,8 @@ export class AiSearch {
     readonly input: string,
     private readonly bench: Workbench,
     at = Date.now(),
+    /** A regular expression that the plaintext has to match, from the reader. The model can give another for one decoder. */
+    private readonly mustMatch = "",
   ) {
     this.tree = new Tree(newSession(`ai-${at}`, at, input, null));
     this.known.set(input, 0);
@@ -177,7 +179,7 @@ export class AiSearch {
     const decoder = await this.find(action.decoder);
     const made = await this.bench.run(node.text, decoder.name, {
       key: action.key,
-      mustMatch: action.all ? NOTHING_ACCEPTED : action.mustMatch,
+      mustMatch: action.all ? NOTHING_ACCEPTED : action.mustMatch || this.mustMatch,
       timeoutMs: ONE_DECODER_MS,
       signal,
     });
@@ -228,7 +230,7 @@ export class AiSearch {
         continue;
       }
       try {
-        const made = await this.bench.run(node.text, name, { timeoutMs: Math.min(EACH_MS, left), signal });
+        const made = await this.bench.run(node.text, name, { mustMatch: this.mustMatch, timeoutMs: Math.min(EACH_MS, left), signal });
         const best = (await this.weigh(name, made)).sort(byPromise)[0];
         if (best) all.push(best);
       } catch (error) {

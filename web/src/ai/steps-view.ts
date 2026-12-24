@@ -4,13 +4,13 @@
 // AI goes on.
 
 import { pairs, rule } from "../lib/how";
-import { preview } from "../lib/format";
 import { safeHref } from "../lib/markup";
 import { decoderName } from "../lib/names";
 import type { DecoderInfo } from "../lib/protocol";
 import type { SessionNode } from "../lib/session";
-import { byId, characterCount, h, icon, printable } from "../shell/dom";
+import { byId, characterCount, h, icon } from "../shell/dom";
 import { findDecoder } from "./search";
+import { drawRow, lastThoughts, markedPath, oneLine, type RowModel, rowOf } from "./step-row";
 import { lanes, type Step, type Steps } from "./steps";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -20,10 +20,6 @@ const FIRST = 14;
 const DOT = 17;
 /** Branches with a lane of their own. Any more share the last one, so that the rail fits a phone. */
 const MAX_LANE = 5;
-/** Characters of a text on its row. */
-const ROW_CHARS = 300;
-/** Characters of the AI's thoughts that are shown while it thinks: the last ones. */
-const THOUGHT_CHARS = 240;
 
 const wide = window.matchMedia("(min-width: 960px)");
 
@@ -106,11 +102,10 @@ export class StepsView {
 
   /** The end of what the model has thought so far, until its next step replaces it. */
   think(thoughts: string): void {
-    const text = thoughts.trim().replace(/\s+/g, " ");
-    const end = Array.from(text).slice(-THOUGHT_CHARS).join("");
+    const says = lastThoughts(thoughts);
     this.follow(() => {
-      this.thinking.textContent = end && `“${end === text ? "" : "…"}${end}…”`;
-      this.thinking.hidden = !end;
+      this.thinking.textContent = says;
+      this.thinking.hidden = !says;
     });
   }
 
@@ -123,7 +118,7 @@ export class StepsView {
     const numbered = steps.numbered;
     const last = numbered.length;
     const answered = answer === null ? null : steps.maker(answer);
-    const path = steps.pathTo(gaveUp ? 0 : (answered ?? last));
+    const path = markedPath(steps, answer, gaveUp);
     const lane = lanes(numbered, path).map((l) => Math.min(l, MAX_LANE));
     // Beside the list the panel follows the AI; in the list it opens when a step is pressed
     const current = this.selected ?? (wide.matches ? (answered ?? last) : null);
@@ -161,28 +156,11 @@ export class StepsView {
       const { n } = step;
       const onPath = n !== null && path.includes(n);
       if (this.onlyPath && !onPath) return;
-      const next = onPath ? this.nextText(steps, path, n, answer) : null;
-      const isAnswer = n !== null && n === answered;
-      const { note, text } = steps.outcome(step, next, isAnswer);
-      const off = n !== null && !onPath;
-      const accepted = step.of === 1 && steps.search.factsOf(step.made?.[0] as number)?.accepted;
-      const wrong = Boolean(step.made?.some((id) => steps.wrong.has(id) && steps.maker(id) === n));
+      const model = rowOf(steps, step, path, answer);
       put(
         n === null ? `read ${i}` : String(n),
-        {
-          n,
-          title: steps.title(step),
-          from: steps.strayed(step) ? `from ${steps.place(step)}` : null,
-          why: step.action.why,
-          note,
-          text: text && oneLine(text),
-          mark: isAnswer ? "answer" : wrong ? "wrong" : null,
-          aside: accepted ? `✓ ${accepted}` : off && step.made ? "dead end" : "",
-          off,
-          shown: n !== null && n === current,
-          busy: step.made === null,
-        },
-        n === null ? null : { lane: lane[n] as number, from: step.from, onPath, answer: isAnswer },
+        { ...model, shown: n !== null && n === current },
+        n === null ? null : { lane: lane[n] as number, from: step.from, onPath, answer: model.mark === "answer" },
       );
     });
     this.rows = rows;
@@ -193,12 +171,6 @@ export class StepsView {
     this.pathOnly.hidden = path.length === last + 1;
     this.drawPanel(steps, current);
     this.drawRail();
-  }
-
-  /** The text of a step that the way goes on with: the next step's, or the plaintext. */
-  private nextText(steps: Steps, path: readonly number[], n: number, answer: number | null): number | null {
-    const next = path[path.indexOf(n) + 1];
-    return next === undefined ? (answer !== null && steps.maker(answer) === n ? answer : null) : (steps.numbered[next - 1]?.action.text ?? null);
   }
 
   /** Puts `el` in the place of `old`, with the panel and the focus if it had them. */
@@ -289,45 +261,6 @@ export class StepsView {
     ];
   }
 }
-
-interface RowModel {
-  n: number | null;
-  title: string;
-  from: string | null;
-  why: string;
-  note: string | null;
-  text: string | null;
-  mark: "answer" | "wrong" | null;
-  aside: string;
-  off: boolean;
-  shown: boolean;
-  busy: boolean;
-}
-
-/** One author to a line: what was done, in the site's words; why, in the AI's, in quotation marks; and what a decoder made, in the fixed-width font. */
-function drawRow({ n, title, from, why, note, text, mark, aside, off, shown, busy }: RowModel): HTMLElement {
-  const name = n ? `${n}. ${title}` : title;
-  const state = [off && "off", mark === "answer" && "answer", shown && "shown", n === null && "read"].filter(Boolean).map((s) => ` step--${s}`);
-  const good = mark === "answer" || aside.startsWith("✓");
-  const says = mark === "answer" ? "✓ Answer" : mark === "wrong" ? "not the plaintext" : aside;
-  return h(
-    "li",
-    { class: `step${state.join("")}`, "data-step": n },
-    h(
-      "div",
-      { class: "step__head" },
-      n === null ? h("span", { class: "step__name" }, name) : h("button", { type: "button", class: "step__name", "aria-pressed": String(shown) }, name),
-      from ? h("span", { class: "step__from" }, from) : null,
-      says ? h("span", { class: `step__mark${good ? " step__mark--good" : ""}` }, says) : null,
-    ),
-    why ? h("p", { class: "step__why" }, `“${why}”`) : null,
-    note ? h("p", { class: "step__none" }, note) : null,
-    text ? h("p", { class: "step__text" }, text) : null,
-    busy ? h("p", { class: "step__busy" }, h("span", { class: "spinner", "aria-hidden": "true" }), "Decoding…") : null,
-  );
-}
-
-const oneLine = (node: SessionNode): string => printable(preview(node.text, ROW_CHARS));
 
 function svg(tag: string, attrs: Record<string, string | number>): SVGElement {
   const el = document.createElementNS(SVG, tag);

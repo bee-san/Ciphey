@@ -101,6 +101,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: |
           python3 benches/e2e/run.py --selftest
+          python3 benches/e2e/agent.py --selftest
           python3 benches/e2e/run.py --subset smoke --timeout 20 --check target/debug/ciphey
 
       - name: Run MCP server tests (mcp feature)
