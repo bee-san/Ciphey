@@ -120,7 +120,6 @@ const KNOWN_FAILURES: &[(&str, &str)] = &[
     ("ctflearn-otpyrc", DETECTION),
     ("cybergrabs-0x02-2021-w4rm-up", DETECTION),
     ("hacktivitycon-2021-six-four-over-two", DETECTION),
-    ("imaginaryctf-2021-chicken-caesar-salad", DETECTION),
     ("metactf-2021-a-to-z", DETECTION),
     ("nahamcon-2021-esab64", DETECTION),
     ("picoctf-2021-crackme-py", DETECTION),
