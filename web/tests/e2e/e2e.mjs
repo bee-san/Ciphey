@@ -1317,6 +1317,23 @@ await check("home: a share link with an encrypted sentence that was reversed is 
   }
 });
 
+await check("home: a pair of ciphers is solved in the deep pass, and the details say so", async () => {
+  // A rail fence, then Affine. More than the default time, for a busy machine
+  const page = await open("#input=crhdememuemrfzncahbfrmmggutmasdmzbrdmgtmq&timeout=40");
+  try {
+    const r = await decodeResult(page, 60_000);
+    assert(r.plaintext === "maybeevenifyouhaventbeenthereforalongtime", `got ${r.plaintext ?? r.title}`);
+    assert(/Rail fence > Affine/.test(r.path), `by ${r.path}`);
+    await page.click("#details-open");
+    await detailsReady(page);
+    const details = await page.evaluate(() => document.getElementById("details").textContent);
+    assert(details.includes("The deep pass, which tries many pairs of ciphers"), "the details don't name the deep pass");
+    return r.path;
+  } finally {
+    await page.closeAll();
+  }
+});
+
 await check("home: the clock waits for Ciphey to load (a share link on a slow connection)", async () => {
   const context = await browser.createBrowserContext();
   const page = await context.newPage();
