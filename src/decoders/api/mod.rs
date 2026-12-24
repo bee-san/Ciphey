@@ -58,7 +58,9 @@ impl Decoded {
     /// decodings.
     fn from_crack_result(mut result: CrackResult) -> Self {
         let texts = result.unencrypted_text.take().unwrap_or_default();
-        let keys = result.take_keys(texts.len());
+        let keys: Vec<_> = (0..texts.len())
+            .map(|index| result.key_of(index, texts.len()))
+            .collect();
         let mut seen = HashSet::new();
         let mut candidates: Vec<Candidate> = texts
             .into_iter()

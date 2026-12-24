@@ -20,7 +20,7 @@ use crate::decoders::interface::check_string_success;
 use gibberish_or_not::Sensitivity;
 use once_cell::sync::Lazy;
 
-use super::crack_results::CrackResult;
+use super::crack_results::{CandidateKeys, CrackResult};
 use super::interface::Crack;
 use super::interface::Decoder;
 
@@ -148,7 +148,7 @@ impl Crack for Decoder<AffineDecoder> {
         }
         candidates.truncate(CANDIDATES_RETURNED);
         keys.truncate(CANDIDATES_RETURNED);
-        results.candidate_keys = keys;
+        results.candidate_keys = CandidateKeys::Listed(keys);
         results.unencrypted_text = Some(candidates);
         results
     }

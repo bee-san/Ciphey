@@ -4,6 +4,7 @@
 //! The search offers [`NearMisses`] every text its decoders make. They only watch: nothing here
 //! changes what the search does next or what it accepts.
 
+use once_cell::sync::Lazy;
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::time::Duration;
@@ -59,19 +60,13 @@ impl Evidence {
     /// The evidence in `text`, or `None` if it has none to speak of: few letters, more other
     /// characters than a sentence has, or letters that make no sense in either direction.
     pub(crate) fn of(text: &str) -> Option<Evidence> {
-        let (mut letters, mut others) = (Vec::with_capacity(MAX_LETTERS.min(text.len())), 0);
-        for c in text.chars() {
-            if c.is_ascii_alphabetic() {
-                letters.push(c.to_ascii_lowercase() as u8);
-                if letters.len() == MAX_LETTERS {
-                    break;
-                }
-            } else if !c.is_whitespace() {
-                others += 1;
-            }
+        if !has_likely_letters(text) {
+            return None;
         }
-        let enough = letters.len() >= MIN_LETTERS && others * OTHERS_ONE_IN <= letters.len();
-        if !enough || is_monotonous(&letters) {
+        let letters = text.bytes().filter(u8::is_ascii_alphabetic);
+        let mut letters: Vec<u8> = letters.take(MAX_LETTERS).collect();
+        letters.make_ascii_lowercase();
+        if is_monotonous(&letters) {
             return None;
         }
         let forwards = letter_evidence(letters.iter());
@@ -99,6 +94,31 @@ impl Evidence {
     pub(crate) fn score(&self) -> f64 {
         (self.log10 / (self.letters as f64 * ENGLISH_PER_LETTER)).clamp(0.0, 1.0)
     }
+}
+
+/// How much likelier each letter is in English than in random text, as a power of ten.
+static LETTERS: Lazy<[f32; 26]> = Lazy::new(|| {
+    let likelier = |letter: u8| LetterRun::default().push(letter) + 26f64.log10();
+    std::array::from_fn(|index| likelier(b'a' + index as u8) as f32)
+});
+
+/// Whether `text` has enough letters, few other characters, and more of the letters that are
+/// frequent in English than chance gives. The search asks this of every text it makes, and few
+/// have them: the letters of 95 in 100 random strings are less likely.
+fn has_likely_letters(text: &str) -> bool {
+    let (mut letters, mut others, mut evidence) = (0, 0, 0.0);
+    for byte in text.bytes() {
+        if byte.is_ascii_alphabetic() {
+            letters += 1;
+            evidence += LETTERS[usize::from(byte.to_ascii_lowercase() - b'a')];
+            if letters == MAX_LETTERS {
+                break;
+            }
+        } else if !byte.is_ascii_whitespace() {
+            others += 1;
+        }
+    }
+    letters >= MIN_LETTERS && others * OTHERS_ONE_IN <= letters && evidence > 0.0
 }
 
 /// Whether two of `letters` are the same far more often than in English, as in `EDDEDEEDDE` or

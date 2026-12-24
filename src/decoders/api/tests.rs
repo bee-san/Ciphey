@@ -6,6 +6,7 @@ use std::collections::HashSet;
 use super::*;
 use crate::checkers::checker_type::{Check, Checker};
 use crate::checkers::english::EnglishChecker;
+use crate::decoders::crack_results::CandidateKeys;
 use crate::decoders::DECODER_MAP;
 use crate::detection::CheckerKind;
 use crate::filtration_system::get_all_decoders;
@@ -2291,7 +2292,8 @@ fn keys_are_shared_out_between_candidates() {
     let candidate_keys = |key: Option<&str>, count| {
         let mut result = CrackResult::new(&decoder, "text".to_string());
         result.key = key.map(str::to_string);
-        result.take_keys(count)
+        let keys = (0..count).map(|index| result.key_of(index, count));
+        keys.collect::<Vec<_>>()
     };
     assert_eq!(
         candidate_keys(Some("a=5, b=8"), 1),
@@ -2307,9 +2309,9 @@ fn keys_are_shared_out_between_candidates() {
 
     // Keys that have a comma themselves
     let mut result = CrackResult::new(&decoder, "text".to_string());
-    result.candidate_keys = vec!["a=5, b=8".to_string(), "a=7, b=3".to_string()];
-    let keys = [Some("a=5, b=8".into()), Some("a=7, b=3".into())];
-    assert_eq!(result.take_keys(2), keys);
+    let keys = ["a=5, b=8", "a=7, b=3"].map(str::to_string);
+    result.candidate_keys = CandidateKeys::Listed(keys.to_vec());
+    assert_eq!(result.key_of(1, 2).as_deref(), Some("a=7, b=3"));
 }
 
 #[test]

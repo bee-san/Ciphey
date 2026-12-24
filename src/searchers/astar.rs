@@ -16,6 +16,7 @@
 
 use crate::cli_pretty_printing::decoded_how_many_times;
 use crate::clock::{Deadline, Instant};
+use crate::decoders::crack_results::CandidateKeys;
 use crate::decoders::hash_decoder::crack_listed;
 use crate::decoders::interface::Crack;
 use crate::decoders::modhex_decoder::is_modhex;
@@ -694,8 +695,8 @@ fn expand_node<'a>(
                     first_id: 0,
                 });
             }
-            let keys = step.take_keys(candidates.len());
-            watched.look_at(current_node, &step, &candidates, &keys);
+            let count = candidates.len();
+            watched.look_at(current_node, &step, &candidates);
             // Nothing can follow this step. Its texts aren't marked as seen either: a path that
             // goes on may reach the same ones
             if prune_free && is_dead_end(&[path_names.as_slice(), &[decoder.get_name()]].concat()) {
@@ -707,15 +708,17 @@ fn expand_node<'a>(
                 short_plaintexts(&path_names, decoder.get_name(), text, &candidates);
             let texts: Vec<Made> = candidates
                 .into_iter()
-                .zip(keys)
-                .filter(|(text, _)| !text.is_empty() && calculate_string_worth(text))
-                .map(|(text, key)| Made {
-                    hash: calculate_hash(&text),
+                .enumerate()
+                .filter(|(_, text)| !text.is_empty() && calculate_string_worth(text))
+                .map(|(index, text)| (index, calculate_hash(&text), text))
+                .filter(|(_, hash, _)| !seen_strings.contains(hash))
+                .map(|(index, hash, text)| Made {
+                    hash,
                     text,
-                    key,
+                    key: step.key_of(index, count),
                 })
-                .filter(|made| !seen_strings.contains(&made.hash))
                 .collect();
+            step.candidate_keys = CandidateKeys::default();
             if texts.is_empty() && short_plaintexts.is_empty() {
                 update_decoder_stats(decoder.get_name(), false);
                 return None;
@@ -742,17 +745,12 @@ struct Watched {
 }
 
 impl Watched {
-    /// Keeps the English ones of `texts`, which the decoder of `step` made of `node` with `keys`.
-    fn look_at(
-        &self,
-        node: &AStarNode,
-        step: &crate::CrackResult,
-        texts: &[String],
-        keys: &[Option<String>],
-    ) {
-        for (text, key) in texts.iter().zip(keys) {
+    /// Keeps the English ones of `texts`, which the decoder of `step` made of `node`.
+    fn look_at(&self, node: &AStarNode, step: &crate::CrackResult, texts: &[String]) {
+        for (index, text) in texts.iter().enumerate() {
             let last = || crate::CrackResult {
-                key: key.clone(),
+                key: step.key_of(index, texts.len()),
+                candidate_keys: CandidateKeys::default(),
                 ..step.clone()
             };
             if let Some(miss) = NearMiss::new(text, &node.state.path, last, self.floor) {

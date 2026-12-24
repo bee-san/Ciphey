@@ -10,7 +10,7 @@ use crate::config::get_config;
 use crate::decoders::interface::{best_ranked, check_string_success};
 use gibberish_or_not::Sensitivity;
 
-use super::crack_results::CrackResult;
+use super::crack_results::{CandidateKeys, CrackResult};
 use super::interface::Crack;
 use super::interface::Decoder;
 
@@ -89,9 +89,7 @@ impl Crack for Decoder<ROT47Decoder> {
             results.update_checker(&checker_result);
             return results;
         }
-        results.candidate_keys = (1..=decoded_strings.len())
-            .map(|shift| shift.to_string())
-            .collect();
+        results.candidate_keys = CandidateKeys::Numbered(|index| (index + 1).to_string());
         results.unencrypted_text = Some(decoded_strings);
         results
     }
