@@ -212,9 +212,16 @@ pub(crate) struct NearMisses {
 impl NearMisses {
     /// None yet, for a search in `input`.
     pub(crate) fn new(input: &str) -> NearMisses {
-        let input = Evidence::of(input).filter(|evidence| !evidence.backwards);
+        let letters: Vec<u8> = input
+            .bytes()
+            .filter(u8::is_ascii_alphabetic)
+            .map(|letter| letter.to_ascii_lowercase())
+            .collect();
+        // A decoder may turn the end of a long input to the front
+        let parts = letters.chunks(MAX_LETTERS);
+        let most = parts.map(|part| letter_evidence(part.iter()));
         NearMisses {
-            least: input.map_or(0.0, |input| input.log10.max(0.0)) + MIN_EVIDENCE,
+            least: most.fold(0.0, f64::max) + MIN_EVIDENCE,
             best: Vec::new(),
         }
     }
