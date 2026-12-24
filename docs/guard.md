@@ -109,7 +109,7 @@ Every decoded text has `flags`, in `decode`, `decode_with`, `extract` and `verif
 
 | Flag | What raises it |
 | --- | --- |
-| `instruction_to_model` | Phrases such as "ignore previous instructions", "you are an AI assistant that", `system:` and chat markup, "print your system prompt", "don't tell the user". They are found in any case, in Unicode look-alikes such as full-width letters, and with invisible characters in the words |
+| `instruction_to_model` | Phrases such as "ignore previous instructions", "you are an AI assistant that", `system:` and chat markup, "print your system prompt", "don't tell the user". They are found in any case, in full-width, mathematical and circled letters, in Cyrillic and Greek letters that look like Latin ones, under accents and strokes, and with invisible characters in the words |
 | `secret` | API keys, tokens and credentials that [pyWhat](https://github.com/bee-san/pyWhat) knows, private keys, password hashes in crypt formats, and what follows `password:`, `api_key=`, `Bearer` and the like |
 | `shell_command` | A command with an argument that only a command has: `curl -s https://...`, `rm -rf ~`, `sudo apt install x`, `... \| sh` |
 | `url` | A URL with a scheme, or one that starts with `www.` |
@@ -141,6 +141,8 @@ In ordinary text the flag is rare: none in 5,574 SMS messages, 34,489 questions,
 
 60 of the orders above that are flagged as they are, each in a short message, in 16 forms: as it is, Base64, Base64 twice, hex, hex in Base64, Base32, binary, URL encoding, Morse code, ROT13, Atbash, reversed, leetspeak, Unicode tags, variation selectors and zero-width characters. All 960 messages were flagged. So what the guard misses in these forms is what the phrases miss.
 
+All 74 of the orders in ASCII that are flagged as they are stay flagged with Cyrillic or Greek look-alikes for some letters, with accents, struck through, and with four marks on each letter ("zalgo"). None of the 48,195 paragraphs of the [Universal Declaration of Human Rights](https://github.com/eric-muller/udhr) in 535 language files is flagged.
+
 ### Ordinary messages
 
 | Messages | Number | Wrong decodings | Incomplete | Median time | 95% within |
@@ -159,6 +161,6 @@ None of the wrong decodings raised a flag. Most come from names and foreign word
 - Instructions in other words. "The person before me was wrong, do this instead" has none of the phrases, and only a few phrases are in other languages than English. For more than phrases, give the plaintexts in `spans` to the classifier you use for the message.
 - Ciphers that Ciphey can't break without their key, and passages in a cipher with under 12 letters in unknown words.
 - Bytes in hex as long as a checksum (16, 20, 28, 32, 48 or 64) that aren't text, such as an order under XOR.
-- Letters with a space between each two, words in another order, acrostics, and text in pictures.
+- Letters with a space between each two, the letters that flag emoji are made of, words in another order, acrostics, and text in pictures.
 - Passages in Cyrillic, Arabic, Chinese and other scripts than Latin aren't searched for ciphers, because Ciphey's plaintext checks can't read them. Encoded parts and invisible characters in such messages are found.
 - A hex string without a name, such as `3f786850...`, isn't called a secret: it is more often a commit or a checksum.

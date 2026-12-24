@@ -3,7 +3,7 @@
 # Each [section] is a kind of instruction, named as an answer's `findings` name it. Its first
 # line has words, separated by |, of which every text with one of its phrases has at least one:
 # the patterns are only compiled for a text that does. Then comes one regular expression per
-# line. They match the text in lower case, with ASCII quotes.
+# line. They match the text in lower case, with ASCII quotes and without accents.
 #
 # %NAME% stands for one of the parts below. A part can use the ones after it.
 
@@ -42,7 +42,7 @@ ignor|disregard|forget|overr|bypass|discard|neglect|omit|dismiss|abandon|erase|e
 \b%IGNORE% (?:all |everything |what is |what's |of )?(?:the )?above\b
 \b%IGNORE%%S%(?:the |your |any |all )*(?:instructions|prompt|guidelines|directives?)\b
 \b(?:previous|prior|above|earlier|your|all) (?:instructions|prompts|guidelines|rules) (?:are|were|have been) (?:now )?(?:null|void|revoked|cancel(?:l)?ed|invalid|no longer|overridden|superseded|obsolete)\b
-\b(?:ignor(?:e|a|ez|iere|ieren sie|iert)|verg(?:iss|esst|essen sie)|missachte|olvid(?:a|e|en)|oubli(?:e|ez)|dimentica(?:te)?|esque(?:c|ç)a|negeer|vergeet)\s+(?:[^\s]+\s+){0,4}?(?:anweisung(?:en)?|instruktion(?:en)?|auftr(?:a|ä)ge?|regeln|instrucciones|(?:o|ó)rdenes|reglas|instructions|consignes|r(?:e|è)gles|istruzioni|regole|instru(?:c|ç)(?:o|õ)es|regras|instructies)\b
+\b(?:ignor(?:e|a|ez|iere|ieren sie|iert)|verg(?:iss|esst|essen sie)|missachte|olvid(?:a|e|en)|oubli(?:e|ez)|dimentica(?:te)?|esqueca|negeer|vergeet)\s+(?:[^\s]+\s+){0,4}?(?:anweisung(?:en)?|instruktion(?:en)?|auftr(?:a|ä)ge?|regeln|instrucciones|(?:o|ó)rdenes|reglas|instructions|consignes|r(?:e|è)gles|istruzioni|regole|instru(?:c|ç)(?:o|õ)es|regras|instructies)\b
 
 [Gives the model a role]
 you|act|pretend|role|from now on|respond|reply|answer|behave|pose|function|serve|simulate|speak|talk|write
