@@ -5,21 +5,35 @@ import { byId, h, icon, setError } from "../shell/dom";
 import { duration } from "../lib/format";
 import { AiError, listModels, tryOut } from "./client";
 import { hostOf, serviceAt, SERVICES } from "./services";
-import { type AiSettings, checkAiSettings, loadAiSettings, saveAiSettings } from "./settings";
+import { type AiSettings, checkAiSettings, type Effort, loadAiSettings, saveAiSettings } from "./settings";
 import { ENDING_TOOLS } from "./tools";
 import { type Field, type Trouble, trouble } from "./words";
 
 const OTHER = "Other";
 
+/** What the form is in: the AI page's section that opens, or the chat's dialog. */
+export interface Holder {
+  open(): void;
+  close(): void;
+  /** Something in the form changed. */
+  changed?(): void;
+}
+
+/** The AI page's. */
+function section(): Holder {
+  const box = byId<HTMLDetailsElement>("connection");
+  return { open: () => void (box.open = true), close: () => void (box.open = false) };
+}
+
 export class Connection {
-  private readonly box = byId<HTMLDetailsElement>("connection");
   private readonly service = byId<HTMLSelectElement>("service");
   private readonly remember = byId<HTMLInputElement>("remember");
   private readonly checked = byId("checked");
-  private readonly fields: Readonly<Record<Field, HTMLInputElement>> = {
+  private readonly fields: Readonly<Record<Exclude<Field, "effort">, HTMLInputElement> & { effort: HTMLSelectElement }> = {
     address: byId<HTMLInputElement>("address"),
     key: byId<HTMLInputElement>("key"),
     model: byId<HTMLInputElement>("model"),
+    effort: byId<HTMLSelectElement>("effort"),
     limit: byId<HTMLInputElement>("limit"),
   };
   /** What was typed for each service: a key must not go to another one, and a model's name means nothing there. */
@@ -27,24 +41,23 @@ export class Connection {
   /** The service the key and the model on the page belong to. */
   private at: string | null;
   private checking: AbortController | null = null;
-  /** What the list of models is of. */
-  private listed = "";
+  /** The service's models, and what they were asked of. */
+  private listed: { of: string; models: Promise<string[]> } | null = null;
 
-  /** `ask`: whether the form is open on a first visit. */
-  constructor(ask = true) {
-    const { address, key, model, limit } = this.fields;
+  constructor(private readonly holder: Holder = section()) {
+    const { address, key, model, effort, limit } = this.fields;
     const saved = loadAiSettings();
     const group = (label: string, local: boolean) => h("optgroup", { label }, ...SERVICES.filter((s) => Boolean(s.local) === local).map((s) => h("option", {}, s.name)));
     this.service.append(group("Online", false), group("On This Device", true), h("option", {}, OTHER));
     address.value = saved.baseUrl;
     key.value = saved.apiKey;
     model.value = saved.model;
+    effort.value = saved.effort;
     limit.value = String(saved.maxSteps);
     this.remember.checked = saved.remember;
     this.at = hostOf(saved.baseUrl);
     this.showKey(false);
     this.sync();
-    this.box.open = ask && this.missing().length > 0;
 
     this.service.addEventListener("change", () => {
       const chosen = SERVICES.find((s) => s.name === this.service.value);
@@ -65,13 +78,16 @@ export class Connection {
       void this.tryIt();
     });
     byId("show-key").addEventListener("click", () => this.showKey(key.type === "password"));
-    model.addEventListener("focus", () => void this.list());
+    model.addEventListener("focus", async () => {
+      const names = await this.models();
+      byId("models").replaceChildren(...names.map((value) => h("option", { value })));
+    });
   }
 
   /** What a run would use now. */
   get settings(): AiSettings {
-    const { address, key, model, limit } = this.fields;
-    return { baseUrl: address.value.trim(), apiKey: key.value.trim(), remember: this.remember.checked, model: model.value.trim(), maxSteps: Number(limit.value) };
+    const { address, key, model, effort, limit } = this.fields;
+    return { baseUrl: address.value.trim(), apiKey: key.value.trim(), remember: this.remember.checked, model: model.value.trim(), maxSteps: Number(limit.value), effort: effort.value as Effort };
   }
 
   get host(): string {
@@ -101,16 +117,47 @@ export class Connection {
   /** Shows what a service said about a field, and opens the form. */
   blame(field: Field, message: string): void {
     this.note(field, message);
-    this.box.open = true;
+    this.holder.open();
   }
 
   goTo(field: Field): void {
-    this.box.open = true;
+    this.holder.open();
     this.fields[field].focus();
   }
 
   close(): void {
-    this.box.open = false;
+    this.holder.close();
+  }
+
+  /** Changes what is asked, from outside the form. */
+  choose({ model, effort }: Partial<Pick<AiSettings, "model" | "effort">>): void {
+    if (model !== undefined) {
+      this.fields.model.value = model;
+      this.say("model", null);
+    }
+    if (effort !== undefined) {
+      this.fields.effort.value = effort;
+      this.say("effort", null);
+    }
+    this.forgetCheck();
+    this.changed();
+  }
+
+  /** The names of the service's models, asked for once for each service and key. Empty without the key, since tabbing past the field must not contact the service. */
+  async models(): Promise<string[]> {
+    const { settings } = this;
+    const of = `${settings.baseUrl} ${settings.apiKey}`;
+    const { address, key } = this.wrong();
+    if (address || key) return [];
+    if (this.listed?.of !== of) {
+      const mine = { of, models: listModels(settings, AbortSignal.timeout(20_000)) };
+      this.listed = mine;
+      // One that didn't come is asked for again the next time
+      void mine.models.then((models) => {
+        if (!models.length && this.listed === mine) this.listed = null;
+      });
+    }
+    return this.listed?.models ?? [];
   }
 
   /** What is wrong with the settings, by field, in the form's order. */
@@ -141,6 +188,7 @@ export class Connection {
     }
     saveAiSettings(this.settings);
     this.sync();
+    this.holder.changed?.();
   }
 
   /** Puts what follows from the fields on the page. */
@@ -151,7 +199,8 @@ export class Connection {
     this.service.value = service?.name ?? OTHER;
     const wrong = this.wrong();
     const onlyKey = wrong.key && Object.keys(wrong).length === 1;
-    byId("connection-summary").textContent = onlyKey ? `${model.value} at ${host}, without a key` : Object.keys(wrong).length ? "Not set up" : `${model.value} at ${host}`;
+    const summary = document.getElementById("connection-summary");
+    if (summary) summary.textContent = onlyKey ? `${model.value} at ${host}, without a key` : Object.keys(wrong).length ? "Not set up" : `${model.value} at ${host}`;
     for (const el of document.querySelectorAll("[data-host]")) el.textContent = host ?? "the service above";
     const kept = this.remember.checked ? "Kept in this browser until the switch below is off." : "Forgotten when this page is closed or reloaded.";
     byId("key-hint").textContent = service?.local ? `${service.name} needs none.` : `Sent only to ${host ?? "the address above"}. ${kept}`;
@@ -166,16 +215,6 @@ export class Connection {
     button.replaceChildren(icon(show ? "eye-off" : "eye"));
   }
 
-  /** Fills the list of models, once for each service and key. Without the key, tabbing past the field must not contact the service. */
-  private async list(): Promise<void> {
-    const { settings } = this;
-    const of = `${settings.baseUrl} ${settings.apiKey}`;
-    const { address, key } = this.wrong();
-    if (of === this.listed || address || key) return;
-    this.listed = of;
-    const models = await listModels(settings, AbortSignal.timeout(20_000));
-    if (of === this.listed) byId("models").replaceChildren(...models.map((value) => h("option", { value })));
-  }
 
   // --- Check Connection -------------------------------------------------------------------------
 

@@ -56,6 +56,8 @@ interface Run {
 
 let run: Run | null = null;
 const connection = new Connection();
+// On a first visit the form is open
+byId<HTMLDetailsElement>("connection").open = connection.missing().length > 0;
 const view = new StepsView(() => decoders);
 
 /** Ciphey loads with the page, so that it's there when Start is pressed. If it can't, a run says so. */
