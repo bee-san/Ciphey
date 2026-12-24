@@ -9,7 +9,8 @@ use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::time::Duration;
 
-use crate::decoders::freedom::{freedom, log10_keys, too_free, Freedom};
+use super::deep_pass;
+use crate::decoders::freedom::{freedom, log10_keys, Freedom};
 use crate::storage::ngrams::LetterRun;
 use crate::{CrackResult, DecoderResult};
 
@@ -288,7 +289,7 @@ pub struct SearchReport {
 impl SearchReport {
     /// The report of a search that ended with `ending` after `elapsed`, whose near misses are
     /// `near_misses`, and that tried every decoder behind each of `first_ciphers` but those that
-    /// made the path too free.
+    /// neither of its passes tries there.
     pub(crate) fn new(
         ending: Ending,
         elapsed: Duration,
@@ -303,7 +304,7 @@ impl SearchReport {
                 .iter()
                 .copied()
                 .filter(|(first, second)| {
-                    first_ciphers.contains(first) && too_free(&[first, second])
+                    first_ciphers.contains(first) && !deep_pass::tries(first, second)
                 })
                 .collect(),
         }
@@ -313,12 +314,11 @@ impl SearchReport {
 /// Two ciphers that people use one after the other, in the order that undoes them, the most
 /// common first.
 const COMMON_PAIRS: &[(&str, &str)] = &[
-    ("Reverse", "Monoalphabetic Substitution"),
-    ("atbash", "Vigenere"),
-    ("railfence", "Affine"),
-    ("railfence", "Vigenere"),
-    ("Affine", "railfence"),
-    ("Reverse", "Columnar Transposition"),
+    ("railfence", "Monoalphabetic Substitution"),
+    ("Vigenere", "Columnar Transposition"),
+    ("Columnar Transposition", "Vigenere"),
+    ("Vigenere", "Affine"),
+    ("caesar", "Porta"),
 ];
 
 /// The first cipher in `path`, if there is one.
@@ -445,7 +445,7 @@ mod tests {
         assert!(!skipped.is_empty());
         for (first, second) in skipped {
             assert_eq!(first, "railfence");
-            assert!(too_free(&[first, second]));
+            assert!(!deep_pass::tries(first, second));
         }
         // A renamed decoder would never be listed again
         for name in COMMON_PAIRS

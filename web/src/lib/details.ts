@@ -266,6 +266,7 @@ function formatSection(d: Detail): Section {
       facts.push({ label: "Accepted by", value: accepted.checkerName ?? accepted.checker ?? "Unknown" });
       if (accepted.description) facts.push({ label: "It said", value: accepted.description });
       if (typeof accepted.confidence === "number") facts.push({ label: "Confidence", value: fraction(accepted.confidence) });
+      if (accepted.deepPass) facts.push({ label: "Found by", value: "The deep pass, which tries many pairs of ciphers. Check that it makes sense" });
       if (typeof accepted.elapsedMs === "number") facts.push({ label: "Found after", value: duration(accepted.elapsedMs) });
     }
   } else facts.push({ label: "Accepted as an answer", value: "No" });

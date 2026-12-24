@@ -29,6 +29,7 @@ use crate::decoders::freedom::{counted_free_steps, too_free, Freedom};
 use crate::decoders::interface::{Decoder, DefaultDecoder};
 use crate::decoders::{identify_hash, HashCandidate};
 use crate::detection::CheckerKind;
+use crate::searchers::deep_pass;
 use crate::searchers::near_misses::Ending;
 use crate::{CipheyError, DecoderResult, SearchReport};
 use gibberish_or_not::Sensitivity;
@@ -86,6 +87,11 @@ pub struct DecodeOutput {
     /// `status` is `decoded`. Below 0.5, check the answer or its `alternatives` before
     /// relying on it.
     pub confidence: Option<f64>,
+    /// True if only the deep pass found it: the search had tried everything else and went on with
+    /// pairs of ciphers, such as a rail fence and then Vigenère. So many readings were tried that
+    /// `confidence` is lower: check that the plaintext makes sense.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub deep_pass: bool,
     /// Other plaintexts the checks accepted at the same step of the search, best first, at
     /// most five. Often empty.
     pub alternatives: Vec<Alternative>,
@@ -170,6 +176,7 @@ impl DecodeOutput {
             checker: None,
             identified_as: None,
             confidence: None,
+            deep_pass: false,
             alternatives: Vec::new(),
             flags: Vec::new(),
             untrusted: true,
@@ -276,6 +283,7 @@ impl DecodeOutput {
             status: DecodeStatus::Decoded,
             identified_as: identified_as(answer.result),
             confidence: Some(round2(confidence(answer.result))),
+            deep_pass: deep_pass::found(&answer.result.path, &answer.plaintext),
             flags: flags(&answer.plaintext),
             plaintext: Some(answer.plaintext),
             path: answer.path,
@@ -378,6 +386,9 @@ pub(crate) fn is_strict_english(text: &str) -> bool {
         .is_identified
 }
 
+/// The [`confidence`] of an answer that the deep pass found.
+const DEEP_PASS_CONFIDENCE: f64 = 0.75;
+
 /// How likely `result` is to be the right plaintext, from 0 to 1.
 ///
 /// What the plaintext was accepted as sets a base (a crib or a known format is stronger
@@ -409,6 +420,9 @@ pub fn confidence(result: &DecoderResult) -> f64 {
     let Some(text) = result.text.first() else {
         return 0.0;
     };
+    if deep_pass::found(&result.path, text) {
+        return DEEP_PASS_CONFIDENCE;
+    }
     confidence_for(
         checker_of(&result.path),
         text,
