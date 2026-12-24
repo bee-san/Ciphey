@@ -98,10 +98,10 @@ impl Crack for Decoder<ManchesterDecoder> {
             }
         }
 
-        results.unencrypted_text = Some(if readings.is_empty() {
+        results.set_candidates(if readings.is_empty() {
             signal.bit_strings()
         } else {
-            readings.into_iter().map(|(decoded, _)| decoded).collect()
+            readings
         });
         results
     }
@@ -212,13 +212,13 @@ impl Signal {
         readings
     }
 
-    /// The bits as `0`s and `1`s, in each convention.
-    fn bit_strings(&self) -> Vec<String> {
+    /// The bits as `0`s and `1`s, in each convention, with its name.
+    fn bit_strings(&self) -> Vec<(String, String)> {
         CONVENTIONS
             .iter()
-            .map(|(_, flip)| {
+            .map(|(convention, flip)| {
                 let digits = self.bits.iter().map(|bit| char::from(b'0' + (bit ^ flip)));
-                digits.collect()
+                (digits.collect(), convention.to_string())
             })
             .collect()
     }

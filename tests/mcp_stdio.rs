@@ -531,6 +531,8 @@ fn decode_with_cracks_decodes_and_decrypts() {
                 "truncated": false,
                 "key": "13",
                 "is_plaintext": true,
+                "score": 0.76,
+                "known_words": 1.0,
                 "detection": { "checker": "english", "description": "Words", "confidence": null },
                 "flags": [],
             }],
@@ -624,6 +626,34 @@ fn decode_with_says_whether_each_candidate_is_plaintext() {
         assert_eq!(candidate["detection"], Value::Null, "{candidate}");
     }
 
+    // The right key, but the text was reversed first
+    let ciphertext = "zoybkgpeotgfyzeydtgtcewyzeomipywbsocugtczncpgngzk";
+    let output = decode_with(
+        &mut client,
+        json!({ "decoder": "affine", "text": ciphertext }),
+    );
+    assert_eq!(output["status"], "no_plaintext", "{output}");
+    let candidate = &output["candidates"][0];
+    assert_eq!(candidate["key"], "a=25, b=6", "{output}");
+    assert_eq!(candidate["reads_backwards"], true, "{output}");
+    assert_eq!(
+        candidate["reversed"], "whatarethenamesofkiryuschikcenandichibanscrawfish",
+        "{output}"
+    );
+    assert!(candidate["score"].as_f64() > Some(0.1), "{output}");
+
+    // Beaufort isn't sure of any key, and says so with its best three
+    let output = decode_with(
+        &mut client,
+        json!({ "decoder": "beaufort", "text": ciphertext }),
+    );
+    assert_eq!(output["status"], "no_plaintext", "{output}");
+    for candidate in output["candidates"].as_array().unwrap() {
+        assert_eq!(candidate["is_plaintext"], false, "{output}");
+        assert!(candidate["key"].is_string(), "{output}");
+        assert!(candidate["score"].is_number(), "{output}");
+    }
+
     // Not Base64 at all.
     let output = decode_with(&mut client, json!({ "decoder": "base64", "text": "!!!" }));
     assert_eq!(output["status"], "no_candidates", "{output}");
@@ -704,6 +734,15 @@ fn detect_plaintext_identifies_text() {
     assert_eq!(
         output["detection"],
         json!({ "checker": "english", "description": "Words", "confidence": null })
+    );
+
+    // English from right to left
+    let backwards = "hsifwarcsnabihcidnaneckihcsuyrikfosemanehteratahw";
+    let output = detect(&mut client, json!({ "text": backwards }));
+    assert_eq!(output["reads_backwards"], true, "{output}");
+    assert_eq!(
+        output["reversed"], "whatarethenamesofkiryuschikcenandichibanscrawfish",
+        "{output}"
     );
 
     // Base64 isn't plaintext until it's decoded.

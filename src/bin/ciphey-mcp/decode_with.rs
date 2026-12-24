@@ -150,16 +150,16 @@ pub struct DecodeWithRequest {
 pub fn run(request: DecodeWithRequest) -> Result<(DecodeWithOutput, Option<DecodeGraph>), String> {
     let options = match &request.key {
         Some(key) => DecodeOptions::with_key(key.clone()),
-        None => DecodeOptions::default(),
+        None => DecodeOptions::default().best_guesses(true),
     };
     let decoded = ciphey::decode_with(&request.decoder, &request.text, &options)
         .map_err(|error| error.to_string())?;
-    let graph = request.graph.filter(|_| !decoded.is_empty());
+    let mut output = DecodeWithOutput::from_decoded(decoded);
+    let graph = request.graph.filter(|_| !output.candidates.is_empty());
     let graph = graph.map(|mut graph| {
-        graph::add_candidates(&mut graph, &decoded);
+        graph::add_candidates(&mut graph, &output);
         graph
     });
-    let mut output = DecodeWithOutput::from_decoded(decoded);
     output.candidates = limit_candidates(output.candidates);
     output.svg = graph.as_ref().map(graph::svg);
     Ok((output, graph))
@@ -234,6 +234,10 @@ mod tests {
             truncated: false,
             key: None,
             is_plaintext: false,
+            score: None,
+            known_words: None,
+            reads_backwards: false,
+            reversed: None,
             detection: None,
             flags: Vec::new(),
         }

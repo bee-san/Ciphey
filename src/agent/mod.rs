@@ -32,6 +32,7 @@ pub mod decode;
 pub mod decode_with;
 pub mod detect;
 pub mod encode;
+mod english;
 pub mod explain;
 pub mod extract;
 pub mod flags;

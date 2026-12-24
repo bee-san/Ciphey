@@ -138,8 +138,11 @@ impl Crack for Decoder<BurrowsWheelerDecoder> {
             results.unencrypted_text = Some(vec![reading.text]);
             results.key = Some(reading.key);
         } else if !readings.is_empty() {
-            let texts = readings.into_iter().map(|reading| reading.text);
-            results.unencrypted_text = Some(texts.collect());
+            results.set_candidates(
+                readings
+                    .into_iter()
+                    .map(|reading| (reading.text, reading.key)),
+            );
         }
         results
     }
