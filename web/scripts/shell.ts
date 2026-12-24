@@ -154,6 +154,7 @@ const credits = (base: string): string => `<ul>
         <li>The Hatsune Miku theme is in <a href="${base}fonts/OFL-m-plus-rounded-1c.txt">M PLUS Rounded 1c</a> (SIL Open Font License).</li>
         <li>The Barbie theme has titles in <a href="${base}fonts/OFL-pacifico.txt">Pacifico</a> and text in <a href="${base}fonts/OFL-figtree.txt">Figtree</a> (SIL Open Font License).</li>
         <li>The Lumon theme is in <a href="${base}fonts/OFL-archivo.txt">Archivo</a> (SIL Open Font License).</li>
+        <li>The buttons sound like <a href="https://buttons.joshwcomeau.com/">button-sounds</a>’ HI-75 soft, by Josh Comeau (<a href="${base}sounds/MIT-button-sounds.txt">MIT</a>).</li>
       </ul>`;
 
 function versionsLine(base: string, v: Versions, commit: string | undefined): string {

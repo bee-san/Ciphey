@@ -83,19 +83,34 @@ nothing to draw, so the buttons are off, and their tooltip says why.
 Settings has the themes (light and dark, the command line's Capptucin, Darcula and Girly Pop,
 [tron-ui](https://github.com/bee-san/tron-ui)'s Tron Legacy, CLU and ENCOM, two after Neon
 Genesis Evangelion, Evangelion and NERV, Hatsune Miku, Barbie, and Lumon, after Severance), the
-sound of typing, word lists, the search's options, and what pyWhat should leave out.
+sounds, word lists, the search's options, and what pyWhat should leave out.
 
-### The sound of typing
+### The sound of the buttons
 
-Each key typed in a text box makes a soft, deep “thock”, like a keyboard with foam in it. It's on
-until it's switched off in Settings, and that counts for every page and theme.
-`src/shell/key-sounds.ts` computes the sound with the Web Audio API, so there's no file to
-download: a thump that falls from 300 to 170 Hz and a tap of noise under 600 Hz, 60 ms in all.
-Pitch and level vary a little from key to key, and the wide keys are deeper.
+Every button of the site clicks like a key of a Hi75 keyboard: it goes down with the press and comes
+up when it's let go. That goes for all that looks like a button: tabs, switches, boxes to tick,
+lists to choose from, summaries, examples, themes, and the links in the header or drawn as buttons.
+Links in a text, disabled controls and presses made by code are silent. Settings has two switches
+that count for every page: button sounds, on at first, and typing sounds, off at first, which have
+each key typed in a text box sound the same. Before there were two, there was one
+(`ciphey-key-sounds`): whoever switched it off has no sound at all until they switch one on.
 
-Shortcuts (a paste is one), modifiers, Escape, the arrow keys and a key held down are silent, and
-keys less than 30 ms apart make one sound. The browser's audio is first asked for at the first key,
-since browsers don't allow it sooner, and let go after half a minute without one.
+- `src/shell/sounds.ts` listens to the whole page, so a new button needs nothing. A link that should
+  click has the class `button`, `icon-button` or `chip`, or is in a `<nav>`.
+- `src/shell/presses.ts` decides which presses are heard. One that slides off its control never
+  comes up. A finger is only heard after 70 ms, or once the browser says it was a tap, so that a
+  scroll that begins on a button is silent, and so is the touch that stops one. Enter and Space
+  click where they do something.
+- `src/shell/sounds/hi75.flac` has seven keys going down and the same seven coming up, 14
+  recordings, one every 0.14 s (47 KB). They are "HI-75 soft" of Josh Comeau's
+  [button-sounds](https://buttons.joshwcomeau.com/) (MIT, `public/sounds/MIT-button-sounds.txt`), as
+  cut for [LearnFromGames](https://github.com/bee-san/LearnFromGames). Each press takes one by
+  chance, up to 3% faster or slower. It's FLAC because every browser decodes that, Safari
+  included, and without the silence MP3 and AAC add at the start, which would shift all 14.
+- The file is fetched once the page has loaded and has nothing to do, and not at all with both
+  switches off. The browser's audio is first asked for at a press, since browsers don't allow it
+  sooner, and let go after half a minute without one. No press waits for its sound: one that would
+  come more than a quarter of a second late isn't made.
 
 ### Word lists
 
@@ -636,7 +651,7 @@ design/                                                  the social card, and th
   where only `http(s)` links become links. The links in pyWhat's results open in a new tab
   with `rel="noopener noreferrer"`, and every page sets `referrer: no-referrer`.
 - What the site stores, all of it in this browser: in `localStorage`, `ciphey-theme`,
-  `ciphey-key-sounds`, `ciphey-settings`, `ciphey-word-lists` and `ciphey-history`, from the chat `ciphey-chats`, and from the chat and the AI page `ciphey-ai`,
+  `ciphey-button-sounds`, `ciphey-typing-sounds`, `ciphey-settings`, `ciphey-word-lists` and `ciphey-history`, from the chat `ciphey-chats`, and from the chat and the AI page `ciphey-ai`,
   their connection, with the key only if it's to be remembered; in `sessionStorage`, which is gone
   when the tab is closed, the hand-off between tools, `ciphey-chat-open`, which chat the tab shows, and `ciphey-chat`, a temporary one. The history holds the texts checked, their plaintexts and the start
   of the other texts tried, for the newest 100 texts or 2 million characters. Each can be
@@ -723,9 +738,12 @@ The target is WCAG 2.2 AA.
   text leaves nothing of the last one on the page, and a long text it kept in part is whole
   again when opened; word lists, themes and settings are kept,
   and a crib that isn't a valid regex is explained and not used;
-- a key typed in a text box of any page makes one sound, and shortcuts, modifiers, a key held down
-  and buttons none; no audio is asked for before the first key; and the switch in Settings turns it
-  off for every page and after a reload;
+- a button on every page plays one key going down and coming up, and it reaches the speakers; so do
+  Enter and Space, a label with its box, and a tap; a press that slides away only goes down, and a
+  scroll, a disabled button, a link in a text and a click made by code are silent; no audio is asked
+  for before the first press; typing is silent until it's switched on; both switches count for
+  every page and after a reload, and so does the old one, if it was off; and without audio every
+  button still works;
 - the default theme's two fonts are on the page and the name in flags is on the home page, not in the
   command line's themes, which have only its shapes, and none of it in a theme with its own;
 - a Tron theme picked in Settings is on all three pages and after a reload, and its fonts,

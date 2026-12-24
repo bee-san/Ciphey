@@ -13,7 +13,7 @@ import { choiceField, decodeHash, intField, MAX_SHARE_CHARS, shareUrl } from "..
 import { announce, button, byId, copyButton, copyText, drawIcons, h, icon, notify, printable, readTextFile, setError, showBlocks, wireFileInput } from "../shell/dom";
 import { EngineClient } from "../shell/engine";
 import { handOff, pickUp, pickUpSteps } from "../shell/handoff";
-import { initKeySounds } from "../shell/key-sounds";
+import { initSounds } from "../shell/sounds";
 import { DetailsDialog } from "./details-dialog";
 import { Bench, cipheyWorker, Identifier } from "./engines";
 import { EXAMPLES } from "./examples";
@@ -25,7 +25,7 @@ import { type PictureHost, pictureButtons, syncPictureButtons } from "./picture-
 import { SettingsView } from "./settings-view";
 import { checkInput, CRIB_INVALID, inputLimit, MAX_INPUT_CHARS, memoryBudget, nothingFound } from "./words";
 
-initKeySounds();
+initSounds();
 
 const input = byId<HTMLTextAreaElement>("input");
 const inputError = byId("input-error");
