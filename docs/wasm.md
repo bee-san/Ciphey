@@ -40,12 +40,13 @@ library needs it:
 
 The answers are the same: on WebAssembly, `tests/wasm.rs` runs every decoder on its
 benchmark inputs and every search of the benchmark corpus that has a plaintext, and gets
-what native builds get. Searches of input that has no plaintext are the exception: where a
-native search ends (which false positive, if any, it settles on) can depend on thread
-timing. The WebAssembly search is sequential: it tries candidates in the same order as a
-native search on one thread (`RAYON_NUM_THREADS=1`), except where two candidates' scores
-differ only in the last bits of a logarithm or exponential, which WebAssembly's maths
-library rounds differently. On the benchmark corpus the results are the same.
+what native builds get. The order is the same too: a native search tries candidates in the
+order of the sequential WebAssembly search on any number of threads
+([#1139](https://github.com/bee-san/Ciphey/issues/1139)). There are three exceptions. Two
+candidates' scores can differ only in the last bits of a logarithm or exponential, which
+WebAssembly's maths library rounds differently. A cracker with a time limit of its own, such
+as Playfair's, can run out of it on a slow machine. And a search that ends at the timeout
+gets further on a fast one.
 
 ## The browser API
 

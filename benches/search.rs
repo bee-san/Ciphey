@@ -25,6 +25,10 @@ use std::time::Duration;
 /// Search timeout. The timer counts whole seconds, so 1 is the smallest useful value.
 const TIMEOUT_SECS: u32 = 1;
 
+/// Timeout of the check before the measurement. How a search ends mustn't depend on how fast
+/// the machine is or what else it is doing, and on one busy core the longest takes over 1 second.
+const VERIFY_TIMEOUT_SECS: u32 = 60;
+
 /// Unoptimised builds (`cargo test --benches`) are too slow to finish some searches
 /// within the timeout, so they only smoke-run the benchmarks without checking results.
 const VERIFY: bool = !cfg!(debug_assertions);
@@ -82,8 +86,13 @@ fn verify(case: &SearchCase) {
     if !VERIFY {
         return;
     }
-    let result = perform_cracking(&case.input, setup());
-    match (case.kind.as_str(), case.outcome.as_deref()) {
+    let outcome = case.outcome.as_deref();
+    let mut config = setup();
+    if outcome != Some("timeout") {
+        config.timeout = VERIFY_TIMEOUT_SECS;
+    }
+    let result = perform_cracking(&case.input, config);
+    match (case.kind.as_str(), outcome) {
         ("no_solution", Some("exhausted")) => assert!(
             matches!(result, Ok(None)),
             "{}: expected the search to exhaust, got {result:?}",

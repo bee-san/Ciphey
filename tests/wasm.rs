@@ -364,8 +364,7 @@ struct SearchCase {
     ignore = "natively `cargo bench --bench search -- --test` checks these fixtures"
 )]
 fn search_corpus_gives_the_native_plaintexts() {
-    // Inputs with no plaintext are left out: most run until the timeout, and how they end
-    // depends on search order (on native targets, on thread timing)
+    // Inputs with no plaintext are left out: they have no answer to compare
     let fixtures: SearchFixtures =
         toml::from_str(include_str!("../benches/data/search.toml")).unwrap();
     let mut wrong = Vec::new();
