@@ -243,7 +243,8 @@ entry in `SOCIAL`. Their addresses are whole ones on `https://bee-san.github.io/
 the apps don't resolve relative ones.
 
 The card is `public/og.png`, drawn from `design/social-card.html` by `npm run social-card`. It
-has colours of its own and shows what the page's “Hidden CTF flag” example goes through.
+has the Dark theme's colours, copied by hand from `base.css`, and shows what the page's “Hidden
+CTF flag” example goes through.
 Chat apps draw it about 400 px wide, so what has to be read there must be large.
 
 #### Previews of shared texts
