@@ -45,9 +45,8 @@ use crate::checkers::human_checker::without_prompts;
 use crate::checkers::CheckerTypes;
 use crate::config::get_config;
 use crate::decoders::interface::{Crack, Decoder};
-use crate::decoders::monoalphabetic_substitution_decoder::{
-    MonoalphabeticSubstitutionDecoder, QUADGRAMS,
-};
+use crate::decoders::monoalphabetic_substitution_decoder::crack_quickly;
+use crate::decoders::vigenere_autokey_decoder::QUADGRAMS;
 use gibberish_or_not::Sensitivity;
 use log::{debug, trace};
 
@@ -766,9 +765,7 @@ fn substitution_candidate(
         .map(|&pair| char::from(letter_of[usize::from(pair)]))
         .collect();
     // Without asking the user about every column order: `confirm` asks about the best answer
-    let result = without_prompts(|| {
-        Decoder::<MonoalphabeticSubstitutionDecoder>::new().crack(&mapped, checker)
-    });
+    let result = without_prompts(|| crack_quickly(&mapped, checker))?;
     let plaintext = result.unencrypted_text?.into_iter().next()?;
     if plaintext.len() != pairs.len() {
         return None;

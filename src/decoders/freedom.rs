@@ -146,11 +146,20 @@ const STACKED: &[&str] = &[
 /// Caesar's.
 const REVERSALS: &[&str] = &["Reverse", "Reverse each word"];
 
+/// The crackers that only answer if the plaintext is so much likelier in English than by chance
+/// that the number of their keys is no explanation, by better models of English than
+/// [`evidence`](super::evidence) has: see [`periodic_key`](super::periodic_key) and
+/// [`substitution_key`](super::substitution_key).
+const PROVEN: &[&str] = &[SUBSTITUTION, "Vigenere"];
+
 /// The crackers that may follow one of the [`REVERSALS`], which only doubles the readings, so what
 /// they find is as good as without it. The other order needs no search of its own: reversing a
 /// text and changing its letters can be undone in either order, and only the text that is the
 /// right way round looks like English to a cracker.
-const AFTER_REVERSAL: &[&str] = &["Affine", "Beaufort", "Vigenere"];
+const AFTER_REVERSAL: &[&str] = &["Affine", "Beaufort", SUBSTITUTION, "Vigenere"];
+
+/// The cracker of simple substitutions, the ones of Caesar and Affine among them.
+pub(crate) const SUBSTITUTION: &str = "Monoalphabetic Substitution";
 
 /// Whether a path of `decoders` (by name) is too free to follow: two or more steps count as
 /// free (see [`counted_free_steps`]), except two [`STACKED`] transforms, or one of the
@@ -201,7 +210,7 @@ fn log10_readings(step: &CrackResult) -> f64 {
         "Affine" => 285f64.log10(),
         "Hill" => hill_decoder::log10_keys(key),
         "Beaufort" | "Vigenere" | "Vigenere Autokey" => periodic_key::log10_keys::<26>(key.len()),
-        "Monoalphabetic Substitution" => {
+        SUBSTITUTION => {
             // Alphabets that only differ in letters that the text doesn't have give the same reading
             let letters = step.encrypted_text.bytes().filter(u8::is_ascii_alphabetic);
             let different: HashSet<u8> = letters.map(|b| b.to_ascii_lowercase()).collect();
@@ -218,10 +227,10 @@ fn log10_readings(step: &CrackResult) -> f64 {
 /// junk, and these show it so many readings that some pass:
 ///
 /// * **Text without spaces**, with any free step. The checker only has its letters to go by, and
-///   accepts sentences written backwards (`noitisopporehrofootnosaerrehtonasawereht`), pieces of
-///   sentences from a wrong rail fence and what the substitution cracker makes of random letters.
-///   They have less evidence than there are keys. Of 599 sentences of 40 to 80 letters behind Affine,
-///   Caesar, Atbash, Beaufort and Vigenère all had more.
+///   accepts sentences written backwards (`noitisopporehrofootnosaerrehtonasawereht`) and pieces of
+///   sentences from a wrong rail fence. They have less evidence than there are keys. Of 599
+///   sentences of 40 to 80 letters behind Affine, Caesar, Atbash, Beaufort and Vigenère all had
+///   more. The substitution cracker asks for more [itself](PROVEN).
 /// * **Hill** tries 157,248 keys of 2×2. Of random strings of 20 letters 5% had one that made
 ///   English of them (`WRONSOTOWEHAWGHETHEF`), and 1 in 6,000 with this rule, which loses 5% of
 ///   the plaintexts of 20 letters and under 1% from 30 on.
@@ -249,6 +258,7 @@ pub(crate) fn outweighs_chance(path: &[CrackResult], text: &str) -> bool {
             .is_none_or(|sentence| {
                 t9_decoder::evidence(&step.encrypted_text, sentence) >= MIN_T9_EVIDENCE
             }),
+        SUBSTITUTION => true,
         name if name == "Hill" || is_unspaced && freedom(name) != Freedom::Fixed => {
             evidence(text) >= log10_readings(step)
         }
@@ -275,7 +285,7 @@ fn is_unspaced_sentence(text: &str) -> bool {
 /// behind Reverse and Affine.
 ///
 /// A short text can't have that much. Behind the steps with few readings, the [`STACKED`] ones, and
-/// behind Vigenère, whose cracker asks for evidence itself, known words will do too
+/// behind a cracker that [asks for evidence itself](PROVEN), known words will do too
 /// ([`is_convincing`]).
 pub(crate) fn outweighs_readings(path: &[CrackResult], text: &str) -> bool {
     let readings: f64 = path.iter().map(log10_readings).sum();
@@ -285,15 +295,16 @@ pub(crate) fn outweighs_readings(path: &[CrackResult], text: &str) -> bool {
     let words_will_do = path.iter().all(|step| {
         freedom(step.decoder) == Freedom::Fixed
             || STACKED.contains(&step.decoder)
-            || step.decoder == "Vigenere"
+            || PROVEN.contains(&step.decoder)
     });
     words_will_do && is_convincing(text) && (!is_unspaced_sentence(text) || evidence(text) >= 0.0)
 }
 
-/// Whether every step after a path of `decoders` (by name) would make it [`too_free`].
+/// Whether every step after a path of `decoders` (by name) would make it [`too_free`], or can't lead
+/// anywhere: the substitution cracker's guesses are the likeliest plaintexts, not another cipher.
 pub fn is_dead_end(decoders: &[&str]) -> bool {
     // An encoding is the least free step there is
-    too_free(&[decoders, &["Base64"]].concat())
+    decoders.last() == Some(&SUBSTITUTION) || too_free(&[decoders, &["Base64"]].concat())
 }
 
 #[cfg(test)]
@@ -412,19 +423,6 @@ mod tests {
             "caesar",
             "noitisoppo rehrofootnosaer rehtona sawereht"
         ));
-
-        // What the substitution cracker made of another cipher. With 17 different letters, 10^21
-        // of its alphabets differ
-        let substitution = |text: &str| {
-            let step = step("Monoalphabetic Substitution", text, text, "");
-            outweighs_chance(&[step], text)
-        };
-        assert!(!substitution(
-            "derelivemydiferthanoldabledisuninethaveitdowevertatecapsagal"
-        ));
-        assert!(substitution(
-            "hiscountenancerathergainedinausterityandhescarcelyopenedhislips"
-        ));
     }
 
     #[test]
@@ -453,6 +451,13 @@ mod tests {
         assert!(passes(["Reverse", "caesar"], "3", "glad he dines"));
         assert!(passes(["Reverse", "Vigenere"], "KEY", "glad he dines"));
         assert!(!passes(["Reverse", "Affine"], "a=3, b=1", "glad he dines"));
+        // The substitution cracker knows better, but it has to be made of words
+        assert!(passes(
+            ["Reverse", SUBSTITUTION],
+            "",
+            "hewantedtogoandhedidntseethatmrsloanehaddetermined"
+        ));
+        assert!(!passes(["Reverse", SUBSTITUTION], "", "xqzkjvwpfmglad"));
         // but not for text that is likelier by chance
         assert!(!passes(["Reverse", "caesar"], "3", "tententententententen"));
         // From an input without a plaintext: shuffled letters behind ROT47

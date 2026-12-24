@@ -19,6 +19,7 @@ use crate::clock::Deadline;
 use crate::decoders::hash_decoder::crack_listed;
 use crate::decoders::interface::Crack;
 use crate::decoders::modhex_decoder::is_modhex;
+use crate::decoders::monoalphabetic_substitution_decoder::{crack_quickly, open_question};
 use crate::decoders::reverse_each_word_decoder::reads_backwards;
 use crate::decoders::xxencode_decoder::is_xxencoded_file;
 use crate::decoders::DECODER_MAP;
@@ -43,7 +44,7 @@ use crate::checkers::CheckerTypes;
 use crate::config::get_config;
 use crate::decoders::freedom::{
     counted_free_steps, freedom, is_dead_end, outweighs_chance, outweighs_readings, too_free,
-    Freedom,
+    Freedom, SUBSTITUTION,
 };
 use crate::detection::CheckerKind;
 use crate::searchers::helper_functions::{
@@ -61,6 +62,13 @@ const PRUNE_THRESHOLD: usize = 200_000;
 
 /// Number of nodes to expand in parallel per iteration of the main loop.
 const PARALLEL_BATCH_SIZE: usize = 10;
+
+/// The most texts of a search that get the thorough one. Each takes a quarter of a second of work.
+const MAX_OPEN_QUESTIONS: usize = 8;
+
+/// They get it when nothing else is left, or once this many nodes have been expanded: 95% of the
+/// answers of `corpus-v1.tsv` come before.
+const NODES_BEFORE_QUESTIONS: usize = 100;
 
 /// A search that ends with at least this many queued nodes frees them on another
 /// thread, see [`free_leftovers`].
@@ -95,7 +103,7 @@ fn calculate_hash(text: &str) -> u64 {
 }
 
 /// A search node.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct AStarNode {
     /// Text at this node (exactly one string) and the decoder path to it.
     state: DecoderResult,
@@ -302,17 +310,20 @@ fn should_try_decoder(decoder: &(dyn Crack + Sync), last: Option<&crate::CrackRe
     is_common_sequence(last.decoder, name)
 }
 
-/// Runs `decoder` on `text`. `None` if it is the hash cracker and no word in the lists has the
-/// hash `text`: the types a hash can be are no use to the search.
+/// Runs `decoder` on `text`. `None` if that is no use to the search:
+///
+/// * it is the hash cracker and no word in the lists has the hash `text`, since the types a hash
+///   can be don't lead anywhere;
+/// * it is the substitution cracker, which isn't to be thorough, and it can't be quick.
 fn run_decoder(
-    decoder: &(dyn Crack + Sync),
+    decoder: &RatedDecoder,
     text: &str,
     checker: &CheckerTypes,
 ) -> Option<crate::CrackResult> {
-    if decoder.get_name() == "Hash" {
-        crack_listed(text, checker)
-    } else {
-        Some(decoder.crack(text, checker))
+    match decoder.decoder.get_name() {
+        "Hash" => crack_listed(text, checker),
+        SUBSTITUTION if !decoder.is_thorough => crack_quickly(text, checker),
+        _ => Some(decoder.decoder.crack(text, checker)),
     }
 }
 
@@ -495,8 +506,15 @@ fn short_plaintexts(
         .collect()
 }
 
-/// A decoder and its success rate before the batch, for [`edge_cost`].
-type RatedDecoder = (Box<dyn Crack + Sync>, f32);
+/// A decoder, and how to use it in a batch.
+struct RatedDecoder {
+    /// The decoder.
+    decoder: Box<dyn Crack + Sync>,
+    /// Its success rate before the batch, for [`edge_cost`].
+    success_rate: f32,
+    /// Whether the [`SUBSTITUTION`] cracker takes the time it needs.
+    is_thorough: bool,
+}
 
 /// What one decoder made of a node's text.
 struct Expansion<'a> {
@@ -591,9 +609,10 @@ impl Expansion<'_> {
 fn rated_decoders() -> Vec<RatedDecoder> {
     let decoders = get_all_decoders().components.into_iter();
     decoders
-        .map(|decoder| {
-            let success_rate = get_decoder_success_rate(decoder.get_name());
-            (decoder, success_rate)
+        .map(|decoder| RatedDecoder {
+            success_rate: get_decoder_success_rate(decoder.get_name()),
+            decoder,
+            is_thorough: false,
         })
         .collect()
 }
@@ -637,20 +656,22 @@ fn expand_node<'a>(
 
     decoders
         .par_iter()
-        .filter(|(d, _)| should_try_decoder(d.as_ref(), last_decoder))
-        .filter(|(d, _)| {
-            !prune_free || !too_free(&[path_names.as_slice(), &[d.get_name()]].concat())
+        .filter(|rated| should_try_decoder(rated.decoder.as_ref(), last_decoder))
+        .filter(|rated| {
+            let name = rated.decoder.get_name();
+            (!prune_free || !too_free(&[path_names.as_slice(), &[name]].concat()))
+                && (!is_modhex || matches!(name, "Modhex" | "Reverse"))
+                && (!is_xxencoded_file || name == "Xxencode")
         })
-        .filter(|(d, _)| !is_modhex || matches!(d.get_name(), "Modhex" | "Reverse"))
-        .filter(|(d, _)| !is_xxencoded_file || d.get_name() == "Xxencode")
-        .flat_map_iter(|(decoder, success_rate)| {
+        .flat_map_iter(|rated| {
+            let decoder = &rated.decoder;
             if stop.load(AtomicOrdering::Relaxed) || deadline.has_passed() {
                 return None;
             }
 
             let checker =
                 CheckerTypes::CheckAthena(Checker::<Athena>::new().with_sensitivity(sensitivity));
-            let mut step = run_decoder(decoder.as_ref(), text, &checker)?;
+            let mut step = run_decoder(rated, text, &checker)?;
 
             // Taken out so the per-candidate clones of the step don't copy every candidate.
             let Some(candidates) = step.unencrypted_text.take() else {
@@ -681,7 +702,7 @@ fn expand_node<'a>(
                 return None;
             }
 
-            let cost = edge_cost(decoder.as_ref(), candidates.len(), *success_rate);
+            let cost = edge_cost(decoder.as_ref(), candidates.len(), rated.success_rate);
             let short_plaintexts =
                 short_plaintexts(&path_names, decoder.get_name(), text, &candidates);
             let texts: Vec<(u64, String)> = candidates
@@ -808,6 +829,10 @@ pub(crate) struct AStar {
     /// at most one more than [`MAX_ALTERNATIVES`](super::MAX_ALTERNATIVES). They are the answer
     /// if the search ends without another one, see [`AStar::end`].
     short_answers: Vec<AStarNode>,
+    /// The nodes that the [`SUBSTITUTION`] cracker may find a plaintext for if it is thorough.
+    open_questions: Vec<AStarNode>,
+    /// The letter patterns of all there were, see [`open_question`].
+    questioned: HashSet<u64>,
     /// The nodes still to expand.
     open_set: ThreadSafePriorityQueue,
     /// The deepest node expanded so far.
@@ -852,6 +877,8 @@ impl AStar {
             seen_strings: HashSet::new(),
             seen_results: HashSet::new(),
             short_answers: Vec::new(),
+            open_questions: Vec::new(),
+            questioned: HashSet::new(),
             open_set,
             curr_depth: 0,
             expanded_nodes: 0,
@@ -903,15 +930,19 @@ impl AStar {
         if stop.load(AtomicOrdering::Relaxed) || deadline.has_passed() {
             return self.end(StepEnd::Stopped, send);
         }
-        if self.open_set.is_empty() {
+        if self.open_set.is_empty() && self.open_questions.is_empty() {
             return self.end(StepEnd::Exhausted, send);
         }
 
-        let batch = self.open_set.extract_batch(PARALLEL_BATCH_SIZE);
+        let (batch, decoders) = self.next_batch();
+        // Then its nodes have been expanded and counted before
+        let is_second_look = decoders.iter().all(|rated| rated.is_thorough);
         if let Some(deepest) = batch.iter().map(|n| n.depth).max() {
             self.curr_depth = self.curr_depth.max(deepest);
         }
-        self.expanded_nodes += batch.len();
+        if !is_second_look {
+            self.expanded_nodes += batch.len();
+        }
         trace!(
             "Expanding batch of {} nodes (depth {}, open set {}, seen {}, expanded {})",
             batch.len(),
@@ -921,7 +952,6 @@ impl AStar {
             self.expanded_nodes
         );
 
-        let decoders = rated_decoders();
         let seen_strings = &self.seen_strings;
         let sensitivity = self.sensitivity;
         let mut expansions: Vec<Expansion> = batch
@@ -930,6 +960,7 @@ impl AStar {
                 expand_node(node, &decoders, seen_strings, stop, deadline, sensitivity)
             })
             .collect();
+        self.keep_open_questions(&batch);
         self.keep_short_answers(&expansions);
         self.keep_unseen(&mut expansions);
         let (found, expansions): (Vec<Expansion>, Vec<Expansion>) =
@@ -937,7 +968,7 @@ impl AStar {
         let mut results: Vec<AStarNode> =
             found.into_iter().flat_map(Expansion::into_nodes).collect();
 
-        if let Some(watch) = watch {
+        if let Some(watch) = watch.filter(|_| !is_second_look) {
             for node in &batch {
                 watch(&Expanded {
                     state: &node.state,
@@ -1045,6 +1076,42 @@ impl AStar {
             self.seen_strings.clear();
         }
         StepEnd::Running
+    }
+
+    /// Takes the nodes to expand next, and returns them with the decoders to try on them.
+    ///
+    /// The other decoders of a batch wait for the slowest, so the [`SUBSTITUTION`] cracker is only
+    /// quick at first. The nodes it left open are expanded again when there are no others, or the
+    /// search has taken long already, with that decoder alone.
+    fn next_batch(&mut self) -> (Vec<AStarNode>, Vec<RatedDecoder>) {
+        let mut decoders = rated_decoders();
+        let is_late = self.open_set.is_empty() || self.expanded_nodes >= NODES_BEFORE_QUESTIONS;
+        if self.open_questions.is_empty() || !is_late {
+            return (self.open_set.extract_batch(PARALLEL_BATCH_SIZE), decoders);
+        }
+        decoders.retain_mut(|rated| {
+            rated.is_thorough = true;
+            rated.decoder.get_name() == SUBSTITUTION
+        });
+        (std::mem::take(&mut self.open_questions), decoders)
+    }
+
+    /// Keeps the nodes of `batch`, which have just been expanded, that the [`SUBSTITUTION`] cracker
+    /// has to look at again, one for each plaintext they may have.
+    fn keep_open_questions(&mut self, batch: &[AStarNode]) {
+        for node in batch {
+            if self.questioned.len() == MAX_OPEN_QUESTIONS {
+                return;
+            }
+            let path = node.state.path.iter().map(|step| step.decoder);
+            let path: Vec<&str> = path.chain([SUBSTITUTION]).collect();
+            let texts = node.state.text.iter().filter(|_| !too_free(&path));
+            for pattern in texts.filter_map(|text| open_question(text)) {
+                if self.questioned.insert(pattern) {
+                    self.open_questions.push(node.clone());
+                }
+            }
+        }
     }
 
     /// Sends a result of `top_results` mode, and lists it for the CLI to print at the end.
@@ -1244,6 +1311,37 @@ mod tests {
         assert_eq!(answer.path[0].decoder, "Base64");
         assert!(answer.path[0].success);
         assert_eq!(parent, Some(0));
+    }
+
+    #[test]
+    fn open_questions_come_last() {
+        // 50 letters, which take the substitution cracker too long at first
+        let input = "twthqfhrmqblwlhprntoyxpirmfrhqrfvlxnkprtqqlnylytny".to_string();
+        let mut search = AStar::new(input, Sensitivity::Medium);
+        let stop = Arc::new(AtomicBool::new(false));
+        search.step(&stop, Deadline::NEVER, &mut |_, _| (), None);
+        assert_eq!(search.open_questions.len(), 1);
+        assert_eq!(search.questioned.len(), 1);
+        let (batch, decoders) = search.next_batch();
+        assert!(!batch.is_empty() && decoders.len() > 1);
+        assert!(decoders.iter().all(|rated| !rated.is_thorough));
+
+        // Nothing else is left
+        search.open_set = ThreadSafePriorityQueue::new();
+        let expanded = search.expanded_nodes;
+        let mut answers = Vec::new();
+        let mut send = |found: Option<Found>, parent| answers.push((found, parent));
+        let end = search.step(&stop, Deadline::NEVER, &mut send, None);
+        assert_eq!(end, StepEnd::Found);
+        assert_eq!(search.expanded_nodes, expanded);
+        let [(Some((answer, _)), Some(0))] = &answers[..] else {
+            panic!("{answers:?}");
+        };
+        assert_eq!(answer.path[0].decoder, SUBSTITUTION);
+        assert_eq!(
+            answer.text,
+            ["apartfromthepersonaldiscomfortofbeingsoattendedand"]
+        );
     }
 
     #[test]

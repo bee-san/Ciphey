@@ -3,131 +3,71 @@
 //! and punctuation, Patristocrats drop them (or write the letters in groups of five).
 //! Caesar, Atbash and Affine are special cases, which their own decoders crack faster.
 //!
-//! There are 26! ≈ 4·10²⁶ keys, too many to try, so the key is found with simulated
-//! annealing over swaps of two key letters, scoring each decryption by how often its
-//! quadgrams (runs of four letters) occur in English. See
-//! <http://practicalcryptography.com/cryptanalysis/stochastic-searching/cryptanalysis-simple-substitution-cipher/>.
-//! Quadgram statistics can't tell rare letters apart in a short text, so for an
-//! Aristocrat the key is then adjusted to turn more of its words into dictionary words.
-//! The quadgram counts and the dictionary are in `src/storage/ngrams/`, built by
-//! `gen_quadgrams.py` there from public-domain Project Gutenberg books.
+//! [`substitution_key`](super::substitution_key) finds the key. It also says how sure it is,
+//! because a short text can be decrypted to several sentences. Only a key without reasonable doubt
+//! is shown to the checker, and the likeliest others are returned as guesses. Of 50 letters without
+//! spaces it is sure of the right key in half of all texts, of 100 in three quarters.
 //!
-//! The search takes milliseconds, so cheap checks run first and reject, in microseconds,
-//! text that can't be a substitution of English:
-//! 1. At least 60 ASCII letters, and nothing but letters, whitespace and common
+//! Finding a key takes a tenth of a second and more, so cheap checks run first and reject, in
+//! microseconds, text that can't be a substitution of English:
+//! 1. At least 30 ASCII letters, and nothing but letters, whitespace and common
 //!    punctuation. This rules out Base64, hexadecimal and the other encodings.
 //! 2. An index of coincidence like English's. A substitution doesn't change it, while
 //!    Vigenère and random letters have a much lower one.
 //! 3. Letter frequencies that aren't English's already, as they are in plain English
 //!    and in transpositions of it (reversed text, rail fence).
-//! 4. The text doesn't read as English already (by its quadgram score), and no Caesar,
-//!    Atbash or Affine key decrypts it: those decoders are cheaper.
+//! 4. No Caesar, Atbash or Affine key turns it into English, and it isn't English as it is.
+//!
+//! In a search, other decoders wait for the slowest. There, [`crack_quickly`] gives up early and
+//! leaves texts under 60 letters alone, and the search comes back to the [`open_question`]s once it
+//! has nothing better to do.
 //!
 //! Every substitution of one plaintext has the same letter pattern, so results are cached
-//! by pattern. The 25 Caesar shifts of a ciphertext, which the A* search tries next,
-//! don't each start a new search.
+//! by pattern. The 25 Caesar shifts of a ciphertext, which a search with a crib tries next,
+//! don't each start a new search for the key.
 
 use super::crack_results::CrackResult;
 use super::interface::{Crack, Decoder};
+use super::playfair_decoder::Fnv;
+use super::substitution_key::{Effort, Key, Search, Text, SEARCH_LETTERS};
 use crate::checkers::checker_result::CheckResult;
 use crate::checkers::CheckerTypes;
+use crate::config::get_config;
+use crate::storage::ngrams::{QUADGRAM_SCALE, QUADGRAM_TABLE};
 use crate::storage::ENGLISH_FREQS;
 use gibberish_or_not::Sensitivity;
 use log::{debug, trace};
 use once_cell::sync::Lazy;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 #[cfg(not(target_family = "wasm"))]
 use std::time::Duration;
 
-/// Number of possible quadgrams, 26⁴.
-const QUADGRAM_COUNT: usize = 26 * 26 * 26 * 26;
+/// Fewer letters than this have too many keys that make sentences of them: of 30 letters without
+/// spaces, the search is sure of the key in 1 text of 20.
+const MIN_LETTERS: usize = 30;
 
-/// Fewer letters than this and a wrong key can score better than the right one.
-const MIN_LETTERS: usize = 60;
+/// [`crack_quickly`] leaves texts with fewer letters than this alone. They take the longest.
+const MIN_QUICK_LETTERS: usize = 60;
 
-/// Minimum index of coincidence. A substitution doesn't change it. English has about
-/// 0.066, but short texts vary: 1.5% of 60 to 79 letter paragraphs of English novels are
-/// below 0.050 (and 10.6% below 0.055). Vigenère averages 0.044 and random letters 0.038.
+/// Minimum index of coincidence of a long text. A substitution doesn't change it. English has
+/// about 0.066, Vigenère averages 0.044 and random letters 0.038. Short texts vary more, so they
+/// may have less, see [`min_ioc`].
 const MIN_IOC: f64 = 0.050;
 
-/// The lowest mean `ln P` per pair of consecutive letters that the best Caesar, Atbash or
-/// Affine key may give, from the letter-pair table the Affine decoder uses, before a text
-/// is left to those decoders without loading the quadgram table. Caesar, Atbash and Affine
-/// encryptions of 3,585 windows of 60 to 250 letters from Project Gutenberg books and
-/// Ciphey's docs scored -5.50 (median) under their own key; random substitutions of the same
-/// windows never scored above -5.77 under any of the 312 keys. Texts in between go on to
-/// the quadgram check, which decides as before.
-const AFFINE_PAIR_LOG_PROB: f32 = -5.6;
+/// The mean log10 probability of a text's quadgrams from which on it reads as English. Of 1,800
+/// texts of 40 to 150 letters under a random alphabet, the best Caesar, Atbash or Affine key gave
+/// -5.93 at most, while 99% of the texts themselves had -5.7 or more.
+const ENGLISH_FITNESS: f64 = -5.6;
 
 /// Minimum [`frequency_gap`]. Below it the letters already have English frequencies.
 /// Plain English paragraphs of 60 or more letters stay under 0.15 (99% under 0.11), and
 /// substitutions of them start at 0.13 (99% above 0.2).
 const MIN_FREQUENCY_GAP: f64 = 0.1;
 
-/// Fitness, the average log10 probability of a text's quadgrams, at or above which it
-/// reads as English. Correct decryptions of paragraphs from English novels score -3.8
-/// to -4.7, Vigenère -5.6 and random letters -6.0.
-const ENGLISH_FITNESS: f64 = -4.8;
-
-/// Fitness at or above which a decryption is shown to the checker. If the first two
-/// annealing runs don't reach it, the rest don't either.
-const CHECK_FITNESS: f64 = -4.7;
-
-/// The checks for text that reads as English as it is or after a Caesar, Atbash or
-/// Affine key score this many quadgrams of a key first...
-const PREFIX_QUADGRAMS: usize = 48;
-
-/// ...and skip the rest of the text for keys that average below this on them. Correct
-/// decryptions of 2,500 paragraphs of English novels averaged at least -4.87 on their
-/// first 48 quadgrams, and each of 77,625 wrong Affine keys averaged below -5.4.
-const PREFIX_FITNESS: f64 = -5.5;
-
-/// If the first annealing run can't reach this fitness the text isn't a substitution of
-/// English, and the other runs won't do better.
-const GIVE_UP_FITNESS: f64 = -5.0;
-
-/// Most annealing runs. One run finds the key about 75% of the time for 120 or more
-/// letters, and less often for fewer. The runs stop early once the best key so far has
-/// been found twice.
-const RUNS: usize = 8;
-
-/// Most decryptions shown to the checker, best first.
-const MAX_CHECKED: usize = 3;
-
-/// Swaps tried per annealing run.
-const SWAPS_PER_RUN: u32 = 30_000;
-
-/// Starting temperature of each run, in log10 probability, for a text of
-/// [`REFERENCE_QUADGRAMS`] quadgrams. It is scaled with the length of the text, since a
-/// swap changes the score of a longer text by more, and falls linearly to 0.
-const START_TEMPERATURE: f64 = 10.0;
-
-/// See [`START_TEMPERATURE`].
-const REFERENCE_QUADGRAMS: f64 = 171.0;
-
-/// The annealing only scores this many letters: longer texts don't need more to find the
-/// key, and every swap re-scores the quadgrams with either letter in them.
-const SEARCH_LETTERS: usize = 250;
-
-/// The key is then polished on up to this many letters, which places the letters that
-/// only occur later in a long text.
-const POLISH_LETTERS: usize = 4_000;
-
-/// Weight of a letter in a dictionary word, against log10 quadgram probabilities, when
-/// polishing the key of an Aristocrat.
-const WORD_WEIGHT: f64 = 1.0;
-
-/// A decryption without word breaks is only shown to the checker if dictionary words
-/// can cover this share of its letters. The checker can't judge it otherwise: it reads
-/// the whole text as one word.
-const MIN_COVERAGE_WITHOUT_BREAKS: f64 = 0.9;
-
-/// A decryption with word breaks is only shown to the checker if this share of the
-/// letters of its words are in dictionary words. Paragraphs of English novels have at
-/// least 0.38 (median 0.92), the modern test texts 0.64. The checker accepted two short
-/// decryptions of Vigenère ciphertexts, with 0.10 and 0.22.
-const MIN_COVERAGE_WITH_BREAKS: f64 = 0.3;
+/// This many letters of a long text are used to find the letters of the key that don't occur in the
+/// first [`SEARCH_LETTERS`].
+const COMPLETED_LETTERS: usize = 2_000;
 
 /// The cache is cleared when it grows past this many patterns.
 const CACHE_LIMIT: usize = 1024;
@@ -139,23 +79,37 @@ const CACHE_WAIT: Duration = Duration::from_secs(10);
 /// Marks a letter that doesn't occur in a key or label table.
 const NONE: u8 = u8::MAX;
 
-/// log10 probability of every quadgram, indexed by [`quadgram_index`]. The Hill cracker
-/// scores its decryptions with it too.
-pub(crate) static QUADGRAMS: Lazy<Box<[f32]>> =
-    Lazy::new(|| parse_quadgrams(include_str!("../storage/ngrams/english_quadgrams.txt")));
+/// What [`crack_quickly`] found, by letter pattern, for every thread.
+static QUICK_CACHE: Lazy<SearchCache> = Lazy::new(SearchCache::new);
 
-/// Upper-case English words.
-static DICTIONARY: Lazy<Dictionary> =
-    Lazy::new(|| Dictionary::parse(include_str!("../storage/ngrams/english_words.txt")));
-
-/// Search results of every thread, by letter pattern.
-static CACHE: Lazy<SearchCache> = Lazy::new(SearchCache::new);
+/// What [`Crack::crack`] found. Apart from the other, so that a search doesn't depend on whether
+/// the same text was cracked before.
+static FULL_CACHE: Lazy<SearchCache> = Lazy::new(SearchCache::new);
 
 /// Forgets what earlier searches found. Their results depend on the checker's config (a
 /// crib or a wordlist), so they are forgotten when a search with another config starts,
 /// see `config::use_search_config`.
 pub(crate) fn forget_search_cache() {
-    CACHE.forget();
+    QUICK_CACHE.forget();
+    FULL_CACHE.forget();
+}
+
+/// What [`Crack::crack`] does, but in less time, for the searches that try every decoder on many
+/// texts. `None` if it doesn't look at `text` at all, because it is no substitution or too short to
+/// be quick. It runs on one thread.
+pub(crate) fn crack_quickly(text: &str, checker: &CheckerTypes) -> Option<CrackResult> {
+    let ciphertext = Ciphertext::parse(text).ok()?;
+    (ciphertext.letters.len() >= MIN_QUICK_LETTERS).then(|| {
+        let decoder = Decoder::<MonoalphabeticSubstitutionDecoder>::new();
+        decoder.crack_with(text, checker, Effort::Quick)
+    })
+}
+
+/// Whether [`Crack::crack`] may find a key for `text` that [`crack_quickly`] didn't: the letter
+/// pattern of the text if so. Texts with the same pattern have the same plaintext.
+pub(crate) fn open_question(text: &str) -> Option<u64> {
+    let ciphertext = Ciphertext::parse(text).ok()?;
+    Some(ciphertext.pattern)
 }
 
 /// The monoalphabetic substitution cracker. Call:
@@ -192,7 +146,7 @@ impl Crack for Decoder<MonoalphabeticSubstitutionDecoder> {
     fn new() -> Decoder<MonoalphabeticSubstitutionDecoder> {
         Decoder {
             name: "Monoalphabetic Substitution",
-            description: "A simple substitution cipher replaces every letter with another letter, using any permutation of the alphabet as the key, as in cryptograms, keyword ciphers, Aristocrats and Patristocrats. Ciphey finds the key with simulated annealing scored by English quadgram frequencies. Uses Low sensitivity for gibberish detection when the text has word breaks, once 30% of its letters are in dictionary words. Without word breaks, the decryption is split into dictionary words and only checked, at High sensitivity, if they cover 90% of it.",
+            description: "A simple substitution cipher replaces every letter with another letter, using any permutation of the alphabet as the key, as in cryptograms, keyword ciphers, Aristocrats and Patristocrats. Ciphey finds the key with simulated annealing scored by English letter quadgrams, words and pairs of words, from 30 letters on. It only takes a key for the right one if no other makes nearly as good a sentence, and returns the best ones as guesses otherwise. Uses Low sensitivity for gibberish detection.",
             link: "https://en.wikipedia.org/wiki/Substitution_cipher",
             tags: vec!["substitution", "monoalphabetic", "classic", "cryptogram"],
             popularity: 0.4,
@@ -202,39 +156,15 @@ impl Crack for Decoder<MonoalphabeticSubstitutionDecoder> {
 
     /// Searches for the key. On success the plaintext is the only element of
     /// `unencrypted_text`, and `key` holds the cipher letter of each plaintext letter A
-    /// to Z, with `?` for letters the plaintext doesn't have. When the checker doesn't
-    /// accept anything but the best decryption still reads like English, that decryption
-    /// is returned unconfirmed, so the search can keep decoding it.
+    /// to Z, with `?` for letters the plaintext doesn't have. If no key is without doubt, or the
+    /// checker doesn't accept the plaintext, up to three guesses are returned unconfirmed, the
+    /// likeliest first, with their keys in the same order, separated by `, `.
     ///
     /// The plaintext keeps the case, punctuation and other characters of `text`, except
     /// that text without word breaks loses its whitespace, such as the spaces between
     /// groups of five letters.
     fn crack(&self, text: &str, checker: &CheckerTypes) -> CrackResult {
-        trace!("Trying monoalphabetic substitution with text {:?}", text);
-        let mut results = CrackResult::new(self, text.to_string());
-        let mut confirm = |candidate: &str, layout: Layout| check(checker, candidate, layout);
-
-        match crack_text(text, Some(&CACHE), &mut Stats::default(), &mut confirm) {
-            Outcome::Confirmed {
-                plaintext,
-                key,
-                check,
-            } => {
-                debug!("Monoalphabetic substitution found key {key}");
-                results.unencrypted_text = Some(vec![plaintext]);
-                results.update_checker(&check);
-                results.key = Some(key);
-            }
-            Outcome::Unconfirmed { plaintext, key } => {
-                debug!("Monoalphabetic substitution best guess, key {key}: {plaintext}");
-                results.unencrypted_text = Some(vec![plaintext]);
-                results.key = Some(key);
-            }
-            Outcome::Failed(reason) => {
-                trace!("Monoalphabetic substitution gave up: {reason:?}");
-            }
-        }
-        results
+        self.crack_with(text, checker, Effort::Full)
     }
 
     /// Gets all tags for this decoder
@@ -259,37 +189,59 @@ impl Crack for Decoder<MonoalphabeticSubstitutionDecoder> {
     }
 }
 
-/// Asks `checker` whether `candidate`, a decryption laid out as `layout`, is plaintext.
-fn check(checker: &CheckerTypes, candidate: &str, layout: Layout) -> Option<CheckResult> {
-    let sensitivity = match layout {
-        Layout::Words => Sensitivity::Low,
-        // Only asked once dictionary words cover most of the text
-        Layout::Unspaced => Sensitivity::High,
-    };
-    let result = checker.with_sensitivity(sensitivity).check(candidate);
-    result.is_identified.then_some(result)
+impl Decoder<MonoalphabeticSubstitutionDecoder> {
+    /// [`Crack::crack`] with this much `effort`.
+    fn crack_with(&self, text: &str, checker: &CheckerTypes, effort: Effort) -> CrackResult {
+        trace!("Trying monoalphabetic substitution with text {:?}", text);
+        let mut results = CrackResult::new(self, text.to_string());
+        let checker = checker.with_sensitivity(Sensitivity::Low);
+        let mut confirm = |candidate: &str| -> Option<CheckResult> {
+            let result = checker.check(candidate);
+            result.is_identified.then_some(result)
+        };
+        let cache = match effort {
+            Effort::Quick => &QUICK_CACHE,
+            Effort::Full => &FULL_CACHE,
+        };
+        // A crib tells the readings apart better than their words
+        let ask_all = get_config().regex.is_some();
+
+        match crack_text(text, effort, cache, ask_all, &mut confirm) {
+            Ok(Outcome::Confirmed(reading, check)) => {
+                debug!("Monoalphabetic substitution found key {}", reading.key);
+                results.unencrypted_text = Some(vec![reading.plaintext]);
+                results.update_checker(&check);
+                results.key = Some(reading.key);
+            }
+            Ok(Outcome::Guesses(readings)) => {
+                debug!("Monoalphabetic substitution isn't sure of {readings:?}");
+                let keys: Vec<&str> = readings.iter().map(|reading| &*reading.key).collect();
+                results.key = Some(keys.join(", "));
+                let texts = readings.into_iter().map(|reading| reading.plaintext);
+                results.unencrypted_text = Some(texts.collect());
+            }
+            Err(reason) => trace!("Monoalphabetic substitution gave up: {reason:?}"),
+        }
+        results
+    }
+}
+
+/// A decryption.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Reading {
+    /// The plaintext, laid out as [`Ciphertext::decrypt`] describes.
+    plaintext: String,
+    /// The cipher letter of each plaintext letter A to Z, `?` for missing ones.
+    key: String,
 }
 
 /// What [`crack_text`] found. `T` is what the checker returns.
+#[derive(Debug)]
 enum Outcome<T> {
-    /// The checker accepted this decryption.
-    Confirmed {
-        /// The decryption, laid out as [`Ciphertext::decrypt`] describes.
-        plaintext: String,
-        /// The cipher letter of each plaintext letter A to Z, `?` for missing ones.
-        key: String,
-        /// What the checker said.
-        check: T,
-    },
-    /// The checker didn't accept anything, but this decryption reads like English.
-    Unconfirmed {
-        /// The decryption, laid out as [`Ciphertext::decrypt`] describes.
-        plaintext: String,
-        /// The cipher letter of each plaintext letter A to Z, `?` for missing ones.
-        key: String,
-    },
-    /// Nothing that reads like English.
-    Failed(Reason),
+    /// The checker accepted this decryption, and said this.
+    Confirmed(Reading, T),
+    /// These may be right, the likeliest first.
+    Guesses(Vec<Reading>),
 }
 
 /// Why [`crack_text`] failed.
@@ -307,283 +259,113 @@ enum Reason {
     AlreadyEnglish,
     /// A Caesar, Atbash or Affine key decrypts it, and those decoders are cheaper.
     Affine,
-    /// An earlier search of the same letter pattern found nothing the checker accepted,
-    /// or another thread is still searching it.
-    Cached,
-    /// The search found nothing that reads like English.
+    /// Another thread is still searching the same letter pattern.
+    Busy,
+    /// No key makes sense of it.
     NotFound,
     /// Fewer different letters than English uses (see [`min_distinct_letters`]).
     FewDistinctLetters,
 }
 
-/// How a decryption is checked.
+/// How the letters of a text are divided.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Layout {
-    /// Words are separated by spaces, as in an Aristocrat. Checked at Low sensitivity,
-    /// like the other classical ciphers, once enough of the words are dictionary words.
+    /// Words are separated by spaces, as in an Aristocrat.
     Words,
     /// No word breaks: a Patristocrat, maybe in groups of five letters. The whitespace is
-    /// removed, and the checker only sees decryptions that dictionary words mostly
-    /// cover, at High sensitivity.
+    /// removed.
     Unspaced,
 }
 
-/// Counters, so the tests can see how much work was done.
-#[derive(Debug, Default)]
-struct Stats {
-    /// Whole-text quadgram scores, by the checks before the search.
-    scored: u64,
-    /// Key swaps scored by the annealing and polishing.
-    swaps: u64,
-    /// Decryptions shown to the checker.
-    checked: u64,
-    /// The cache answered, or another thread was still searching the same pattern.
-    cache_hit: bool,
-}
-
-/// Cracks `text`. Each decryption that scores well enough is passed to `confirm`, until
-/// it returns `Some`. `cache` is `None` in tests that need a fresh search.
+/// Cracks `text`. The decryption is passed to `confirm` if there is no reasonable doubt about it, or
+/// if it should `ask_all`, each of the likeliest ones until it returns `Some`.
 fn crack_text<T>(
     text: &str,
-    cache: Option<&SearchCache>,
-    stats: &mut Stats,
-    confirm: &mut dyn FnMut(&str, Layout) -> Option<T>,
-) -> Outcome<T> {
-    let ciphertext = match Ciphertext::parse(text) {
-        Ok(ciphertext) => ciphertext,
-        Err(reason) => return Outcome::Failed(reason),
-    };
-
-    let searching = match cache.map(|cache| cache.lookup(ciphertext.pattern)) {
-        None => None,
-        Some(Lookup::Miss(searching)) => Some(searching),
-        Some(Lookup::Hit(cached)) => {
-            stats.cache_hit = true;
-            return from_cache(text, &ciphertext, cached, cache, stats, confirm);
-        }
-        Some(Lookup::Busy) => {
-            stats.cache_hit = true;
-            return Outcome::Failed(Reason::Cached);
-        }
-    };
-
-    match search(text, &ciphertext, stats, confirm) {
-        Ok(Found {
-            key,
-            check: Some(check),
-        }) => {
-            if let Some(searching) = searching {
-                searching.finish(Cached::Solved(ciphertext.labels_to_plain(&key)));
-            }
-            Outcome::Confirmed {
-                plaintext: ciphertext.decrypt(text, &key),
-                key: key_string(&key, &ciphertext.present),
-                check,
-            }
-        }
-        Ok(Found { key, check: None }) => {
-            // Returned once, as a candidate for the A* search to decode further. Other
-            // substitutions of it would only return the same plaintext again.
-            if let Some(searching) = searching {
-                searching.finish(Cached::Unsolved);
-            }
-            Outcome::Unconfirmed {
-                plaintext: ciphertext.decrypt(text, &key),
-                key: key_string(&key, &ciphertext.present),
-            }
-        }
-        Err(reason) => {
-            // The quadgram checks in `search` reject plain English but not its
-            // substitutions, though both have the same pattern, so only a search that
-            // ran is worth caching.
-            if let (Reason::NotFound, Some(searching)) = (reason, searching) {
-                searching.finish(Cached::Unsolved);
-            }
-            Outcome::Failed(reason)
-        }
-    }
-}
-
-/// [`crack_text`] for a pattern that was searched before.
-fn from_cache<T>(
-    text: &str,
-    ciphertext: &Ciphertext,
-    cached: Cached,
-    cache: Option<&SearchCache>,
-    stats: &mut Stats,
-    confirm: &mut dyn FnMut(&str, Layout) -> Option<T>,
-) -> Outcome<T> {
-    let Cached::Solved(plain_of_label) = cached else {
-        return Outcome::Failed(Reason::Cached);
-    };
-    let Some(key) = ciphertext.key_from_labels(&plain_of_label) else {
-        // Only a hash collision gets here
-        return Outcome::Failed(Reason::Cached);
-    };
-    if is_affine(&key, &ciphertext.present) {
-        // Plain English, or a Caesar, Atbash or Affine ciphertext
-        return Outcome::Failed(Reason::Affine);
-    }
-    let plaintext = ciphertext.decrypt(text, &key);
-    stats.checked += 1;
-    match confirm(&plaintext, ciphertext.layout) {
-        Some(check) => Outcome::Confirmed {
-            key: key_string(&key, &ciphertext.present),
-            plaintext,
-            check,
+    effort: Effort,
+    cache: &SearchCache,
+    ask_all: bool,
+    confirm: &mut dyn FnMut(&str) -> Option<T>,
+) -> Result<Outcome<T>, Reason> {
+    let ciphertext = Ciphertext::parse(text)?;
+    let (found, searching) = match effort {
+        Effort::Quick => match cache.lookup(ciphertext.pattern) {
+            Lookup::Hit(cached) => (Some(cached), None),
+            Lookup::Miss(searching) => (None, Some(searching)),
+            Lookup::Busy => return Err(Reason::Busy),
         },
-        None => {
-            // The checker said yes before, so a human must have said no since. Don't
-            // ask them again.
-            if let Some(cache) = cache {
-                cache.store(ciphertext.pattern, Cached::Unsolved);
-            }
-            Outcome::Failed(Reason::Cached)
-        }
-    }
-}
-
-/// The best key [`search`] found.
-struct Found<T> {
-    /// Plaintext letter of each cipher letter.
-    key: [u8; 26],
-    /// What the checker said, if it accepted the decryption.
-    check: Option<T>,
-}
-
-/// Runs the quadgram checks and then the annealing runs on a text that passed the
-/// checks in [`Ciphertext::parse`].
-fn search<T>(
-    text: &str,
-    ciphertext: &Ciphertext,
-    stats: &mut Stats,
-    confirm: &mut dyn FnMut(&str, Layout) -> Option<T>,
-) -> Result<Found<T>, Reason> {
-    let letters = &ciphertext.letters;
-    if let Some(reason) = affine_by_letter_pairs(&letters[..letters.len().min(SEARCH_LETTERS)]) {
-        return Err(reason);
-    }
-    let scorer = Scorer::new(&letters[..letters.len().min(SEARCH_LETTERS)]);
-
-    stats.scored += 1;
-    if scorer.reads_as_english(&IDENTITY) {
-        return Err(Reason::AlreadyEnglish);
-    }
-    for key in affine_keys().skip(1) {
-        stats.scored += 1;
-        if scorer.reads_as_english(&key) {
-            return Err(Reason::Affine);
-        }
-    }
-
-    // Long texts: the keys found on the first SEARCH_LETTERS letters are polished on more
-    // of the text, which places the letters that only occur later.
-    let whole_text = (letters.len() > SEARCH_LETTERS)
-        .then(|| Scorer::new(&letters[..letters.len().min(POLISH_LETTERS)]));
-    let whole_text = whole_text.as_ref().unwrap_or(&scorer);
-    let words = (ciphertext.layout == Layout::Words).then(|| Words::new(text));
-    // What the polishing maximises, so the candidates are compared on it
-    let rank = |key: &[u8; 26]| {
-        let word_letters = words
-            .as_ref()
-            .map_or(0, |words| words.dictionary_letters(key));
-        whole_text.score(key) + WORD_WEIGHT * word_letters as f64
+        // Its search runs on several threads, and one that waits for its share to be done may start
+        // on another text meanwhile. If that had the same pattern it would wait for itself
+        Effort::Full => (cache.get(ciphertext.pattern), None),
     };
+    let is_new = found.is_none();
+    let mut found = found.unwrap_or_else(|| search(text, &ciphertext, effort));
 
-    let start = frequency_key(scorer.letters);
-    let temperature = start_temperature(scorer.window_count());
-    let mut rng = Rng::new(ciphertext.pattern);
-    let mut candidates: Vec<Candidate> = Vec::new();
-    let mut best_rejected: Option<([u8; 26], f64)> = None;
-
-    for run in 0..RUNS {
-        let key = anneal(&scorer, start, temperature, &mut rng, stats);
-        let key = polish(&scorer, key, stats);
-        let fitness = scorer.fitness(&key);
-        trace!("Annealing run {run}: fitness {fitness:.3}");
-        if run == 0 && fitness < GIVE_UP_FITNESS {
-            return Err(Reason::NotFound);
-        }
-        let key = if letters.len() > SEARCH_LETTERS {
-            polish(whole_text, key, stats)
-        } else {
-            key
-        };
-        if fitness < CHECK_FITNESS {
-            if best_rejected.is_none_or(|(_, best)| fitness > best) {
-                best_rejected = Some((key, fitness));
-            }
-            if run == 1 && candidates.is_empty() {
-                break;
-            }
-            continue;
-        }
-
-        let key = match &words {
-            Some(words) => polish_words(whole_text, words, key, stats),
-            None => key,
-        };
-        let used = used_part(&key, &ciphertext.present);
-        match candidates
-            .iter_mut()
-            .find(|candidate| candidate.used == used)
-        {
-            Some(candidate) => candidate.found += 1,
-            None => candidates.push(Candidate {
-                key,
-                used,
-                rank: rank(&key),
-                found: 1,
-            }),
-        }
-        candidates.sort_by(|a, b| b.rank.total_cmp(&a.rank));
-        // A wrong key can read well enough for the checker, so stop once the best key
-        // has been found twice rather than at the first one
-        if candidates[0].found >= 2 {
-            break;
-        }
+    let mut keys = Vec::new();
+    for labels in &found.keys {
+        // Only a hash collision has a key that doesn't fit
+        keys.push(ciphertext.key_from_labels(labels).ok_or(Reason::NotFound)?);
     }
+    let is_affine = keys.first().is_some_and(|key| ciphertext.is_affine(key));
+    let mut readings: Vec<Reading> = keys
+        .iter()
+        .map(|key| Reading {
+            plaintext: ciphertext.decrypt(text, key),
+            key: key_string(key, &ciphertext.present),
+        })
+        .collect();
 
-    for candidate in candidates.iter().take(MAX_CHECKED) {
-        let plaintext = ciphertext.decrypt(text, &candidate.key);
-        let reads_as_words = match &words {
-            Some(words) => words.coverage(&candidate.key) >= MIN_COVERAGE_WITH_BREAKS,
-            None => word_coverage(&plaintext) >= MIN_COVERAGE_WITHOUT_BREAKS,
-        };
-        if !reads_as_words {
-            continue;
-        }
-        stats.checked += 1;
-        if let Some(check) = confirm(&plaintext, ciphertext.layout) {
-            return Ok(Found {
-                key: candidate.key,
-                check: Some(check),
-            });
-        }
+    let asked = match (is_affine, ask_all && is_new) {
+        (true, _) => 0,
+        (_, true) => readings.len(),
+        _ => usize::from(found.is_sure),
+    };
+    let confirmed = (0..asked).find_map(|at| Some((at, confirm(&readings[at].plaintext)?)));
+    if let Some((at, _)) = confirmed {
+        found.keys.swap(0, at);
     }
-
-    match (candidates.first(), best_rejected) {
-        (Some(candidate), _) => Ok(Found {
-            key: candidate.key,
-            check: None,
-        }),
-        (None, Some((key, fitness))) if fitness >= ENGLISH_FITNESS => {
-            Ok(Found { key, check: None })
-        }
-        _ => Err(Reason::NotFound),
+    // Whether it is confirmed isn't known if nobody was asked. If somebody said no, they aren't
+    // asked again
+    found.is_sure = confirmed.is_some() || is_affine && found.is_sure;
+    match searching {
+        Some(searching) => searching.finish(found),
+        None => cache.store(ciphertext.pattern, found),
+    }
+    match confirmed {
+        _ if is_affine => Err(Reason::Affine),
+        Some((at, check)) => Ok(Outcome::Confirmed(readings.swap_remove(at), check)),
+        None if readings.is_empty() => Err(Reason::NotFound),
+        None => Ok(Outcome::Guesses(readings)),
     }
 }
 
-/// A key that scored well enough to show the checker.
-struct Candidate {
-    /// Plaintext letter of each cipher letter.
-    key: [u8; 26],
-    /// `key` without the letters that don't occur.
-    used: [u8; 26],
-    /// Quadgram score plus [`WORD_WEIGHT`] for each letter in a dictionary word.
-    rank: f64,
-    /// Number of annealing runs that ended on this key.
-    found: u32,
+/// The likeliest keys for a text that passed the checks in [`Ciphertext::parse`]. None if it is
+/// likelier to be no substitution of English.
+fn search(text: &str, ciphertext: &Ciphertext, effort: Effort) -> Cached {
+    let start = ciphertext.text(text, SEARCH_LETTERS);
+    let found = Search::new(&start).readings(effort);
+    trace!(
+        "The best key has an evidence of {:.1} and {:.4} of its letters wrong",
+        found.evidence,
+        found.wrong
+    );
+    let mut keys = Vec::new();
+    if found.is_likely() {
+        keys = found.keys.clone();
+        if ciphertext.letters.len() > SEARCH_LETTERS {
+            // Letters that only occur later are still missing
+            let more = ciphertext.text(text, COMPLETED_LETTERS);
+            let more = Search::new(&more);
+            keys.iter_mut()
+                .for_each(|key| *key = more.complete(*key, &start));
+        }
+    }
+    Cached {
+        keys: keys
+            .iter()
+            .map(|key| ciphertext.labels_to_plain(key))
+            .collect(),
+        is_sure: found.is_sure(),
+    }
 }
 
 /// The input, reduced to what the search needs.
@@ -597,12 +379,12 @@ struct Ciphertext {
     /// Hash of the text with each letter replaced by its label. It is the same for every
     /// substitution of one plaintext.
     pattern: u64,
-    /// How decryptions are checked.
+    /// How they are divided.
     layout: Layout,
 }
 
 impl Ciphertext {
-    /// Runs the checks that don't need the quadgrams on `text` and splits out its letters.
+    /// Runs the cheap checks on `text` and splits out its letters.
     fn parse(text: &str) -> Result<Ciphertext, Reason> {
         if text.len() < MIN_LETTERS {
             return Err(Reason::TooShort);
@@ -639,11 +421,16 @@ impl Ciphertext {
         for &letter in &letters {
             counts[usize::from(letter)] += 1;
         }
-        if index_of_coincidence(&counts, letters.len()) < MIN_IOC {
+        if index_of_coincidence(&counts, letters.len()) < min_ioc(letters.len()) {
             return Err(Reason::Coincidence);
         }
         if frequency_gap(&counts, letters.len()) < MIN_FREQUENCY_GAP {
             return Err(Reason::EnglishFrequencies);
+        }
+        match affine_key(&letters[..letters.len().min(SEARCH_LETTERS)]) {
+            Some(IDENTITY) => return Err(Reason::AlreadyEnglish),
+            Some(_) => return Err(Reason::Affine),
+            None => {}
         }
 
         Ok(Ciphertext {
@@ -653,6 +440,38 @@ impl Ciphertext {
             pattern: pattern.finish(),
             layout: Layout::of(text),
         })
+    }
+
+    /// About the first `limit` of its letters, divided into words or into stretches of text without
+    /// other characters between them. `text` is the ciphertext.
+    fn text(&self, text: &str, limit: usize) -> Text {
+        let unspaced = self.layout == Layout::Unspaced;
+        let (mut pieces, mut letters, mut is_inside) = (Vec::<Vec<u8>>::new(), 0, false);
+        for c in text.chars() {
+            if c.is_ascii_alphabetic() {
+                // A word isn't cut in two
+                if letters >= limit && (unspaced || !is_inside) {
+                    break;
+                }
+                let letter = c.to_ascii_uppercase() as u8 - b'A';
+                match pieces.last_mut().filter(|_| is_inside) {
+                    Some(piece) => piece.push(letter),
+                    None => pieces.push(vec![letter]),
+                }
+                letters += 1;
+                is_inside = true;
+            } else if !(matches!(c, '\'' | '’') || unspaced && c.is_whitespace()) {
+                is_inside = false;
+            }
+        }
+        let pieces: Vec<&[u8]> = pieces.iter().map(Vec::as_slice).collect();
+        Text::new(&pieces, self.layout == Layout::Words)
+    }
+
+    /// Whether some Affine key decrypts every letter that occurs the way `key` does.
+    fn is_affine(&self, key: &Key) -> bool {
+        let is_same = |affine: Key| (0..26).all(|c| !self.present[c] || affine[c] == key[c]);
+        affine_keys().any(is_same)
     }
 
     /// Decrypts `text`, this ciphertext, with `key`. Case and everything that isn't an
@@ -748,6 +567,12 @@ fn is_cryptogram_symbol(c: char) -> bool {
         || (!c.is_ascii() && c.is_alphabetic())
 }
 
+/// Minimum index of coincidence of a text with this many letters. Of texts of 40 to 60 letters 98%
+/// have more, and of longer ones 99%.
+fn min_ioc(letters: usize) -> f64 {
+    MIN_IOC.min(0.06 - 0.68 / letters as f64)
+}
+
 /// Index of coincidence: the chance that two letters picked at random are the same.
 fn index_of_coincidence(counts: &[usize; 26], total: usize) -> f64 {
     let pairs: usize = counts.iter().map(|&n| n * n.saturating_sub(1)).sum();
@@ -776,25 +601,6 @@ fn frequency_gap(counts: &[usize; 26], total: usize) -> f64 {
         .sum();
 
     (relabelled - as_is) / total as f64
-}
-
-/// The key that maps the most frequent cipher letter to E, the next to T and so on.
-fn frequency_key(letters: &[u8]) -> [u8; 26] {
-    let mut counts = [0usize; 26];
-    for &letter in letters {
-        counts[usize::from(letter)] += 1;
-    }
-    let mut cipher_order: Vec<u8> = (0..26).collect();
-    cipher_order.sort_by_key(|&c| std::cmp::Reverse(counts[usize::from(c)]));
-    let mut english_order: Vec<u8> = (0..26).collect();
-    english_order
-        .sort_by(|&a, &b| ENGLISH_FREQS[usize::from(b)].total_cmp(&ENGLISH_FREQS[usize::from(a)]));
-
-    let mut key = [0; 26];
-    for (cipher, plain) in cipher_order.into_iter().zip(english_order) {
-        key[usize::from(cipher)] = plain;
-    }
-    key
 }
 
 /// The key that leaves every letter alone.
@@ -836,57 +642,22 @@ fn min_distinct_letters(letters: usize) -> usize {
     }
 }
 
-/// [`Reason::Affine`] (or [`Reason::AlreadyEnglish`] for the identity) if a Caesar, Atbash or
-/// Affine key turns the pairs of consecutive `letters` into English ones, scored with the
-/// Affine decoder's letter-pair table (see [`AFFINE_PAIR_LOG_PROB`]). This catches most of
-/// what the quadgram check in [`search`] would, without parsing the 60,000-line quadgram
-/// table, which is most of the time a fresh process spends on a ROT13 input.
-fn affine_by_letter_pairs(letters: &[u8]) -> Option<Reason> {
-    let mut counts = [[0u32; 26]; 26];
-    for pair in letters.windows(2) {
-        counts[usize::from(pair[0])][usize::from(pair[1])] += 1;
-    }
-    let pairs: Vec<(usize, usize, f32)> = counts
-        .iter()
-        .enumerate()
-        .flat_map(|(first, row)| {
-            row.iter()
-                .enumerate()
-                .filter(|(_, &count)| count > 0)
-                .map(move |(second, &count)| (first, second, count as f32))
-        })
-        .collect();
-    let total = letters.len().saturating_sub(1).max(1) as f32;
-    let log_probs = &*crate::decoders::affine_decoder::BIGRAM_LOG_PROBS;
-    affine_keys().enumerate().find_map(|(index, key)| {
-        let score: f32 = pairs
-            .iter()
-            .map(|&(first, second, count)| {
-                count * log_probs[usize::from(key[first])][usize::from(key[second])]
-            })
-            .sum();
-        (score / total >= AFFINE_PAIR_LOG_PROB).then_some(if index == 0 {
-            Reason::AlreadyEnglish
-        } else {
-            Reason::Affine
-        })
-    })
-}
-
-/// Whether some Affine key decrypts every letter that occurs the way `key` does.
-fn is_affine(key: &[u8; 26], present: &[bool; 26]) -> bool {
-    affine_keys().any(|affine| (0..26).all(|c| !present[c] || affine[c] == key[c]))
-}
-
-/// The part of `key` that changes the decryption: letters that don't occur map to [`NONE`].
-fn used_part(key: &[u8; 26], present: &[bool; 26]) -> [u8; 26] {
-    let mut used = *key;
-    for (plain, &present) in used.iter_mut().zip(present) {
-        if !present {
-            *plain = NONE;
+/// The Caesar, Atbash or Affine key that turns `letters` into English, [`IDENTITY`] if they are
+/// already.
+fn affine_key(letters: &[u8]) -> Option<Key> {
+    let quadgrams = letters.len().saturating_sub(3) as f64;
+    let most = -ENGLISH_FITNESS * QUADGRAM_SCALE * quadgrams;
+    let cost = |key: &Key| {
+        let (mut index, mut cost) = (0, 0u32);
+        for (place, &letter) in letters.iter().enumerate() {
+            index = index % 26usize.pow(3) * 26 + usize::from(key[usize::from(letter)]);
+            if place >= 3 {
+                cost += u32::from(QUADGRAM_TABLE[index]);
+            }
         }
-    }
-    used
+        f64::from(cost)
+    };
+    affine_keys().find(|key| cost(key) <= most)
 }
 
 /// Decrypts `text` with `key`, keeping case and everything that isn't an ASCII letter.
@@ -917,537 +688,14 @@ fn key_string(key: &[u8; 26], present: &[bool; 26]) -> String {
     cipher_of_plain.iter().collect()
 }
 
-/// Index of a quadgram of upper-case letters in [`QUADGRAMS`].
-fn quadgram_index(quadgram: &str) -> Option<usize> {
-    let bytes = quadgram.as_bytes();
-    if bytes.len() != 4 {
-        return None;
-    }
-    bytes.iter().try_fold(0, |index, &b| {
-        b.is_ascii_uppercase()
-            .then(|| index * 26 + usize::from(b - b'A'))
-    })
-}
-
-/// Turns `ABCD count` lines (and `#` comments) into log10 probabilities. Quadgrams that
-/// aren't listed get log10(0.5 / total), as if they had been seen half a time.
-fn parse_quadgrams(data: &str) -> Box<[f32]> {
-    let mut counts = vec![0u64; QUADGRAM_COUNT];
-    let mut total = 0u64;
-    for line in data.lines() {
-        let line = line.trim();
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        let mut fields = line.split_ascii_whitespace();
-        let parsed = fields
-            .next()
-            .and_then(quadgram_index)
-            .zip(fields.next().and_then(|count| count.parse::<u64>().ok()));
-        if let Some((index, count)) = parsed {
-            counts[index] += count;
-            total += count;
-        }
-    }
-    let total = total.max(1) as f64;
-    let floor = (0.5 / total).log10() as f32;
-    counts
-        .into_iter()
-        .map(|count| {
-            if count == 0 {
-                floor
-            } else {
-                (count as f64 / total).log10() as f32
-            }
-        })
-        .collect()
-}
-
-/// Upper-case English words, for telling which decryptions read as English.
-struct Dictionary {
-    /// The words.
-    words: HashSet<&'static str>,
-    /// Length of the longest word.
-    longest: usize,
-}
-
-impl Dictionary {
-    /// Reads one word per line, skipping `#` comments.
-    fn parse(data: &'static str) -> Dictionary {
-        let words: HashSet<&str> = data
-            .lines()
-            .map(str::trim)
-            .filter(|line| !line.is_empty() && !line.starts_with('#'))
-            .collect();
-        let longest = words.iter().map(|word| word.len()).max().unwrap_or(0);
-        Dictionary { words, longest }
-    }
-
-    /// Whether the upper-case ASCII letters `word` are a word.
-    fn contains(&self, word: &[u8]) -> bool {
-        word.len() <= self.longest
-            && std::str::from_utf8(word).is_ok_and(|word| self.words.contains(word))
-    }
-}
-
-/// The share of the letters of `plaintext` that dictionary words can cover, with the
-/// words placed so that they cover as many as possible. Only the first
-/// [`POLISH_LETTERS`] letters are looked at.
-fn word_coverage(plaintext: &str) -> f64 {
-    let letters: Vec<u8> = plaintext
-        .bytes()
-        .filter(u8::is_ascii_alphabetic)
-        .take(POLISH_LETTERS)
-        .map(|b| b.to_ascii_uppercase())
-        .collect();
-    if letters.is_empty() {
-        return 0.0;
-    }
-    let dictionary = &*DICTIONARY;
-    // covered[i]: the most letters of letters[..i] that words can cover
-    let mut covered = vec![0usize; letters.len() + 1];
-    for start in 0..letters.len() {
-        covered[start + 1] = covered[start + 1].max(covered[start]);
-        let longest = dictionary.longest.min(letters.len() - start);
-        for len in 1..=longest {
-            let end = start + len;
-            if dictionary.contains(&letters[start..end]) {
-                covered[end] = covered[end].max(covered[start] + len);
-            }
-        }
-    }
-    covered[letters.len()] as f64 / letters.len() as f64
-}
-
-/// The words of an Aristocrat, for scoring keys by how many of their letters decrypt to
-/// dictionary words.
-struct Words {
-    /// The cipher letters of each word, as 0 to 25.
-    words: Vec<Vec<u8>>,
-    /// The words that contain each letter, each listed once.
-    of_letter: [Vec<u32>; 26],
-}
-
-impl Words {
-    /// The words of `text`, up to [`POLISH_LETTERS`] letters of them. Words with a
-    /// non-ASCII letter are left out: no dictionary word matches them, and splitting
-    /// "résumé" into "R" and "SUM" would score "SUM" instead.
-    fn new(text: &str) -> Words {
-        let mut letters = 0;
-        let words: Vec<Vec<u8>> = text
-            .split(|c: char| !c.is_alphabetic())
-            .filter(|word| !word.is_empty() && word.bytes().all(|b| b.is_ascii_alphabetic()))
-            .take_while(|word| {
-                letters += word.len();
-                letters <= POLISH_LETTERS
-            })
-            .map(|word| {
-                word.bytes()
-                    .map(|b| b.to_ascii_uppercase() - b'A')
-                    .collect()
-            })
-            .collect();
-        let mut of_letter: [Vec<u32>; 26] = Default::default();
-        for (w, word) in words.iter().enumerate() {
-            for (i, &c) in word.iter().enumerate() {
-                if !word[..i].contains(&c) {
-                    of_letter[usize::from(c)].push(w as u32);
-                }
-            }
-        }
-        Words { words, of_letter }
-    }
-
-    /// Number of letters of word `w` that are in the dictionary under `key`: its length
-    /// or 0.
-    fn score(&self, w: usize, key: &[u8; 26]) -> usize {
-        let word = &self.words[w];
-        let mut plain = [0u8; 32];
-        if word.len() > plain.len() {
-            return 0;
-        }
-        for (p, &c) in plain.iter_mut().zip(word) {
-            *p = b'A' + key[usize::from(c)];
-        }
-        if DICTIONARY.contains(&plain[..word.len()]) {
-            word.len()
-        } else {
-            0
-        }
-    }
-
-    /// Number of letters in words that are in the dictionary under `key`.
-    fn dictionary_letters(&self, key: &[u8; 26]) -> usize {
-        (0..self.words.len()).map(|w| self.score(w, key)).sum()
-    }
-
-    /// The share of the letters that are in dictionary words under `key`.
-    fn coverage(&self, key: &[u8; 26]) -> f64 {
-        let letters: usize = self.words.iter().map(Vec::len).sum();
-        self.dictionary_letters(key) as f64 / letters.max(1) as f64
-    }
-}
-
-/// Hill climbs from `key` on the quadgram score plus [`WORD_WEIGHT`] for every letter in
-/// a dictionary word. The quadgrams find most of the key, but in a short text they can't
-/// tell rare letters apart, and the dictionary can: "JUMP" is a word and "FUMP" isn't.
-fn polish_words(scorer: &Scorer, words: &Words, key: [u8; 26], stats: &mut Stats) -> [u8; 26] {
-    let mut state = KeyState::new(scorer, key);
-    let mut word_scores: Vec<usize> = (0..words.words.len())
-        .map(|w| words.score(w, &key))
-        .collect();
-    // seen[w] == round: word w was already re-scored for this swap
-    let mut seen = vec![0u32; words.words.len()];
-    let mut round = 0;
-    let mut changed: Vec<(u32, usize)> = Vec::new();
-    for _ in 0..20 {
-        let mut improved = false;
-        for x in 0..26 {
-            for y in x + 1..26 {
-                if !scorer.has(x) && !scorer.has(y) {
-                    continue;
-                }
-                let quadgram_delta = state.swap_delta(x, y);
-                stats.swaps += 1;
-                let mut swapped = state.key;
-                swapped.swap(usize::from(x), usize::from(y));
-                round += 1;
-                changed.clear();
-                let mut word_delta = 0.0;
-                for &w in words.of_letter[usize::from(x)]
-                    .iter()
-                    .chain(&words.of_letter[usize::from(y)])
-                {
-                    if std::mem::replace(&mut seen[w as usize], round) == round {
-                        continue;
-                    }
-                    let score = words.score(w as usize, &swapped);
-                    if score != word_scores[w as usize] {
-                        word_delta += score as f64 - word_scores[w as usize] as f64;
-                        changed.push((w, score));
-                    }
-                }
-                if quadgram_delta + WORD_WEIGHT * word_delta > 1e-3 {
-                    state.accept(x, y, quadgram_delta);
-                    for &(w, score) in &changed {
-                        word_scores[w as usize] = score;
-                    }
-                    improved = true;
-                }
-            }
-        }
-        if !improved {
-            break;
-        }
-    }
-    state.key
-}
-
-/// Scores keys on a run of cipher letters. Window `w` is the quadgram
-/// `letters[w..w + 4]`.
-struct Scorer<'a> {
-    /// The quadgram table.
-    table: &'a [f32],
-    /// The cipher letters, as 0 to 25. At least four.
-    letters: &'a [u8],
-    /// The windows that contain each letter, each listed once:
-    /// `windows[starts[c]..starts[c + 1]]` for letter `c`.
-    windows: Vec<u32>,
-    /// See `windows`.
-    starts: [usize; 27],
-}
-
-impl<'a> Scorer<'a> {
-    /// A scorer for `letters`, which has at least four letters.
-    fn new(letters: &'a [u8]) -> Scorer<'a> {
-        // Each distinct letter of each window
-        let distinct = |quadgram: &'a [u8]| {
-            quadgram
-                .iter()
-                .enumerate()
-                .filter(|&(i, c)| !quadgram[..i].contains(c))
-                .map(|(_, &c)| usize::from(c))
-        };
-        let mut starts = [0; 27];
-        for quadgram in letters.windows(4) {
-            for c in distinct(quadgram) {
-                starts[c + 1] += 1;
-            }
-        }
-        for c in 0..26 {
-            starts[c + 1] += starts[c];
-        }
-        let mut next = starts;
-        let mut windows = vec![0; starts[26]];
-        for (w, quadgram) in letters.windows(4).enumerate() {
-            for c in distinct(quadgram) {
-                windows[next[c]] = w as u32;
-                next[c] += 1;
-            }
-        }
-        Scorer {
-            table: &QUADGRAMS,
-            letters,
-            windows,
-            starts,
-        }
-    }
-
-    /// Number of quadgrams.
-    fn window_count(&self) -> usize {
-        self.letters.len() - 3
-    }
-
-    /// The windows that contain `letter`.
-    fn windows_of(&self, letter: u8) -> &[u32] {
-        let c = usize::from(letter);
-        &self.windows[self.starts[c]..self.starts[c + 1]]
-    }
-
-    /// Whether `letter` occurs.
-    fn has(&self, letter: u8) -> bool {
-        let c = usize::from(letter);
-        self.starts[c] != self.starts[c + 1]
-    }
-
-    /// log10 probability of window `w` decrypted with `key`.
-    fn window_score(&self, key: &[u8; 26], w: usize) -> f32 {
-        let q = &self.letters[w..w + 4];
-        let index = usize::from(key[usize::from(q[0])]) * 17_576
-            + usize::from(key[usize::from(q[1])]) * 676
-            + usize::from(key[usize::from(q[2])]) * 26
-            + usize::from(key[usize::from(q[3])]);
-        self.table[index]
-    }
-
-    /// Average log10 probability per quadgram of the text decrypted with `key`.
-    fn fitness(&self, key: &[u8; 26]) -> f64 {
-        self.score(key) / self.window_count() as f64
-    }
-
-    /// Total log10 probability of the quadgrams of the text decrypted with `key`.
-    fn score(&self, key: &[u8; 26]) -> f64 {
-        let mut score = 0.0;
-        for w in 0..self.window_count() {
-            score += f64::from(self.window_score(key, w));
-        }
-        score
-    }
-
-    /// Whether the text decrypted with `key` has an English [`Scorer::fitness`]. Most
-    /// keys are ruled out on the first [`PREFIX_QUADGRAMS`] quadgrams.
-    fn reads_as_english(&self, key: &[u8; 26]) -> bool {
-        let prefix = self.window_count().min(PREFIX_QUADGRAMS);
-        let mut score = 0.0;
-        for w in 0..prefix {
-            score += f64::from(self.window_score(key, w));
-        }
-        if score < PREFIX_FITNESS * prefix as f64 {
-            return false;
-        }
-        for w in prefix..self.window_count() {
-            score += f64::from(self.window_score(key, w));
-        }
-        score >= ENGLISH_FITNESS * self.window_count() as f64
-    }
-}
-
-/// The starting temperature for a text of `window_count` quadgrams.
-fn start_temperature(window_count: usize) -> f64 {
-    START_TEMPERATURE * window_count as f64 / REFERENCE_QUADGRAMS
-}
-
-/// A key and the score of every window under it, so that a swap only re-scores the
-/// windows that contain one of the two letters.
-struct KeyState<'s, 'a> {
-    /// What the key is scored on.
-    scorer: &'s Scorer<'a>,
-    /// Plaintext letter of each cipher letter.
-    key: [u8; 26],
-    /// Score of each window under `key`.
-    window_scores: Vec<f32>,
-    /// Sum of `window_scores`.
-    score: f64,
-    /// The windows the last [`KeyState::swap_delta`] re-scored, with their new scores.
-    pending: Vec<(u32, f32)>,
-}
-
-impl<'s, 'a> KeyState<'s, 'a> {
-    /// Scores `key` on `scorer`.
-    fn new(scorer: &'s Scorer<'a>, key: [u8; 26]) -> KeyState<'s, 'a> {
-        let window_scores: Vec<f32> = (0..scorer.window_count())
-            .map(|w| scorer.window_score(&key, w))
-            .collect();
-        KeyState {
-            scorer,
-            key,
-            score: window_scores.iter().map(|&s| f64::from(s)).sum(),
-            window_scores,
-            pending: Vec::new(),
-        }
-    }
-
-    /// How much the score would change if cipher letters `x` and `y` swapped plaintext
-    /// letters. [`KeyState::accept`] makes the swap.
-    fn swap_delta(&mut self, x: u8, y: u8) -> f64 {
-        let scorer = self.scorer;
-        let mut key = self.key;
-        key.swap(usize::from(x), usize::from(y));
-        self.pending.clear();
-        let mut delta = 0.0f32;
-        for &w in scorer.windows_of(x) {
-            let w = w as usize;
-            let score = scorer.window_score(&key, w);
-            delta += score - self.window_scores[w];
-            self.pending.push((w as u32, score));
-        }
-        for &w in scorer.windows_of(y) {
-            let w = w as usize;
-            // Windows with both letters were re-scored above
-            let q = &scorer.letters[w..w + 4];
-            if q[0] == x || q[1] == x || q[2] == x || q[3] == x {
-                continue;
-            }
-            let score = scorer.window_score(&key, w);
-            delta += score - self.window_scores[w];
-            self.pending.push((w as u32, score));
-        }
-        f64::from(delta)
-    }
-
-    /// Makes the swap the last [`KeyState::swap_delta`] scored.
-    fn accept(&mut self, x: u8, y: u8, delta: f64) {
-        self.key.swap(usize::from(x), usize::from(y));
-        for &(w, score) in &self.pending {
-            self.window_scores[w as usize] = score;
-        }
-        self.score += delta;
-    }
-}
-
-/// One simulated annealing run from `start`: random swaps, always kept if they improve
-/// the score and kept with probability e^(Δ/T) if they don't, with the temperature T
-/// falling linearly from `temperature` to 0. Returns the best key seen.
-fn anneal(
-    scorer: &Scorer,
-    start: [u8; 26],
-    temperature: f64,
-    rng: &mut Rng,
-    stats: &mut Stats,
-) -> [u8; 26] {
-    // Swapping two letters that don't occur changes nothing, so x always occurs
-    let present: Vec<u8> = (0..26).filter(|&c| scorer.has(c)).collect();
-    let mut state = KeyState::new(scorer, start);
-    let mut best = (state.score, state.key);
-    for i in 0..SWAPS_PER_RUN {
-        let t = temperature * f64::from(SWAPS_PER_RUN - i) / f64::from(SWAPS_PER_RUN);
-        let x = present[rng.below(present.len())];
-        let mut y = rng.below(25) as u8;
-        if y >= x {
-            y += 1;
-        }
-        let delta = state.swap_delta(x, y);
-        if delta >= 0.0 || rng.unit() < (delta / t).exp() {
-            state.accept(x, y, delta);
-            if state.score > best.0 {
-                best = (state.score, state.key);
-            }
-        }
-    }
-    stats.swaps += u64::from(SWAPS_PER_RUN);
-    best.1
-}
-
-/// Hill climbs from `key`: makes every swap that improves the score until none does.
-fn polish(scorer: &Scorer, key: [u8; 26], stats: &mut Stats) -> [u8; 26] {
-    let mut state = KeyState::new(scorer, key);
-    // Bounded in case rounding makes two swaps look like improvements of each other
-    for _ in 0..100 {
-        let mut improved = false;
-        for x in 0..26 {
-            for y in x + 1..26 {
-                if !scorer.has(x) && !scorer.has(y) {
-                    continue;
-                }
-                let delta = state.swap_delta(x, y);
-                stats.swaps += 1;
-                if delta > 1e-3 {
-                    state.accept(x, y, delta);
-                    improved = true;
-                }
-            }
-        }
-        if !improved {
-            break;
-        }
-    }
-    state.key
-}
-
-/// xorshift64*, seeded from the letter pattern so a text is always cracked the same way.
-struct Rng(u64);
-
-impl Rng {
-    /// A generator seeded with `seed`.
-    fn new(seed: u64) -> Rng {
-        // splitmix64 spreads the seed's bits; xorshift needs a non-zero state
-        let mut z = seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        Rng((z ^ (z >> 31)) | 1)
-    }
-
-    /// The next 64 random bits.
-    fn next_u64(&mut self) -> u64 {
-        self.0 ^= self.0 >> 12;
-        self.0 ^= self.0 << 25;
-        self.0 ^= self.0 >> 27;
-        self.0.wrapping_mul(0x2545_F491_4F6C_DD1D)
-    }
-
-    /// A number in `0..n`.
-    fn below(&mut self, n: usize) -> usize {
-        (((self.next_u64() >> 32) * n as u64) >> 32) as usize
-    }
-
-    /// A number in `[0, 1)`.
-    fn unit(&mut self) -> f64 {
-        (self.next_u64() >> 11) as f64 / (1u64 << 53) as f64
-    }
-}
-
-/// 64-bit FNV-1a. Unlike `DefaultHasher` it hashes the same in every Rust version, so a
-/// text is always cracked the same way.
-struct Fnv(u64);
-
-impl Fnv {
-    /// An empty hash.
-    fn new() -> Fnv {
-        Fnv(0xCBF2_9CE4_8422_2325)
-    }
-
-    /// Adds `value` to the hash.
-    fn write(&mut self, value: u32) {
-        for byte in value.to_le_bytes() {
-            self.0 ^= u64::from(byte);
-            self.0 = self.0.wrapping_mul(0x0100_0000_01B3);
-        }
-    }
-
-    /// The hash.
-    fn finish(&self) -> u64 {
-        self.0
-    }
-}
-
 /// What an earlier search found for a letter pattern.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Cached {
-    /// The checker accepted the decryption. Entry `i` is the plaintext letter of the
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Cached {
+    /// The likeliest keys, the best first. Entry `i` of each is the plaintext letter of the
     /// pattern's `i`th distinct letter.
-    Solved([u8; 26]),
-    /// Nothing the checker accepted.
-    Unsolved,
+    keys: Vec<Key>,
+    /// Whether the first one is right without reasonable doubt, and the checker didn't say no.
+    is_sure: bool,
 }
 
 /// Search results by pattern hash, shared by every thread.
@@ -1491,6 +739,11 @@ impl SearchCache {
         self.entries.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// The result for `pattern`, if there is one.
+    fn get(&self, pattern: u64) -> Option<Cached> {
+        self.entries().get(&pattern).cloned().flatten()
+    }
+
     /// The result for `pattern`. If another thread is searching it, waits for that
     /// search instead of repeating it.
     ///
@@ -1511,7 +764,7 @@ impl SearchCache {
         #[cfg(target_family = "wasm")]
         let (mut entries, timed_out) = (self.entries(), false);
         match entries.get(&pattern) {
-            Some(Some(cached)) => Lookup::Hit(*cached),
+            Some(Some(cached)) => Lookup::Hit(cached.clone()),
             Some(None) if timed_out => Lookup::Busy,
             _ => {
                 entries.insert(pattern, None);
@@ -1640,34 +893,34 @@ mod tests {
         CheckerTypes::CheckAthena(Checker::<Athena>::new())
     }
 
-    /// Cracks `text` with the Athena checker and no cache, as `crack` would.
-    fn crack_fresh(text: &str) -> (Outcome<CheckResult>, Stats) {
-        let checker = athena();
-        let mut stats = Stats::default();
-        let outcome = crack_text(text, None, &mut stats, &mut |candidate, layout| {
-            check(&checker, candidate, layout)
-        });
-        (outcome, stats)
+    /// Cracks `text` through `cache` with the Athena checker.
+    fn crack_cached(
+        text: &str,
+        effort: Effort,
+        cache: &SearchCache,
+    ) -> Result<Outcome<CheckResult>, Reason> {
+        let checker = athena().with_sensitivity(Sensitivity::Low);
+        crack_text(text, effort, cache, false, &mut |candidate| {
+            Some(checker.check(candidate)).filter(|result| result.is_identified)
+        })
     }
 
-    /// The plaintext and key the checker confirmed for `text`, if any.
-    fn solve(text: &str) -> Option<(String, String)> {
-        match crack_fresh(text).0 {
-            Outcome::Confirmed { plaintext, key, .. } => Some((plaintext, key)),
+    /// The plaintext and key that `effort` confirms for `text`, if any.
+    fn solve_with(text: &str, effort: Effort) -> Option<(String, String)> {
+        match crack_cached(text, effort, &SearchCache::new()) {
+            Ok(Outcome::Confirmed(reading, _)) => Some((reading.plaintext, reading.key)),
             _ => None,
         }
     }
 
-    /// Asserts that `text` fails with `reason` without annealing, and returns the stats.
-    fn assert_fails_fast(text: &str, reason: Reason) -> Stats {
-        let (outcome, stats) = crack_fresh(text);
-        match outcome {
-            Outcome::Failed(r) => assert_eq!(r, reason, "{text:?}"),
-            _ => panic!("expected {reason:?} for {text:?}"),
-        }
-        assert_eq!(stats.swaps, 0, "{text:?} was searched");
-        assert_eq!(stats.checked, 0, "{text:?} was shown to the checker");
-        stats
+    /// The same for [`Crack::crack`].
+    fn solve(text: &str) -> Option<(String, String)> {
+        solve_with(text, Effort::Full)
+    }
+
+    /// Asserts that `text` is rejected with `reason` before a key is searched for.
+    fn assert_fails_fast(text: &str, reason: Reason) {
+        assert_eq!(Ciphertext::parse(text).err(), Some(reason), "{text:?}");
     }
 
     #[test]
@@ -1765,9 +1018,8 @@ mod tests {
 
     #[test]
     fn rejects_short_text_without_searching() {
-        for text in ["", "😀", "Hello, World!", &DICKENS_CIPHERTEXT[..80]] {
-            let stats = assert_fails_fast(text, Reason::TooShort);
-            assert_eq!(stats.scored, 0);
+        for text in ["", "😀", "Hello, World!", &DICKENS_CIPHERTEXT[..36]] {
+            assert_fails_fast(text, Reason::TooShort);
         }
     }
 
@@ -1778,8 +1030,7 @@ mod tests {
         let base64 = "SXQgd2FzIHRoZSBiZXN0IG9mIHRpbWVzLCBpdCB3YXMgdGhlIHdvcnN0IG9mIHRpbWVzLCBpdCB3YXMgdGhlIGFnZSBvZiB3aXNkb20=";
         let hex = "4974207761732074686520626573742074696d65732c206974207761732074686520776f7273742074696d6573";
         for text in [&with_digit, &with_emoji, base64, hex] {
-            let stats = assert_fails_fast(text, Reason::Alphabet);
-            assert_eq!(stats.scored, 0);
+            assert_fails_fast(text, Reason::Alphabet);
         }
     }
 
@@ -1790,8 +1041,7 @@ mod tests {
         let random =
             "QWHDKZMVBXPLRUGTCJYOEFANSIWQKZXMJVBDYHGLUTPRCOEFSNAIZKQXWJVMBYDHLGUTRPOCFENSAIQZWKX";
         for text in [vigenere, random] {
-            let stats = assert_fails_fast(text, Reason::Coincidence);
-            assert_eq!(stats.scored, 0);
+            assert_fails_fast(text, Reason::Coincidence);
         }
     }
 
@@ -1811,8 +1061,7 @@ mod tests {
             &reversed,
             &rail_fence,
         ] {
-            let stats = assert_fails_fast(text, Reason::EnglishFrequencies);
-            assert_eq!(stats.scored, 0);
+            assert_fails_fast(text, Reason::EnglishFrequencies);
         }
     }
 
@@ -1829,29 +1078,16 @@ mod tests {
             encrypt(ZEBRAS_PLAINTEXT, &atbash),
             encrypt(CIPHEY_PLAINTEXT, &affine),
         ] {
-            let stats = assert_fails_fast(&text, Reason::Affine);
-            assert!(stats.scored <= 312);
+            assert_fails_fast(&text, Reason::Affine);
         }
-    }
-
-    #[test]
-    fn letter_pairs_leave_most_affine_texts_without_quadgrams() {
-        // The cheap letter-pair check catches these before any quadgram is scored
-        for text in [caesar(DICKENS, 13), caesar(DICKENS_UNSPACED, 3)] {
-            let letters = Ciphertext::parse(&text).unwrap().letters;
-            assert_eq!(affine_by_letter_pairs(&letters), Some(Reason::Affine));
-            let stats = assert_fails_fast(&text, Reason::Affine);
-            assert_eq!(stats.scored, 0, "{text:?}");
-        }
-        // ... and lets every genuine substitution through to the search
+        // Substitutions with other alphabets aren't
         for text in [
             DICKENS_CIPHERTEXT,
             DICKENS_PATRISTOCRAT,
             ZEBRAS_CIPHERTEXT,
             CIPHEY_CIPHERTEXT,
         ] {
-            let letters = Ciphertext::parse(text).unwrap().letters;
-            assert_eq!(affine_by_letter_pairs(&letters), None, "{text:?}");
+            assert!(Ciphertext::parse(text).is_ok(), "{text:?}");
         }
     }
 
@@ -1862,8 +1098,7 @@ mod tests {
         // Its Citrix CTX1 input: 336 letters from A to P
         let citrix = "OIENINCIOIENJMDJLMBJNBHELEBBJEDBPFFAIBCEKBAENFHALNBINIHNPIFNJHDCPLFOJPDKLPBKNDHGLKBPNNHILFBAMBGEKJAMMGGDLDBGMAGFKFAAIFCAOEEBICCHPGFDJDDGOBEEMBGEKMAJMFGAKBAEMPGKKGADMBGEKJAMNNHIPNFIJMDJPCFHJGDDLGBDNEHBKGADMPGKKBAEMGGDOGEDJCDHPKFPJPDKLPBKNCHHLDBGMDGGOPEKMPGKLLBONDHGLGBDJGDDPNFIJIDNOBEEMBGEKAAFMOGLKKAPIKCPOLEOMLGOLPBKNAHFKCAHMBGEKJAMIHCC";
         for text in [baconian, citrix] {
-            let stats = assert_fails_fast(text, Reason::FewDistinctLetters);
-            assert_eq!(stats.scored, 0);
+            assert_fails_fast(text, Reason::FewDistinctLetters);
         }
         // English has more: the test texts from 60 letters up
         for text in [
@@ -1883,114 +1118,226 @@ mod tests {
         assert_eq!(min_distinct_letters(336), 17);
     }
 
+    /// About 40, 50 and 60 letters of novels without spaces, under random keys, with the plaintexts.
+    const SHORT: [(&str, &str); 3] = [
+        (
+            "tnzxknzjtzgzwdqxzbgdqggjwlszvnebtnwknznwv",
+            "whentheywerealonemrlorryaskedhimwhathehad",
+        ),
+        (
+            "twthqfhrmqblwlhprntoyxpirmfrhqrfvlxnkprtqqlnylytny",
+            "apartfromthepersonaldiscomfortofbeingsoattendedand",
+        ),
+        (
+            "pandtvbdypmavkreqfdnddjlabdzabpedqrfqjpqgdazwajfdbtqpyajeqrlytt",
+            "tobesureitwouldhavebeenmorefortheadvantageofconversationhadmiss",
+        ),
+    ];
+
+    /// Another one, and what it may say. The novel has the second.
+    const AMBIGUOUS: (&str, [&str; 3]) = (
+        "egiikxyvhsybymhxhihsyihwwthkylszmhkyvkwthzlsslszyg",
+        [
+            "collartwentytherelentlessbeatingheatwasbeginningto",
+            "dollartwentytherelentlessbeatingheatwasbeginningto",
+            "follartwentytherelentlessbeatingheatwasbeginningto",
+        ],
+    );
+
+    /// Sentences whose letters were shuffled or written in columns, and random letters. All have an
+    /// index of coincidence like English.
+    const NOTHING: [&str; 3] = [
+        "azvpgttayrqrqrrefgnqwslyqrxdnacagqxlclaqfshsxtqyolqyitlqfsgahn",
+        "jhsojgzhljybkqjbjktiitrkjmkkoyynhamvhjrzbtjbjsmmrytuornnykitce",
+        "rttahskugyxktitirchybkjltbzdhfugxojpatvgcessztttskrrjfjttlio",
+    ];
+
+    /// The letters J, Q, X and Z only come after the first 250.
+    const LATE_LETTERS: &str = "When the rain had stopped we walked down to the harbour and looked at the boats that were coming in with the morning tide. One of the men told us that he had been out on the water all night and had caught nothing but a few small herring, which he gave to the children who were standing on the wall. We thanked him and went back up the hill to have our breakfast in the garden, just before the quiet voices next door woke the lazy dog.";
+
     #[test]
-    fn short_patristocrat_does_not_panic() {
-        // 82 letters: below about 80 a wrong key can outscore the right one, so this is
-        // best effort only
-        let (outcome, _) = crack_fresh(&DICKENS_PATRISTOCRAT[..82]);
-        if let Outcome::Confirmed { plaintext, .. } | Outcome::Unconfirmed { plaintext, .. } =
-            outcome
-        {
-            assert_eq!(plaintext.len(), 82);
+    fn cracks_short_texts_without_spaces() {
+        for (text, plaintext) in SHORT {
+            let (cracked, _) = solve(text).unwrap_or_else(|| panic!("{text} not cracked"));
+            assert_eq!(cracked, plaintext);
         }
     }
 
     #[test]
-    fn same_text_cracks_the_same_way() {
-        let first = crack_fresh(CIPHEY_CIPHERTEXT);
-        let second = crack_fresh(CIPHEY_CIPHERTEXT);
-        assert_eq!(first.1.swaps, second.1.swaps);
-        assert!(matches!(
-            (first.0, second.0),
-            (Outcome::Confirmed { key: a, .. }, Outcome::Confirmed { key: b, .. }) if a == b
-        ));
+    fn a_text_with_two_readings_is_a_guess() {
+        let (text, readings) = AMBIGUOUS;
+        match crack_cached(text, Effort::Full, &SearchCache::new()) {
+            Ok(Outcome::Guesses(guesses)) => {
+                let texts: Vec<&str> = guesses.iter().map(|guess| &*guess.plaintext).collect();
+                assert_eq!(texts, readings);
+            }
+            other => panic!("{other:?}"),
+        }
+        // A crib tells which one is right
+        let last = readings[readings.len() - 1];
+        let mut crib = |candidate: &str| (candidate == last).then_some(());
+        let found = crack_text(text, Effort::Full, &SearchCache::new(), true, &mut crib);
+        assert!(matches!(found, Ok(Outcome::Confirmed(reading, ())) if reading.plaintext == last));
     }
 
-    /// Cracks `text` through `cache` with the Athena checker.
-    fn crack_cached(text: &str, cache: &SearchCache) -> (Outcome<CheckResult>, Stats) {
+    #[test]
+    fn guesses_are_returned_with_their_keys() {
+        let (text, readings) = AMBIGUOUS;
+        let decoder = Decoder::<MonoalphabeticSubstitutionDecoder>::new();
+        let result = decoder.crack(text, &athena());
+        assert!(!result.success);
+        assert_eq!(result.unencrypted_text.unwrap(), readings);
+        let keys = result.key.unwrap();
+        let keys: Vec<&str> = keys.split(", ").collect();
+        assert_eq!(keys.len(), readings.len());
+        for (key, reading) in keys.iter().zip(readings) {
+            assert_eq!(encrypt(reading, key), text);
+        }
+    }
+
+    #[test]
+    fn text_without_a_plaintext_has_no_guesses() {
+        for text in NOTHING {
+            for effort in [Effort::Quick, Effort::Full] {
+                let found = crack_cached(text, effort, &SearchCache::new());
+                assert_eq!(found.err(), Some(Reason::NotFound), "{text}");
+            }
+        }
+    }
+
+    #[test]
+    fn nonsense_made_of_words_is_no_answer() {
+        for text in [
+            // The old cracker, which only knew letters, made this of another cipher
+            "derelivemydiferthanoldabledisuninethaveitdowevertatecapsagal",
+            // `whatarethenamesofkiryu...` under Affine and reversed
+            "zoybkgpeotgfyzeydtgtcewyzeomipywbsocugtczncpgngzk",
+        ] {
+            let found = crack_cached(&encrypt(text, PHQG), Effort::Full, &SearchCache::new());
+            assert!(!matches!(found, Ok(Outcome::Confirmed(..))), "{found:?}");
+        }
+    }
+
+    #[test]
+    fn a_quick_search_leaves_short_texts_open() {
         let checker = athena();
-        let mut stats = Stats::default();
-        let outcome = crack_text(text, Some(cache), &mut stats, &mut |candidate, layout| {
-            check(&checker, candidate, layout)
-        });
-        (outcome, stats)
+        let (short, plaintext) = SHORT[1];
+        assert!(crack_quickly(short, &checker).is_none());
+        assert!(open_question(short).is_some());
+        assert_eq!(open_question(short), open_question(&caesar(short, 1)));
+        // Long ones are cracked
+        let result = crack_quickly(CIPHEY_CIPHERTEXT, &checker).unwrap();
+        assert_eq!(result.unencrypted_text.unwrap(), [CIPHEY_PLAINTEXT]);
+        // Neither looks at what isn't a cryptogram
+        for text in ["Hello, World!", plaintext, "aGVsbG8gdGhlcmUgZ2VuZXJhbA=="] {
+            assert!(crack_quickly(text, &checker).is_none(), "{text}");
+            assert_eq!(open_question(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn long_texts_are_cracked_by_their_start() {
+        let text = encrypt(LATE_LETTERS, PHQG);
+        for effort in [Effort::Quick, Effort::Full] {
+            let (cracked, _) = solve_with(&text, effort).expect("not cracked");
+            assert_eq!(cracked, LATE_LETTERS);
+        }
+    }
+
+    #[test]
+    fn letters_are_divided_at_spaces_or_not_at_all() {
+        let text = |text: &str, limit| Ciphertext::parse(text).unwrap().text(text, limit);
+        let words = |words: &[&str], has_spaces| {
+            let letters = |word: &&str| word.bytes().map(|b| b - b'A').collect::<Vec<u8>>();
+            let words: Vec<Vec<u8>> = words.iter().map(letters).collect();
+            let words: Vec<&[u8]> = words.iter().map(Vec::as_slice).collect();
+            Text::new(&words, has_spaces)
+        };
+        let spaced = "Zit wtlz gy zodtl, oz'l zit vgklz-gy zodtl; oz vql zit qut gy volrgd.";
+        let divided = ["ZIT", "WTLZ", "GY", "ZODTL", "OZL", "ZIT", "VGKLZ", "GY"];
+        // The word that reaches the limit is whole
+        assert_eq!(text(spaced, 22), words(&divided[..7], true));
+        assert_eq!(text(spaced, 26), words(&divided, true));
+        let groups = "ZITWT LZGYZ ODTLO ZLZIT VGKLZ GYZOD TLOZV";
+        assert_eq!(
+            text(groups, 33),
+            words(&["ZITWTLZGYZODTLOZLZITVGKLZGYZODTLO"], false)
+        );
+        let unspaced = "ZITWTLZGYZODTL,OZLZITVGKLZGYZODTLOZVQLZIT";
+        assert_eq!(
+            text(unspaced, 1000),
+            words(&["ZITWTLZGYZODTL", "OZLZITVGKLZGYZODTLOZVQLZIT"], false)
+        );
     }
 
     #[test]
     fn substitutions_of_a_solved_text_hit_the_cache() {
         let cache = SearchCache::new();
-        let (first, stats) = crack_cached(DICKENS_CIPHERTEXT, &cache);
-        assert!(matches!(first, Outcome::Confirmed { .. }));
-        assert!(!stats.cache_hit);
-        assert!(stats.swaps > 0);
+        let first = crack_cached(DICKENS_CIPHERTEXT, Effort::Quick, &cache);
+        assert!(matches!(first, Ok(Outcome::Confirmed(..))));
+        let pattern = Ciphertext::parse(DICKENS_CIPHERTEXT).unwrap().pattern;
+        assert!(cache.get(pattern).unwrap().is_sure);
 
         // A Caesar shift of the ciphertext is another substitution of the same plaintext
         let shifted = caesar(DICKENS_CIPHERTEXT, 5);
         let shifted_key = caesar(QWERTY, 5);
-        let (second, stats) = crack_cached(&shifted, &cache);
-        assert!(stats.cache_hit);
-        assert_eq!(stats.swaps, 0);
-        match second {
-            Outcome::Confirmed { plaintext, key, .. } => {
-                assert_eq!(plaintext, DICKENS);
-                assert_eq!(key, recoverable_key(&shifted_key, DICKENS));
+        match crack_cached(&shifted, Effort::Quick, &cache) {
+            Ok(Outcome::Confirmed(reading, _)) => {
+                assert_eq!(reading.plaintext, DICKENS);
+                assert_eq!(reading.key, recoverable_key(&shifted_key, DICKENS));
             }
-            _ => panic!("cache hit not confirmed"),
+            other => panic!("cache hit not confirmed: {other:?}"),
         }
-
-        // So are the plaintext and its Caesar shifts, but those are left to Caesar.
-        // (The plaintext itself doesn't get as far as the cache.)
-        let (third, stats) = crack_cached(&caesar(DICKENS, 7), &cache);
-        assert!(matches!(third, Outcome::Failed(Reason::Affine)));
-        assert!(stats.cache_hit);
-        assert_eq!(stats.swaps, 0);
+        assert_eq!(cache.entries().len(), 1);
     }
 
     #[test]
-    fn unconfirmed_results_are_only_returned_once() {
+    fn nobody_is_asked_twice_about_a_plaintext() {
         let cache = SearchCache::new();
-        let mut stats = Stats::default();
-        let mut reject = |_: &str, _: Layout| -> Option<()> { None };
-        let first = crack_text(CIPHEY_CIPHERTEXT, Some(&cache), &mut stats, &mut reject);
-        match first {
-            Outcome::Unconfirmed { plaintext, .. } => assert_eq!(plaintext, CIPHEY_PLAINTEXT),
-            _ => panic!("expected an unconfirmed result"),
+        let mut asked = 0;
+        for shift in 0..3 {
+            let text = caesar(CIPHEY_CIPHERTEXT, shift);
+            let mut reject = |_: &str| -> Option<()> {
+                asked += 1;
+                None
+            };
+            match crack_text(&text, Effort::Quick, &cache, false, &mut reject) {
+                Ok(Outcome::Guesses(readings)) => {
+                    assert_eq!(readings[0].plaintext, CIPHEY_PLAINTEXT)
+                }
+                other => panic!("{other:?}"),
+            }
         }
-        assert!(stats.checked > 0);
-
-        let mut stats = Stats::default();
-        let second = crack_text(
-            &caesar(CIPHEY_CIPHERTEXT, 1),
-            Some(&cache),
-            &mut stats,
-            &mut reject,
-        );
-        assert!(matches!(second, Outcome::Failed(Reason::Cached)));
-        assert!(stats.cache_hit);
-        assert_eq!(stats.swaps, 0);
+        assert_eq!(asked, 1);
     }
 
     #[test]
     fn concurrent_searches_of_one_pattern_search_once() {
         let cache = SearchCache::new();
-        let results: Vec<(Outcome<CheckResult>, Stats)> = std::thread::scope(|scope| {
-            let handles: Vec<_> = (0..4)
-                .map(|shift| {
-                    let cache = &cache;
-                    scope.spawn(move || crack_cached(&caesar(ZEBRAS_CIPHERTEXT, shift), cache))
-                })
-                .collect();
-            handles.into_iter().map(|h| h.join().unwrap()).collect()
+        let searches: usize = std::thread::scope(|scope| {
+            let search = || match cache.lookup(7) {
+                Lookup::Miss(searching) => {
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                    searching.finish(NO_KEYS);
+                    1
+                }
+                Lookup::Hit(cached) => {
+                    assert_eq!(cached, NO_KEYS);
+                    0
+                }
+                Lookup::Busy => panic!("the others wait"),
+            };
+            let handles: Vec<_> = (0..4).map(|_| scope.spawn(search)).collect();
+            handles.into_iter().map(|h| h.join().unwrap()).sum()
         });
-        let searches = results.iter().filter(|(_, stats)| stats.swaps > 0).count();
         assert_eq!(searches, 1);
-        for (outcome, _) in &results {
-            match outcome {
-                Outcome::Confirmed { plaintext, .. } => assert_eq!(plaintext, ZEBRAS_PLAINTEXT),
-                _ => panic!("not confirmed"),
-            }
-        }
     }
+
+    /// What is cached for a text without a plaintext.
+    const NO_KEYS: Cached = Cached {
+        keys: Vec::new(),
+        is_sure: false,
+    };
 
     #[test]
     fn cache_marker_is_removed_when_a_search_has_nothing_to_store() {
@@ -2006,15 +1353,12 @@ mod tests {
     fn cache_is_cleared_when_full() {
         let cache = SearchCache::new();
         for pattern in 0..CACHE_LIMIT as u64 {
-            cache.store(pattern, Cached::Unsolved);
+            cache.store(pattern, NO_KEYS);
         }
-        assert!(matches!(cache.lookup(0), Lookup::Hit(Cached::Unsolved)));
-        cache.store(u64::MAX, Cached::Unsolved);
+        assert_eq!(cache.get(0), Some(NO_KEYS));
+        cache.store(u64::MAX, NO_KEYS);
         assert!(matches!(cache.lookup(1), Lookup::Miss(_)));
-        assert!(matches!(
-            cache.lookup(u64::MAX),
-            Lookup::Hit(Cached::Unsolved)
-        ));
+        assert_eq!(cache.get(u64::MAX), Some(NO_KEYS));
     }
 
     #[test]
@@ -2052,18 +1396,6 @@ mod tests {
         let ioc = index_of_coincidence(&counts, ciphertext.letters.len());
         assert!((ioc - 0.0797).abs() < 0.0001, "{ioc}");
         assert!(frequency_gap(&counts, ciphertext.letters.len()) > 0.5);
-
-        let scorer = Scorer::new(&ciphertext.letters);
-        assert!(scorer.fitness(&IDENTITY) < -5.5);
-        assert!(!scorer.reads_as_english(&IDENTITY));
-        let mut key = [0; 26];
-        for (plain, cipher) in QWERTY.bytes().enumerate() {
-            key[usize::from(cipher - b'A')] = plain as u8;
-        }
-        let fitness = scorer.fitness(&key);
-        assert!(fitness > CHECK_FITNESS, "{fitness}");
-        assert!(scorer.reads_as_english(&key));
-        assert!((scorer.score(&key) / scorer.window_count() as f64 - fitness).abs() < 1e-9);
     }
 
     #[test]
@@ -2071,7 +1403,7 @@ mod tests {
         let keys: Vec<[u8; 26]> = affine_keys().collect();
         assert_eq!(keys.len(), 312);
         assert_eq!(keys[0], IDENTITY);
-        let distinct: HashSet<[u8; 26]> = keys.iter().copied().collect();
+        let distinct: std::collections::HashSet<[u8; 26]> = keys.iter().copied().collect();
         assert_eq!(distinct.len(), 312);
         for key in &keys {
             let mut sorted = *key;
@@ -2080,16 +1412,16 @@ mod tests {
         }
         let atbash: [u8; 26] = std::array::from_fn(|c| 25 - c as u8);
         assert!(keys.contains(&atbash));
-        let present = [true; 26];
-        assert!(is_affine(&atbash, &present));
+        let mut ciphertext = Ciphertext::parse(CIPHEY_CIPHERTEXT).unwrap();
+        ciphertext.present = [true; 26];
+        assert!(ciphertext.is_affine(&atbash));
         let mut swapped = IDENTITY;
         swapped.swap(0, 1);
-        assert!(!is_affine(&swapped, &present));
+        assert!(!ciphertext.is_affine(&swapped));
         // Only the letters that occur count
-        let mut present = [true; 26];
-        present[0] = false;
-        present[1] = false;
-        assert!(is_affine(&swapped, &present));
+        ciphertext.present[0] = false;
+        ciphertext.present[1] = false;
+        assert!(ciphertext.is_affine(&swapped));
     }
 
     #[test]
@@ -2110,55 +1442,6 @@ mod tests {
     }
 
     #[test]
-    fn quadgram_table() {
-        let table = parse_quadgrams("# comment\nABCD 3\nTHAT 1\nbad line\nTOOLONG 9\n\n");
-        let floor = (0.5f64 / 4.0).log10() as f32;
-        assert_eq!(table.len(), QUADGRAM_COUNT);
-        assert_eq!(
-            table[quadgram_index("ABCD").unwrap()],
-            (0.75f64).log10() as f32
-        );
-        assert_eq!(
-            table[quadgram_index("THAT").unwrap()],
-            (0.25f64).log10() as f32
-        );
-        assert_eq!(table[quadgram_index("QQQQ").unwrap()], floor);
-        assert_eq!(quadgram_index("abcd"), None);
-
-        let that = QUADGRAMS[quadgram_index("THAT").unwrap()];
-        let unseen = QUADGRAMS[quadgram_index("QXZJ").unwrap()];
-        assert!(that > -2.6, "{that}");
-        assert!(unseen < -6.9, "{unseen}");
-        assert!(QUADGRAMS.iter().all(|&p| p >= unseen && p < 0.0));
-    }
-
-    #[test]
-    fn dictionary_covers_english() {
-        for word in [
-            "IT",
-            "WAS",
-            "THE",
-            "BEST",
-            "OF",
-            "TIMES",
-            "INCREDULITY",
-            "DARKNESS",
-        ] {
-            assert!(DICTIONARY.contains(word.as_bytes()), "{word}");
-        }
-        // Ten 19th-century novels don't have every word: "FOOLISHNESS" and "EPOCH" are
-        // missing. What matters is that most of a text is covered and gibberish isn't.
-        assert!(!DICTIONARY.contains(b"EPOCH"));
-        assert!(!DICTIONARY.contains(b"XQZ"));
-        assert!(!DICTIONARY.contains(b"the"));
-        let coverage = word_coverage(DICKENS_UNSPACED);
-        assert!(coverage > MIN_COVERAGE_WITHOUT_BREAKS, "{coverage}");
-        assert_eq!(word_coverage("ITWASTHEBESTOFTIMES"), 1.0);
-        assert!(word_coverage("XQZJXQZJXQZJXQZJ") < 0.2);
-        assert_eq!(word_coverage(""), 0.0);
-    }
-
-    #[test]
     fn is_registered_once() {
         let name = "Monoalphabetic Substitution";
         let decoders = crate::filtration_system::get_decoder_by_name(name);
@@ -2176,38 +1459,5 @@ mod tests {
             "https://en.wikipedia.org/wiki/Substitution_cipher"
         );
         assert!(crate::decoders::DECODER_MAP.contains_key(name));
-    }
-
-    #[test]
-    fn words_coverage() {
-        let words = Words::new(DICKENS);
-        assert_eq!(words.words.len(), 48);
-        // "FOOLISHNESS" and "EPOCH" (twice) aren't in the word list
-        assert_eq!(words.dictionary_letters(&IDENTITY), 174 - 11 - 2 * 5);
-        let coverage = words.coverage(&IDENTITY);
-        assert!((coverage - 153.0 / 174.0).abs() < 1e-12, "{coverage}");
-        // Decrypted with a wrong key, almost nothing is a word
-        let mut wrong = IDENTITY;
-        wrong.swap(4, 19); // E <-> T
-        wrong.swap(0, 14); // A <-> O
-        assert!(words.coverage(&wrong) < MIN_COVERAGE_WITH_BREAKS);
-        // Words with non-ASCII letters are left out
-        assert_eq!(Words::new("café au lait").words.len(), 2);
-        assert_eq!(Words::new("").coverage(&IDENTITY), 0.0);
-    }
-
-    #[test]
-    fn rng_is_deterministic_and_in_range() {
-        let mut a = Rng::new(42);
-        let mut b = Rng::new(42);
-        for _ in 0..1000 {
-            assert_eq!(a.next_u64(), b.next_u64());
-            assert!(a.below(7) < 7);
-            b.below(7);
-            let unit = a.unit();
-            b.unit();
-            assert!((0.0..1.0).contains(&unit));
-        }
-        assert_ne!(Rng::new(1).next_u64(), Rng::new(2).next_u64());
     }
 }
