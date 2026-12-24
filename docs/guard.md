@@ -28,6 +28,16 @@ ciphey --guard -t "$MESSAGE" | jq -e '.complete and (.flags | index("instruction
 
 From an assistant or agent, with the `guard` tool of [`ciphey-mcp`](../README.md#use-ciphey-from-ai-assistants): `text`, and optionally `redact_secrets`, `max_spans` (1 to 100, default 100) and `timeout_secs` (1 to 30, default 10).
 
+In Python, after `pip install ciphey`:
+
+```python
+import ciphey
+
+report = ciphey.guard(message, redact_secrets=True)
+if "instruction_to_model" in report["flags"] or not report["complete"]:
+    ...  # don't give it to the model as it is
+```
+
 In Rust:
 
 ```rust

@@ -121,8 +121,8 @@ runner records the corpus's sha256 (v1: `5ea4362e4939…`).
 
 | Category | Cases | What | Python Ciphey | CyberChef (intensive) |
 |---|---:|---|---:|---:|
-| `encoding` | 119 | one layer (a few with Base64 or hex outside) of each of 87 encodings Ciphey decodes, some in two formats, and of 27 it doesn't decode yet | 31 | 40 (46) |
-| `classical` | 59 | 42 ciphers and keys Ciphey cracks (Caesar, ROT13, ROT47, ROT18, Atbash, affine, Vigenère, Beaufort, autokey, railfence, route, substitution, Playfair, Hill, single-byte and repeating-key XOR, ASCII shift, reversed text) and 12 it doesn't have yet | 26 | 0 (3) |
+| `encoding` | 119 | one layer (a few with Base64 or hex outside) of each of 87 encodings Ciphey decoded when the corpus was made, some in two formats, and of 27 it got decoders for later | 31 | 40 (46) |
+| `classical` | 59 | 42 ciphers and keys Ciphey cracked when the corpus was made (Caesar, ROT13, ROT47, ROT18, Atbash, affine, Vigenère, Beaufort, autokey, railfence, route, substitution, Playfair, Hill, single-byte and repeating-key XOR, ASCII shift, reversed text) and 12 it got crackers for later | 26 | 0 (3) |
 | `hash` | 16 | MD5, SHA-1, SHA-256 and NTLM of four common passwords | - | - |
 | `chain` | 40 | 2 to 5 layers, ten of each: half only base encodings, half with a classical cipher inside | 40 | 9 (9) |
 | `flag` | 30 | CTF flags in 12 formats under 30 encodings and chains, 7 of them with random hex inside | 28 | 15 (16) |
@@ -134,9 +134,9 @@ runner records the corpus's sha256 (v1: `5ea4362e4939…`).
 
 101 cases are comparable on all four tools: 62 with an answer and the 39 without one.
 
-**Expected failures.** The `xfail` column marks cases Ciphey can't decode until something
-lands, so that the decoder PRs' gains show up: 39 encodings and ciphers it has no decoder for
-yet, each tagged with its issue from [#1030](https://github.com/bee-san/Ciphey/issues/1030)
+**Expected failures.** The `xfail` column marks cases Ciphey couldn't decode when the
+corpus was made, so that the decoder PRs' gains show up: 39 encodings and ciphers it had no
+decoder for, each tagged with its issue from [#1030](https://github.com/bee-san/Ciphey/issues/1030)
 (Base45 #923, Base62 #924, Bech32 #931, Modhex #932, xxencode #934, Bubble Babble #936,
 UTF-7 #942, EBCDIC #944, Cisco type 7 #949, base-N codes #953, Chuck Norris #954, Manchester
 #955, DNA 2-bit #967, upside-down #970, Zalgo #972, runes #974, Kenny #979, Pig Latin #980,
@@ -144,7 +144,8 @@ reversed words #983, Brainfuck dialects #985, Whitespace #986, ROT8000 #993, Tri
 skip #998, Redefence #999, Porta #1004, four-square #1008, Bifid #1009, Nihilist #1012,
 ADFGX/ADFGVX #1013, columnar #1014, double transposition #1015, fractionated Morse #1016, bit
 rotation #1019, Zstandard #1025, LZ4 #1026, LZ-String #1027), the hashes (#1029), and the other
-languages (gibberish-or-not 6). The summary counts them on their own for Ciphey.
+languages (gibberish-or-not 6). All of those decoders and the hash cracker are on master now; the
+corpus is frozen, so the marks stay. The summary counts them on their own for Ciphey.
 
 **How the ciphertexts were made.** Never with Ciphey's decoders, always with something
 independent: Python's standard library (Base64/32/16/85, Ascii85, binascii, quopri,

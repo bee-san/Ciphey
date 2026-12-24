@@ -13,7 +13,7 @@ use ciphey::agent::extract::Extraction;
 use ciphey::agent::guard::GuardReport;
 use ciphey::agent::identify::Identification;
 use ciphey::agent::verify::Verification;
-use ciphey::agent::{DecodeOutput, DecodeStatus};
+use ciphey::agent::{DecodeOutput, DecodeStatus, DecodeWithOutput, DecoderList, DetectOutput};
 use rmcp::handler::server::tool::schema_for_output;
 use rmcp::handler::server::wrapper::{Json, Parameters};
 use rmcp::model::{
@@ -28,8 +28,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::app;
-use crate::decode_with::{DecodeWithOutput, DecodeWithParams, DecodeWithRequest, DecoderList};
-use crate::detect::{DetectOutput, DetectParams, DetectRequest};
+use crate::decode_with::{DecodeWithParams, DecodeWithRequest};
+use crate::detect::{DetectParams, DetectRequest};
 use crate::graph::Answer;
 use crate::tools::{
     EncodeParams, ExplainParams, ExtractParams, GuardParams, IdentifyParams, ToolJob, VerifyParams,
@@ -573,11 +573,10 @@ impl ServerHandler for CipheyMcp {
 mod tests {
     use std::sync::Mutex;
 
-    use ciphey::agent::DecodeStep;
+    use ciphey::agent::{DecodeStep, DecodeWithStatus};
     use serde_json::json;
 
     use super::*;
-    use crate::decode_with::DecodeWithStatus;
     use crate::detect::SensitivityChoice;
     use crate::graph::MAX_HISTORY_STEPS;
     use crate::worker::Job;

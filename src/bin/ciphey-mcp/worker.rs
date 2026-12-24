@@ -15,7 +15,7 @@ use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use ciphey::agent::{DecodeOutput, DecodeStatus};
+use ciphey::agent::{DecodeOutput, DecodeStatus, DecodeWithOutput, DetectOutput};
 use ciphey::config::Config;
 use ciphey::graph_svg::DecodeGraph;
 use serde::de::DeserializeOwned;
@@ -24,8 +24,8 @@ use serde_json::Value;
 use tokio::io::AsyncWriteExt;
 use tokio::sync::Semaphore;
 
-use crate::decode_with::{self, DecodeWithOutput, DecodeWithRequest};
-use crate::detect::{self, DetectOutput, DetectRequest};
+use crate::decode_with::{self, DecodeWithRequest};
+use crate::detect::{self, DetectRequest};
 use crate::graph::{self, Answer};
 use crate::server::{BoxFuture, DecodeAnswer, Runner};
 use crate::tools::ToolJob;

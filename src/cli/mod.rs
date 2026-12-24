@@ -1,8 +1,11 @@
 // First-run configuration module
 mod first_run;
 pub use first_run::run_first_time_setup;
+// The command itself
+mod run;
+pub use run::run;
 
-use std::{fs::File, io::Read};
+use std::{ffi::OsString, fs::File, io::Read};
 
 use crate::cli_pretty_printing;
 use crate::config::{get_config_file_into_struct, load_wordlist, Config};
@@ -174,12 +177,18 @@ pub fn parse_cli_args() -> (String, Config) {
 /// With `--json` the config is the defaults and the command-line options: the config file
 /// is not read or created, and errors are printed as JSON.
 pub fn parse_cli() -> CliRequest {
-    let mut opts = Opts::try_parse().unwrap_or_else(|error| {
+    parse_cli_from(std::env::args_os())
+}
+
+/// [`parse_cli`] for the command line `args`, the program's name first.
+pub fn parse_cli_from(args: impl IntoIterator<Item = OsString>) -> CliRequest {
+    let args: Vec<OsString> = args.into_iter().collect();
+    let mut opts = Opts::try_parse_from(&args).unwrap_or_else(|error| {
         // A caller that asked for JSON reads only JSON, errors included
-        let wants_json = std::env::args().any(|arg| {
+        let wants_json = args.iter().any(|arg| {
             matches!(
-                arg.as_str(),
-                "--json" | "--identify" | "--explain" | "--extract" | "--guard"
+                arg.to_str(),
+                Some("--json" | "--identify" | "--explain" | "--extract" | "--guard")
             )
         });
         if wants_json && error.use_stderr() {
