@@ -15,6 +15,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::flags::{flags, Flag};
 use super::DetectionOutput;
 use crate::{Candidate, Decoded, HashCandidate};
 
@@ -137,6 +138,10 @@ pub struct CandidateOutput {
     pub is_plaintext: bool,
     /// What the plaintext check found. Null unless `is_plaintext` is true.
     pub detection: Option<DetectionOutput>,
+    /// What the text contains that you should know before using it, as `decode` lists it:
+    /// `instruction_to_model`, `secret`, `shell_command`, `url`, `ip_address`.
+    #[serde(default)]
+    pub flags: Vec<Flag>,
 }
 
 impl DecodeWithOutput {
@@ -170,6 +175,7 @@ impl From<Candidate> for CandidateOutput {
         Self {
             is_plaintext: candidate.is_plaintext(),
             detection: candidate.detection.as_ref().map(DetectionOutput::from),
+            flags: flags(&candidate.text),
             text: candidate.text,
             truncated: false,
             key: candidate.key,

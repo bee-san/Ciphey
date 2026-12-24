@@ -1,10 +1,11 @@
-//! The `identify`, `extract`, `explain`, `encode` and `verify` tools: their arguments, the
-//! requests sent to a worker, and what the worker runs, all from [`ciphey::agent`].
+//! The `identify`, `extract`, `guard`, `explain`, `encode` and `verify` tools: their
+//! arguments, the requests sent to a worker, and what the worker runs, all from [`ciphey::agent`].
 
 use std::time::Duration;
 
 use ciphey::agent::encode::EncodeOptions;
 use ciphey::agent::extract::{ExtractOptions, MAX_SPANS};
+use ciphey::agent::guard::GuardOptions;
 use ciphey::agent::verify::ClaimedStep;
 use rmcp::schemars;
 use serde::{Deserialize, Serialize};
@@ -54,6 +55,26 @@ pub struct ExtractParams {
     /// Seconds all the spans' searches may take together: 1 to 30, default 10. Spans not
     /// searched in time have a null `decoded`; a span that decodes in one step always has
     /// one.
+    #[schemars(range(min = 1, max = MAX_TIMEOUT_SECS))]
+    pub timeout_secs: Option<u32>,
+}
+
+/// Arguments of the `guard` tool.
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+pub struct GuardParams {
+    /// The whole message to check (at most 65536 characters), as it came in: an email, a
+    /// chat message, a web page, a document, a tool's output, ...
+    #[schemars(length(min = 1, max = MAX_INPUT_CHARS))]
+    pub text: String,
+    /// Whether to replace secrets with `[REDACTED: ...]`, default false: in `redacted`, which
+    /// is then the whole message, and in the spans.
+    pub redact_secrets: Option<bool>,
+    /// The most spans to return, 1 to 100, default 100. If there are more, `complete` is
+    /// false.
+    #[schemars(range(min = 1, max = MAX_SPANS))]
+    pub max_spans: Option<usize>,
+    /// Seconds all the searches may take together: 1 to 30, default 10. Parts that decode in
+    /// one step are decoded whatever it is. If it runs out, `complete` is false.
     #[schemars(range(min = 1, max = MAX_TIMEOUT_SECS))]
     pub timeout_secs: Option<u32>,
 }
@@ -146,19 +167,35 @@ impl ExplainParams {
     }
 }
 
+/// `max_spans`, or `default`, checked against [`MAX_SPANS`].
+fn checked_spans(max_spans: Option<usize>, default: usize) -> Result<usize, String> {
+    let max_spans = max_spans.unwrap_or(default);
+    if !(1..=MAX_SPANS).contains(&max_spans) {
+        return Err(format!(
+            "`max_spans` must be between 1 and {MAX_SPANS}, got {max_spans}"
+        ));
+    }
+    Ok(max_spans)
+}
+
+impl GuardParams {
+    /// Checks the input limits and fills in defaults. An `Err` tells the caller what to fix.
+    pub fn into_job(self) -> Result<ToolJob, String> {
+        Ok(ToolJob::Guard {
+            text: checked_text(self.text, "message to check")?,
+            redact_secrets: self.redact_secrets.unwrap_or(false),
+            max_spans: checked_spans(self.max_spans, MAX_SPANS)?,
+            timeout_secs: checked_timeout(self.timeout_secs)?,
+        })
+    }
+}
+
 impl ExtractParams {
     /// Checks the input limits and fills in defaults. An `Err` tells the caller what to fix.
     pub fn into_job(self) -> Result<ToolJob, String> {
-        let text = checked_text(self.text, "text to search for encoded parts")?;
-        let max_spans = self.max_spans.unwrap_or(20);
-        if !(1..=MAX_SPANS).contains(&max_spans) {
-            return Err(format!(
-                "`max_spans` must be between 1 and {MAX_SPANS}, got {max_spans}"
-            ));
-        }
         Ok(ToolJob::Extract {
-            text,
-            max_spans,
+            text: checked_text(self.text, "text to search for encoded parts")?,
+            max_spans: checked_spans(self.max_spans, 20)?,
             decode: self.decode.unwrap_or(true),
             timeout_secs: checked_timeout(self.timeout_secs)?,
         })
@@ -233,6 +270,17 @@ pub enum ToolJob {
         /// Seconds all the searches may take together.
         timeout_secs: u32,
     },
+    /// `guard`.
+    Guard {
+        /// The message.
+        text: String,
+        /// Whether to redact its secrets.
+        redact_secrets: bool,
+        /// The most spans to return.
+        max_spans: usize,
+        /// Seconds all the searches may take together.
+        timeout_secs: u32,
+    },
     /// `explain`.
     Explain {
         /// The string.
@@ -264,6 +312,7 @@ impl ToolJob {
         match self {
             ToolJob::Identify { .. } => "identify",
             ToolJob::Extract { .. } => "extract",
+            ToolJob::Guard { .. } => "guard",
             ToolJob::Explain { .. } => "explain",
             ToolJob::Encode { .. } => "encode",
             ToolJob::Verify { .. } => "verify",
@@ -274,7 +323,7 @@ impl ToolJob {
     pub fn time_limit(&self) -> Duration {
         match self {
             // The searches, plus the one-step decodes of every span
-            ToolJob::Extract { timeout_secs, .. } => {
+            ToolJob::Extract { timeout_secs, .. } | ToolJob::Guard { timeout_secs, .. } => {
                 Duration::from_secs(u64::from(*timeout_secs) + 10)
             }
             // The crackers on each reading, as `decode_with` runs them
@@ -285,7 +334,10 @@ impl ToolJob {
 
     /// Whether it searches, and so takes a decode's slot and memory.
     pub fn searches(&self) -> bool {
-        matches!(self, ToolJob::Extract { decode: true, .. })
+        matches!(
+            self,
+            ToolJob::Extract { decode: true, .. } | ToolJob::Guard { .. }
+        )
     }
 
     /// Runs the job, in a worker whose config is already set.
@@ -307,6 +359,18 @@ impl ToolJob {
                 options.decode = decode;
                 options.search_budget = Duration::from_secs(u64::from(timeout_secs));
                 json(&ciphey::agent::extract::extract(&text, &options))
+            }
+            ToolJob::Guard {
+                text,
+                redact_secrets,
+                max_spans,
+                timeout_secs,
+            } => {
+                let mut options = GuardOptions::default();
+                options.redact_secrets = redact_secrets;
+                options.max_spans = max_spans;
+                options.search_budget = Duration::from_secs(u64::from(timeout_secs));
+                json(&ciphey::agent::guard::guard(&text, &options))
             }
             ToolJob::Encode { decoder, text, key } => {
                 let options = match key {
@@ -387,6 +451,34 @@ mod tests {
             error.contains("`timeout_secs` must be between 1 and 30"),
             "{error}"
         );
+    }
+
+    #[test]
+    fn guard_fills_in_defaults_and_checks_limits() {
+        let job = GuardParams {
+            text: "x".to_string(),
+            ..GuardParams::default()
+        }
+        .into_job()
+        .unwrap();
+        assert_eq!(
+            job,
+            ToolJob::Guard {
+                text: "x".to_string(),
+                redact_secrets: false,
+                max_spans: 100,
+                timeout_secs: DEFAULT_TIMEOUT_SECS,
+            }
+        );
+        assert!(job.searches());
+        let error = GuardParams {
+            text: "x".to_string(),
+            max_spans: Some(101),
+            ..GuardParams::default()
+        }
+        .into_job()
+        .unwrap_err();
+        assert!(error.contains("got 101"), "{error}");
     }
 
     #[test]

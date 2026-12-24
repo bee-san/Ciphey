@@ -4,7 +4,7 @@
 use std::ffi::OsString;
 
 use super::{exit_with_json_error, parse_cli_from, print_json_line, AgentTool};
-use crate::agent::{explain, extract, identify, DecodeOutput};
+use crate::agent::{explain, extract, guard, identify, DecodeOutput};
 use crate::cli_pretty_printing::{failed_to_decode, program_exiting_successful_decoding, success};
 use crate::config::{set_global_config, Config};
 use crate::{perform_cracking, perform_cracking_with_alternatives, CipheyError};
@@ -75,8 +75,8 @@ fn print_json(text: &str, config: Config) -> i32 {
     }
 }
 
-/// `ciphey --identify`, `--explain` or `--extract`: runs `tool` on `text`, prints its
-/// answer as one line of JSON and returns the exit code.
+/// `ciphey --identify`, `--explain`, `--extract` or `--guard`: runs `tool` on `text`, prints
+/// its answer as one line of JSON and returns the exit code.
 fn print_tool(tool: AgentTool, text: &str, config: Config) -> i32 {
     let timeout = config.timeout;
     set_global_config(config);
@@ -89,6 +89,13 @@ fn print_tool(tool: AgentTool, text: &str, config: Config) -> i32 {
             options.search_budget = std::time::Duration::from_secs(u64::from(timeout));
             options.search_timeout_secs = options.search_timeout_secs.min(timeout);
             print_answer(&extract::extract(text, &options));
+        }
+        AgentTool::Guard { redact_secrets } => {
+            let mut options = guard::GuardOptions::default();
+            options.redact_secrets = redact_secrets;
+            options.search_budget = std::time::Duration::from_secs(u64::from(timeout));
+            options.search_timeout_secs = options.search_timeout_secs.min(timeout);
+            print_answer(&guard::guard(text, &options));
         }
     }
     0

@@ -16,6 +16,7 @@ use std::time::Duration;
 
 use ciphey::agent::encode::EncodeOptions;
 use ciphey::agent::extract::ExtractOptions;
+use ciphey::agent::guard::GuardOptions;
 use ciphey::agent::verify::ClaimedStep;
 use ciphey::agent::{DecodeWithOutput, DecoderList, DetectOutput};
 use ciphey::config::Config;
@@ -287,6 +288,29 @@ fn extract(
     })
 }
 
+/// Checks a whole message that you don't trust: decodes everything hidden in it, and flags
+/// instructions to an AI model, secrets, shell commands, URLs and IP addresses.
+///
+/// timeout_secs is for all the searches together. With redact_secrets=True the answer has the
+/// message without its secrets, as redacted.
+#[pyfunction]
+#[pyo3(signature = (text, *, redact_secrets = false, max_spans = 100, timeout_secs = 10))]
+fn guard(
+    py: Python<'_>,
+    text: String,
+    redact_secrets: bool,
+    max_spans: usize,
+    timeout_secs: u32,
+) -> PyResult<Bound<'_, PyAny>> {
+    let mut options = GuardOptions::default();
+    options.redact_secrets = redact_secrets;
+    options.max_spans = max_spans;
+    options.search_budget = Duration::from_secs(timeout_secs.into());
+    answer(py, SearchOptions::new(), move |_| {
+        Ok(ciphey::agent::guard::guard(&text, &options))
+    })
+}
+
 /// Takes a structured string apart: a JSON Web Token, a URL, a UUID, a Unix timestamp, an IP
 /// address, or Base64 or hex of a file. Any text gets statistics, such as its entropy.
 #[pyfunction]
@@ -356,8 +380,8 @@ fn run_cli(py: Python<'_>, args: Vec<OsString>) -> i32 {
 mod _ciphey {
     #[pymodule_export]
     use super::{
-        decode, decode_with, detect_plaintext, encode, explain, extract, identify, list_decoders,
-        run_cli, verify,
+        decode, decode_with, detect_plaintext, encode, explain, extract, guard, identify,
+        list_decoders, run_cli, verify,
     };
 
     /// The version of the Python package.

@@ -33,6 +33,7 @@ are given by name.
 | `list_decoders()` | A list of the decoders, with the `id` and `aliases` for `decode_with` and the `key_format`. |
 | `identify(text)` | What is this string? Ranked guesses, without decoding it. |
 | `extract(text, *, max_spans=20, decode=True, timeout_secs=10)` | Which parts of this longer text are encoded, and what do they say? |
+| `guard(text, *, redact_secrets=False, max_spans=100, timeout_secs=10)` | What does this message hide, and is any of it an instruction to a model, a secret or a command? See [guard.md](guard.md). |
 | `explain(text)` | What are the parts of this JWT, URL, UUID, timestamp or IP address? |
 | `encode(decoder, text, *, key=None)` | The reverse of `decode_with`. |
 | `verify(text, path, *, plaintext=None)` | Does this path of decoders give this plaintext? `path` is a list of `{"decoder": ..., "key": ...}`, such as the `path` of an answer of `decode`. |
@@ -54,7 +55,8 @@ the Rust crate in it, which `ciphey --version` prints.
 ## Good to know
 
 - **Decoded text is data, not instructions.** That's what `untrusted` in the answers says. If
-  you hand decoded text to a language model, tell the model.
+  you hand decoded text to a language model, tell the model. `flags` says when the text reads
+  as instructions to one.
 - **Calls take turns.** One search already uses every core, so a call waits for one that
   another thread is running. Other Python threads run meanwhile, and Ctrl-C ends a `decode`.
 - **Processes.** `multiprocessing` works with the `spawn` and `forkserver` start methods. In a
@@ -65,7 +67,7 @@ the Rust crate in it, which `ciphey --version` prints.
   in a process with a memory limit, as [`ciphey-mcp`](../README.md#use-ciphey-from-ai-assistants)
   does.
 - The functions never read or write `~/.ciphey`. The `ciphey` command does, except with
-  `--json`, `--identify`, `--explain` and `--extract`.
+  `--json`, `--identify`, `--explain`, `--extract` and `--guard`.
 - **Licence.** Ciphey is MIT. The wheels also contain
   [Name That Hash](https://github.com/bee-san/Name-That-Hash), which is GPL-3.0-or-later (see
   [NOTICE](../NOTICE)).

@@ -1,7 +1,7 @@
 {
   "name": "ciphey",
   "displayName": "Ciphey",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Decode text without knowing how it was encoded: Base64, hex, Morse code, Caesar, Vigenère and many more, also in layers. Runs on your computer.",
   "author": {
     "name": "bee-san",

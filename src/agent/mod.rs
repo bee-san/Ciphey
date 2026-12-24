@@ -8,6 +8,8 @@
 //! * **`confidence`** is a number from 0 to 1, calibrated on corpus v1 of the end-to-end
 //!   benchmark ([`docs/benchmark-e2e.md`](https://github.com/bee-san/Ciphey/blob/main/docs/benchmark-e2e.md)):
 //!   answers given 0.9 were right about nine times in ten.
+//! * **`flags`** say what a plaintext contains that a caller should know about first, such as
+//!   text that reads as instructions to an AI model: see [`flags`].
 //! * **Long text is cut**, with `truncated: true` beside it, so one answer can't flood a
 //!   model's context.
 //!
@@ -23,6 +25,7 @@
 //! | [`extract::extract`] | which parts of this longer text are encoded, and what do they say? |
 //! | [`explain::explain`] | what are the parts of this JWT, URL, timestamp or UUID? |
 //! | [`encode::encode`] | the reverse of [`crate::decode_with`] |
+//! | [`guard::guard`] | what is hidden in this message, and is any of it an instruction, a secret, a command? |
 //! | [`verify::verify`] | does this decoding path really give this plaintext? |
 
 pub mod decode;
@@ -31,6 +34,8 @@ pub mod detect;
 pub mod encode;
 pub mod explain;
 pub mod extract;
+pub mod flags;
+pub mod guard;
 pub mod identify;
 pub mod verify;
 
