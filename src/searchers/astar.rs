@@ -1916,7 +1916,8 @@ mod tests {
                 "English Checker",
                 615
             ),
-            false
+            false,
+            Pass::First
         ));
     }
 
