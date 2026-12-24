@@ -4,7 +4,7 @@
 mod common;
 
 use ciphey::agent::DecodeStatus;
-use ciphey::search::{Search, SearchOptions};
+use ciphey::search::{Search, SearchOptions, SearchState};
 use common::assert_cracked;
 use serial_test::serial;
 use std::time::Duration;
@@ -64,4 +64,31 @@ fn a_deep_answer_says_so() {
     let nothing = nothing.into_answer();
     assert_eq!(nothing.status, DecodeStatus::NotFound);
     assert!(!nothing.deep_pass);
+}
+
+/// The nodes, their order and the answer are those of a search on one thread.
+#[test]
+#[serial]
+fn the_number_of_threads_changes_nothing() {
+    let search = |threads| {
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(threads);
+        pool.build().unwrap().install(|| {
+            ciphey::reset_decoder_stats();
+            let options = SearchOptions::new().timeout(Duration::from_secs(120));
+            let text = "crhdememuemrfzncahbfrmmggutmasdmzbrdmgtmq";
+            let mut search = Search::new(text, options).unwrap();
+            let mut nodes = Vec::new();
+            while search.state() == SearchState::Running {
+                nodes.extend(search.step(Duration::from_secs(1)).expanded);
+            }
+            (nodes, search.into_answer())
+        })
+    };
+    let (nodes, answer) = search(1);
+    assert!(answer.deep_pass);
+    let (nodes_again, again) = search(4);
+    let differs = std::iter::zip(&nodes, &nodes_again).find(|(a, b)| a != b);
+    assert_eq!(differs, None);
+    assert_eq!(nodes.len(), nodes_again.len());
+    assert_eq!(answer, again);
 }
