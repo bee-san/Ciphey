@@ -759,6 +759,12 @@ def describe(args, mcp, models, corpus_sha, stamp):
     return meta
 
 
+def write_meta(out_dir, meta):
+    with open(os.path.join(out_dir, f"meta-{meta['started_utc']}.json"), "w", encoding="utf-8") as fh:
+        json.dump(meta, fh, indent=1)
+        fh.write("\n")
+
+
 def run_all(jobs, args, out_dir, results):
     """Runs the sessions, --jobs at a time. Returns why the run stopped early, if it did."""
     stopped, lock, done = [], threading.Lock(), [0]
@@ -847,15 +853,14 @@ def main():
     done = {(r["model"], r["arm"], r["id"], r["repeat"]) for r in read_rows(path) if r["status"] != "error"} if args.resume else set()
     jobs = plan(models, sel, arms, args.repeat, done)
     meta = {**describe(args, mcp, models, corpus_sha, stamp), "cases": len(sel)}
+    write_meta(out_dir, meta)  # now too, in case the run is killed
     print(f"{len(jobs)} sessions ({len(done)} done before), {args.jobs} at a time, in {out_dir}", flush=True)
     with open(path, "a", encoding="utf-8") as results:
         if not results.tell():
             results.write("\t".join(COLUMNS) + "\n")
         stopped = run_all(jobs, args, out_dir, results)
     meta.update(uptime_end=uptime(), finished_utc=datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ"), stopped=stopped)
-    with open(os.path.join(out_dir, f"meta-{stamp}.json"), "w", encoding="utf-8") as fh:
-        json.dump(meta, fh, indent=1)
-        fh.write("\n")
+    write_meta(out_dir, meta)
     text = summarize(read_rows(path), cases)
     with open(os.path.join(out_dir, "summary.md"), "w", encoding="utf-8") as fh:
         fh.write(text)
