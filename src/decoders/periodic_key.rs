@@ -107,8 +107,7 @@ impl<const N: usize> KeySearch<'_, N> {
         };
         let period = (1..shifts.len()).find(repeats).unwrap_or(shifts.len());
         shifts.truncate(period);
-        let keys_log = PERIODS_LOG + period as f64 * (N as f64).log10();
-        self.candidate(shifts, keys_log)
+        self.candidate(shifts, log10_keys::<N>(period))
     }
 
     /// The `period` shifts that give the most likely letter pairs.
@@ -223,6 +222,12 @@ impl<const N: usize> KeySearch<'_, N> {
         }
         costs
     }
+}
+
+/// log10 of how many keys of this length there are with `N` alphabets, and of any other length that
+/// could have been as good.
+pub(super) fn log10_keys<const N: usize>(length: usize) -> f64 {
+    PERIODS_LOG + length as f64 * (N as f64).log10()
 }
 
 /// A key, with its evidence.

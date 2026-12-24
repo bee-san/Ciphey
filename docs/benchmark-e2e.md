@@ -362,16 +362,18 @@ key chosen to make the output read well). Encodings are *fixed*: their input has
 (`--regex`) or a wordlist accepted the plaintext, or `--top-results` asked for all of them:
 
 * Behind one free step, an English answer needs four letters. The checker also takes a letter or two
-  with an accent, which Base91 makes of random text. Four decoders need more, because they made
-  English of random text alone ([#1256](https://github.com/bee-san/Ciphey/issues/1256)): Hill, the
-  null cipher, T9, and Baconian in the letter case of a text behind another cipher. Their answer has
-  to be likelier as English than as chance by a margin, and for Hill also by more than the number of
-  keys (157,248 of 2×2).
+  with an accent, which Base91 makes of random text. Text without spaces also has to be likelier in
+  English than by chance, by more than the number of keys that were tried. So do the answers of four
+  decoders that made English of random text alone
+  ([#1256](https://github.com/bee-san/Ciphey/issues/1256)): Hill (157,248 keys of 2×2), and by a
+  margin of their own the null cipher, T9, and Baconian in the letter case of a text behind another
+  cipher.
 * Behind two, both must be transforms that people stack (Caesar, ROT47, ROT18, Atbash, Reverse,
-  Reverse each word, the rail fence). At least 60% of the words must be known, with six letters or
-  more in those of three letters and up. A CTF flag with a flag word in its prefix will do too.
-* A Vigenère key found after Reverse or Reverse each word will do as well, if the answer has as many
-  known words. The Vigenère cracker only answers with evidence for its key.
+  Reverse each word, the rail fence), or Reverse or Reverse each word and then Affine, Beaufort or
+  Vigenère. The answer has to be 1,000 times likelier in English than the number of readings
+  explains. Behind two transforms, or a reversal and Vigenère, known words will do instead: at least
+  60% of them, with six letters or more in those of three letters and up. So will a CTF flag with a
+  flag word in its prefix behind two transforms.
 * Other paths are never searched. A final Reverse right after a key-fitting step doesn't count as a
   step: "repeating-key XOR, then reverse" is a real layering.
 
@@ -437,6 +439,41 @@ The answer that is left is the input itself, which the English checker accepts: 
 whered be s men ttomullyseasththeveve pe of`. The rule loses one Hill plaintext of 20 letters, and
 T9 pairs of three-letter words such as `288 968` (`but you`): one in five random pairs of three
 digits from 2 to 9 reads as two words as well.
+
+**Behind a reversal** (2026-12-24, both builds in one run on a GitHub Actions runner; "before" is
+master at `ed7c5a25`). The rule had also stopped the search from finding Affine and Beaufort under
+Reverse, which builds from October to December did, such as
+`zoybkgpeotgfyzeydtgtcewyzeomipywbsocugtczncpgngzk`. And its test for known words turned down
+sentences with a few names or typing mistakes in them. Now the evidence for the whole answer is
+compared with the number of readings (`src/decoders/evidence.rs`). 100 held-out sentences of 40 to 80
+letters for each row and column, right / wrong:
+
+| encrypted with | no spaces, before | no spaces, now | as written, before | as written, now |
+|---|---:|---:|---:|---:|
+| Affine, then reversed | 0 / 20 | 100 / 0 | 0 / 0 | 100 / 0 |
+| reversed, then Affine | 0 / 19 | 100 / 0 | 0 / 0 | 100 / 0 |
+| Atbash, Caesar, then reversed | 0 / 23 | 100 / 0 | 0 / 1 | 100 / 0 |
+| Beaufort, then reversed | 0 / 1 | 99 / 0 | 0 / 1 | 76 / 0 |
+| Vigenère, then reversed | 100 / 0 | 100 / 0 | 99 / 0 | 99 / 0 |
+| Caesar, then reversed | 85 / 15 | 100 / 0 | 100 / 0 | 100 / 0 |
+| Atbash, then reversed | 77 / 23 | 100 / 0 | 99 / 1 | 99 / 1 |
+| ROT47, then reversed | 87 / 13 | 100 / 0 | 100 / 0 | 100 / 0 |
+| rail fence, then reversed | 41 / 59 | 73 / 27 | 100 / 0 | 100 / 0 |
+| Affine, Caesar, Atbash or Beaufort alone | 400 / 0 | 400 / 0 | 376 / 0 | 376 / 0 |
+
+Of all 4,400 inputs of that test, which has other pairs too, 3,735 are solved instead of 2,569, with
+43 wrong answers instead of 248, and none that was right before is lost. Most of the wrong ones left are
+a rail fence read with a letter or two at the wrong end. A substitution under Reverse, and Affine under
+a rail fence, still need a crib.
+
+| | before | now |
+|---|---:|---:|
+| `no_answer` answered (false positives) | 0/39 | 0/39 |
+| all cases correct | 325/376 | 329/376 |
+| wrong answers | 10 | 6 |
+| the 390 inputs without a plaintext answered | 1/390 | 1/390 |
+| 2,700 others without one (patterns, few letters, shuffled letters, one-time pads, ...) answered | 416 | 154 |
+| run time per case, geometric mean | 1 | 1.02 |
 
 **Giving up early.** Most of the search space of an input without a plaintext is paths that the rule
 leaves out, so the search runs out of them and answers "not found" instead of running to the timeout:
