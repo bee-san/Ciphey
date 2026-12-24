@@ -9,8 +9,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
+use ciphey::agent::DecodeWithOutput;
+use ciphey::detection::CheckerKind;
 use ciphey::graph_svg::{render_svg, DecodeGraph, GraphNode, SvgOptions};
-use ciphey::Decoded;
 use resvg::tiny_skia::{Pixmap, Transform};
 use resvg::usvg::{self, fontdb, FontData, FontKey, FontResolver, FontdbResolver};
 use rmcp::model::{
@@ -110,14 +111,15 @@ pub fn chain(history: &[HistoryStep], text: &str) -> Result<DecodeGraph, String>
 /// Adds what a decoder made of the last text in `graph`. The only candidate is on the path,
 /// and so is plaintext. Of several candidates that aren't, none is: the caller has yet to
 /// choose.
-pub fn add_candidates(graph: &mut DecodeGraph, decoded: &Decoded) {
+pub fn add_candidates(graph: &mut DecodeGraph, decoded: &DecodeWithOutput) {
     let parent = graph.nodes.last().map(|node| node.id);
     for candidate in &decoded.candidates {
-        let checker = candidate.detection.as_ref().map(|found| found.checker);
+        let found = candidate.detection.as_ref();
+        let checker = found.and_then(|found| found.checker.parse::<CheckerKind>().ok());
         graph.nodes.push(GraphNode {
             id: next_id(graph),
             parent,
-            decoder: Some(decoded.decoder.to_string()),
+            decoder: Some(decoded.decoder.clone()),
             key: candidate.key.clone(),
             on_path: decoded.candidates.len() == 1,
             checker: checker.map(|checker| checker.name().to_string()),
@@ -362,7 +364,7 @@ mod tests {
     fn decoded(history: &[HistoryStep], text: &str, decoder: &str) -> DecodeGraph {
         let mut graph = chain(history, text).unwrap();
         let candidates = decode_with(decoder, text, &DecodeOptions::default()).unwrap();
-        add_candidates(&mut graph, &candidates);
+        add_candidates(&mut graph, &DecodeWithOutput::from_decoded(candidates));
         graph
     }
 

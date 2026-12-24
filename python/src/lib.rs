@@ -202,7 +202,7 @@ fn decode_with(
 ) -> PyResult<Bound<'_, PyAny>> {
     let options = match key {
         Some(key) => DecodeOptions::with_key(key),
-        None => DecodeOptions::default(),
+        None => DecodeOptions::default().best_guesses(true),
     };
     answer(py, with_crib(regex.as_deref())?, move |search| {
         search

@@ -148,12 +148,14 @@ impl Crack for Decoder<ZeroWidthDecoder> {
             }
         }
 
-        // A key per reading only works for one reading: the library splits a key on ", "
-        // to give each candidate its own, and the separator schemes' keys contain ", "
         if let [reading] = readings.as_slice() {
             results.key = Some(reading.key.clone());
         }
-        results.unencrypted_text = Some(readings.into_iter().map(|reading| reading.text).collect());
+        results.set_candidates(
+            readings
+                .into_iter()
+                .map(|reading| (reading.text, reading.key)),
+        );
         results
     }
 

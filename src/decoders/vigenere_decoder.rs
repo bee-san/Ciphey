@@ -115,6 +115,14 @@ impl Crack for Decoder<VigenereDecoder> {
         results
     }
 
+    fn best_guesses(&self, text: &str) -> Vec<(String, String)> {
+        if !could_be_polyalphabetic(text, MAX_COINCIDENCE) {
+            return Vec::new();
+        }
+        let keys = guess_keys(text, &ALPHABETS).into_iter();
+        keys.map(|key| (decrypt(text, &key), key)).collect()
+    }
+
     fn get_tags(&self) -> &Vec<&str> {
         &self.tags
     }
@@ -136,6 +144,17 @@ impl Crack for Decoder<VigenereDecoder> {
     fn get_link(&self) -> &str {
         self.link
     }
+}
+
+/// The best keys for `text` with these `alphabets`, in capitals, see [`KeySearch::guesses`].
+pub(super) fn guess_keys(text: &str, alphabets: &Alphabets<26>) -> Vec<String> {
+    let letters: Vec<u8> = letter_values(text).take(SEARCH_LETTERS).collect();
+    let search = KeySearch {
+        alphabets,
+        letters: &letters,
+    };
+    let keys = search.guesses().into_iter();
+    keys.map(|key| key_string(&key.shifts)).collect()
 }
 
 /// The ASCII letters of `text` as 0 to 25. Other letters aren't part of the cipher's alphabet, and
