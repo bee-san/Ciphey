@@ -149,19 +149,18 @@ static CROCKFORD: Lazy<Encoding> = Lazy::new(|| {
     spec.encoding().unwrap()
 });
 
-/// z-base-32, lower case only
-static Z_BASE_32: Lazy<Encoding> = Lazy::new(|| {
+/// An unpadded encoding with exactly these 32 symbols, so in their case only
+fn symbols_only(symbols: &str) -> Encoding {
     let mut spec = Specification::new();
-    spec.symbols.push_str("ybndrfg8ejkmcpqxot1uwisza345h769");
+    spec.symbols.push_str(symbols);
     spec.encoding().unwrap()
-});
+}
+
+/// z-base-32, lower case only
+static Z_BASE_32: Lazy<Encoding> = Lazy::new(|| symbols_only("ybndrfg8ejkmcpqxot1uwisza345h769"));
 
 /// The alphabet of Nano (XNO) account addresses, lower case only
-static NANO: Lazy<Encoding> = Lazy::new(|| {
-    let mut spec = Specification::new();
-    spec.symbols.push_str("13456789abcdefghijkmnopqrstuwxyz");
-    spec.encoding().unwrap()
-});
+static NANO: Lazy<Encoding> = Lazy::new(|| symbols_only("13456789abcdefghijkmnopqrstuwxyz"));
 
 /// Decodes `text` with `encoding` and returns it if every byte is printable ASCII, a tab or
 /// a line break.
@@ -292,26 +291,26 @@ mod tests {
 
     #[test]
     fn fox_in_each_alphabet() {
-        assert_cracked(
-            "AHK6A83HELKM6QP0C9P6UTRE41J6UU10D9QMQS3J41NNCPBI41Q6GP90DHGNKU90CHNME===",
-            FOX,
-            "base32hex",
-        );
-        assert_cracked(
-            "AHM6A83HENMP6TS0C9S6YXVE41K6YY10D9TPTW3K41QQCSBJ41T6GS90DHGQMY90CHQPE",
-            FOX,
-            "Crockford",
-        );
-        assert_cracked(
-            "ktwgkedtqiwsg43ycj3g675qrbug66bypj4s4hdurbzzc3m1rb4go3jyptozw6jyctzsq",
-            FOX,
-            "z-base-32",
-        );
-        assert_cracked(
-            "cjn8ca5jgonp8ts1ebs8yxug63m8yy31fbtptw5m63qqesdk63t8isb1fjiqnyb1ejqpg",
-            FOX,
-            "Nano",
-        );
+        for (text, key) in [
+            (
+                "AHK6A83HELKM6QP0C9P6UTRE41J6UU10D9QMQS3J41NNCPBI41Q6GP90DHGNKU90CHNME===",
+                "base32hex",
+            ),
+            (
+                "AHM6A83HENMP6TS0C9S6YXVE41K6YY10D9TPTW3K41QQCSBJ41T6GS90DHGQMY90CHQPE",
+                "Crockford",
+            ),
+            (
+                "ktwgkedtqiwsg43ycj3g675qrbug66bypj4s4hdurbzzc3m1rb4go3jyptozw6jyctzsq",
+                "z-base-32",
+            ),
+            (
+                "cjn8ca5jgonp8ts1ebs8yxug63m8yy31fbtptw5m63qqesdk63t8isb1fjiqnyb1ejqpg",
+                "Nano",
+            ),
+        ] {
+            assert_cracked(text, FOX, key);
+        }
     }
 
     #[test]
