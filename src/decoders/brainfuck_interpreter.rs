@@ -4,6 +4,7 @@
 //! `result.is_some()` to see if it returned okay.
 use crate::checkers::CheckerTypes;
 
+use super::brainfuck::brackets_balanced_in_order;
 use super::crack_results::CrackResult;
 use super::interface::Crack;
 use super::interface::Decoder;
@@ -65,6 +66,11 @@ impl Crack for Decoder<BrainfuckInterpreter> {
             return results;
         }
         if text.matches(|c| "+-<>[]".contains(c)).count() < 20 {
+            return results;
+        }
+        // `brainfuck-exe` loops for ever on a `]` that comes before its `[`, so reject
+        // out-of-order brackets before running the interpreter.
+        if !brackets_balanced_in_order(text) {
             return results;
         }
 
@@ -250,6 +256,31 @@ mod tests {
             result.is_none(),
             "infinite-loop brainfuck must be rejected, not run forever"
         );
+    }
+
+    /// Runs `crack` on another thread and fails if it hasn't returned within `timeout`.
+    fn crack_within(text: &str, timeout: std::time::Duration) -> Option<Vec<String>> {
+        let input = text.to_string();
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let brainfuck_interpreter = Decoder::<BrainfuckInterpreter>::new();
+            let result = brainfuck_interpreter
+                .crack(&input, &get_athena_checker())
+                .unencrypted_text;
+            let _ = tx.send(result);
+        });
+        rx.recv_timeout(timeout)
+            .unwrap_or_else(|_| panic!("crack({text:?}) did not return within {timeout:?}"))
+    }
+
+    #[test]
+    fn brainfuck_out_of_order_brackets_return_without_hanging() {
+        // `brainfuck-exe` 0.2.4 looks for the partner of a `]` past the end of the
+        // program for ever when the brackets are in the wrong order.
+        for input in ["+++++++++++++++++++++]....[.", "]["] {
+            let result = crack_within(input, std::time::Duration::from_secs(5));
+            assert!(result.is_none(), "{input:?} must not decode");
+        }
     }
 
     #[test]
