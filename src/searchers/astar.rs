@@ -767,17 +767,23 @@ struct Watched {
 impl Watched {
     /// Keeps the English ones of `texts`, which the decoder of `step` made of `node`.
     fn look_at(&self, node: &AStarNode, step: &crate::CrackResult, texts: &[String]) {
-        for (index, text) in texts.iter().enumerate() {
+        let misses = texts.iter().enumerate().filter_map(|(index, text)| {
             let last = || crate::CrackResult {
                 key: step.key_of(index, texts.len()),
                 candidate_keys: CandidateKeys::default(),
                 ..step.clone()
             };
-            if let Some(miss) = NearMiss::new(text, &node.state.path, last, self.floor) {
-                let mut found = self.found.lock().unwrap();
-                found.push((node.id, step.decoder, miss));
-            }
+            NearMiss::new(text, &node.state.path, last, self.floor)
+        });
+        let mut misses: Vec<NearMiss> = misses.collect();
+        if misses.is_empty() {
+            return;
         }
+        if step.decoder == SUBSTITUTION {
+            NearMiss::level(&mut misses);
+        }
+        let misses = misses.into_iter().map(|miss| (node.id, step.decoder, miss));
+        self.found.lock().unwrap().extend(misses);
     }
 
     /// What was found, in an order that doesn't depend on which thread was first.

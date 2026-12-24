@@ -9,7 +9,7 @@ use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::time::Duration;
 
-use crate::decoders::freedom::{freedom, log10_keys, too_free, Freedom};
+use crate::decoders::freedom::{freedom, log10_keys, too_free, Freedom, SUBSTITUTION};
 use crate::storage::ngrams::LetterRun;
 use crate::{CrackResult, DecoderResult};
 
@@ -181,8 +181,27 @@ impl NearMiss {
         NearMiss::new(result.text.first()?, path, || last.clone(), 0.0)
     }
 
+    /// The ciphertext, if it is one of the guesses that the substitution cracker made at it.
+    fn guess_at(&self) -> Option<&str> {
+        let last = self.path.last()?;
+        (last.decoder == SUBSTITUTION).then_some(last.encrypted_text.as_str())
+    }
+
+    /// Gives `guesses`, the ones of the substitution cracker at one text, the evidence of the most
+    /// English one. The cracker knows better than their letters which is the likeliest, so they
+    /// have to stay in its order.
+    pub(crate) fn level(guesses: &mut [NearMiss]) {
+        let evidence = guesses.iter().map(|miss| miss.evidence.log10);
+        let most = evidence.fold(f64::NEG_INFINITY, f64::max);
+        for miss in guesses {
+            miss.evidence.log10 = most;
+        }
+    }
+
     /// Whether it is `other` again, perhaps turned round, or with up to a fifth of the characters
     /// changed: a decoder with nearly the right key makes `whatareth_names` of `whatarethenames`.
+    /// The substitution cracker's guesses at one text only differ in a few letters, but those are
+    /// what it couldn't decide.
     fn is_like(&self, other: &NearMiss) -> bool {
         let read = |miss: &NearMiss| {
             let mut text: Vec<char> = miss.text.to_lowercase().chars().collect();
@@ -193,7 +212,9 @@ impl NearMiss {
         };
         let (a, b) = (read(self), read(other));
         let same = a.iter().zip(&b).filter(|(a, b)| a == b).count();
-        a.len() == b.len() && same * 5 >= a.len() * 4
+        let are_guesses = self.guess_at().is_some() && self.guess_at() == other.guess_at();
+        let least = if are_guesses { 5 } else { 4 };
+        a.len() == b.len() && same * 5 >= a.len() * least
     }
 
     /// The order near misses are listed in: the most English first, then the shortest path.
@@ -412,6 +433,29 @@ mod tests {
         let texts: Vec<&str> = misses.best.iter().map(|miss| miss.text.as_str()).collect();
         assert_eq!(texts, [sentence, &reversed]);
         assert_eq!(misses.best[1].path.len(), 1, "the shortest path is kept");
+    }
+
+    #[test]
+    fn guesses_at_one_text_stay_in_their_order() {
+        let texts =
+            ["collar", "dollar", "follar"].map(|word| format!("{word}twentythebeatingheat"));
+        let guesses = || {
+            texts
+                .iter()
+                .map(|text| miss(text, &[SUBSTITUTION]))
+                .collect()
+        };
+        let mut leveled: Vec<NearMiss> = guesses();
+        NearMiss::level(&mut leveled);
+        let mut misses = NearMisses::new("");
+        misses.extend(leveled);
+        misses.extend(guesses());
+        let kept: Vec<&str> = misses.best.iter().map(|miss| miss.text.as_str()).collect();
+        assert_eq!(kept, texts);
+        // Those of another decoder are the same reading
+        let mut misses = NearMisses::new("");
+        misses.extend(texts.iter().map(|text| miss(text, &["Affine"])));
+        assert_eq!(misses.best.len(), 1);
     }
 
     #[test]

@@ -53,11 +53,11 @@ fn a_text_with_two_readings_has_near_misses() {
     let options = SearchOptions::default().timeout(Duration::from_secs(30));
     let answer = Search::new(text, options).unwrap().into_answer();
     assert_eq!(answer.plaintext, None);
-    let near_misses: Vec<&str> = answer.near_misses.iter().map(|miss| &*miss.text).collect();
-    for first in ["collar", "dollar", "follar"] {
-        let reading = format!("{first}twentytherelentlessbeatingheatwasbeginningto");
-        assert!(near_misses.contains(&&*reading), "{near_misses:?}");
-    }
+    let near_misses = answer.near_misses.iter().take(3);
+    let near_misses: Vec<&str> = near_misses.map(|miss| &*miss.text).collect();
+    let readings = ["collar", "dollar", "follar"]
+        .map(|first| format!("{first}twentytherelentlessbeatingheatwasbeginningto"));
+    assert_eq!(near_misses, readings);
     let nearest = &answer.near_misses[0];
     assert_eq!(nearest.path[0].decoder, SUBSTITUTION);
     assert_eq!(nearest.path[0].key.as_ref().map(String::len), Some(26));
