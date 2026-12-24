@@ -390,12 +390,17 @@ pub fn program_exiting_successful_decoding(result: DecoderResult) {
         .join(" → ");
 
     let decoded_path_coloured = statement(&decoded_path, Some("informational"));
-    let decoded_path_string = if !decoded_path.contains('→') {
+    let mut decoded_path_string = if !decoded_path.contains('→') {
         // handles case where only 1 decoder is used
         format!("the decoder used is {decoded_path_coloured}")
     } else {
         format!("the decoders used are {decoded_path_coloured}")
     };
+    if crate::searchers::deep_pass::found(&result.path, &plaintext[0]) {
+        decoded_path_string.push_str(
+            "\nThe deep pass found it, among many pairs of ciphers: check that it makes sense.",
+        );
+    }
     /// If 30% of the characters are invisible characters, then prompt the
     /// user to save the resulting plaintext into a file
     const INVIS_CHARS_DETECTION_PERCENTAGE: f64 = 0.3;

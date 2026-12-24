@@ -179,7 +179,7 @@ const MIN_UNCONFIRMED_SCORE: f32 = -4.6;
 const QUADGRAMS_PER_LETTER: usize = 26 * 26 * 26;
 
 /// The 26 alphabets.
-static ALPHABETS: Lazy<Alphabets<26>> =
+pub(super) static ALPHABETS: Lazy<Alphabets<26>> =
     Lazy::new(|| Alphabets::new(|letter, shift| beaufort(shift, letter)));
 
 /// The Beaufort cracker. Call:

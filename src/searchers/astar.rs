@@ -13,6 +13,10 @@
 //! only reads what the batches before it left behind: the texts seen and the decoders'
 //! success rates. When two decoders of a batch make the same text, the first in the order of
 //! the batch and the decoder list keeps it ([`AStar::keep_unseen`]).
+//!
+//! When everything is searched and nothing was found, the [deep pass](super::deep_pass) starts over
+//! from the texts without a cipher in their path, and tries the pairs of ciphers that were left
+//! out until then.
 
 use crate::cli_pretty_printing::decoded_how_many_times;
 use crate::clock::{Deadline, Instant};
@@ -35,19 +39,20 @@ use std::time::Duration;
 use crate::parallel::*;
 
 use crate::checkers::athena::Athena;
+use crate::checkers::checker_result::CheckResult;
 use crate::checkers::checker_type::{Check, Checker};
 use crate::checkers::english::{is_short_plaintext, short_plaintext, EnglishChecker};
-use crate::checkers::human_checker::human_checker;
+use crate::checkers::human_checker::{human_checker, without_prompts};
 use crate::checkers::lemmeknow_checker::{
     is_ctf_flag_shaped, is_marked_ctf_flag, is_unmarked_ctf_flag,
 };
 use crate::checkers::CheckerTypes;
 use crate::config::get_config;
 use crate::decoders::freedom::{
-    counted_free_steps, freedom, is_dead_end, outweighs_chance, outweighs_readings, too_free,
-    Freedom,
+    counted_free_steps, freedom, margin_over_choices, outweighs_chance, outweighs_readings,
+    too_free, Freedom,
 };
-use crate::detection::CheckerKind;
+use crate::detection::{for_accepted_decoding, CheckerKind};
 use crate::searchers::helper_functions::{
     calculate_string_worth, check_if_string_cant_be_decoded, edge_cost, generate_heuristic,
     get_decoder_success_rate, is_common_sequence, update_decoder_stats,
@@ -55,6 +60,7 @@ use crate::searchers::helper_functions::{
 use crate::storage::wait_athena_storage;
 use crate::DecoderResult;
 
+use super::deep_pass::{first_layer, is_start, Pass, MAX_STARTS, MIN_MARGIN};
 use super::near_misses::{first_cipher, Ending, NearMiss, NearMisses, SearchReport};
 use super::Found;
 use gibberish_or_not::Sensitivity;
@@ -98,7 +104,7 @@ fn calculate_hash(text: &str) -> u64 {
 }
 
 /// A search node.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct AStarNode {
     /// Text at this node (exactly one string) and the decoder path to it.
     state: DecoderResult,
@@ -118,6 +124,19 @@ struct AStarNode {
 
 /// [`AStarNode::parent`] of the input.
 const NO_PARENT: u32 = u32::MAX;
+
+impl AStarNode {
+    /// The names of the decoders in its path.
+    fn decoders(&self) -> Vec<&'static str> {
+        self.state.path.iter().map(|step| step.decoder).collect()
+    }
+
+    /// Whether the deep pass [starts from it](is_start).
+    fn is_start(&self) -> bool {
+        let text = self.state.text.first();
+        text.is_some_and(|text| is_start(&self.decoders(), text))
+    }
+}
 
 /// The id of the node that `node` was decoded from, `None` for the input.
 fn parent_of(node: &AStarNode) -> Option<u64> {
@@ -307,15 +326,21 @@ fn should_try_decoder(decoder: &(dyn Crack + Sync), last: Option<&crate::CrackRe
 
 /// Runs `decoder` on `text`. `None` if it is the hash cracker and no word in the lists has the
 /// hash `text`: the types a hash can be are no use to the search.
+///
+/// In the deep pass, the first of two ciphers has no plaintext to check (`is_last` is false). What
+/// the last one finds isn't shown to the user yet, because most of it is rejected later.
 fn run_decoder(
     decoder: &(dyn Crack + Sync),
     text: &str,
     checker: &CheckerTypes,
+    pass: Pass,
+    is_last: bool,
 ) -> Option<crate::CrackResult> {
-    if decoder.get_name() == "Hash" {
-        crack_listed(text, checker)
-    } else {
-        Some(decoder.crack(text, checker))
+    match pass {
+        Pass::First if decoder.get_name() == "Hash" => crack_listed(text, checker),
+        Pass::First => Some(decoder.crack(text, checker)),
+        Pass::Deep(_) if is_last => Some(without_prompts(|| decoder.crack(text, checker))),
+        Pass::Deep(_) => Some(first_layer(decoder, text)),
     }
 }
 
@@ -437,7 +462,10 @@ const MIN_LETTERS_AFTER_FREE_STEP: usize = 4;
 /// (`SEKAI{...}`) when the input was already shaped like a flag: Caesar, Atbash, Vigenère
 /// and their combinations with Reverse keep that shape, so such a result is just the input
 /// with its letters changed.
-fn result_passes_sanity(node: &AStarNode, input_is_flag: bool) -> bool {
+///
+/// The deep pass goes by how much more evidence there is than there were keys (see
+/// [`margin_over_choices`]).
+fn result_passes_sanity(node: &AStarNode, input_is_flag: bool, pass: Pass) -> bool {
     let Some(text) = node.state.text.first() else {
         return false;
     };
@@ -445,11 +473,13 @@ fn result_passes_sanity(node: &AStarNode, input_is_flag: bool) -> bool {
         return false;
     }
     if let Some(last) = node.state.path.last() {
-        let names: Vec<&str> = node.state.path.iter().map(|step| step.decoder).collect();
-        if !get_config().top_results
-            && !accepted_by_crib_or_wordlist(last)
-            && (too_free(&names) || !is_evidence(text, last.checker_name, &node.state.path, &names))
-        {
+        let names = node.decoders();
+        let path = &node.state.path;
+        let is_convincing = || match pass {
+            Pass::First => !too_free(&names) && is_evidence(text, last.checker_name, path, &names),
+            Pass::Deep(_) => margin_over_choices(path, text) >= MIN_MARGIN,
+        };
+        if !get_config().top_results && !accepted_by_crib_or_wordlist(last) && !is_convincing() {
             return false;
         }
     }
@@ -611,25 +641,42 @@ fn rated_decoders() -> Vec<RatedDecoder> {
         .collect()
 }
 
-/// Run every applicable decoder on the node's text, with an Athena checker at
-/// `sensitivity`, and return what they made of it, in the order of `decoders`. Texts in
-/// `seen_strings` are left out, and so are decoders without any others. Decoders that haven't
-/// started when the search is stopped or `deadline` passes are skipped.
+/// What the nodes of a batch are expanded with. The decoders (`'d`) outlive the rest (`'s`), which
+/// the search changes once it has the expansions.
+struct Expander<'d, 's> {
+    /// The decoders.
+    decoders: &'d [RatedDecoder],
+    /// The pass, which says which of them may follow a path.
+    pass: Pass,
+    /// The hashes of the texts that are queued already.
+    seen_strings: &'s HashSet<u64>,
+    /// Looks at the texts for the near misses.
+    watched: &'s Watched,
+    /// Set when the search is over.
+    stop: &'s AtomicBool,
+    /// When it is.
+    deadline: Deadline,
+    /// The sensitivity of the Athena checker the decoders get.
+    sensitivity: Sensitivity,
+}
+
+impl Expander<'_, '_> {
+    /// Whether the search has to end now.
+    fn has_to_stop(&self) -> bool {
+        self.stop.load(AtomicOrdering::Relaxed) || self.deadline.has_passed()
+    }
+}
+
+/// Run every applicable decoder of `expander` on the node's text, and return what they made of it,
+/// in the order of the decoders. Texts that the search has seen are left out, and so are decoders
+/// without any others. Decoders that haven't started when the search has to stop are skipped.
 ///
 /// The nodes of a batch are expanded at the same time, so this must not read anything it
 /// changes, or the order of the search would depend on thread timing (#1139). It does count
 /// the decoders that made nothing in the statistics, which are only read between batches, and
 /// adds to `watched` the rejected texts that are English enough.
-fn expand_node<'a>(
-    current_node: &'a AStarNode,
-    decoders: &'a [RatedDecoder],
-    seen_strings: &HashSet<u64>,
-    watched: &Watched,
-    stop: &Arc<AtomicBool>,
-    deadline: Deadline,
-    sensitivity: Sensitivity,
-) -> Vec<Expansion<'a>> {
-    if stop.load(AtomicOrdering::Relaxed) || deadline.has_passed() {
+fn expand_node<'a>(current_node: &'a AStarNode, expander: &Expander<'a, '_>) -> Vec<Expansion<'a>> {
+    if expander.has_to_stop() {
         return Vec::new();
     }
 
@@ -637,35 +684,31 @@ fn expand_node<'a>(
         return Vec::new();
     };
     let last_decoder = current_node.state.path.last();
-    let prune_free = prunes_free_paths();
-    let path_names: Vec<&str> = current_node
-        .state
-        .path
-        .iter()
-        .map(|step| step.decoder)
-        .collect();
+    let (prune_free, pass) = (prunes_free_paths(), expander.pass);
+    let path_names = current_node.decoders();
     // Modhex is only letters, which most ciphers can turn into English-looking junk
     let is_modhex = is_modhex(text);
     // ROT18 changes the digits in a file and keeps the words around the data, which pass for
     // English then
     let is_xxencoded_file = is_xxencoded_file(text);
 
-    decoders
+    expander
+        .decoders
         .par_iter()
         .filter(|(d, _)| should_try_decoder(d.as_ref(), last_decoder))
-        .filter(|(d, _)| {
-            !prune_free || !too_free(&[path_names.as_slice(), &[d.get_name()]].concat())
-        })
+        .filter(|(d, _)| !prune_free || pass.allows(&path_names, d.get_name()))
         .filter(|(d, _)| !is_modhex || matches!(d.get_name(), "Modhex" | "Reverse"))
         .filter(|(d, _)| !is_xxencoded_file || d.get_name() == "Xxencode")
         .flat_map_iter(|(decoder, success_rate)| {
-            if stop.load(AtomicOrdering::Relaxed) || deadline.has_passed() {
+            if expander.has_to_stop() {
                 return None;
             }
 
-            let checker =
-                CheckerTypes::CheckAthena(Checker::<Athena>::new().with_sensitivity(sensitivity));
-            let mut step = run_decoder(decoder.as_ref(), text, &checker)?;
+            let athena = Checker::<Athena>::new().with_sensitivity(expander.sensitivity);
+            let checker = CheckerTypes::CheckAthena(athena);
+            let is_last =
+                prune_free && pass.is_dead_end(&[&path_names, &[decoder.get_name()][..]].concat());
+            let mut step = run_decoder(decoder.as_ref(), text, &checker, pass, is_last)?;
 
             // Taken out so the per-candidate clones of the step don't copy every candidate.
             let Some(candidates) = step.unencrypted_text.take() else {
@@ -695,22 +738,23 @@ fn expand_node<'a>(
                 });
             }
             let count = candidates.len();
-            watched.look_at(current_node, &step, &candidates);
+            expander.watched.look_at(current_node, &step, &candidates);
             // Nothing can follow this step. Its texts aren't marked as seen either: a path that
             // goes on may reach the same ones
-            if prune_free && is_dead_end(&[path_names.as_slice(), &[decoder.get_name()]].concat()) {
+            if is_last {
                 return None;
             }
 
             let cost = edge_cost(decoder.as_ref(), candidates.len(), *success_rate);
             let short_plaintexts =
                 short_plaintexts(&path_names, decoder.get_name(), text, &candidates);
+            let followers = pass.followers(&[&path_names, &[decoder.get_name()][..]].concat());
             let texts: Vec<Made> = candidates
                 .into_iter()
                 .enumerate()
                 .filter(|(_, text)| !text.is_empty() && calculate_string_worth(text))
-                .map(|(index, text)| (index, calculate_hash(&text), text))
-                .filter(|(_, hash, _)| !seen_strings.contains(hash))
+                .map(|(index, text)| (index, calculate_hash(&text) ^ followers, text))
+                .filter(|(_, hash, _)| !expander.seen_strings.contains(hash))
                 .map(|(index, hash, text)| Made {
                     hash,
                     text,
@@ -765,6 +809,26 @@ impl Watched {
         // Stable: the texts of one decoder were added in their order
         found.sort_by_key(|&(node, decoder, _)| (node, decoder));
         found.into_iter().map(|(_, _, miss)| miss)
+    }
+}
+
+/// How much margin a plaintext of the deep pass loses if its words are likelier in the opposite order.
+const BACKWARDS_HANDICAP: f64 = 5.0;
+
+/// What the checker said that accepted `node`, for asking the user.
+fn check_of(node: &AStarNode) -> CheckResult {
+    let text = node.state.text.concat();
+    let last = node.state.path.last();
+    let checker_name = last.map_or("", |last| last.checker_name);
+    let checker_description = last.map_or("", |last| last.checker_description);
+    let found = for_accepted_decoding(checker_name, checker_description, &text);
+    CheckResult {
+        is_identified: true,
+        description: found.map(|found| found.description).unwrap_or_default(),
+        text,
+        checker_name,
+        checker_description,
+        link: "",
     }
 }
 
@@ -869,6 +933,13 @@ pub(crate) struct AStar {
     /// at most one more than [`MAX_ALTERNATIVES`](super::MAX_ALTERNATIVES). They are the answer
     /// if the search ends without another one, see [`AStar::end`].
     short_answers: Vec<AStarNode>,
+    /// What is being searched.
+    pass: Pass,
+    /// The nodes that the deep pass starts from, at most [`MAX_STARTS`].
+    starts: Vec<AStarNode>,
+    /// What the running stage of the deep pass found, each with its [`margin_over_choices`], the
+    /// largest first, at most one more than [`MAX_ALTERNATIVES`](super::MAX_ALTERNATIVES).
+    deep_answers: Vec<(f64, AStarNode)>,
     /// The rejected texts that came nearest to English, for [`AStar::report`].
     near_misses: NearMisses,
     /// The first ciphers of the paths that were expanded, for the same.
@@ -883,8 +954,8 @@ pub(crate) struct AStar {
     ended: Option<StepEnd>,
     /// The id the next node gets
     next_id: u32,
-    /// The seen-set's size when the search ended and freed it
-    seen_at_end: usize,
+    /// How many texts were in the seen-set when a pass, or the search, ended and freed it
+    seen_before: usize,
 }
 
 impl AStar {
@@ -918,6 +989,9 @@ impl AStar {
             seen_strings: HashSet::new(),
             seen_results: HashSet::new(),
             short_answers: Vec::new(),
+            pass: Pass::First,
+            starts: Vec::new(),
+            deep_answers: Vec::new(),
             near_misses,
             first_ciphers: BTreeSet::new(),
             open_set,
@@ -926,7 +1000,7 @@ impl AStar {
             ended: None,
             // The input is node 0
             next_id: 1,
-            seen_at_end: 0,
+            seen_before: 0,
         }
     }
 
@@ -945,9 +1019,9 @@ impl AStar {
         self.curr_depth
     }
 
-    /// How many texts the seen-set holds, or held when the search ended.
+    /// How many texts the seen-set holds, or held when the passes before ended.
     pub(crate) fn seen(&self) -> usize {
-        self.seen_strings.len().max(self.seen_at_end)
+        self.seen_before + self.seen_strings.len()
     }
 
     /// What the search did, once it has ended without a result after `elapsed`.
@@ -981,7 +1055,7 @@ impl AStar {
         if stop.load(AtomicOrdering::Relaxed) || deadline.has_passed() {
             return self.end(StepEnd::Stopped, send);
         }
-        if self.open_set.is_empty() {
+        if self.open_set.is_empty() && !self.start_next_pass() {
             return self.end(StepEnd::Exhausted, send);
         }
 
@@ -989,7 +1063,10 @@ impl AStar {
         if let Some(deepest) = batch.iter().map(|n| n.depth).max() {
             self.curr_depth = self.curr_depth.max(deepest);
         }
-        self.expanded_nodes += batch.len();
+        // The deep pass starts from nodes that were expanded before
+        let is_new = |node: &&AStarNode| self.pass == Pass::First || !node.is_start();
+        let new_nodes: Vec<&AStarNode> = batch.iter().filter(is_new).collect();
+        self.expanded_nodes += new_nodes.len();
         trace!(
             "Expanding batch of {} nodes (depth {}, open set {}, seen {}, expanded {})",
             batch.len(),
@@ -1004,28 +1081,30 @@ impl AStar {
                 .iter()
                 .filter_map(|node| first_cipher(&node.state.path));
             self.first_ciphers.extend(ciphers);
+            if self.pass == Pass::First {
+                let room = MAX_STARTS - self.starts.len();
+                let starts = batch.iter().filter(|node| node.is_start()).take(room);
+                self.starts.extend(starts.cloned());
+            }
         }
 
         let decoders = rated_decoders();
-        let seen_strings = &self.seen_strings;
-        let sensitivity = self.sensitivity;
         let watched = Watched {
             floor: self.near_misses.floor(),
             found: Mutex::default(),
         };
+        let expander = Expander {
+            decoders: &decoders,
+            pass: self.pass,
+            seen_strings: &self.seen_strings,
+            watched: &watched,
+            stop,
+            deadline,
+            sensitivity: self.sensitivity,
+        };
         let mut expansions: Vec<Expansion> = batch
             .par_iter()
-            .flat_map(|node| {
-                expand_node(
-                    node,
-                    &decoders,
-                    seen_strings,
-                    &watched,
-                    stop,
-                    deadline,
-                    sensitivity,
-                )
-            })
+            .flat_map(|node| expand_node(node, &expander))
             .collect();
         self.near_misses.extend(watched.in_order());
         self.keep_short_answers(&expansions);
@@ -1036,7 +1115,7 @@ impl AStar {
             found.into_iter().flat_map(Expansion::into_nodes).collect();
 
         if let Some(watch) = watch {
-            for node in &batch {
+            for node in new_nodes {
                 watch(&Expanded {
                     state: &node.state,
                     id: u64::from(node.id),
@@ -1052,6 +1131,9 @@ impl AStar {
             }
         }
 
+        if self.pass != Pass::First {
+            self.keep_deep_answers(std::mem::take(&mut results));
+        }
         if results.len() > 1 {
             keep_first_of_each_text(&mut results);
             results.sort_by(|a, b| {
@@ -1071,7 +1153,7 @@ impl AStar {
                 continue;
             }
             // A rejected text isn't marked as seen: a less free path may reach it too
-            if !result_passes_sanity(&node, self.input_is_flag) {
+            if !result_passes_sanity(&node, self.input_is_flag, self.pass) {
                 debug!(
                     "Rejected implausible result {:?} from path {:?}; continuing search",
                     text,
@@ -1082,8 +1164,7 @@ impl AStar {
                         .collect::<Vec<_>>()
                 );
                 self.near_misses.extend(NearMiss::of_result(&node.state));
-                let names: Vec<&str> = node.state.path.iter().map(|step| step.decoder).collect();
-                if prunes_free_paths() && is_dead_end(&names) {
+                if prunes_free_paths() && self.pass.is_dead_end(&node.decoders()) {
                     continue;
                 }
                 if self.seen_strings.insert(calculate_hash(text)) {
@@ -1113,7 +1194,7 @@ impl AStar {
         if !accepted.is_empty() {
             self.send_answer(accepted, send);
             stop.store(true, AtomicOrdering::Relaxed);
-            self.seen_at_end = self.seen_strings.len();
+            self.seen_before = self.seen();
             let queued_nodes = self.open_set.len();
             free_leftovers(
                 (
@@ -1218,31 +1299,79 @@ impl AStar {
         }
     }
 
+    /// Queues the nodes in `starts` for the next pass, now that nothing is queued any more. False if
+    /// there is none, or nothing to start from, or if the search has its answer.
+    fn start_next_pass(&mut self) -> bool {
+        let has_answer = !self.short_answers.is_empty() || !self.deep_answers.is_empty();
+        if has_answer || self.starts.is_empty() || !prunes_free_paths() {
+            return false;
+        }
+        let Some(pass) = self.pass.next() else {
+            return false;
+        };
+        debug!("Nothing found, going on with {pass:?}");
+        self.pass = pass;
+        self.seen_before = self.seen();
+        self.seen_strings.clear();
+        for node in &self.starts {
+            self.open_set.push(node.clone());
+        }
+        true
+    }
+
+    /// Keeps the best of `results`, which the deep pass found, for the end of its stage.
+    fn keep_deep_answers(&mut self, results: Vec<AStarNode>) {
+        for node in results {
+            if result_passes_sanity(&node, self.input_is_flag, self.pass) {
+                let margin = margin_over_choices(&node.state.path, &node.state.text.concat());
+                // `Reverse` and `Reverse each word` give the same words
+                let (_, is_backwards, _) = result_confidence(&node);
+                let handicap = if is_backwards {
+                    BACKWARDS_HANDICAP
+                } else {
+                    0.0
+                };
+                self.deep_answers.push((margin - handicap, node));
+            } else {
+                self.near_misses.extend(NearMiss::of_result(&node.state));
+            }
+        }
+        // Stable, and of the paths to a text the one with the fewest keys is first
+        self.deep_answers.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let mut texts = HashSet::new();
+        self.deep_answers
+            .retain(|(_, node)| texts.insert(node.state.text.concat()));
+        self.deep_answers.truncate(super::MAX_ALTERNATIVES + 1);
+    }
+
     /// Ends the search, which ran into `end`, and frees what it leaves behind.
     ///
-    /// Any [`AStar::short_answers`] are sent now, and the search ends with [`StepEnd::Found`]:
-    /// the best one with the others as its alternatives, or in `top_results` mode each by itself,
-    /// after the other results. Otherwise there are no other results, or the search would have
-    /// ended with them.
+    /// Any [`AStar::short_answers`] or [`AStar::deep_answers`] are sent now, and the search ends with
+    /// [`StepEnd::Found`]: the best one with the others as its alternatives, or in `top_results`
+    /// mode each by itself, after the other results. Otherwise there are no other results, or the
+    /// search would have ended with them.
     fn end(&mut self, mut end: StepEnd, send: Sender<'_>) -> StepEnd {
-        let mut short_answers = std::mem::take(&mut self.short_answers);
+        let mut answers = std::mem::take(&mut self.short_answers);
         // Once the user has agreed to one, the others aren't asked about
-        short_answers.retain(|node| human_checker(&short_plaintext(&node.state.text.concat())));
-        if short_answers.is_empty() {
+        answers.retain(|node| human_checker(&short_plaintext(&node.state.text.concat())));
+        let mut deep_answers = std::mem::take(&mut self.deep_answers);
+        deep_answers.retain(|(_, node)| human_checker(&check_of(node)));
+        answers.extend(deep_answers.into_iter().map(|(_, node)| node));
+        if answers.is_empty() {
             if end == StepEnd::Exhausted {
                 send(None, None);
             }
         } else if get_config().top_results {
-            for node in short_answers {
+            for node in answers {
                 self.send_listed(node, send);
             }
             end = StepEnd::Found;
         } else {
-            self.send_answer(short_answers, send);
+            self.send_answer(answers, send);
             end = StepEnd::Found;
         }
         self.ended = Some(end);
-        self.seen_at_end = self.seen_strings.len();
+        self.seen_before = self.seen();
         let queued_nodes = self.open_set.len();
         free_leftovers(
             (
@@ -1493,17 +1622,16 @@ mod tests {
             floor: 0.0,
             found: Mutex::default(),
         };
-        let expand = |deadline| {
-            expand_node(
-                &node,
-                &decoders,
-                &unseen,
-                &watched,
-                &stop,
-                deadline,
-                Sensitivity::Medium,
-            )
+        let expander = |deadline| Expander {
+            decoders: &decoders,
+            pass: Pass::First,
+            seen_strings: &unseen,
+            watched: &watched,
+            stop: &stop,
+            deadline,
+            sensitivity: Sensitivity::Medium,
         };
+        let expand = |deadline| expand_node(&node, &expander(deadline));
         assert!(expand(Deadline::NEVER).iter().any(|e| e.step.success));
         assert!(expand(Deadline::after(std::time::Duration::ZERO)).is_empty());
     }
@@ -1593,10 +1721,10 @@ mod tests {
     #[test]
     fn sanity_rejects_tiny_outputs_from_long_inputs() {
         let node = chain(&[("Base64", 800)], "\u{2}", "English Checker");
-        assert!(!result_passes_sanity(&node, false));
+        assert!(!result_passes_sanity(&node, false, Pass::First));
 
         let node = chain(&[("Base64", 16)], "Hello World", "English Checker");
-        assert!(result_passes_sanity(&node, false));
+        assert!(result_passes_sanity(&node, false, Pass::First));
     }
 
     #[test]
@@ -1607,7 +1735,8 @@ mod tests {
         let stacked = [("URL", 2_136), ("Base58 Bitcoin", 712), ("Binary", 522)];
         assert!(result_passes_sanity(
             &chain(&stacked, answer, "English Checker"),
-            false
+            false,
+            Pass::First
         ));
         // So are stacked encodings with a free step last, which doesn't shrink text
         assert!(result_passes_sanity(
@@ -1616,12 +1745,14 @@ mod tests {
                 answer,
                 "English Checker"
             ),
-            false
+            false,
+            Pass::First
         ));
         // One step that does is still rejected, wherever it is
         assert!(!result_passes_sanity(
             &chain(&[("Base64", 2_136)], answer, "English Checker"),
-            false
+            false,
+            Pass::First
         ));
         assert!(!result_passes_sanity(
             &chain(
@@ -1629,7 +1760,8 @@ mod tests {
                 answer,
                 "English Checker"
             ),
-            false
+            false,
+            Pass::First
         ));
     }
 
@@ -1689,11 +1821,23 @@ mod tests {
             parent: NO_PARENT,
         };
         // e.g. Reverse -> Atbash -> Reverse of FRXNV{l0h_s0haq_z3}
-        assert!(!result_passes_sanity(&flag("UICME{o0s_h0szj_a3}"), true));
+        assert!(!result_passes_sanity(
+            &flag("UICME{o0s_h0szj_a3}"),
+            true,
+            Pass::First
+        ));
         // From input that wasn't a flag (Base64, hex ...) it may be the answer
-        assert!(result_passes_sanity(&flag("SEKAI{y0u_f0und_m3}"), false));
+        assert!(result_passes_sanity(
+            &flag("SEKAI{y0u_f0und_m3}"),
+            false,
+            Pass::First
+        ));
         // A flag word in the prefix is always fine
-        assert!(result_passes_sanity(&flag("flag{this_is_the_flag}"), true));
+        assert!(result_passes_sanity(
+            &flag("flag{this_is_the_flag}"),
+            true,
+            Pass::First
+        ));
     }
 
     /// A result node with the answer `text`, which `checker_name` accepted, and a path of
@@ -1739,12 +1883,14 @@ mod tests {
         let flag = "flag{zero_width_is_fun}";
         assert!(result_passes_sanity(
             &result_node(flag, "Zero-width", "LemmeKnow Checker", 615),
-            false
+            false,
+            Pass::First
         ));
         // The same result from a decoder without the tag is still too short
         assert!(!result_passes_sanity(
             &result_node(flag, "Base64", "LemmeKnow Checker", 615),
-            false
+            false,
+            Pass::First
         ));
         // The tag only skips the length rule: unprintable and tiny results are still
         // rejected, and so is an English-checker hit that is mostly punctuation
@@ -1755,11 +1901,13 @@ mod tests {
                 "LemmeKnow Checker",
                 615
             ),
-            false
+            false,
+            Pass::First
         ));
         assert!(!result_passes_sanity(
             &result_node("hi", "Zero-width", "LemmeKnow Checker", 615),
-            false
+            false,
+            Pass::First
         ));
         assert!(!result_passes_sanity(
             &result_node(
@@ -1768,7 +1916,8 @@ mod tests {
                 "English Checker",
                 615
             ),
-            false
+            false,
+            Pass::First
         ));
     }
 
@@ -1778,16 +1927,19 @@ mod tests {
         // an interpreter (tag `program`), not for Base64.
         assert!(result_passes_sanity(
             &result_node("hello world", "Ook!", "English Checker", 1_329),
-            false
+            false,
+            Pass::First
         ));
         assert!(!result_passes_sanity(
             &result_node("hello world", "Base64", "English Checker", 1_329),
-            false
+            false,
+            Pass::First
         ));
         // Two characters are still too few
         assert!(!result_passes_sanity(
             &result_node("hi", "Ook!", "English Checker", 299),
-            false
+            false,
+            Pass::First
         ));
     }
 
@@ -1795,7 +1947,7 @@ mod tests {
     fn sanity_asks_for_evidence_after_free_steps() {
         let passes = |decoders: &[&'static str], text: &str, checker_name| {
             let steps: Vec<_> = decoders.iter().map(|&name| (name, 40)).collect();
-            result_passes_sanity(&chain(&steps, text, checker_name), false)
+            result_passes_sanity(&chain(&steps, text, checker_name), false, Pass::First)
         };
         let english = "English Checker";
         // Two transforms people stack: known words, or a flag with a flag word
@@ -1841,14 +1993,16 @@ mod tests {
         ];
         assert!(!result_passes_sanity(
             &chain(&junk, "stet", "English Checker"),
-            false
+            false,
+            Pass::First
         ));
         // The same steps without the free one are encodings of encodings
         let mut encodings = junk.to_vec();
         encodings.remove(1);
         assert!(result_passes_sanity(
             &chain(&encodings, "stet", "English Checker"),
-            false
+            false,
+            Pass::First
         ));
     }
 
@@ -1856,21 +2010,32 @@ mod tests {
     fn sanity_lets_steps_after_a_program_decoder_shrink_text() {
         // An 11-character answer from a 1,405-character AAEncode program: 11 * 20 < 1,405
         let path = |steps: &[(&'static str, usize)]| chain(steps, "hello world", "English Checker");
-        assert!(result_passes_sanity(&path(&[("AAEncode", 1405)]), false));
-        assert!(!result_passes_sanity(&path(&[("Base64", 1405)]), false));
+        assert!(result_passes_sanity(
+            &path(&[("AAEncode", 1405)]),
+            false,
+            Pass::First
+        ));
+        assert!(!result_passes_sanity(
+            &path(&[("Base64", 1405)]),
+            false,
+            Pass::First
+        ));
         // The program printed Base64, which the next step decoded
         assert!(result_passes_sanity(
             &path(&[("AAEncode", 1405), ("Base64", 16)]),
-            false
+            false,
+            Pass::First
         ));
         // Base64 of the program
         assert!(result_passes_sanity(
             &path(&[("Base64", 1876), ("AAEncode", 1405)]),
-            false
+            false,
+            Pass::First
         ));
         assert!(!result_passes_sanity(
             &path(&[("Base64", 1405), ("Base64", 16)]),
-            false
+            false,
+            Pass::First
         ));
     }
 
@@ -1879,7 +2044,7 @@ mod tests {
         // `HELLO WORLD` is 223 zeros and spaces: 11 * 20 < 223
         for (decoder, passes) in [("Chuck Norris unary", true), ("Base64", false)] {
             let node = result_node("HELLO WORLD", decoder, "English Checker", 223);
-            assert_eq!(result_passes_sanity(&node, false), passes);
+            assert_eq!(result_passes_sanity(&node, false, Pass::First), passes);
         }
     }
 
@@ -1888,11 +2053,13 @@ mod tests {
         // jsfuck.js 0.4.0 writes `hello world` in 4,103 characters: 11 * 20 < 4,103
         assert!(result_passes_sanity(
             &result_node("hello world", "JSFuck", "English Checker", 4103),
-            false
+            false,
+            Pass::First
         ));
         assert!(!result_passes_sanity(
             &result_node("hello world", "Base64", "English Checker", 4103),
-            false
+            false,
+            Pass::First
         ));
     }
 }

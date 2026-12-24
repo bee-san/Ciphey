@@ -90,6 +90,8 @@ export interface SearchResult {
   description: string | null;
   /** For pyWhat's formats, how sure the checker is, from 0 to 1, else null. */
   confidence: number | null;
+  /** Whether only the deep pass found it, which goes through pairs of ciphers when there is nothing else left to try. */
+  deepPass: boolean;
   /** When it was found, in milliseconds since `new Search`. */
   elapsedMs: number;
   /** The id of the node it was decoded from, the end of the winning branch. null if the input was plaintext. */
@@ -508,6 +510,8 @@ pub struct JsSearchResult {
     pub description: Option<String>,
     /// `confidence`
     pub confidence: Option<f32>,
+    /// `deepPass`
+    pub deep_pass: bool,
     /// `elapsedMs`
     pub elapsed_ms: f64,
     /// `nodeId`
@@ -530,6 +534,7 @@ impl From<&SearchResult> for JsSearchResult {
             checker_name: detection.map(|d| d.checker.name()),
             description: detection.map(|d| d.description.clone()),
             confidence: detection.and_then(|d| d.confidence),
+            deep_pass: result.deep_pass,
             elapsed_ms: as_millis(result.elapsed),
             node_id: result.node_id,
         }
