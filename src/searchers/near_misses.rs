@@ -15,7 +15,7 @@ use crate::{CrackResult, DecoderResult};
 /// The most near misses a search keeps.
 pub(crate) const MAX_NEAR_MISSES: usize = 5;
 
-/// The least [`Evidence::log10`] of a near miss.
+/// The least [`Evidence::log10`] of a near miss, above that of the input.
 const MIN_EVIDENCE: f64 = 3.0;
 
 /// The fewest letters a near miss has.
@@ -195,8 +195,8 @@ impl NearMiss {
 /// The texts of a search that came nearest to English, the best first.
 #[derive(Debug)]
 pub(crate) struct NearMisses {
-    /// The evidence that a near miss has to have more of: [`MIN_EVIDENCE`], or what the input has
-    /// as it is.
+    /// The evidence that a near miss has to have more of: what the input has as it is, and
+    /// [`MIN_EVIDENCE`]. Its words in another order are no news.
     least: f64,
     /// At most [`MAX_NEAR_MISSES`], each with other letters.
     best: Vec<NearMiss>,
@@ -207,7 +207,7 @@ impl NearMisses {
     pub(crate) fn new(input: &str) -> NearMisses {
         let input = Evidence::of(input).filter(|evidence| !evidence.backwards);
         NearMisses {
-            least: input.map_or(MIN_EVIDENCE, |input| input.log10.max(MIN_EVIDENCE)),
+            least: input.map_or(0.0, |input| input.log10.max(0.0)) + MIN_EVIDENCE,
             best: Vec::new(),
         }
     }
