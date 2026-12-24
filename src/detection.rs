@@ -59,7 +59,7 @@ use serde::{Deserialize, Serialize};
 use crate::checkers::checker_result::CheckResult;
 use crate::checkers::checker_type::{Check, Checker};
 use crate::checkers::code_checker::CodeChecker;
-use crate::checkers::english::EnglishChecker;
+use crate::checkers::english::{is_short_plaintext, short_plaintext, EnglishChecker};
 use crate::checkers::json_checker::JsonChecker;
 use crate::checkers::lemmeknow_checker::{self, LemmeKnow};
 use crate::checkers::password::PasswordChecker;
@@ -520,7 +520,16 @@ pub(crate) fn for_accepted_decoding(
         CheckerKind::LemmeKnow => Some(Checker::<LemmeKnow>::new().check(text)),
         CheckerKind::Json => Some(Checker::<JsonChecker>::new().check(text)),
         CheckerKind::Password => Some(Checker::<PasswordChecker>::new().check(text)),
-        CheckerKind::English => Some(Checker::<EnglishChecker>::new().check(text)),
+        CheckerKind::English => {
+            let result = Checker::<EnglishChecker>::new().check(text);
+            // The search's answer if it finds nothing but a short word
+            let is_short = !result.is_identified && is_short_plaintext(text);
+            Some(if is_short {
+                short_plaintext(text)
+            } else {
+                result
+            })
+        }
         CheckerKind::Code => Some(Checker::<CodeChecker>::new().check(text)),
         CheckerKind::JwtStructure => Some(structure_result(text)),
         // The hash is not kept, so the match can't be re-run; the checker's own

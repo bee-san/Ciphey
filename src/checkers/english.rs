@@ -657,6 +657,41 @@ pub(crate) fn has_mostly_words(text: &str, min_ratio: f64) -> bool {
     known as f64 >= min_ratio * words.len() as f64
 }
 
+/// Whether `text` is a plaintext too short for [`EnglishChecker`]: a common word of two or
+/// three letters (`dog`, `Run.`, `OK`), or a phrase of such words (`go on`, `I am`).
+///
+/// Random letters are such a word far too often for a text that a cipher made. The search
+/// asks this only of what encodings alone lead to, and answers with it only if it finds
+/// nothing else.
+pub(crate) fn is_short_plaintext(text: &str) -> bool {
+    let mut longest = 0;
+    for word in text.trim().split(' ') {
+        let letters = word.trim_end_matches(['.', ',', '!', '?']);
+        let is_word = letters.len() <= 3
+            && word.len() <= letters.len() + 3
+            && letters.bytes().all(|b| b.is_ascii_alphabetic())
+            && has_word_case(letters.as_bytes())
+            && is_short_word(&letters.to_ascii_lowercase());
+        if !is_word {
+            return false;
+        }
+        longest = longest.max(letters.len());
+    }
+    longest >= 2
+}
+
+/// The [`EnglishChecker`]'s result for `text`, a [short plaintext](is_short_plaintext) the
+/// search answers with. It is reported as a `Short word`, not as `Words`, because it is weaker
+/// evidence.
+pub(crate) fn short_plaintext(text: &str) -> CheckResult {
+    CheckResult {
+        is_identified: true,
+        text: text.to_string(),
+        description: "Short word".to_string(),
+        ..CheckResult::new(&Checker::<EnglishChecker>::new())
+    }
+}
+
 /// Letters that the known words of three letters or more in a [convincing](is_convincing)
 /// text have between them.
 const CONVINCING_LETTERS: usize = 6;
@@ -1492,5 +1527,25 @@ mod tests {
             assert!(!english(rsa, sensitivity), "{sensitivity:?}");
         }
         assert!(english("Flag 2024", Sensitivity::Medium));
+    }
+
+    #[test]
+    fn short_plaintexts_are_common_short_words() {
+        for text in [
+            "dog", "Run.", "yes", "OK", "Hi!", "go on", "I am", "dog\n", "No, no.", "hi mom",
+        ] {
+            assert!(is_short_plaintext(text), "{text:?}");
+        }
+        for text in [
+            "", " ", "a", "I", "I a", "xq", "zzz", "dOg", "oK", "d.o.g", "go  on", "no 1", ".ok",
+            "ok.....", "word", "the word", "dög",
+        ] {
+            assert!(!is_short_plaintext(text), "{text:?}");
+        }
+        // The checker leaves the words alone to the search
+        for text in ["dog", "OK", "go on"] {
+            assert!(!english(text, Sensitivity::High), "{text:?}");
+        }
+        assert!(english("hi mom", Sensitivity::Low));
     }
 }

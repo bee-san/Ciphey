@@ -22,7 +22,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::checkers::checker_type::{Check, Checker};
-use crate::checkers::english::EnglishChecker;
+use crate::checkers::english::{is_short_plaintext, EnglishChecker};
 use crate::decoders::crack_results::CrackResult;
 use crate::decoders::freedom::{counted_free_steps, too_free, Freedom};
 use crate::decoders::interface::{Decoder, DefaultDecoder};
@@ -384,6 +384,7 @@ pub(crate) fn confidence_for<'a>(
         Some(CheckerKind::Code) => 0.8,
         Some(CheckerKind::Password) => 0.8,
         Some(CheckerKind::English) if is_strict_english(text) => 0.95,
+        Some(CheckerKind::English) if is_short_plaintext(text) => 0.5,
         Some(CheckerKind::English) => 0.85,
         _ => 0.5,
     };

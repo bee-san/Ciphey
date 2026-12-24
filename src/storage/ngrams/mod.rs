@@ -86,8 +86,8 @@ static SHORT_WORD_LIST: Lazy<Vec<&'static str>> = Lazy::new(|| SHORT_WORDS.lines
 
 /// Short words of modern English that the 19th-century books the list is built from
 /// hardly use.
-const MODERN_SHORT_WORDS: [&str; 10] = [
-    "app", "hey", "hi", "id", "lol", "ok", "pc", "tv", "web", "wow",
+const MODERN_SHORT_WORDS: [&str; 11] = [
+    "app", "hey", "hi", "id", "lol", "mom", "ok", "pc", "tv", "web", "wow",
 ];
 
 /// `english_bigrams.txt` as log10 probabilities, indexed `[first][second]`.
