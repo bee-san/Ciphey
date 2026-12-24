@@ -324,7 +324,8 @@ decoder_functions! {
     base32768: Base32768Decoder, aliases [], key None;
 
     /// Decodes Base32 written with base32hex, Crockford's, the z-base-32 or the Nano
-    /// alphabet, trying each one. The key names the alphabet. Standard Base32 is [`base32`](fn@base32).
+    /// alphabet, trying each one. The key names the alphabet. Standard Base32 is
+    /// [`base32`](fn@base32).
     ///
     /// ```
     /// let decoded = ciphey::decoders::base32_variants(
