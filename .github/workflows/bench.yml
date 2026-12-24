@@ -31,9 +31,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { side: A, set: good }
           - { side: B, set: good }
-          - { side: A, set: junk }
           - { side: B, set: junk }
     steps:
       - uses: actions/checkout@v4
