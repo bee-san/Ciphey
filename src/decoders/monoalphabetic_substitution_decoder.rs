@@ -19,7 +19,7 @@
 //! 4. No Caesar, Atbash or Affine key turns it into English, and it isn't English as it is.
 //!
 //! In a search, other decoders wait for the slowest. There, [`crack_quickly`] gives up early and
-//! leaves texts under 60 letters alone, and the search comes back to the [`open_question`]s once it
+//! leaves texts under 100 letters alone, and the search comes back to the [`open_question`]s once it
 //! has nothing better to do.
 //!
 //! Every substitution of one plaintext has the same letter pattern, so results are cached
@@ -48,7 +48,7 @@ use std::time::Duration;
 const MIN_LETTERS: usize = 30;
 
 /// [`crack_quickly`] leaves texts with fewer letters than this alone. They take the longest.
-const MIN_QUICK_LETTERS: usize = 60;
+const MIN_QUICK_LETTERS: usize = 100;
 
 /// Minimum index of coincidence of a long text. A substitution doesn't change it. English has
 /// about 0.066, Vigenère averages 0.044 and random letters 0.038. Short texts vary more, so they

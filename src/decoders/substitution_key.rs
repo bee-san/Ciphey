@@ -79,9 +79,6 @@ const REFINED_COST: i32 = 8 * QUADGRAM_SCALE as i32;
 /// How many ways to move three letters are tried when no swap of two improves a key.
 const CYCLES: usize = 100;
 
-/// A search with less evidence than this for each letter is given up, see [`Effort`].
-const HOPELESS: f64 = -0.2;
-
 /// The most readings that are returned.
 const MAX_READINGS: usize = 3;
 
@@ -114,24 +111,49 @@ const PAIR_WEIGHT: f64 = 0.5;
 /// How much is done to find a key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Effort {
-    /// A few chains, on this thread. It solves nine in ten of the texts that [`Effort::Full`]
-    /// solves from 100 letters on, and gives most texts up that aren't a substitution after the
-    /// first four.
+    /// A few chains, on this thread. From 100 letters on it solves nine in ten of the texts that
+    /// [`Effort::Full`] solves, and gives 19 in 20 of those up after 10 ms that aren't a
+    /// substitution.
     Quick,
-    /// Up to 48 chains, on all threads. A tenth of a second of work for each 16 or so.
+    /// Up to 48 chains, on all threads. A quarter of a second of work for 50 letters.
     Full,
 }
 
 impl Effort {
-    /// How many chains are in a round, how many rounds there are, after how many of them a
-    /// [hopeless](HOPELESS) search ends, and how many chains have to agree on the best key to end
-    /// one early.
-    fn plan(self) -> (u64, u64, u64, u32) {
+    /// How it is spent.
+    fn plan(self) -> Plan {
         match self {
-            Effort::Quick => (4, 3, 1, 2),
-            Effort::Full => (8, 6, 3, 3),
+            Effort::Quick => Plan {
+                chains: 4,
+                rounds: 3,
+                patience: 1,
+                agreeing: 2,
+                least: 0.0,
+            },
+            Effort::Full => Plan {
+                chains: 8,
+                rounds: 6,
+                patience: 3,
+                agreeing: 3,
+                least: -0.15,
+            },
         }
     }
+}
+
+/// How a search goes about it.
+struct Plan {
+    /// How many chains there are in a round.
+    chains: u64,
+    /// The most rounds.
+    rounds: u64,
+    /// After how many of them the search ends if no key was good enough to be refined.
+    patience: u64,
+    /// How many chains have to agree on the best key to end the search early.
+    agreeing: u32,
+    /// The least [evidence](Readings::evidence) of a key that is refined, for each letter and by its
+    /// words alone. Refining adds about 0.1.
+    least: f64,
 }
 
 /// A run of letters that words start with, in a tree of all of them.
@@ -597,6 +619,13 @@ pub(super) struct Readings {
 }
 
 impl Readings {
+    /// There are none that make sense.
+    const NONE: Readings = Readings {
+        keys: Vec::new(),
+        evidence: f64::NEG_INFINITY,
+        wrong: 1.0,
+    };
+
     /// Whether the best key is right beyond reasonable doubt.
     pub(super) fn is_sure(&self) -> bool {
         self.evidence >= MIN_EVIDENCE && self.wrong <= MAX_WRONG
@@ -625,12 +654,13 @@ impl<'t> Search<'t> {
 
     /// The likeliest keys.
     pub(super) fn readings(&self, effort: Effort) -> Readings {
-        let (chains, rounds, patience, agreeing) = effort.plan();
+        let plan = effort.plan();
+        let least = plan.least * self.text.letters.len() as f64;
         let mut ends = Ends::new();
         let mut found: Vec<Found> = Vec::new();
         let mut refined: Vec<(Key, f32)> = Vec::new();
-        for round in 0..rounds {
-            let seeds: Vec<u64> = (round * chains..(round + 1) * chains).collect();
+        for round in 0..plan.rounds {
+            let seeds: Vec<u64> = (round * plan.chains..(round + 1) * plan.chains).collect();
             let keys: Vec<(Key, f32)> = match effort {
                 Effort::Quick => seeds.iter().map(|&seed| self.chain(seed)).collect(),
                 Effort::Full => seeds.par_iter().map(|&seed| self.chain(seed)).collect(),
@@ -638,9 +668,11 @@ impl<'t> Search<'t> {
             for (key, words) in keys {
                 self.count(&mut found, key, words);
             }
-            let least = found[0].words - REFINED_MARGIN;
+            let best = found[0].words;
             for found in found.iter_mut().take(REFINED) {
-                if !found.is_refined && found.words >= least {
+                let is_good =
+                    found.words >= best - REFINED_MARGIN && self.evidence(found.words) >= least;
+                if is_good && !found.is_refined {
                     found.is_refined = true;
                     let (key, score) = self.refine(found.key, &mut ends);
                     if !refined.iter().any(|(other, _)| self.is_same(other, &key)) {
@@ -648,10 +680,8 @@ impl<'t> Search<'t> {
                     }
                 }
             }
-            let hopeless = HOPELESS * self.text.letters.len() as f64;
-            if found[0].chains >= agreeing
-                || round + 1 >= patience && self.evidence(best_score(&refined)) < hopeless
-            {
+            let is_hopeless = refined.is_empty() && round + 1 >= plan.patience;
+            if is_hopeless || found[0].chains >= plan.agreeing {
                 break;
             }
         }
@@ -680,7 +710,9 @@ impl<'t> Search<'t> {
     /// Looks at the keys near the best of `refined`, and compares them all.
     fn compare(&self, mut refined: Vec<(Key, f32)>, ends: &mut Ends) -> Readings {
         refined.sort_by(|a, b| b.1.total_cmp(&a.1));
-        let (best, score) = refined[0];
+        let Some(&(best, score)) = refined.first() else {
+            return Readings::NONE;
+        };
         let mut state = State::new(self.text, best);
         for (a, b) in self.text.swaps() {
             if state.try_swap(a, b) <= REFINED_COST {
@@ -884,10 +916,4 @@ struct Found {
     chains: u32,
     /// Whether it was refined.
     is_refined: bool,
-}
-
-/// The best score of `keys`.
-fn best_score(keys: &[(Key, f32)]) -> f32 {
-    let scores = keys.iter().map(|&(_, score)| score);
-    scores.fold(f32::NEG_INFINITY, f32::max)
 }
