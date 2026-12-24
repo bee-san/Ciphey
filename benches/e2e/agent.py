@@ -178,8 +178,8 @@ def parse_claude(out):
 class Claude:
     adapter = "claude"
 
-    def __init__(self, model, args):
-        self.model, self.args, self.usage = model, args, args.usage
+    def __init__(self, model, args, mcp):
+        self.model, self.args, self.mcp, self.usage = model, args, mcp, args.usage
         self.path = shutil.which(args.claude)
         if not self.path:
             raise SystemExit(f"{args.claude}: not found (Claude Code runs the claude: models)")
@@ -204,7 +204,7 @@ class Claude:
         if self.args.effort:
             argv += ["--effort", self.args.effort]
         if arm == "with":
-            server = {"command": self.args.mcp, "args": [], "env": {"HOME": home}}
+            server = {"command": self.mcp, "args": [], "env": {"HOME": home}}
             argv += ["--mcp-config", json.dumps({"mcpServers": {"ciphey": server}}), "--allowedTools", "mcp__ciphey"]
         out, err, rc, secs = run_process(argv, env, self.args.timeout, cwd=cwd, stdin=question.encode("utf-8"))
         run = parse_claude(out)
@@ -311,8 +311,8 @@ class McpClient:
 class OpenAI:
     adapter = "openai"
 
-    def __init__(self, model, args):
-        self.model, self.args = model, args
+    def __init__(self, model, args, mcp):
+        self.model, self.args, self.mcp = model, args, mcp
         self.key = os.environ.get(args.key_env, "")
         if not self.key:
             raise SystemExit(f"${args.key_env} isn't set (--key-env names the variable with the key for {args.base_url})")
@@ -345,7 +345,7 @@ class OpenAI:
         row = {"turns": 0, "input_tokens": 0, "output_tokens": 0}
         used, status, output, sure, text = [], "unreadable", None, None, ""
         t0 = time.perf_counter()
-        mcp = McpClient(self.args.mcp, home) if arm == "with" else None
+        mcp = McpClient(self.mcp, home) if arm == "with" else None
         try:
             body = {"model": self.model, "messages": messages}
             if self.args.effort:
@@ -383,11 +383,11 @@ class OpenAI:
 MODELS = {c.adapter: c for c in (Claude, OpenAI)}
 
 
-def make_model(spec, args):
+def make_model(spec, args, mcp):
     adapter, _, name = spec.partition(":")
     if adapter not in MODELS or not name:
         raise SystemExit(f"{spec}: a model is claude:NAME or openai:NAME")
-    return MODELS[adapter](name, args)
+    return MODELS[adapter](name, args, mcp)
 
 
 # ---------------------------------------------------------------------------------------
@@ -607,7 +607,7 @@ def fake_program(folder, name, source):
     return path
 
 
-def openai_selftest(tmp, args, case):
+def openai_selftest(tmp, args, mcp, case):
     """The OpenAI adapter and the MCP client against a scripted server: a 429, a tool call, an answer."""
     import http.server
 
@@ -636,7 +636,7 @@ def openai_selftest(tmp, args, case):
     args.base_url, args.key_env = f"http://127.0.0.1:{server.server_address[1]}/v1", "AGENT_SELFTEST_KEY"
     os.environ["AGENT_SELFTEST_KEY"] = "k"
     try:
-        row = run_case(OpenAI("fake", args), "with", case, 1, tmp, tmp)
+        row = run_case(OpenAI("fake", args, mcp), "with", case, 1, tmp, tmp)
     finally:
         server.shutdown()
         server.server_close()
@@ -685,14 +685,15 @@ def selftest():
         pass
     tmp = tempfile.mkdtemp(prefix="ciphey-agent-selftest-")
     try:
-        args = argparse.Namespace(mcp=fake_program(tmp, "mcp", FAKE_MCP), claude=fake_program(tmp, "claude", FAKE_CLAUDE),
+        mcp = fake_program(tmp, "mcp", FAKE_MCP)
+        args = argparse.Namespace(claude=fake_program(tmp, "claude", FAKE_CLAUDE),
                                   timeout=30, effort=None, usage=Usage(0.8))
         os.environ["SECRET_OF_THE_BENCHMARK"] = "x"  # the sessions must not see the caller's environment
-        model = Claude("m", args)
+        model = Claude("m", args, mcp)
         rows = [run_case(model, arm, hi, 1, tmp, tmp) for arm in ARMS]
         checks.append(("claude", [(r["verdict"], r["tools"], r["input_tokens"], r["seconds"]) for r in rows],
                        [("nothing", "", 6, 1.5), ("correct", "decode", 6, 1.5)]))
-        checks += openai_selftest(tmp, args, hi)
+        checks += openai_selftest(tmp, args, mcp, hi)
         rows.append({**rows[1], "repeat": 2, "verdict": "wrong", "confidence": 0.9})
         path = os.path.join(tmp, "results.tsv")
         with open(path, "w", encoding="utf-8") as fh:
@@ -738,15 +739,15 @@ def mcp_program(which):
     return path if os.access(path, os.X_OK) else None
 
 
-def describe(args, models, corpus_sha, stamp):
+def describe(args, mcp, models, corpus_sha, stamp):
     """meta.json: what a run needs to be compared with another one."""
     meta = {"started_utc": stamp, "corpus": args.corpus, "corpus_sha256": corpus_sha, "repeat": args.repeat, "jobs": args.jobs,
             "timeout_s": args.timeout, "effort": args.effort or "default", "models": {m.model: m.info() for m in models},
             "question_sha256": hashlib.sha256((SYSTEM + QUESTION).encode("utf-8")).hexdigest(), "uptime_start": uptime()}
-    if args.mcp:
-        with open(args.mcp, "rb") as fh:
+    if mcp:
+        with open(mcp, "rb") as fh:
             meta["mcp_sha256"] = hashlib.sha256(fh.read()).hexdigest()
-        meta["mcp_version"] = subprocess.run([args.mcp, "--version"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60).stdout.strip()
+        meta["mcp_version"] = subprocess.run([mcp, "--version"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60).stdout.strip()
     return meta
 
 
@@ -822,11 +823,11 @@ def main():
     if not args.models or args.repeat < 1 or args.jobs < 1:
         ap.error("give at least one model, and --repeat and --jobs of 1 or more")
     arms = ARMS if args.arms == "both" else [args.arms]
-    which, args.mcp = args.mcp, mcp_program(args.mcp) if "with" in arms else None
-    if "with" in arms and not args.mcp:
-        ap.error(f"--mcp {which}: no such ciphey-mcp (cargo build --release --features mcp --bin ciphey-mcp)")
+    mcp = mcp_program(args.mcp) if "with" in arms else None
+    if "with" in arms and not mcp:
+        ap.error(f"--mcp {args.mcp}: no such ciphey-mcp (cargo build --release --features mcp --bin ciphey-mcp)")
     args.usage = Usage(args.max_usage)
-    models = [make_model(spec, args) for spec in args.models]
+    models = [make_model(spec, args, mcp) for spec in args.models]
     sel = select_cases(cases, args.subset, args.category, args.ids)
     if not sel:
         ap.error("no case matches the selection (--subset, --category, --ids)")
@@ -836,7 +837,7 @@ def main():
     path = os.path.join(out_dir, "results.tsv")
     done = {(r["model"], r["arm"], r["id"], r["repeat"]) for r in read_rows(path) if r["status"] != "error"} if args.resume else set()
     jobs = plan(models, sel, arms, args.repeat, done)
-    meta = {**describe(args, models, corpus_sha, stamp), "cases": len(sel)}
+    meta = {**describe(args, mcp, models, corpus_sha, stamp), "cases": len(sel)}
     print(f"{len(jobs)} sessions ({len(done)} done before), {args.jobs} at a time, in {out_dir}", flush=True)
     with open(path, "a", encoding="utf-8") as results:
         if not results.tell():
