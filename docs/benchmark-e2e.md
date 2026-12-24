@@ -341,8 +341,8 @@ times don't compare.
   Four-square), ADFGX and ADFGVX, and one substitution, one Playfair and one Hill cipher.
 
 Four cases that the baseline solved are lost: `enc.bacon26.1`, `enc.zero_width_sep.1`,
-`lang.es.base64` and `lang.es.plain`. The corpus also doesn't show what the rule below costs on
-plain Vigenère.
+`lang.es.base64` and `lang.es.plain`. The corpus also doesn't show what the rule below cost on
+plain Vigenère in that version.
 
 ## Inputs with no answer: the release gate
 
@@ -362,6 +362,8 @@ key chosen to make the output read well). Encodings are *fixed*: their input has
 * Behind two, both must be transforms that people stack (Caesar, ROT47, ROT18, Atbash, Reverse,
   Reverse each word, the rail fence). At least 60% of the words must be known, with six letters or
   more in those of three letters and up. A CTF flag with a flag word in its prefix will do too.
+* A Vigenère key found after Reverse or Reverse each word will do as well, if the answer has as many
+  known words. The Vigenère cracker only answers with evidence for its key.
 * Other paths are never searched. A final Reverse right after a key-fitting step doesn't count as a
   step: "repeating-key XOR, then reverse" is a real layering.
 
@@ -387,16 +389,29 @@ between (ROT13 and Reverse, ROT47 around Base64, Vigenère and Reverse, ...).
 | pairs of ciphers solved | 221/256 | 30/256 | 216/256 |
 | pairs of ciphers with a wrong answer | 18 | 9 | 5 |
 
-The middle column is an earlier version of the rule, in an earlier build. What the rule gives up is
+The middle column is an earlier version of the rule, in an earlier build. What the rule gave up was
 Vigenère under Reverse, which was found 6 times in 32 before: behind another cipher the key-fitting
-crackers make English of random letters too often. A crib (`--regex` with a word of the plaintext)
-switches the rule off, and found 3 of 10 such sentences in 10 s each.
+crackers make English of random letters too often.
 
-It also costs plain Vigenère, which these inputs don't cover. Atbash and then Beaufort undoes Vigenère
-too, and Beaufort's key search is the better one, so the search found many keys that way. Of 100
-held-out sentences of 30 to 79 letters under five keys, master found 62 before the rule (34 of them
-via Atbash and Beaufort) and finds 28 with it; with the ciphertext reversed, 62 before and none now
-([#1254](https://github.com/bee-san/Ciphey/issues/1254)).
+**Vigenère** ([#1254](https://github.com/bee-san/Ciphey/issues/1254)). The rule cost plain Vigenère too,
+which these inputs don't cover. Atbash and then Beaufort undoes Vigenère, and Beaufort's key search was
+the better one, so the search found many keys that way. Now the Vigenère cracker finds them itself: it
+looks for the key with the most English letter pairs, improves it with quadgrams, and only answers if
+the plaintext is 1,000 times likelier in English than the number of keys explains. That is enough to
+allow it behind a reversal. 100 held-out sentences of 30 to 79 letters under `KEY`, `LEMON`, `CIPHER`,
+`SECRET` and `CRYPTO` (2026-12-24, 5 s timeout, no crib):
+
+| | before the rule (`4936513e`) | with the rule (`b77524e0`) | with the new key search |
+|---|---:|---:|---:|
+| Vigenère: right | 58 | 31 | 94 |
+| ... of them via `Vigenere` / `atbash → Beaufort` | 31 / 27 | 31 / 0 | 94 / 0 |
+| Vigenère, then reversed: right | 58 | 0 | 94 |
+| wrong answers, both sets (200 inputs) | 34 | 2 | 0 |
+| inputs without a plaintext answered | | 6/390 | 6/390 |
+| pairs of ciphers solved | | 216/256 | 232/256 |
+
+The six that are missing have 30 to 41 letters, too few for a key of five or six. The corpus v1 verdicts
+are the same with the new key search as without it.
 
 **Giving up early.** Most of the search space of an input without a plaintext is paths that the rule
 leaves out, so the search runs out of them and answers "not found" instead of running to the timeout:

@@ -134,7 +134,7 @@ const STACKED: &[&str] = &[
 /// The [`FITTING`] crackers that only answer if the plaintext is so much more likely in English
 /// than at random that the number of keys is no explanation (see
 /// [`periodic_key`](super::periodic_key)). A [`REVERSALS`] step before one only doubles the
-/// readings: with 43,000 texts that weren't Vigenère, its cracker had no answer to any.
+/// readings: with 43,000 texts that weren't Vigenère, its cracker had no wrong answer.
 const PROVEN: &[&str] = &["Vigenere"];
 
 /// The [`TRANSFORMS`] with a single reading that a [`PROVEN`] cracker can't undo itself, as it

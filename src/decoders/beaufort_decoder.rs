@@ -167,7 +167,7 @@ const MAX_CHECKED: usize = 3;
 const MIN_CHECKED_SCORE: f32 = -5.0;
 
 /// The least evidence for the key of a decryption shown to the checker, see
-/// [`Candidate`](super::periodic_key::Candidate). Without it 3 of 43,000 texts that weren't
+/// [`Candidate`](super::periodic_key::Candidate). Without it 3 of 42,000 texts that weren't
 /// Beaufort had an answer, with it none, and it rejected none of 651 right keys.
 const MIN_EVIDENCE: f64 = 2.0;
 

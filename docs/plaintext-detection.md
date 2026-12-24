@@ -581,7 +581,8 @@ other two are right: the hash cracker, which is newer than the data set, finds t
 and SHA-1 hashes in `no_answer` are of `ciphey`.
 
 Nothing found: `SEKAI{...}` under ROT13, Caesar, Atbash, the rail fence, and ROT13 inside
-Base64 (a crib finds all five), and #1031's Vigenère sentence, see below.
+Base64 (a crib finds all five), and #1031's Vigenère sentence, which is found since
+[#1254](https://github.com/bee-san/Ciphey/issues/1254).
 
 ## Known weaknesses
 
@@ -595,11 +596,10 @@ Base64 (a crib finds all five), and #1031's Vigenère sentence, see below.
   `hi`, `ok` and `mom` (`hi mom`). Four-letter words aren't accepted from Caesar, ROT47,
   railfence or Vigenère, and a Caesar shift of a five-letter word can be another word (`Lorry`
   and `Fills`).
-- **Vigenère** ([#1254](https://github.com/bee-san/Ciphey/issues/1254)): the decoder's key search
-  is weaker than Beaufort's. The search used to make up for it with Atbash and then Beaufort,
-  which undoes Vigenère too, but the rule in `src/decoders/freedom.rs` rejects that path. Of
-  100 held-out sentences of 30 letters or more, 28 are found, against 62 before the rule, and
-  with the ciphertext reversed none, against 62. A crib switches the rule off.
+- **Short Vigenère**: the key search needs about five letters of text for each letter of the key.
+  Of 100 held-out sentences of 30 letters or more with keys of three to six letters, 94 are found,
+  and as many with the ciphertext reversed; of sentences with 12 random letters as the key a
+  quarter. Behind any other cipher Vigenère needs a crib (`src/decoders/freedom.rs`).
 - **Inputs with no plaintext** ([#1256](https://github.com/bee-san/Ciphey/issues/1256)) seldom get
   an answer since that rule: 2 of corpus v1's 39 do, and 6 of 390 made the same way with other
   seeds. Most of what is left needs one key-fitting cracker (Hill, the null cipher, T9 on
