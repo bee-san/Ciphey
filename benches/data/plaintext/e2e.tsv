@@ -166,8 +166,8 @@ no_answer	md5_apple	1f3870be274f6c49b3e31a0c6728957f	-
 no_answer	sha1_apple	d0be2dc421be4fcd0172e5afceea3970e2f3d940	-
 no_answer	md5_zebra	69c459dd76c6198f72f0c20ddd3c9447	-
 no_answer	sha1_zebra	38aa53de31c04bcfae9163cc23b7963ed9cf90f7	-
-no_answer	md5_ciphey	65aceb62e48136baaad4c3df3cc89bdf	-
-no_answer	sha1_ciphey	4ae6e6b0d2cc66305737df35a08b4d5d7b034290	-
+no_answer	md5_ciphey	65aceb62e48136baaad4c3df3cc89bdf	ciphey
+no_answer	sha1_ciphey	4ae6e6b0d2cc66305737df35a08b4d5d7b034290	ciphey
 no_answer	sha256_x	2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881	-
 no_answer	upper8	NBBALDMJ	-
 no_answer	lower8	oeqyqqtl	-
