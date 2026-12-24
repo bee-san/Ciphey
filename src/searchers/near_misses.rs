@@ -96,11 +96,9 @@ impl Evidence {
     }
 }
 
-/// How much likelier each letter is in English than in random text, as a power of ten.
-static LETTERS: Lazy<[f32; 26]> = Lazy::new(|| {
-    let likelier = |letter: u8| LetterRun::default().push(letter) + 26f64.log10();
-    std::array::from_fn(|index| likelier(b'a' + index as u8) as f32)
-});
+/// The [`letter_evidence`] of each letter by itself.
+static LETTERS: Lazy<[f32; 26]> =
+    Lazy::new(|| std::array::from_fn(|index| letter_evidence([b'a' + index as u8].iter()) as f32));
 
 /// Whether `text` has enough letters, few other characters, and more of the letters that are
 /// frequent in English than chance gives. The search asks this of every text it makes, and few
