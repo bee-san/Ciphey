@@ -23,15 +23,18 @@ use serde::{Deserialize, Serialize};
 
 use crate::checkers::checker_type::{Check, Checker};
 use crate::checkers::english::{is_short_plaintext, EnglishChecker};
+use crate::config::get_config;
 use crate::decoders::crack_results::CrackResult;
 use crate::decoders::freedom::{counted_free_steps, too_free, Freedom};
 use crate::decoders::interface::{Decoder, DefaultDecoder};
 use crate::decoders::{identify_hash, HashCandidate};
 use crate::detection::CheckerKind;
-use crate::{CipheyError, DecoderResult};
+use crate::searchers::near_misses::Ending;
+use crate::{CipheyError, DecoderResult, SearchReport};
 use gibberish_or_not::Sensitivity;
 
 use super::flags::{flags, Flag};
+use super::not_found::{self, NearMiss, NextStep, StoppedBecause};
 use super::{capped, round2, MAX_STEP_OUTPUT_CHARS};
 
 /// How a decode ended.
@@ -101,6 +104,23 @@ pub struct DecodeOutput {
     /// hash type the input can be. The common ones come first; left out if there are none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hash_candidates: Vec<HashCandidate>,
+    /// Only if nothing was found: why the search stopped, `search_finished` or `timeout`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stopped_because: Option<StoppedBecause>,
+    /// Only if nothing was found: how long the search ran, in seconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub elapsed_secs: Option<f64>,
+    /// Only if nothing was found: up to five readings that Ciphey REJECTED, the most English
+    /// first. They are clues, not answers: don't report one as the plaintext unless you can read
+    /// it as a whole sentence yourself.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub near_misses: Vec<NearMiss>,
+    /// Only if nothing was found: the kinds of paths that weren't searched.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skipped: Option<String>,
+    /// Only if nothing was found: up to three calls that try something new.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub next_steps: Vec<NextStep>,
 }
 
 /// One decoder applied on the way to the plaintext.
@@ -155,6 +175,11 @@ impl DecodeOutput {
             untrusted: true,
             timeout_secs,
             hash_candidates: Vec::new(),
+            stopped_because: None,
+            elapsed_secs: None,
+            near_misses: Vec::new(),
+            skipped: None,
+            next_steps: Vec::new(),
         }
     }
 
@@ -164,6 +189,33 @@ impl DecodeOutput {
         if self.status != DecodeStatus::Decoded && !text.trim().contains(char::is_whitespace) {
             self.hash_candidates = identify_hash(text);
         }
+        self
+    }
+
+    /// Adds what `report` says about the search for the plaintext of `text`, if it found none: why
+    /// it stopped, what came near and what to try next. Call it after
+    /// [`or_hash_types`](Self::or_hash_types), and while the config of the search is in use.
+    pub fn or_report(mut self, report: &SearchReport, text: &str) -> Self {
+        let Some(ending) = report
+            .ending
+            .filter(|_| self.status != DecodeStatus::Decoded)
+        else {
+            return self;
+        };
+        self.stopped_because = Some(match ending {
+            Ending::Finished => StoppedBecause::SearchFinished,
+            Ending::TimedOut => StoppedBecause::Timeout,
+        });
+        self.elapsed_secs = Some((report.elapsed.as_secs_f64() * 10.0).round() / 10.0);
+        self.near_misses = not_found::near_misses(report);
+        self.skipped = not_found::skipped(report, text);
+        self.next_steps = not_found::next_steps(
+            report,
+            text,
+            get_config().regex.is_some(),
+            !self.hash_candidates.is_empty(),
+            self.timeout_secs,
+        );
         self
     }
 
@@ -229,14 +281,13 @@ impl DecodeOutput {
             path: answer.path,
             checker: Some(answer.checker),
             alternatives,
-            untrusted: true,
-            timeout_secs,
             // Only the hash cracker lists any
             hash_candidates: decoded
                 .path
                 .iter()
                 .flat_map(|step| step.hash_candidates.iter().cloned())
                 .collect(),
+            ..Self::without_plaintext(DecodeStatus::Decoded, timeout_secs)
         }
     }
 }

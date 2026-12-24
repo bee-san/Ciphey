@@ -115,6 +115,7 @@ pub use decoders::{
 pub use detection::{detect_plaintext, is_plaintext, DetectOptions, Detection};
 pub use error::CipheyError;
 pub use search::{Search, SearchOptions};
+pub use searchers::SearchReport;
 
 /// The version of this library, such as `0.12.1`.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -190,6 +191,21 @@ pub fn perform_cracking(text: &str, config: Config) -> Result<Option<DecoderResu
 pub fn perform_cracking_with_alternatives(
     text: &str,
     config: Config,
+) -> Result<Option<(DecoderResult, Vec<DecoderResult>)>, CipheyError> {
+    perform_cracking_with_report(text, config, &mut SearchReport::default())
+}
+
+/// [`perform_cracking_with_alternatives`], which also puts in `report` what the search did if it
+/// found nothing: why it stopped, what came near, what it left out.
+/// [`agent::DecodeOutput::or_report`] adds that to an answer.
+///
+/// # Errors
+///
+/// As [`perform_cracking`].
+pub fn perform_cracking_with_report(
+    text: &str,
+    config: Config,
+    report: &mut SearchReport,
 ) -> Result<Option<(DecoderResult, Vec<DecoderResult>)>, CipheyError> {
     #[cfg(not(target_family = "wasm"))]
     let start_time = SystemTime::now();
@@ -305,7 +321,7 @@ pub fn perform_cracking_with_alternatives(
     ));
     // Perform the search algorithm
     // It will either return a failure or success.
-    let found = searchers::search_with_alternatives(text.clone(), timeout)?;
+    let found = searchers::search_with_alternatives(text.clone(), timeout, report)?;
     let result = found.as_ref().map(|(result, _)| result);
     cli_pretty_printing::success(&format!(
         "DEBUG: lib.rs - Result from search_with_alternatives: {:?}",

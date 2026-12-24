@@ -6,6 +6,7 @@ use std::collections::HashSet;
 use super::*;
 use crate::checkers::checker_type::{Check, Checker};
 use crate::checkers::english::EnglishChecker;
+use crate::decoders::crack_results::CandidateKeys;
 use crate::decoders::DECODER_MAP;
 use crate::detection::CheckerKind;
 use crate::filtration_system::get_all_decoders;
@@ -2226,14 +2227,28 @@ fn decodings_that_are_not_plaintext_come_back_unmarked() {
     let decoded = caesar("xkcd");
     assert_eq!(decoded.candidates.len(), 25, "{decoded:#?}");
     assert!(decoded.plaintext().is_none());
-    assert!(decoded
-        .candidates
-        .iter()
-        .all(|c| c.key.is_none() && !c.is_plaintext()));
-    assert!(
-        decoded.candidates.iter().any(|c| c.text == "kxpq"),
-        "ROT13 is among them"
-    );
+    assert!(decoded.candidates.iter().all(|c| !c.is_plaintext()));
+    let rot13 = decoded.candidates.iter().find(|c| c.text == "kxpq");
+    let rot13 = rot13.expect("ROT13 is among them");
+    assert_eq!(rot13.key.as_deref(), Some("13"));
+
+    // Each with the key that gives it
+    for (decoder, text) in [
+        (
+            "affine",
+            "zoybkgpeotgfyzeydtgtcewyzeomipywbsocugtczncpgngzk",
+        ),
+        ("railfence", "xqzjk vwpfm dhgtl"),
+        ("rot47", "xqzjk vwpfm dhgtl"),
+    ] {
+        let decoded = decode_with(decoder, text, &DecodeOptions::default()).unwrap();
+        assert!(decoded.candidates.len() > 1, "{decoder}: {decoded:#?}");
+        for candidate in decoded.candidates {
+            let decrypted = with_key(decoder, text, candidate.key.as_deref().unwrap());
+            let texts = decrypted.candidates.iter().map(|c| &c.text);
+            assert!(texts.into_iter().any(|t| *t == candidate.text), "{decoder}");
+        }
+    }
 
     // A Base64 decoding that isn't English is still the decoding
     let decoded = base64("AAECAwQFBgc=");
@@ -2273,6 +2288,13 @@ fn empty_and_repeated_decodings_are_dropped() {
 
 #[test]
 fn keys_are_shared_out_between_candidates() {
+    let decoder = Decoder::<crate::decoders::caesar_decoder::CaesarDecoder>::new();
+    let candidate_keys = |key: Option<&str>, count| {
+        let mut result = CrackResult::new(&decoder, "text".to_string());
+        result.key = key.map(str::to_string);
+        let keys = (0..count).map(|index| result.key_of(index, count));
+        keys.collect::<Vec<_>>()
+    };
     assert_eq!(
         candidate_keys(Some("a=5, b=8"), 1),
         [Some("a=5, b=8".into())]
@@ -2284,6 +2306,12 @@ fn keys_are_shared_out_between_candidates() {
     assert_eq!(candidate_keys(Some("0x01, 0x02"), 3), [None, None, None]);
     assert_eq!(candidate_keys(None, 2), [None, None]);
     assert!(candidate_keys(Some("key"), 0).is_empty());
+
+    // Keys that have a comma themselves
+    let mut result = CrackResult::new(&decoder, "text".to_string());
+    let keys = ["a=5, b=8", "a=7, b=3"].map(str::to_string);
+    result.candidate_keys = CandidateKeys::Listed(keys.to_vec());
+    assert_eq!(result.key_of(1, 2).as_deref(), Some("a=7, b=3"));
 }
 
 #[test]

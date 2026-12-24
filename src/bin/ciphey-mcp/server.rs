@@ -143,7 +143,8 @@ pub struct DecodeParams {
     #[schemars(range(min = 1, max = MAX_TIMEOUT_SECS))]
     pub timeout_secs: Option<u32>,
     /// A regex or crib the plaintext must match, such as a flag format like `flag\{` (at most
-    /// 1000 characters). When set, only text matching it is accepted as plaintext.
+    /// 1000 characters). When set, only text matching it is accepted as plaintext, and any text
+    /// that matches is, so pass something you know is in it: `the|and` matches junk.
     #[schemars(length(max = MAX_REGEX_CHARS))]
     pub regex: Option<String>,
     /// Whether to return the picture of the decode graph (SVG and PNG). Default true. Pass
@@ -275,7 +276,10 @@ impl CipheyMcp {
             applied, in order, and a picture of them, the decode graph (an SVG file in `svg` and \
             a PNG; `include_svg: false` leaves it out). \
             `status` is `decoded`, `not_found` (the search ended without plaintext) or \
-            `timed_out` (retry with a larger `timeout_secs`, or pass a `regex` crib). An empty \
+            `timed_out`. Without plaintext, make the calls in `next_steps` before you try \
+            anything else: they search what this call didn't. `near_misses` has readings that \
+            ciphey rejected: clues, not answers. If you can't read one as a whole sentence, say \
+            that there is no plaintext. An empty \
             `path` means the input already looked like plaintext. If the input can be a hash, \
             `hash_candidates` lists the hash types it can be, with their hashcat modes and John \
             formats, even when it wasn't cracked. If you know the encoding or cipher, have its \
@@ -695,11 +699,7 @@ mod tests {
                 checker: Some("English Checker".to_string()),
                 identified_as: Some("Words".to_string()),
                 confidence: Some(0.9),
-                alternatives: Vec::new(),
-                flags: Vec::new(),
-                untrusted: true,
-                timeout_secs: DEFAULT_TIMEOUT_SECS,
-                hash_candidates: Vec::new(),
+                ..DecodeOutput::without_plaintext(DecodeStatus::Decoded, DEFAULT_TIMEOUT_SECS)
             },
             svg: None,
         })

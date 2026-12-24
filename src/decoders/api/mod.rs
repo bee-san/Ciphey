@@ -56,9 +56,11 @@ impl Decoded {
 
     /// Turns what a decoder's `crack` returned into candidates, dropping empty and repeated
     /// decodings.
-    fn from_crack_result(result: CrackResult) -> Self {
-        let texts = result.unencrypted_text.unwrap_or_default();
-        let keys = candidate_keys(result.key.as_deref(), texts.len());
+    fn from_crack_result(mut result: CrackResult) -> Self {
+        let texts = result.unencrypted_text.take().unwrap_or_default();
+        let keys: Vec<_> = (0..texts.len())
+            .map(|index| result.key_of(index, texts.len()))
+            .collect();
         let mut seen = HashSet::new();
         let mut candidates: Vec<Candidate> = texts
             .into_iter()
@@ -368,23 +370,5 @@ where
         decoder: name_of::<T>(),
         candidates,
         hash_candidates: Vec::new(),
-    }
-}
-
-/// The key of each of `count` candidates: the decoder's key if it made one candidate, one
-/// key each if it listed `count` keys separated by `, ` (as the single-byte XOR cracker
-/// does), otherwise none.
-fn candidate_keys(key: Option<&str>, count: usize) -> Vec<Option<String>> {
-    match key {
-        Some(key) if count == 1 => vec![Some(key.to_string())],
-        Some(key) if count > 1 => {
-            let keys: Vec<&str> = key.split(", ").collect();
-            if keys.len() == count {
-                keys.into_iter().map(|key| Some(key.to_string())).collect()
-            } else {
-                vec![None; count]
-            }
-        }
-        _ => vec![None; count],
     }
 }
