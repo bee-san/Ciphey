@@ -14,7 +14,8 @@ export interface Settings extends Omit<DecodeOptions, "wordlist"> {
 }
 
 export const DEFAULTS: Readonly<Settings> = {
-  timeout: 5,
+  // A search that has to go on with pairs of ciphers takes up to 5 s on one thread, and longer on a phone
+  timeout: 10,
   sensitivity: "medium",
   topResults: false,
   regex: "",
