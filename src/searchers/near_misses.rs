@@ -21,6 +21,10 @@ const MIN_EVIDENCE: f64 = 3.0;
 /// The fewest letters a near miss has.
 const MIN_LETTERS: usize = 10;
 
+/// How many other characters than letters and spaces it can have, one in so many. Sentences have
+/// about one in twenty.
+const OTHERS_ONE_IN: usize = 6;
+
 /// How many letters are read. More would only say the same, and cost time on long texts.
 const MAX_LETTERS: usize = 200;
 
@@ -66,7 +70,8 @@ impl Evidence {
                 others += 1;
             }
         }
-        if letters.len() < MIN_LETTERS || others * 3 > letters.len() {
+        let enough = letters.len() >= MIN_LETTERS && others * OTHERS_ONE_IN <= letters.len();
+        if !enough || is_monotonous(&letters) {
             return None;
         }
         let forwards = letter_evidence(letters.iter());
@@ -94,6 +99,18 @@ impl Evidence {
     pub(crate) fn score(&self) -> f64 {
         (self.log10 / (self.letters as f64 * ENGLISH_PER_LETTER)).clamp(0.0, 1.0)
     }
+}
+
+/// Whether two of `letters` are the same far more often than in English, as in `EDDEDEEDDE` or
+/// `aaaaaaa`. The letters of such a text are likely ones, but it says nothing.
+fn is_monotonous(letters: &[u8]) -> bool {
+    let mut counts = [0usize; 26];
+    for letter in letters {
+        counts[usize::from(letter - b'a')] += 1;
+    }
+    let total = letters.len() as f64;
+    let pairs: usize = counts.iter().map(|&n| n * n.saturating_sub(1)).sum();
+    pairs as f64 / (total * (total - 1.0)) > 0.08 + 1.5 / total
 }
 
 /// How much likelier `letters` are in English, by the three before each, than at random, as a
@@ -151,7 +168,7 @@ impl NearMiss {
     /// `result`, which a checker accepted and the search then rejected, if it is one.
     pub(crate) fn of_result(result: &DecoderResult) -> Option<NearMiss> {
         let (last, path) = result.path.split_last()?;
-        let miss = NearMiss::new(result.text.first()?, path, || last.clone(), MIN_EVIDENCE)?;
+        let miss = NearMiss::new(result.text.first()?, path, || last.clone(), 0.0)?;
         Some(NearMiss {
             was_checked: true,
             ..miss
@@ -176,24 +193,45 @@ impl NearMiss {
 }
 
 /// The texts of a search that came nearest to English, the best first.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(crate) struct NearMisses {
+    /// The evidence that a near miss has to have more of: [`MIN_EVIDENCE`], or what the input has
+    /// as it is.
+    least: f64,
     /// At most [`MAX_NEAR_MISSES`], each with other letters.
     best: Vec<NearMiss>,
 }
 
 impl NearMisses {
+    /// None yet, for a search in `input`.
+    pub(crate) fn new(input: &str) -> NearMisses {
+        let input = Evidence::of(input).filter(|evidence| !evidence.backwards);
+        NearMisses {
+            least: input.map_or(MIN_EVIDENCE, |input| input.log10.max(MIN_EVIDENCE)),
+            best: Vec::new(),
+        }
+    }
+
+    /// The near misses, the best first.
+    #[cfg(test)]
+    pub(crate) fn best(&self) -> &[NearMiss] {
+        &self.best
+    }
+
     /// How much evidence a text needs to become one.
     pub(crate) fn floor(&self) -> f64 {
         match self.best.get(MAX_NEAR_MISSES - 1) {
             Some(last) => last.evidence.log10,
-            None => MIN_EVIDENCE,
+            None => self.least,
         }
     }
 
-    /// Adds `misses`, in the order the search made them.
+    /// Adds those of `misses`, in the order the search made them, that are good enough.
     pub(crate) fn extend(&mut self, misses: impl IntoIterator<Item = NearMiss>) {
         for miss in misses {
+            if miss.evidence.log10 <= self.least {
+                continue;
+            }
             let letters = miss.letters();
             match self
                 .best
@@ -272,9 +310,134 @@ const COMMON_PAIRS: &[(&str, &str)] = &[
     ("Reverse", "Columnar Transposition"),
 ];
 
-/// The first cipher among `decoders` (by name), if there is one.
+/// The first cipher in `path`, if there is one.
 pub(crate) fn first_cipher(path: &[CrackResult]) -> Option<&'static str> {
     path.iter()
         .map(|step| step.decoder)
         .find(|name| freedom(name) != Freedom::Fixed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PLAINTEXT: &str = "whatarethenamesofkiryuschikcenandichibanscrawfish";
+
+    /// A step of the decoder `name` with `key`.
+    fn step(name: &'static str, key: &str) -> CrackResult {
+        let mut step = CrackResult::new(&crate::Decoder::default(), String::new());
+        step.decoder = name;
+        step.key = Some(key.to_string());
+        step
+    }
+
+    fn miss(text: &str, path: &[&'static str]) -> NearMiss {
+        let (last, path) = path.split_last().unwrap();
+        let path: Vec<CrackResult> = path.iter().map(|name| step(name, "")).collect();
+        NearMiss::new(text, &path, || step(last, ""), 0.0).unwrap()
+    }
+
+    #[test]
+    fn evidence_is_found_in_both_directions() {
+        let forwards = Evidence::of(PLAINTEXT).unwrap();
+        assert!(forwards.log10 > 8.0 && !forwards.backwards, "{forwards:?}");
+        let reversed: String = PLAINTEXT.chars().rev().collect();
+        let backwards = Evidence::of(&reversed).unwrap();
+        assert!(backwards.backwards);
+        assert_eq!(backwards.log10, forwards.log10);
+
+        let sentence = Evidence::of("The names of the brothers were on the door.").unwrap();
+        assert!(sentence.score() > 0.8, "{sentence:?}");
+        assert!(Evidence::of("meetatdawn").unwrap().log10 > MIN_EVIDENCE);
+    }
+
+    #[test]
+    fn text_that_says_nothing_has_no_evidence() {
+        for text in [
+            "",
+            "the cat",
+            "aaaaaaaaaaaaaaaaaaaa",
+            "EDDEDDEEEDEDDDEDDEEDEEEEDEDDDEEDDDEEDDEDEEDEEDDDDEEDEDDEDEEE",
+            "D^EcIf^GH_Iefac^b`eadD`EDH^IHe]aD]ceIfe^",
+            "189a860f408ba1bfe3f7483516498a2bc19a6e1f",
+        ] {
+            assert_eq!(Evidence::of(text), None, "{text:?}");
+        }
+        for text in ["qzxjvkwpfmdhgtlbnrcysa", "ztqkvbnmwoeirutyalskdjfhg"] {
+            let evidence = Evidence::of(text).map_or(0.0, |evidence| evidence.log10);
+            assert!(evidence <= 0.0, "{text:?}: {evidence}");
+        }
+    }
+
+    #[test]
+    fn keys_count_against_a_near_miss() {
+        let evidence = |decoder, key: &str| {
+            let miss = NearMiss::new(PLAINTEXT, &[], || step(decoder, key), 0.0);
+            miss.map(|miss| miss.evidence.log10)
+        };
+        let base64 = evidence("Base64", "").unwrap();
+        assert_eq!(base64, Evidence::of(PLAINTEXT).unwrap().log10);
+        assert!(evidence("Affine", "a=25, b=6").unwrap() < base64);
+        assert!(evidence("Vigenere", "KEY").unwrap() < evidence("Affine", "a=25, b=6").unwrap());
+        // As many keys as this say nothing about 49 letters
+        assert_eq!(evidence("Vigenere", "ABCDEFGHIJKLM"), None);
+    }
+
+    #[test]
+    fn the_nearest_come_first_and_only_once() {
+        let mut misses = NearMisses::new("zoybkgpeotgfyzeydtgtcewyzeomipywbsocugtczncpgngzk");
+        assert_eq!(misses.floor(), MIN_EVIDENCE);
+        let reversed: String = PLAINTEXT.chars().rev().collect();
+        let sentence = "the names of the brothers were on the door of the house";
+        misses.extend([
+            miss(&reversed, &["Reverse", "Affine"]),
+            miss(&reversed, &["Affine"]),
+            miss(PLAINTEXT, &["Affine", "Reverse"]),
+            miss(sentence, &["caesar"]),
+        ]);
+        let texts: Vec<&str> = misses.best.iter().map(|miss| miss.text.as_str()).collect();
+        assert_eq!(texts, [sentence, &reversed]);
+        assert_eq!(misses.best[1].path.len(), 1, "the shortest path is kept");
+    }
+
+    #[test]
+    fn near_misses_are_more_english_than_the_input() {
+        let nearly = "wovalkilloby fithecryos hethewo wheasen";
+        let mut misses = NearMisses::new(nearly);
+        assert!(misses.floor() > MIN_EVIDENCE);
+        misses.extend([miss("WOVALKILLOB? FITHECR?OS HETHEWO WHEASEN", &["rot47"])]);
+        assert!(misses.best.is_empty());
+        misses.extend([miss(
+            "the names of the brothers were on the door",
+            &["caesar"],
+        )]);
+        assert_eq!(misses.best.len(), 1);
+    }
+
+    #[test]
+    fn skipped_pairs_follow_the_rule_of_the_search() {
+        let report = |ciphers: &[&'static str]| {
+            let ciphers = ciphers.iter().copied().collect();
+            SearchReport::new(
+                Ending::Finished,
+                Duration::ZERO,
+                NearMisses::new(""),
+                &ciphers,
+            )
+        };
+        assert!(report(&[]).skipped.is_empty());
+        let skipped = report(&["railfence", "caesar"]).skipped;
+        assert!(!skipped.is_empty());
+        for (first, second) in skipped {
+            assert_eq!(first, "railfence");
+            assert!(too_free(&[first, second]));
+        }
+        // A renamed decoder would never be listed again
+        for name in COMMON_PAIRS
+            .iter()
+            .flat_map(|&(first, second)| [first, second])
+        {
+            assert_ne!(freedom(name), Freedom::Fixed, "{name}");
+        }
+    }
 }

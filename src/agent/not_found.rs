@@ -4,13 +4,12 @@
 //! ```
 //! use ciphey::search::{Search, SearchOptions};
 //!
-//! // Reversed, then encrypted with an Atbash that is shifted by 7
-//! let search = Search::new("zoybkgpeotgfyzeydtgtcewyzeomipywbsocugtczncpgngzk", SearchOptions::default())?;
-//! let answer = search.into_answer();
-//! if answer.plaintext.is_none() {
-//!     assert!(answer.stopped_because.is_some());
-//!     assert!(answer.near_misses.len() <= 5);
-//! }
+//! // Random letters
+//! let answer = Search::new("qzxjvkwpfmdhgtlbnrcysa", SearchOptions::default())?.into_answer();
+//! assert_eq!(answer.plaintext, None);
+//! assert!(answer.stopped_because.is_some());
+//! assert!(answer.near_misses.is_empty());
+//! assert_eq!(answer.next_steps[0].tool, "decode");
 //! # Ok::<(), ciphey::CipheyError>(())
 //! ```
 
@@ -242,4 +241,153 @@ pub(super) fn next_steps(
     }
     steps.truncate(3);
     steps
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::agent::{DecodeOutput, DecodeStatus};
+    use crate::{CrackResult, Decoder};
+    use std::time::Duration;
+
+    const INPUT: &str = "zoybkgpeotgfyzeydtgtcewyzeomipywbsocugtczncpgngzk";
+    const BACKWARDS: &str = "hsifwarcsnabihcidnaneckihcsuyrikfosemanehteratahw";
+    const PLAINTEXT: &str = "whatarethenamesofkiryuschikcenandichibanscrawfish";
+
+    /// A near miss that the decoder `name` made with `key`.
+    fn miss(text: &str, name: &'static str, key: &str) -> near_misses::NearMiss {
+        let mut step = CrackResult::new(&Decoder::default(), String::new());
+        step.decoder = name;
+        step.key = Some(key.to_string());
+        near_misses::NearMiss::new(text, &[], || step, 0.0).unwrap()
+    }
+
+    fn report(near_misses: Vec<near_misses::NearMiss>) -> SearchReport {
+        SearchReport {
+            ending: Some(Ending::Finished),
+            elapsed: Duration::from_millis(1_640),
+            near_misses,
+            skipped: vec![("Reverse", "Affine"), ("railfence", "Vigenere")],
+        }
+    }
+
+    #[test]
+    fn a_near_miss_says_why_it_was_rejected() {
+        let found = near_misses(&report(vec![
+            miss(BACKWARDS, "Affine", "a=25, b=6"),
+            miss("the xames of qhe broxhers in thz house", "caesar", "3"),
+        ]));
+        let first = &found[0];
+        assert!(first.reads_backwards);
+        assert_eq!(first.text, BACKWARDS);
+        assert_eq!(first.reversed.as_deref(), Some(PLAINTEXT));
+        assert_eq!(first.path[0].decoder, "Affine");
+        assert_eq!(first.path[0].key.as_deref(), Some("a=25, b=6"));
+        assert!((0.1..1.0).contains(&first.score), "{}", first.score);
+        let second = &found[1];
+        assert!(!second.reads_backwards && second.reversed.is_none());
+        let reason = &second.rejected_because;
+        assert!(reason.starts_with("known words are only"), "{reason}");
+    }
+
+    #[test]
+    fn long_near_misses_are_cut() {
+        let long = "the names of the brothers were on the door of the house ".repeat(4);
+        let misses = ["Affine", "caesar", "rot47", "atbash"].map(|name| miss(&long, name, ""));
+        let found = near_misses(&report(misses.to_vec()));
+        assert_eq!(found[0].text.chars().count(), MAX_TEXT_CHARS + 1);
+        assert!(found[0].text.ends_with('…'));
+        assert!(found.len() < 4, "{}", found.len());
+    }
+
+    /// The tools and arguments of the next steps for `input`.
+    fn steps(report: &SearchReport, input: &str, had_crib: bool) -> Vec<(String, Value)> {
+        let steps = next_steps(report, input, had_crib, false, 10).into_iter();
+        steps.map(|step| (step.tool, step.arguments)).collect()
+    }
+
+    #[test]
+    fn next_steps_follow_from_what_the_search_did() {
+        let crib = ("decode".to_string(), json!({ "regex": "(?i)WORD" }));
+        let turned_round = |tool: &str, arguments| (tool.to_string(), arguments);
+
+        let near = report(vec![miss(BACKWARDS, "Affine", "a=25, b=6")]);
+        let check = json!({ "decoder": "reverse", "text": BACKWARDS });
+        let expected = [turned_round("decode_with", check), crib.clone()];
+        assert_eq!(steps(&near, INPUT, false), expected);
+
+        let reversed: String = INPUT.chars().rev().collect();
+        let expected = [
+            crib.clone(),
+            turned_round("decode", json!({ "text": reversed })),
+        ];
+        assert_eq!(steps(&report(vec![]), INPUT, false), expected);
+        // A long text isn't repeated
+        let expected = [
+            crib,
+            turned_round("decode_with", json!({ "decoder": "reverse" })),
+        ];
+        assert_eq!(steps(&report(vec![]), &INPUT.repeat(3), false), expected);
+
+        let timed_out = SearchReport {
+            ending: Some(Ending::TimedOut),
+            ..report(vec![])
+        };
+        let first = &steps(&timed_out, INPUT, false)[0];
+        assert_eq!(first.1, json!({ "timeout_secs": 30 }));
+
+        // The crib may be wrong
+        let nothing_skipped = SearchReport {
+            skipped: vec![],
+            ..report(vec![])
+        };
+        let expected = [("decode".to_string(), json!({}))];
+        assert_eq!(steps(&nothing_skipped, INPUT, true), expected);
+
+        // Ciphers on letters have nothing to do with it
+        let digits = "4961120871966029";
+        let expected = [("identify".to_string(), json!({}))];
+        assert_eq!(steps(&report(vec![]), digits, false), expected);
+        assert!(next_steps(&report(vec![]), digits, false, true, 10).is_empty());
+        assert_eq!(skipped(&report(vec![]), digits), None);
+    }
+
+    #[test]
+    fn a_report_is_short_and_only_for_answers_without_a_plaintext() {
+        let near = [
+            miss(BACKWARDS, "Affine", "a=25, b=6"),
+            miss(
+                "the xames of qhe broxhers in thz house of cards",
+                "caesar",
+                "3",
+            ),
+            miss(
+                "whence comest thou qxz and why the haste",
+                "railfence",
+                "rails=3, offset=1",
+            ),
+            miss("somewhere over qhe rainxow way up high", "caesar", "5"),
+            miss("nevermore said the ravzn to the xad poet", "caesar", "9"),
+        ];
+        let empty = DecodeOutput::without_plaintext(DecodeStatus::NotFound, 10);
+        let answer = empty.clone().or_report(&report(near.to_vec()), INPUT);
+        assert_eq!(answer.stopped_because, Some(StoppedBecause::SearchFinished));
+        assert_eq!(answer.elapsed_secs, Some(1.6));
+        assert_eq!(answer.near_misses.len(), 5);
+        assert!(answer.skipped.is_some() && !answer.next_steps.is_empty());
+        let length = |answer: &DecodeOutput| serde_json::to_string(answer).unwrap().len();
+        // About 400 tokens
+        let added = length(&answer) - length(&empty);
+        assert!(added < 1_600, "{added}");
+        // It is read back as it was written
+        let json = serde_json::to_string(&answer).unwrap();
+        assert_eq!(serde_json::from_str::<DecodeOutput>(&json).unwrap(), answer);
+
+        assert_eq!(
+            empty.clone().or_report(&SearchReport::default(), INPUT),
+            empty
+        );
+        let decoded = DecodeOutput::without_plaintext(DecodeStatus::Decoded, 10);
+        assert_eq!(decoded.clone().or_report(&report(vec![]), INPUT), decoded);
+    }
 }

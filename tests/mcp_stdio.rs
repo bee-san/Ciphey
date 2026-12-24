@@ -1223,9 +1223,17 @@ fn ciphey_json_answers_like_the_decode_tool() {
         .env("HOME", std::env::temp_dir().join("ciphey-json-parity-home"))
         .output()
         .expect("failed to run ciphey --json");
-    let cli: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let mut cli: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let mut tool = tool;
+    for answer in [&mut cli, &mut tool] {
+        // The only field that differs from one search to the next
+        let elapsed = answer.as_object_mut().unwrap().remove("elapsed_secs");
+        assert!(elapsed.unwrap().is_number());
+    }
     assert_eq!(cli, tool);
     assert_eq!(cli["status"], "not_found", "{cli}");
+    assert_eq!(cli["stopped_because"], "search_finished", "{cli}");
+    assert_eq!(cli["next_steps"][0]["tool"], "decode", "{cli}");
     assert_eq!(output.status.code(), Some(1), "{cli}");
 
     assert_eq!(client.shut_down().code(), Some(0));

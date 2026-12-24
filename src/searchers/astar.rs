@@ -896,6 +896,7 @@ impl AStar {
     pub(crate) fn new(input: String, sensitivity: Sensitivity) -> AStar {
         // With a crib the crib decides what the flag looks like
         let input_is_flag = is_ctf_flag_shaped(&input) && get_config().regex.is_none();
+        let near_misses = NearMisses::new(&input);
         let initial = DecoderResult {
             text: vec![input],
             path: vec![],
@@ -920,7 +921,7 @@ impl AStar {
             seen_strings: HashSet::new(),
             seen_results: HashSet::new(),
             short_answers: Vec::new(),
-            near_misses: NearMisses::default(),
+            near_misses,
             first_ciphers: BTreeSet::new(),
             open_set,
             curr_depth: 0,
@@ -1347,6 +1348,44 @@ mod tests {
         assert_eq!(answer.path[0].decoder, "Base64");
         assert!(answer.path[0].success);
         assert_eq!(parent, Some(0));
+    }
+
+    #[test]
+    fn a_rejected_text_that_reads_backwards_is_a_near_miss() {
+        // `whatarethenamesof...crawfish`, reversed and then encrypted with Affine. The Affine
+        // decoder's checker doesn't take it backwards.
+        let input = "zoybkgpeotgfyzeydtgtcewyzeomipywbsocugtczncpgngzk".to_string();
+        let mut search = AStar::new(input, Sensitivity::Medium);
+        let stop = Arc::new(AtomicBool::new(false));
+        search.step(&stop, Deadline::NEVER, &mut |_, _| (), None);
+        stop.store(true, AtomicOrdering::Relaxed);
+        search.step(&stop, Deadline::NEVER, &mut |_, _| (), None);
+        let near_misses = search.near_misses.best();
+        let nearest = &near_misses[0];
+        assert_eq!(
+            nearest.text,
+            "hsifwarcsnabihcidnaneckihcsuyrikfosemanehteratahw"
+        );
+        assert!(nearest.evidence.backwards);
+        assert_eq!(nearest.path.len(), 1);
+        assert_eq!(nearest.path[0].decoder, "Affine");
+        assert_eq!(nearest.path[0].key.as_deref(), Some("a=25, b=6"));
+    }
+
+    #[test]
+    fn every_child_knows_its_key() {
+        let mut search = AStar::new("qzxjvkwpfmdhgtlbnrcysa".to_string(), Sensitivity::Medium);
+        let stop = Arc::new(AtomicBool::new(false));
+        search.step(&stop, Deadline::NEVER, &mut |_, _| (), None);
+        let children = search.open_set.extract_batch(10_000);
+        let keys: Vec<&str> = children
+            .iter()
+            .filter_map(|node| node.state.path.last())
+            .filter(|step| step.decoder == "caesar")
+            .filter_map(|step| step.key.as_deref())
+            .collect();
+        assert_eq!(keys.len(), 25, "{keys:?}");
+        assert!(keys.contains(&"13") && !keys.iter().any(|key| key.contains(',')));
     }
 
     #[test]

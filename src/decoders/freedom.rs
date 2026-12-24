@@ -266,7 +266,7 @@ pub(crate) fn log10_keys(step: &CrackResult) -> f64 {
         ("rot47", _) => 2.0,
         ("Affine", _) => 2.5,
         ("railfence", _) => 1.9,
-        (_, Freedom::Transform) => 1.0,
+        (_, Freedom::Transform) => 1.2,
         ("Hill", _) => hill_decoder::log10_keys(key),
         ("Vigenere" | "Vigenere Autokey" | "Beaufort", _) => letters * 26f64.log10(),
         ("Porta", _) => letters * 13f64.log10(),
