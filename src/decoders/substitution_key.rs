@@ -713,11 +713,6 @@ impl<'t> Search<'t> {
         f64::from(score) - self.text.log10_keys() - self.text.chance()
     }
 
-    /// The [`Readings::evidence`] for `key`.
-    pub(super) fn evidence_for(&self, key: &Key) -> f64 {
-        self.evidence(self.sentence(key, &mut Ends::new()))
-    }
-
     /// The [`Language::sentence`] of the plaintext with `key`.
     fn sentence(&self, key: &Key, ends: &mut Ends) -> f32 {
         let mut plain = Vec::with_capacity(self.text.letters.len());

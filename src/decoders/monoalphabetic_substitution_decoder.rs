@@ -898,10 +898,10 @@ mod tests {
         text: &str,
         effort: Effort,
         cache: &SearchCache,
-    ) -> Result<Outcome<CheckResult>, Reason> {
+    ) -> Result<Outcome<()>, Reason> {
         let checker = athena().with_sensitivity(Sensitivity::Low);
         crack_text(text, effort, cache, false, &mut |candidate| {
-            Some(checker.check(candidate)).filter(|result| result.is_identified)
+            checker.check(candidate).is_identified.then_some(())
         })
     }
 
