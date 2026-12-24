@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """The agent benchmark: language models on corpus v1, each with and without Ciphey's MCP tools.
 
-    python3 benches/e2e/agent.py --mcp target/release/ciphey-mcp claude:claude-haiku-5-5
-    python3 benches/e2e/agent.py --mcp ... --repeat 2 --jobs 4 claude:claude-opus-5-6 claude:claude-sonnet-5-6
-    python3 benches/e2e/agent.py --mcp ... --base-url https://api.openai.com/v1 --key-env OPENAI_API_KEY openai:MODEL
-    python3 benches/e2e/agent.py --mcp ... --resume 20261224T010000Z claude:claude-haiku-5-5   # go on with a run
+    cargo build --release --features mcp --bin ciphey-mcp
+    python3 benches/e2e/agent.py claude:claude-haiku-5-5
+    python3 benches/e2e/agent.py --repeat 2 --jobs 8 claude:claude-opus-5-6 claude:claude-sonnet-5-6
+    python3 benches/e2e/agent.py --base-url https://api.openai.com/v1 --key-env OPENAI_API_KEY openai:MODEL
+    python3 benches/e2e/agent.py --resume 20261224T010000Z claude:claude-haiku-5-5   # go on with a run
     python3 benches/e2e/agent.py --summarize 20261224T010000Z [...]    # the tables of saved runs
     python3 benches/e2e/agent.py --selftest                            # no model, no key, no binary
 
@@ -727,6 +728,26 @@ def saved_runs():
     return {name: path for name, path in found.items() if os.path.isfile(path)}
 
 
+def mcp_program(which):
+    """The path of the ciphey-mcp that --mcp names, or None if it isn't there."""
+    if which == "installed":
+        return shutil.which("ciphey-mcp")
+    builds = {"release": os.path.join(ROOT, "target", "release", "ciphey-mcp"), "debug": os.path.join(ROOT, "target", "debug", "ciphey-mcp")}
+    return builds[which] if os.access(builds[which], os.X_OK) else None
+
+
+def describe(args, models, corpus_sha, stamp):
+    """meta.json: what a run needs to be compared with another one."""
+    meta = {"started_utc": stamp, "corpus": args.corpus, "corpus_sha256": corpus_sha, "repeat": args.repeat, "jobs": args.jobs,
+            "timeout_s": args.timeout, "effort": args.effort or "default", "models": {m.model: m.info() for m in models},
+            "question_sha256": hashlib.sha256((SYSTEM + QUESTION).encode("utf-8")).hexdigest(), "uptime_start": uptime()}
+    if args.mcp:
+        with open(args.mcp, "rb") as fh:
+            meta["mcp_sha256"] = hashlib.sha256(fh.read()).hexdigest()
+        meta["mcp_version"] = subprocess.run([args.mcp, "--version"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60).stdout.strip()
+    return meta
+
+
 def run_all(jobs, args, out_dir, results):
     """Runs the sessions, --jobs at a time. Returns why the run stopped early, if it did."""
     stopped, lock, done = [], threading.Lock(), [0]
@@ -762,7 +783,8 @@ def run_all(jobs, args, out_dir, results):
 def parse_args():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("models", nargs="*", help="claude:NAME or openai:NAME")
-    ap.add_argument("--mcp", help="the ciphey-mcp binary (cargo build --release --features mcp)")
+    ap.add_argument("--mcp", choices=["release", "debug", "installed"], default="release",
+                    help="the ciphey-mcp to run: this repository's release build (default) or debug build, or the one on the PATH")
     ap.add_argument("--arms", choices=[*ARMS, "both"], default="both", help="with Ciphey's tools, without, or both (default)")
     ap.add_argument("--corpus", default="corpus-v1.tsv", choices=sorted(corpora()))
     ap.add_argument("--subset", choices=["quick", "smoke"], help="only the cases of this subset")
@@ -798,9 +820,9 @@ def main():
     if not args.models or args.repeat < 1 or args.jobs < 1:
         ap.error("give at least one model, and --repeat and --jobs of 1 or more")
     arms = ARMS if args.arms == "both" else [args.arms]
-    if "with" in arms and not (args.mcp and os.access(args.mcp, os.X_OK)):
-        ap.error("--mcp: give the ciphey-mcp binary")
-    args.mcp = os.path.abspath(args.mcp) if args.mcp else None
+    which, args.mcp = args.mcp, mcp_program(args.mcp) if "with" in arms else None
+    if "with" in arms and not args.mcp:
+        ap.error(f"--mcp {which}: no such ciphey-mcp (cargo build --release --features mcp --bin ciphey-mcp)")
     args.usage = Usage(args.max_usage)
     models = [make_model(spec, args) for spec in args.models]
     sel = select_cases(cases, args.subset, args.category, args.ids)
@@ -812,13 +834,7 @@ def main():
     path = os.path.join(out_dir, "results.tsv")
     done = {(r["model"], r["arm"], r["id"], r["repeat"]) for r in read_rows(path) if r["status"] != "error"} if args.resume else set()
     jobs = plan(models, sel, arms, args.repeat, done)
-    meta = {"started_utc": stamp, "corpus": args.corpus, "corpus_sha256": corpus_sha, "cases": len(sel), "repeat": args.repeat, "jobs": args.jobs,
-            "timeout_s": args.timeout, "effort": args.effort or "default", "models": {m.model: m.info() for m in models},
-            "question_sha256": hashlib.sha256((SYSTEM + QUESTION).encode("utf-8")).hexdigest(), "uptime_start": uptime()}
-    if args.mcp:
-        with open(args.mcp, "rb") as fh:
-            meta["mcp_sha256"] = hashlib.sha256(fh.read()).hexdigest()
-        meta["mcp_version"] = subprocess.run([args.mcp, "--version"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60).stdout.strip()
+    meta = {**describe(args, models, corpus_sha, stamp), "cases": len(sel)}
     print(f"{len(jobs)} sessions ({len(done)} done before), {args.jobs} at a time, in {out_dir}", flush=True)
     with open(path, "a", encoding="utf-8") as results:
         if not results.tell():
