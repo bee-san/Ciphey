@@ -772,7 +772,7 @@ await check("home: Escape stops a search, and the next search runs", async () =>
   await decode.keyboard.press("Escape");
   const r = await decodeResult(decode, 5_000);
   assert(/The search was stopped/.test(r.title ?? ""), `got ${r.title}`);
-  await settings(decode, { timeout: 5, crib: "" });
+  await settings(decode, { timeout: 10, crib: "" });
   const example = EXAMPLES.find((e) => e.id === "base64x3");
   await submit(decode, example.input);
   const next = await decodeResult(decode);
@@ -815,7 +815,7 @@ await check("home: Find every plaintext lists more than one", async () => {
   await submit(decode, "aGVsbG8gdGhlcmUgZ2VuZXJhbA==");
   const r = await decodeResult(decode, 20_000);
   const more = await decode.$$eval("#answer .others li", (els) => els.length);
-  await settings(decode, { timeout: 5, every: false });
+  await settings(decode, { timeout: 10, every: false });
   assert(r.plaintext === "hello there general", `first ${r.plaintext ?? r.title}`);
   assert(more >= 1, "only one plaintext listed");
   return `${more + 1} plaintexts`;
