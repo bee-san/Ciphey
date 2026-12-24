@@ -176,14 +176,14 @@ pub(super) fn skipped(report: &SearchReport, input: &str) -> Option<String> {
     let pairs: Vec<String> = report
         .skipped
         .iter()
-        .take(3)
+        .take(2)
         .map(|(first, second)| format!("{first} > {second}"))
         .collect();
     if pairs.is_empty() || !is_letters(input) {
         return None;
     }
     Some(format!(
-        "some pairs of ciphers, such as {}: tried only with a `regex` crib",
+        "pairs of ciphers such as {}: tried only with a `regex` crib",
         pairs.join(", ")
     ))
 }
