@@ -8,8 +8,9 @@
 //!
 //! Since K − C = (25 − C) − (25 − K), a Beaufort ciphertext is a Vigenère ciphertext of
 //! the same plaintext once both the text and the key go through Atbash. The key search is
-//! the one the Vigenère decoder uses, with Beaufort's alphabets. "Variant Beaufort" (P = C + K) is Vigenère with a negated key,
-//! which the Vigenère decoder already cracks, so it isn't handled here.
+//! the one the Vigenère decoder uses, with Beaufort's alphabets. "Variant Beaufort"
+//! (P = C + K) is Vigenère with a negated key, which the Vigenère decoder already cracks, so
+//! it isn't handled here.
 //!
 //! The search, after cheap checks that turn most text away in microseconds (see
 //! `passes_gates`: too few letters, other symbols or changes of case inside words, an
@@ -27,8 +28,8 @@
 //! 4. show the best three distinct keys of two or more letters to the checker. A key of
 //!    one letter is Atbash (Z) or an Affine key with a = 25, which those decoders crack.
 //!
-//! With an earlier key search, which found fewer keys, on 810 test texts (9 English paragraphs, prefixes of 30 to 200 letters, 10 keys of 2
-//! to 15 letters) it found 98% of the keys with 15 or more letters of text per key letter,
+//! On 810 test texts (9 English paragraphs, prefixes of 30 to 200 letters, 10 keys of 2
+//! to 15 letters) its first version, which had a weaker key search, found 98% of the keys with 15 or more letters of text per key letter,
 //! 89% with 10 to 14 and 59% with 6 to 9. The quadgram counts are in
 //! `src/storage/ngrams/english_quadgrams.txt`, and the table is the Vigenère autokey
 //! cracker's: almost every text that gets as far as the key search here is scored there

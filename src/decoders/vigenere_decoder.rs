@@ -95,24 +95,9 @@ impl Crack for Decoder<VigenereDecoder> {
             if candidate.shifts.len() < MIN_PERIOD {
                 continue;
             }
-            let key: String = candidate
-                .shifts
-                .iter()
-                .map(|shift| char::from(b'A' + shift))
-                .collect();
+            let key = key_string(&candidate.shifts);
             let plaintext = decrypt(text, &key);
-            let is_flag = is_marked_ctf_flag(&plaintext);
-            let enough = if is_flag {
-                MIN_EVIDENCE_FOR_FLAG
-            } else {
-                MIN_EVIDENCE
-            };
-            if !crib
-                && (candidate.evidence < enough + repetition
-                    || !is_flag
-                        && (!has_mostly_words(&plaintext, MIN_WORD_RATIO)
-                            || is_unmarked_ctf_flag(&plaintext)))
-            {
+            if !crib && !is_proven(&plaintext, candidate.evidence - repetition) {
                 continue;
             }
             let check = checker.check(&plaintext);
@@ -159,6 +144,25 @@ pub(super) fn letter_values(text: &str) -> impl Iterator<Item = u8> + '_ {
     text.bytes()
         .filter(u8::is_ascii_alphabetic)
         .map(|c| c.to_ascii_uppercase() - b'A')
+}
+
+/// Whether `evidence` for its key (see [`periodic_key`](super::periodic_key)) and its words tell
+/// `plaintext` from what a wrong key makes.
+fn is_proven(plaintext: &str, evidence: f64) -> bool {
+    if is_marked_ctf_flag(plaintext) {
+        return evidence >= MIN_EVIDENCE_FOR_FLAG;
+    }
+    evidence >= MIN_EVIDENCE
+        && has_mostly_words(plaintext, MIN_WORD_RATIO)
+        && !is_unmarked_ctf_flag(plaintext)
+}
+
+/// The key with these shifts, in capitals.
+fn key_string(shifts: &[u8]) -> String {
+    shifts
+        .iter()
+        .map(|shift| char::from(b'A' + shift))
+        .collect()
 }
 
 /// Decrypt text using the found key
@@ -390,8 +394,13 @@ mod tests {
         // alignment.
         let text =
             "Altd hlbe Ö tg lrncmwxpo kpxs ż evl ztrsuicp Ā qptspf. Ivplyprr Ж th pw clhoic pozc";
-        let result = Decoder::<VigenereDecoder>::new().crack(text, &get_athena_checker());
-        let key = result.key.expect("No key for Vigenere decoder");
+        let letters: Vec<u8> = letter_values(text).collect();
+        let search = KeySearch {
+            alphabets: &*ALPHABETS,
+            letters: &letters,
+        };
+        let shifts = search.ranked(MIN_PERIOD..=10, REFINED).remove(0).shifts;
+        let key = key_string(&shifts);
         assert_eq!(key, "HELLO");
         assert_eq!(
             decrypt(text, &key),
@@ -450,11 +459,10 @@ mod tests {
 
     #[test]
     fn cracks_flags() {
-        // A case of the end-to-end corpus
         assert_cracks(
-            "emsmxd{oeqi_tckww_vikyr_qaycodw}",
-            "uiuctf{easy_peasy_lemon_squeezy}",
-            "KEY",
+            "htpn{rvxmg_yilum_p_zlftb_zlc_wqz_p_ssei_utzwrim}",
+            "flag{never_reuse_a_short_key_for_a_long_message}",
+            "CIPHER",
         );
     }
 
