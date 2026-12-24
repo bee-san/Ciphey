@@ -666,12 +666,16 @@ pub(crate) fn has_mostly_words(text: &str, min_ratio: f64) -> bool {
 pub(crate) fn is_short_plaintext(text: &str) -> bool {
     let mut longest = 0;
     for word in text.trim().split(' ') {
-        let letters = word.trim_end_matches(['.', ',', '!', '?']);
-        let is_word = letters.len() <= 3
+        let letters = word.trim_end_matches(['.', ',', '!', '?']).as_bytes();
+        // `dog`, `Dog` or `DOG`, but not `dOg`
+        let same_case = |rest: &[u8]| {
+            rest.iter().all(u8::is_ascii_lowercase) || letters.iter().all(u8::is_ascii_uppercase)
+        };
+        let is_word = (1..=3).contains(&letters.len())
             && word.len() <= letters.len() + 3
-            && letters.bytes().all(|b| b.is_ascii_alphabetic())
-            && has_word_case(letters.as_bytes())
-            && is_short_word(&letters.to_ascii_lowercase());
+            && letters.iter().all(u8::is_ascii_alphabetic)
+            && same_case(&letters[1..])
+            && is_short_word(&word[..letters.len()].to_ascii_lowercase());
         if !is_word {
             return false;
         }

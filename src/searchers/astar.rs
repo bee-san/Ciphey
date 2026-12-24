@@ -524,7 +524,9 @@ impl Expansion<'_> {
                 path,
             },
             depth: self.parent.depth + 1,
-            cost: self.parent.cost + self.cost,
+            // The same for every decoder, as for the results in `expand_node`: the order of the
+            // decoder list says which one describes the text
+            cost: self.parent.cost + 1.0,
             total_cost: f32::NEG_INFINITY,
             // It is an answer, not a node of the search
             id: NO_PARENT,
