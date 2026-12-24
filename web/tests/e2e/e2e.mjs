@@ -287,6 +287,8 @@ const tried = (page, timeout = 30_000) => page.waitForFunction(() => / tried/.te
 
 async function axe(page, label) {
   await page.evaluate(AXE);
+  // Contrast is that of what has arrived, not of what is still fading in
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {}))));
   const found = await page.evaluate(async (tags) => {
     const r = await window.axe.run(document, { runOnly: { type: "tag", values: tags }, resultTypes: ["violations"] });
     return r.violations.map((v) => `${v.id} [${v.impact}] ${v.nodes.map((n) => n.target.join(" ")).slice(0, 4).join(" | ")}`);

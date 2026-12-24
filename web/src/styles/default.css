@@ -310,14 +310,13 @@
   /* --- What moves: only what has just come --- */
 
   @media (prefers-reduced-motion: no-preference) {
-    :is(.answer__card, dialog[open]) { animation: arrive 200ms var(--ease-out); }
+    /* By less than half a button's height: Undo can be pressed from the first frame */
+    :is(.answer__card, .toast, dialog[open]) { animation: arrive 200ms var(--ease-out); }
     dialog[open]::backdrop { animation: appear 200ms ease; }
-    .toast { transition: translate 250ms var(--ease-out); }
-    @starting-style { .toast { translate: 0 calc(100% + var(--grid)); } }
   }
 }
 
-@keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
+@keyframes arrive { from { opacity: 0; translate: 0 8px; } }
 @keyframes appear { from { opacity: 0; } }
 
 /* --- The hoist, in the flags' own colours, so only where the palette is theirs --- */
