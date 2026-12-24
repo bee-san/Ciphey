@@ -7,7 +7,7 @@ use super::{exit_with_json_error, parse_cli_from, print_json_line, AgentTool};
 use crate::agent::{explain, extract, guard, identify, DecodeOutput};
 use crate::cli_pretty_printing::{failed_to_decode, program_exiting_successful_decoding, success};
 use crate::config::{set_global_config, Config};
-use crate::{perform_cracking, perform_cracking_with_alternatives, CipheyError};
+use crate::{perform_cracking, perform_cracking_with_report, CipheyError, SearchReport};
 
 /// Runs the `ciphey` command with `args`, the program's name first, and returns its exit code.
 ///
@@ -64,10 +64,11 @@ pub fn run(args: impl IntoIterator<Item = OsString>) -> i32 {
 /// exit code.
 fn print_json(text: &str, config: Config) -> i32 {
     let timeout_secs = config.timeout;
-    let found = perform_cracking_with_alternatives(text, config);
+    let mut report = SearchReport::default();
+    let found = perform_cracking_with_report(text, config, &mut report);
     match DecodeOutput::from_crack(found, timeout_secs) {
         Ok(answer) => {
-            let answer = answer.or_hash_types(text);
+            let answer = answer.or_hash_types(text).or_report(&report, text);
             print_answer(&answer);
             answer.status.exit_code()
         }

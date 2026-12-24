@@ -733,6 +733,28 @@ pub(crate) fn is_convincing(text: &str) -> bool {
     known * 10 >= words * 6 && letters >= CONVINCING_LETTERS
 }
 
+/// The share of `text`'s letters that are in known words of three letters or more, from 0 to 1.
+/// Text without spaces is split into words.
+pub(crate) fn known_share(text: &str) -> f64 {
+    let (mut known, mut all) = (0.0, 0.0);
+    for word in normalise_string(text).split(' ') {
+        let letters = word.chars().count() as f64;
+        all += letters;
+        known += if is_known_word(word) {
+            letters
+        } else if word.bytes().all(|b| b.is_ascii_lowercase()) {
+            letters * word_coverage(word, 3)
+        } else {
+            0.0
+        };
+    }
+    if all == 0.0 {
+        0.0
+    } else {
+        known / all
+    }
+}
+
 /// The largest share of `letters` (lower case ASCII letters) that a split into English
 /// words of `min_length` letters or more and leftover letters can put inside words: 1.0 for
 /// `meetmeatnoon`.

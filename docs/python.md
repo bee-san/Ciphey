@@ -27,7 +27,7 @@ are given by name.
 
 | Function | Answers |
 | --- | --- |
-| `decode(text, *, timeout_secs=10, regex=None)` | What does this say? The whole search. `status` is `decoded`, `not_found` or `timed_out`. |
+| `decode(text, *, timeout_secs=10, regex=None)` | What does this say? The whole search. `status` is `decoded`, `not_found` or `timed_out`. Without a plaintext, `near_misses` and `next_steps` say what came near and what to try. |
 | `decode_with(decoder, text, *, key=None, regex=None)` | What does this one decoder make of it? It decodes, cracks, or decrypts with your key. |
 | `detect_plaintext(text, *, checkers=None, sensitivity="medium", regex=None)` | Is it plaintext already, and what is it? |
 | `list_decoders()` | A list of the decoders, with the `id` and `aliases` for `decode_with` and the `key_format`. |

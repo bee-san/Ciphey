@@ -162,7 +162,9 @@ struct Step {
 ///
 /// Searches chains of decoders for up to timeout_secs seconds and returns the answer: its
 /// status is "decoded", "not_found" or "timed_out", and plaintext is None unless it is
-/// "decoded". With regex, a crib such as r"flag\{", only text it matches is plaintext.
+/// "decoded". Without a plaintext, near_misses has readings that were rejected and next_steps
+/// has calls that may find it. With regex, a crib such as r"flag\{", only text it matches is
+/// plaintext.
 #[pyfunction]
 #[pyo3(signature = (text, *, timeout_secs = 10, regex = None))]
 fn decode(

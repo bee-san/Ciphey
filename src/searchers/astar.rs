@@ -15,7 +15,8 @@
 //! the batch and the decoder list keeps it ([`AStar::keep_unseen`]).
 
 use crate::cli_pretty_printing::decoded_how_many_times;
-use crate::clock::Deadline;
+use crate::clock::{Deadline, Instant};
+use crate::decoders::crack_results::CandidateKeys;
 use crate::decoders::hash_decoder::crack_listed;
 use crate::decoders::interface::Crack;
 use crate::decoders::modhex_decoder::is_modhex;
@@ -26,9 +27,10 @@ use crate::filtration_system::get_all_decoders;
 
 use log::{debug, trace};
 use std::cmp::Ordering;
-use std::collections::{BinaryHeap, HashSet};
+use std::collections::{BTreeSet, BinaryHeap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use crate::parallel::*;
 
@@ -53,6 +55,7 @@ use crate::searchers::helper_functions::{
 use crate::storage::wait_athena_storage;
 use crate::DecoderResult;
 
+use super::near_misses::{first_cipher, Ending, NearMiss, NearMisses, SearchReport};
 use super::Found;
 use gibberish_or_not::Sensitivity;
 
@@ -498,6 +501,16 @@ fn short_plaintexts(
 /// A decoder and its success rate before the batch, for [`edge_cost`].
 type RatedDecoder = (Box<dyn Crack + Sync>, f32);
 
+/// A text that a decoder made.
+struct Made {
+    /// Its [`calculate_hash`].
+    hash: u64,
+    /// The text.
+    text: String,
+    /// The key that gave it, if the decoder says so.
+    key: Option<String>,
+}
+
 /// What one decoder made of a node's text.
 struct Expansion<'a> {
     /// The node.
@@ -508,10 +521,9 @@ struct Expansion<'a> {
     step: crate::CrackResult,
     /// The [`edge_cost`] of the step.
     cost: f32,
-    /// The result if the decoder's checker accepted one, or else the texts to search on from,
-    /// each with its [`calculate_hash`]. Empty only if there are `short_plaintexts`, and never
-    /// after [`AStar::keep_unseen`].
-    texts: Vec<(u64, String)>,
+    /// The result if the decoder's checker accepted one, or else the texts to search on from.
+    /// Empty only if there are `short_plaintexts`, and never after [`AStar::keep_unseen`].
+    texts: Vec<Made>,
     /// The [`short_plaintexts`] among what the decoder returned.
     short_plaintexts: Vec<String>,
     /// The [`AStarNode::id`] of the first text's node, the others follow. Set by
@@ -559,10 +571,11 @@ impl Expansion<'_> {
         texts
             .into_iter()
             .enumerate()
-            .map(|(i, (_, text))| {
+            .map(|(i, Made { text, key, .. })| {
                 let mut step = step.clone();
                 if !is_result {
                     step.unencrypted_text = Some(vec![text.clone()]);
+                    step.key = key;
                 }
                 let mut path = parent.state.path.clone();
                 path.push(step);
@@ -605,11 +618,13 @@ fn rated_decoders() -> Vec<RatedDecoder> {
 ///
 /// The nodes of a batch are expanded at the same time, so this must not read anything it
 /// changes, or the order of the search would depend on thread timing (#1139). It does count
-/// the decoders that made nothing in the statistics, which are only read between batches.
+/// the decoders that made nothing in the statistics, which are only read between batches, and
+/// adds to `watched` the rejected texts that are English enough.
 fn expand_node<'a>(
     current_node: &'a AStarNode,
     decoders: &'a [RatedDecoder],
     seen_strings: &HashSet<u64>,
+    watched: &Watched,
     stop: &Arc<AtomicBool>,
     deadline: Deadline,
     sensitivity: Sensitivity,
@@ -670,11 +685,17 @@ fn expand_node<'a>(
                     // `filter_and_get_decoders` puts each decoder before the ones that
                     // turn its input into junk the checkers accept.
                     cost: 1.0,
-                    texts: vec![(calculate_hash(&plaintext), plaintext)],
+                    texts: vec![Made {
+                        hash: calculate_hash(&plaintext),
+                        text: plaintext,
+                        key: None,
+                    }],
                     short_plaintexts: Vec::new(),
                     first_id: 0,
                 });
             }
+            let count = candidates.len();
+            watched.look_at(current_node, &step, &candidates);
             // Nothing can follow this step. Its texts aren't marked as seen either: a path that
             // goes on may reach the same ones
             if prune_free && is_dead_end(&[path_names.as_slice(), &[decoder.get_name()]].concat()) {
@@ -684,12 +705,19 @@ fn expand_node<'a>(
             let cost = edge_cost(decoder.as_ref(), candidates.len(), *success_rate);
             let short_plaintexts =
                 short_plaintexts(&path_names, decoder.get_name(), text, &candidates);
-            let texts: Vec<(u64, String)> = candidates
+            let texts: Vec<Made> = candidates
                 .into_iter()
-                .filter(|candidate| !candidate.is_empty() && calculate_string_worth(candidate))
-                .map(|candidate| (calculate_hash(&candidate), candidate))
-                .filter(|(hash, _)| !seen_strings.contains(hash))
+                .enumerate()
+                .filter(|(_, text)| !text.is_empty() && calculate_string_worth(text))
+                .map(|(index, text)| (index, calculate_hash(&text), text))
+                .filter(|(_, hash, _)| !seen_strings.contains(hash))
+                .map(|(index, hash, text)| Made {
+                    hash,
+                    text,
+                    key: step.key_of(index, count),
+                })
                 .collect();
+            step.candidate_keys = CandidateKeys::default();
             if texts.is_empty() && short_plaintexts.is_empty() {
                 update_decoder_stats(decoder.get_name(), false);
                 return None;
@@ -705,6 +733,39 @@ fn expand_node<'a>(
             })
         })
         .collect()
+}
+
+/// Looks at the texts that the nodes of a batch are decoded into, for the near misses.
+struct Watched {
+    /// The least evidence worth keeping, as of the batches before.
+    floor: f64,
+    /// What was found: the node's id, the decoder's name and the near miss.
+    found: Mutex<Vec<(u32, &'static str, NearMiss)>>,
+}
+
+impl Watched {
+    /// Keeps the English ones of `texts`, which the decoder of `step` made of `node`.
+    fn look_at(&self, node: &AStarNode, step: &crate::CrackResult, texts: &[String]) {
+        for (index, text) in texts.iter().enumerate() {
+            let last = || crate::CrackResult {
+                key: step.key_of(index, texts.len()),
+                candidate_keys: CandidateKeys::default(),
+                ..step.clone()
+            };
+            if let Some(miss) = NearMiss::new(text, &node.state.path, last, self.floor) {
+                let mut found = self.found.lock().unwrap();
+                found.push((node.id, step.decoder, miss));
+            }
+        }
+    }
+
+    /// What was found, in an order that doesn't depend on which thread was first.
+    fn in_order(self) -> impl Iterator<Item = NearMiss> {
+        let mut found = self.found.into_inner().unwrap();
+        // Stable: the texts of one decoder were added in their order
+        found.sort_by_key(|&(node, decoder, _)| (node, decoder));
+        found.into_iter().map(|(_, _, miss)| miss)
+    }
 }
 
 /// Sort key for competing results from one batch: regex-style checker hits and strict
@@ -808,6 +869,10 @@ pub(crate) struct AStar {
     /// at most one more than [`MAX_ALTERNATIVES`](super::MAX_ALTERNATIVES). They are the answer
     /// if the search ends without another one, see [`AStar::end`].
     short_answers: Vec<AStarNode>,
+    /// The rejected texts that came nearest to English, for [`AStar::report`].
+    near_misses: NearMisses,
+    /// The first ciphers of the paths that were expanded, for the same.
+    first_ciphers: BTreeSet<&'static str>,
     /// The nodes still to expand.
     open_set: ThreadSafePriorityQueue,
     /// The deepest node expanded so far.
@@ -828,6 +893,7 @@ impl AStar {
     pub(crate) fn new(input: String, sensitivity: Sensitivity) -> AStar {
         // With a crib the crib decides what the flag looks like
         let input_is_flag = is_ctf_flag_shaped(&input) && get_config().regex.is_none();
+        let near_misses = NearMisses::new(&input);
         let initial = DecoderResult {
             text: vec![input],
             path: vec![],
@@ -852,6 +918,8 @@ impl AStar {
             seen_strings: HashSet::new(),
             seen_results: HashSet::new(),
             short_answers: Vec::new(),
+            near_misses,
+            first_ciphers: BTreeSet::new(),
             open_set,
             curr_depth: 0,
             expanded_nodes: 0,
@@ -880,6 +948,16 @@ impl AStar {
     /// How many texts the seen-set holds, or held when the search ended.
     pub(crate) fn seen(&self) -> usize {
         self.seen_strings.len().max(self.seen_at_end)
+    }
+
+    /// What the search did, once it has ended without a result after `elapsed`.
+    pub(crate) fn report(self, elapsed: Duration) -> SearchReport {
+        let ending = match self.ended {
+            Some(StepEnd::Exhausted) => Ending::Finished,
+            Some(StepEnd::Stopped) => Ending::TimedOut,
+            Some(StepEnd::Found | StepEnd::Running) | None => return SearchReport::default(),
+        };
+        SearchReport::new(ending, elapsed, self.near_misses, &self.first_ciphers)
     }
 
     /// Expands the next batch of up to `PARALLEL_BATCH_SIZE` nodes. Calls `send` with
@@ -921,15 +999,35 @@ impl AStar {
             self.expanded_nodes
         );
 
+        if prunes_free_paths() {
+            let ciphers = batch
+                .iter()
+                .filter_map(|node| first_cipher(&node.state.path));
+            self.first_ciphers.extend(ciphers);
+        }
+
         let decoders = rated_decoders();
         let seen_strings = &self.seen_strings;
         let sensitivity = self.sensitivity;
+        let watched = Watched {
+            floor: self.near_misses.floor(),
+            found: Mutex::default(),
+        };
         let mut expansions: Vec<Expansion> = batch
             .par_iter()
             .flat_map(|node| {
-                expand_node(node, &decoders, seen_strings, stop, deadline, sensitivity)
+                expand_node(
+                    node,
+                    &decoders,
+                    seen_strings,
+                    &watched,
+                    stop,
+                    deadline,
+                    sensitivity,
+                )
             })
             .collect();
+        self.near_misses.extend(watched.in_order());
         self.keep_short_answers(&expansions);
         self.keep_unseen(&mut expansions);
         let (found, expansions): (Vec<Expansion>, Vec<Expansion>) =
@@ -983,6 +1081,7 @@ impl AStar {
                         .map(|p| p.decoder)
                         .collect::<Vec<_>>()
                 );
+                self.near_misses.extend(NearMiss::of_result(&node.state));
                 let names: Vec<&str> = node.state.path.iter().map(|step| step.decoder).collect();
                 if prunes_free_paths() && is_dead_end(&names) {
                     continue;
@@ -1090,7 +1189,7 @@ impl AStar {
             if !expansion.step.success {
                 expansion
                     .texts
-                    .retain(|(hash, _)| self.seen_strings.insert(*hash));
+                    .retain(|made| self.seen_strings.insert(made.hash));
             }
             let made_any = !expansion.texts.is_empty();
             update_decoder_stats(expansion.decoder.get_name(), made_any);
@@ -1160,16 +1259,18 @@ impl AStar {
 /// Search for a decoder sequence that turns `input` into plaintext. Calls `send` with the
 /// result and its alternatives (see [`Sender`]) on success, repeatedly in `top_results` mode,
 /// or with `None` if the space is exhausted. Stops early, without calling `send(None)`, when
-/// `stop` is set or `deadline` passes.
+/// `stop` is set or `deadline` passes. Returns what it did if it found nothing.
 pub fn astar(
     input: String,
     mut send: impl FnMut(Option<Found>),
     stop: Arc<AtomicBool>,
     deadline: Deadline,
-) {
+) -> SearchReport {
+    let started = Instant::now();
     let mut search = AStar::new(input, Sensitivity::Medium);
     let mut send = |found: Option<Found>, _: Option<u64>| send(found);
     while search.step(&stop, deadline, &mut send, None) == StepEnd::Running {}
+    search.report(started.elapsed())
 }
 
 #[cfg(test)]
@@ -1244,6 +1345,44 @@ mod tests {
         assert_eq!(answer.path[0].decoder, "Base64");
         assert!(answer.path[0].success);
         assert_eq!(parent, Some(0));
+    }
+
+    #[test]
+    fn a_rejected_text_that_reads_backwards_is_a_near_miss() {
+        // `whatarethenamesof...crawfish`, reversed and then encrypted with Affine. The Affine
+        // decoder's checker doesn't take it backwards.
+        let input = "zoybkgpeotgfyzeydtgtcewyzeomipywbsocugtczncpgngzk".to_string();
+        let mut search = AStar::new(input, Sensitivity::Medium);
+        let stop = Arc::new(AtomicBool::new(false));
+        search.step(&stop, Deadline::NEVER, &mut |_, _| (), None);
+        stop.store(true, AtomicOrdering::Relaxed);
+        search.step(&stop, Deadline::NEVER, &mut |_, _| (), None);
+        let near_misses = search.near_misses.best();
+        let nearest = &near_misses[0];
+        assert_eq!(
+            nearest.text,
+            "hsifwarcsnabihcidnaneckihcsuyrikfosemanehteratahw"
+        );
+        assert!(nearest.evidence.backwards);
+        assert_eq!(nearest.path.len(), 1);
+        assert_eq!(nearest.path[0].decoder, "Affine");
+        assert_eq!(nearest.path[0].key.as_deref(), Some("a=25, b=6"));
+    }
+
+    #[test]
+    fn every_child_knows_its_key() {
+        let mut search = AStar::new("qzxjvkwpfmdhgtlbnrcysa".to_string(), Sensitivity::Medium);
+        let stop = Arc::new(AtomicBool::new(false));
+        search.step(&stop, Deadline::NEVER, &mut |_, _| (), None);
+        let children = search.open_set.extract_batch(10_000);
+        let keys: Vec<&str> = children
+            .iter()
+            .filter_map(|node| node.state.path.last())
+            .filter(|step| step.decoder == "caesar")
+            .filter_map(|step| step.key.as_deref())
+            .collect();
+        assert_eq!(keys.len(), 25, "{keys:?}");
+        assert!(keys.contains(&"13") && !keys.iter().any(|key| key.contains(',')));
     }
 
     #[test]
@@ -1350,11 +1489,16 @@ mod tests {
         };
         let stop = Arc::new(AtomicBool::new(false));
         let (decoders, unseen) = (rated_decoders(), HashSet::new());
+        let watched = Watched {
+            floor: 0.0,
+            found: Mutex::default(),
+        };
         let expand = |deadline| {
             expand_node(
                 &node,
                 &decoders,
                 &unseen,
+                &watched,
                 &stop,
                 deadline,
                 Sensitivity::Medium,

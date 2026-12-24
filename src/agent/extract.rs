@@ -500,11 +500,8 @@ fn one_step_answer(
             .map(|found| found.description.clone())
             .filter(|description| !description.is_empty()),
         confidence: Some(round2(confidence)),
-        alternatives: Vec::new(),
         flags: flags(&candidate.text),
-        untrusted: true,
-        timeout_secs,
-        hash_candidates: Vec::new(),
+        ..DecodeOutput::without_plaintext(DecodeStatus::Decoded, timeout_secs)
     }
 }
 

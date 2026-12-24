@@ -37,6 +37,7 @@ pub mod extract;
 pub mod flags;
 pub mod guard;
 pub mod identify;
+pub mod not_found;
 pub mod verify;
 
 pub use decode::{Alternative, DecodeOutput, DecodeStatus, DecodeStep};
@@ -44,6 +45,7 @@ pub use decode_with::{
     CandidateOutput, DecodeWithOutput, DecodeWithStatus, DecoderInfo, DecoderList,
 };
 pub use detect::{DetectOutput, DetectionOutput};
+pub use not_found::{NearMiss, NearMissStep, NextStep, StoppedBecause};
 
 /// The most characters of one decoding step's output an answer holds. The plaintext
 /// itself is never cut.

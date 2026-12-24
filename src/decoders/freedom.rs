@@ -290,6 +290,19 @@ pub(crate) fn outweighs_readings(path: &[CrackResult], text: &str) -> bool {
     words_will_do && is_convincing(text) && (!is_unspaced_sentence(text) || evidence(text) >= 0.0)
 }
 
+/// [`log10_readings`], or about how many there are if that doesn't know the decoder of `step`: a
+/// few for a transform, and for a cracker 26!, the number of alphabets. It is for texts that no
+/// checker accepted, where a guess that is too high does no harm.
+pub(crate) fn log10_keys(step: &CrackResult) -> f64 {
+    let known = log10_readings(step);
+    match freedom(step.decoder) {
+        _ if known > 0.0 => known,
+        Freedom::Fixed => 0.0,
+        Freedom::Transform => 1.2,
+        Freedom::Fitting => 26.6,
+    }
+}
+
 /// Whether every step after a path of `decoders` (by name) would make it [`too_free`].
 pub fn is_dead_end(decoders: &[&str]) -> bool {
     // An encoding is the least free step there is

@@ -420,6 +420,45 @@ A `decode` result looks like this. `status` is `decoded`, `not_found` or `timed_
 }
 ```
 
+If nothing was found, the answer says what the search did, so that an assistant knows what to try next. This is what it has for `Z3YgZm4gdGFieSBmbg==`, besides the empty fields:
+
+```json
+{
+  "status": "not_found",
+  "plaintext": null,
+  "stopped_because": "search_finished",
+  "elapsed_secs": 0.1,
+  "near_misses": [
+    {
+      "text": "ti sa gnol sa",
+      "reads_backwards": true,
+      "reversed": "as long as it",
+      "path": [{ "decoder": "Base64" }, { "decoder": "caesar", "key": "13" }],
+      "score": 0.7,
+      "rejected_because": "it reads backwards"
+    }
+  ],
+  "skipped": "most pairs of ciphers, such as Reverse > Monoalphabetic Substitution, atbash > Vigenere, railfence > Affine: tried only with a `regex` crib",
+  "next_steps": [
+    {
+      "tool": "decode_with",
+      "arguments": { "decoder": "reverse", "text": "ti sa gnol sa" },
+      "why": "turns the first near miss round: an answer makes sense as a whole when you read it"
+    },
+    {
+      "tool": "decode",
+      "arguments": { "regex": "(?i)WORD" },
+      "why": "only with a WORD you know is in it (a name, 5+ letters): also tries pairs of ciphers, and finds common words like `the` anywhere"
+    }
+  ]
+}
+```
+
+- `near_misses` are readings that Ciphey **rejected**, the most English first, at most five. They are clues, not answers: an answer makes sense as a whole. `rejected_because` says how much of one is known English words, which is all of it for nearly every sentence. `score` goes from 0 (what chance gives, for the number of keys tried) to 1 (as English as a sentence) and isn't a `confidence`. The letters are read in both directions: if they make more sense from right to left, `reads_backwards` is true and `reversed` has the text turned round. Texts are cut to 120 characters. Most inputs without a plaintext have no near misses.
+- `stopped_because` is `search_finished` (more time doesn't help) or `timeout`.
+- `skipped` says which paths the search leaves out unless a `regex` crib says what to look for.
+- `next_steps` are up to three calls that try something the search didn't. A step without `text` means the same text again.
+
 `confidence` is calibrated on the [end-to-end benchmark](docs/benchmark-e2e.md)'s corpus: answers given 0.95 (encodings only, accepted as English or as a format LemmeKnow knows) were right 113 times in 113, answers given 0.9 (one cipher step) 77 times in 81, and answers given 0.62 (the input already read as English) 6 times in 10. A word of two or three letters gets 0.6: Ciphey answers with one only behind encodings, and if it finds nothing else. Other plaintexts the search accepted are listed in `alternatives`, most likely first.
 
 `decode_with` with `{"decoder": "rot13", "text": "Uryyb jbeyq"}` gives the result below. `status` is `plaintext_found`, `no_plaintext` (none of the candidates passed the check, so judge them yourself) or `no_candidates` (the text isn't in that decoder's format). A result holds at most 100 candidates and 65,536 characters of their text; `total_candidates` says how many there were, and a candidate cut short has `truncated` set.

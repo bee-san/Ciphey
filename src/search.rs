@@ -58,7 +58,7 @@ use crate::clock::{Deadline, Instant};
 use crate::config::{self, Config, SearchConfig};
 use crate::detection::{self, CheckerKind, Detection, Sensitivity};
 use crate::searchers::astar::{AStar, Expanded, StepEnd};
-use crate::searchers::Found;
+use crate::searchers::{Found, SearchReport};
 use crate::{CipheyError, CrackResult, DecodeOptions, Decoded, DecoderResult};
 
 /// Options for one [`Search`].
@@ -337,6 +337,8 @@ pub struct Search {
     /// The first result as the search gave it, with its alternatives, for
     /// [`Search::into_answer`]
     first: Option<Found>,
+    /// What it did, if it found nothing, for the same
+    report: SearchReport,
     /// How many nodes it expanded, queued and saw, and the deepest node's depth
     counts: (usize, usize, usize, u32),
     /// Set by the A* search once it found its result
@@ -372,6 +374,7 @@ impl Search {
             state: SearchState::Running,
             results: Vec::new(),
             first: None,
+            report: SearchReport::default(),
             counts: (0, 0, 0, 0),
             stop: Arc::new(AtomicBool::new(false)),
         })
@@ -442,7 +445,9 @@ impl Search {
             }
             (None, _) => DecodeOutput::without_plaintext(DecodeStatus::NotFound, timeout_secs),
         };
-        answer.or_hash_types(&self.input)
+        answer
+            .or_hash_types(&self.input)
+            .or_report(&self.report, &self.input)
     }
 
     /// Runs one decoder on `text`, as [`decode_with`](crate::decode_with) without a key
@@ -573,7 +578,9 @@ impl Search {
         } else {
             SearchState::Found
         };
-        self.phase = Phase::Done;
+        if let Phase::Searching(astar) = std::mem::replace(&mut self.phase, Phase::Done) {
+            self.report = astar.report(self.started.elapsed());
+        }
         // Nothing is queued any more
         self.counts.1 = 0;
     }
