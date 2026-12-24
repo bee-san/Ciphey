@@ -24,8 +24,7 @@
 //! than at random, less the number of keys there are to choose from, both as log10s (see
 //! [`Candidate`]). After cheap checks have turned away text that can't be Porta of English:
 //! 1. For every key length up to [`MAX_PERIOD`] it finds the shifts that give the most English
-//!    letter pairs. A pair only depends on two neighbouring shifts, so this needs no guessing
-//!    (see [`Pairs::best_shifts`]).
+//!    letter pairs (see [`KeySearch::best_shifts`]).
 //! 2. It improves the best [`REFINED`] of these keys with letter quadgrams.
 //! 3. If the text is short, it also tries every word of a dictionary as the key, which finds
 //!    long keywords in texts with only two letters for each letter of the key.
@@ -41,6 +40,7 @@
 
 use super::crack_results::CrackResult;
 use super::interface::{Crack, Decoder};
+use super::periodic_key::{repetition, sort_best_first, Alphabets, Candidate, Evidence, KeySearch};
 use super::route_transposition_decoder::drops_whitespace;
 use super::t9_decoder::listed_words;
 use super::trithemius_decoder::could_be_polyalphabetic;
@@ -48,11 +48,9 @@ use crate::checkers::english::has_mostly_words;
 use crate::checkers::lemmeknow_checker::is_marked_ctf_flag;
 use crate::checkers::CheckerTypes;
 use crate::config::get_config;
-use crate::storage::ngrams::{LetterRun, BIGRAMS, QUADGRAM_TABLE};
 use gibberish_or_not::{is_word, Sensitivity};
 use log::{debug, trace};
 use once_cell::sync::Lazy;
-use std::collections::HashMap;
 
 /// Number of alphabets.
 const ALPHABETS: usize = 13;
@@ -74,12 +72,6 @@ const LETTERS_PER_SHIFT: usize = 3;
 /// How many key lengths are refined.
 const REFINED: usize = 3;
 
-/// Least evidence for a key to be refined.
-const MIN_ROUGH_EVIDENCE: f64 = -25.0;
-
-/// Most times the refinement goes through the key.
-const REFINE_ROUNDS: usize = 4;
-
 /// Words are tried as keys if there are fewer letters of text than this for each letter of the
 /// word. With more, the search without words finds the key.
 const LETTERS_PER_WORD_LETTER: usize = 6;
@@ -100,9 +92,6 @@ const LONGEST_SPELLED: usize = 12;
 /// log10 of how many words there are, each with both directions of the alphabets.
 const WORDS_LOG: f64 = 4.4;
 
-/// log10 of how many key lengths there are.
-const PERIODS_LOG: f64 = 1.3;
-
 /// Least evidence for a plaintext to be shown to the checker. Of 187,000 texts of 12 to 80
 /// letters that weren't Porta (other ciphers, random letters, repeated words), 7 had a plaintext
 /// with this much that the checker accepted, and none of the junk texts captured from searches.
@@ -110,13 +99,6 @@ const MIN_EVIDENCE: f64 = 3.0;
 
 /// The same for a flag with a flag word in front of the braces, which is evidence of its own.
 const MIN_EVIDENCE_FOR_FLAG: f64 = 0.0;
-
-/// The evidence for a repeated pattern from a letter that is the same one as the last time, after
-/// the four letters before it came up again: `log10(0.9 / (1 / 26))`...
-const REPEATED: f64 = 1.37;
-
-/// ...and from one that is another letter, `log10(0.1 / 25 / (1 / 26))`.
-const NOT_REPEATED: f64 = -0.98;
 
 /// The Porta cracker. Call:
 /// `let decoder = Decoder::<PortaDecoder>::new()` to create one,
@@ -219,6 +201,9 @@ impl Crack for Decoder<PortaDecoder> {
     }
 }
 
+/// The 13 alphabets, see [`swap`].
+static SWAPS: Lazy<Alphabets<ALPHABETS>> = Lazy::new(|| Alphabets::new(swap));
+
 /// Encrypts or decrypts a letter, 0 to 25, with the alphabet `shift`, 0 to 12.
 fn swap(letter: u8, shift: u8) -> u8 {
     if letter < 13 {
@@ -269,39 +254,15 @@ fn key_name(shifts: &[u8]) -> String {
     word.unwrap_or_else(|| spell(0))
 }
 
-/// The evidence that `letters` are a pattern that repeats itself and not a text: how many times
-/// likelier that makes them than random letters, as a log10, or 0 if it doesn't.
-///
-/// A key as long as the pattern can turn `XQKZXQKZXQKZ` into `THATTHATTHAT`, and every
-/// repetition would count as more evidence for that key.
-fn repetition(letters: &[u8]) -> f64 {
-    let mut next = HashMap::new();
-    let mut evidence = 0.0;
-    for run in letters.windows(5) {
-        evidence += match next.insert(&run[..4], run[4]) {
-            Some(expected) if expected == run[4] => REPEATED,
-            Some(_) => NOT_REPEATED,
-            None => 0.0,
-        };
-    }
-    evidence.max(0.0)
-}
-
 /// Finds the most likely keys of `letters` (0 to 25), the one with the most evidence first.
 fn ranked_keys(letters: &[u8]) -> Vec<Candidate> {
     let longest = MAX_PERIOD.min(letters.len() / LETTERS_PER_SHIFT);
-    let pairs = Pairs::new(letters);
-    let mut keys: Vec<Candidate> = (1..=longest)
-        .map(|period| Candidate::periodic(letters, pairs.best_shifts(period)))
-        .filter(|key| key.evidence >= MIN_ROUGH_EVIDENCE)
-        .collect();
-    sort_best_first(&mut keys);
-    keys.truncate(REFINED);
-    let mut keys: Vec<Candidate> = keys
-        .into_iter()
-        .map(|key| Candidate::periodic(letters, refine(letters, key.shifts)))
-        .collect();
-    keys.extend(word_keys(letters));
+    let search = KeySearch {
+        alphabets: &*SWAPS,
+        letters,
+    };
+    let mut keys = search.ranked(1..=longest, REFINED);
+    keys.extend(word_keys(&search));
     sort_best_first(&mut keys);
     let mut ranked: Vec<Candidate> = Vec::with_capacity(keys.len());
     for key in keys {
@@ -311,197 +272,6 @@ fn ranked_keys(letters: &[u8]) -> Vec<Candidate> {
         }
     }
     ranked
-}
-
-/// Sorts keys by their evidence.
-fn sort_best_first(keys: &mut [Candidate]) {
-    keys.sort_by(|a, b| b.evidence.total_cmp(&a.evidence));
-}
-
-/// A key, with its evidence.
-#[derive(Debug, Clone, PartialEq)]
-struct Candidate {
-    /// The shift for each letter of the key, 0 to 12.
-    shifts: Vec<u8>,
-    /// How many times likelier the plaintext is in English than as random letters, less the
-    /// number of keys of this kind, as log10s.
-    ///
-    /// Random letters have a one in ten chance of a key with an evidence of 1, one in a
-    /// hundred of a key with 2 and so on, or less. The same goes for the wrong keys of a
-    /// Porta ciphertext.
-    evidence: f64,
-}
-
-impl Candidate {
-    /// The key `shifts`, one of `10^keys_log`.
-    fn new(letters: &[u8], shifts: Vec<u8>, keys_log: f64) -> Candidate {
-        let mut run = Evidence::default();
-        for (&letter, &shift) in letters.iter().zip(shifts.iter().cycle()) {
-            run.push(swap(letter, shift));
-        }
-        Candidate {
-            shifts,
-            evidence: run.total - keys_log,
-        }
-    }
-
-    /// The key `shifts`, one of all the keys of its length. A key that repeats itself is
-    /// shortened.
-    fn periodic(letters: &[u8], mut shifts: Vec<u8>) -> Candidate {
-        let repeats = |period: &usize| {
-            shifts.len().is_multiple_of(*period)
-                && shifts[*period..]
-                    .iter()
-                    .eq(&shifts[..shifts.len() - period])
-        };
-        let period = (1..shifts.len()).find(repeats).unwrap_or(shifts.len());
-        shifts.truncate(period);
-        let keys_log = PERIODS_LOG + period as f64 * (ALPHABETS as f64).log10();
-        Candidate::new(letters, shifts, keys_log)
-    }
-}
-
-/// Adds up how many times likelier letters are in English than at random, as a log10.
-#[derive(Debug, Clone, Copy, Default)]
-struct Evidence {
-    /// The last letters.
-    run: LetterRun,
-    /// The sum.
-    total: f64,
-}
-
-impl Evidence {
-    /// Adds a letter, 0 to 25.
-    fn push(&mut self, letter: u8) {
-        self.total += self.run.push(b'A' + letter) + 26f64.log10();
-    }
-}
-
-/// For each pair of neighbouring letters of a ciphertext, the log10 probability of its
-/// plaintext in English, with each of the 13 × 13 pairs of shifts (`13 * first + second`).
-struct Pairs(Vec<[f32; ALPHABETS * ALPHABETS]>);
-
-impl Pairs {
-    /// Looks up all pairs of `letters`.
-    fn new(letters: &[u8]) -> Pairs {
-        let table = &*BIGRAMS;
-        let pairs = letters.windows(2).map(|pair| {
-            std::array::from_fn(|shifts| {
-                let first = swap(pair[0], (shifts / ALPHABETS) as u8);
-                let second = swap(pair[1], (shifts % ALPHABETS) as u8);
-                table[usize::from(first)][usize::from(second)] as f32
-            })
-        });
-        Pairs(pairs.collect())
-    }
-
-    /// The `period` shifts that give the most likely letter pairs.
-    ///
-    /// The best way to get to each shift of a place in the key is the best way to get to one
-    /// of the shifts of the place before it, and one step more (the Viterbi algorithm). The
-    /// key is a circle, so this goes round twice and takes the second lap, where it no longer
-    /// matters where the first one started.
-    fn best_shifts(&self, period: usize) -> Vec<u8> {
-        // steps[place]: the scores of the shifts of this place and the next one
-        let mut steps = vec![[0.0f32; ALPHABETS * ALPHABETS]; period];
-        for (index, pair) in self.0.iter().enumerate() {
-            for (sum, score) in steps[index % period].iter_mut().zip(pair) {
-                *sum += score;
-            }
-        }
-        if period == 1 {
-            let score = |shift: &u8| steps[0][usize::from(*shift) * (ALPHABETS + 1)];
-            let best = (0..ALPHABETS as u8).max_by(|a, b| score(a).total_cmp(&score(b)));
-            return best.into_iter().collect();
-        }
-        let mut scores = [0.0f32; ALPHABETS];
-        // came_from[step][shift]: the best shift of the place before
-        let mut came_from = Vec::with_capacity(2 * period);
-        for step in 0..2 * period {
-            let mut best = [(f32::NEG_INFINITY, 0u8); ALPHABETS];
-            let (rows, _) = steps[step % period].as_chunks::<ALPHABETS>();
-            for (shift, row) in rows.iter().enumerate() {
-                for (best, score) in best.iter_mut().zip(row) {
-                    let score = scores[shift] + score;
-                    if score > best.0 {
-                        *best = (score, shift as u8);
-                    }
-                }
-            }
-            scores = best.map(|(score, _)| score);
-            came_from.push(best.map(|(_, shift)| shift));
-        }
-        let last = (0..ALPHABETS).max_by(|&a, &b| scores[a].total_cmp(&scores[b]));
-        let mut shift = last.unwrap_or(0);
-        let mut shifts = vec![0; period];
-        for (place, from) in came_from[period..].iter().enumerate().rev() {
-            shift = usize::from(from[shift]);
-            shifts[place] = shift as u8;
-        }
-        shifts
-    }
-}
-
-/// Improves a key by the letter quadgrams of its plaintext, two neighbouring shifts at a time,
-/// until nothing gets better.
-fn refine(letters: &[u8], mut shifts: Vec<u8>) -> Vec<u8> {
-    let period = shifts.len();
-    for _ in 0..REFINE_ROUNDS {
-        let before = shifts.clone();
-        for first in 0..period {
-            let second = (first + 1) % period;
-            let costs = pair_costs(letters, &shifts, first, second);
-            let current = usize::from(shifts[first]) * ALPHABETS + usize::from(shifts[second]);
-            let best = (0..costs.len()).min_by_key(|&pair| (costs[pair], pair != current));
-            if let Some(best) = best {
-                shifts[first] = (best / ALPHABETS) as u8;
-                shifts[second] = (best % ALPHABETS) as u8;
-            }
-        }
-        if shifts == before {
-            break;
-        }
-    }
-    shifts
-}
-
-/// The cost of the plaintext's quadgrams (see [`QUADGRAM_TABLE`]) with each of the 13 × 13 pairs
-/// of shifts at the places `first` and `second` of the key (`13 * first + second`). Leaves out
-/// the quadgrams that are the same with all of them.
-fn pair_costs(
-    letters: &[u8],
-    shifts: &[u8],
-    first: usize,
-    second: usize,
-) -> [u32; ALPHABETS * ALPHABETS] {
-    let mut costs = [0; ALPHABETS * ALPHABETS];
-    for start in 0..letters.len().saturating_sub(3) {
-        // The index of a quadgram is a sum with a part for each letter
-        let mut fixed = 0;
-        let mut by_shift = [[0; ALPHABETS]; 2];
-        let mut changes = false;
-        for (index, weight) in (start..start + 4).zip([26 * 26 * 26, 26 * 26, 26, 1]) {
-            let part = |shift: u8| weight * usize::from(swap(letters[index], shift));
-            let place = index % shifts.len();
-            if place != first && place != second {
-                fixed += part(shifts[place]);
-                continue;
-            }
-            changes = true;
-            for (shift, sum) in (0..).zip(&mut by_shift[usize::from(place != first)]) {
-                *sum += part(shift);
-            }
-        }
-        if changes {
-            let (rows, _) = costs.as_chunks_mut::<ALPHABETS>();
-            for (costs, first) in rows.iter_mut().zip(by_shift[0]) {
-                for (cost, second) in costs.iter_mut().zip(by_shift[1]) {
-                    *cost += u32::from(QUADGRAM_TABLE[fixed + first + second]);
-                }
-            }
-        }
-    }
-    costs
 }
 
 /// A word that can be the key.
@@ -537,8 +307,9 @@ fn shift_of(letter: u8, mirrored: bool) -> u8 {
 }
 
 /// The best few words as keys, if the text is short enough to need them.
-fn word_keys(letters: &[u8]) -> Vec<Candidate> {
+fn word_keys(search: &KeySearch<ALPHABETS>) -> Vec<Candidate> {
     let mut found: Vec<Candidate> = Vec::new();
+    let letters = search.letters;
     let shortest = letters.len() / LETTERS_PER_WORD_LETTER + 1;
     if shortest > LONGEST_WORD {
         return found;
@@ -563,7 +334,7 @@ fn word_keys(letters: &[u8]) -> Vec<Candidate> {
                 starts.truncate(shared + 1);
                 if extend(&mut starts, letters, word.as_bytes(), mirrored) {
                     let shifts = word.bytes().map(|letter| shift_of(letter, mirrored));
-                    found.push(Candidate::new(letters, shifts.collect(), WORDS_LOG));
+                    found.push(search.candidate(shifts.collect(), WORDS_LOG));
                 }
             }
             shared = usize::MAX;
@@ -614,14 +385,6 @@ mod tests {
     /// The shifts of a key.
     fn shifts_of(key: &str, mirrored: bool) -> Vec<u8> {
         key.bytes().map(|b| shift_of(b, mirrored)).collect()
-    }
-
-    /// The letters of `text` as 0 to 25.
-    fn letters_of(text: &str) -> Vec<u8> {
-        text.bytes()
-            .filter(u8::is_ascii_alphabetic)
-            .map(|b| b.to_ascii_uppercase() - b'A')
-            .collect()
     }
 
     /// `crack` with the Athena checker.
@@ -735,55 +498,6 @@ mod tests {
     }
 
     #[test]
-    fn finds_the_shifts_from_letter_pairs() {
-        let shifts = shifts_of("LEMON", false);
-        let letters = letters_of(LEMON_CIPHERTEXT);
-        assert_eq!(Pairs::new(&letters).best_shifts(5), shifts);
-        // Twice the key is the key
-        let key = Candidate::periodic(&letters, shifts.repeat(2));
-        assert_eq!(key, Candidate::periodic(&letters, shifts.clone()));
-        assert_eq!(key.shifts, shifts);
-        assert!(key.evidence > 20.0, "{}", key.evidence);
-    }
-
-    #[test]
-    fn refining_corrects_shifts() {
-        let shifts = shifts_of("LEMON", false);
-        let letters = letters_of(LEMON_CIPHERTEXT);
-        let mut wrong = shifts.clone();
-        (wrong[1], wrong[2]) = (9, 1);
-        assert_eq!(refine(&letters, wrong), shifts);
-    }
-
-    #[test]
-    fn pair_costs_are_the_cost_of_the_plaintext() {
-        let letters = &letters_of(LEMON_CIPHERTEXT)[..30];
-        // The table has -25 times the log10 probability
-        let cost = |shifts: &[u8]| -> f64 {
-            let text: String = letters.iter().map(|&l| char::from(b'A' + l)).collect();
-            let score = crate::storage::ngrams::quadgram_score(&decrypt(&text, shifts));
-            -25.0 * score.unwrap() * (letters.len() - 3) as f64
-        };
-        // Shorter keys have the same shift more than once in a quadgram
-        for key in ["C", "KE", "KEY", "LEMON", "SECRETS"] {
-            let mut shifts = shifts_of(key, false);
-            let (first, second) = (shifts.len() - 1, 0);
-            let costs = pair_costs(letters, &shifts, first, second);
-            let mut constant = None;
-            for (a, b) in [(0, 0), (3, 3), (12, 12), (5, 0), (0, 7)] {
-                if first == second && a != b {
-                    continue;
-                }
-                (shifts[first], shifts[second]) = (a, b);
-                let index = 13 * usize::from(a) + usize::from(b);
-                let rest = cost(&shifts) - f64::from(costs[index]);
-                let constant = *constant.get_or_insert(rest);
-                assert!((rest - constant).abs() < 0.01, "{key}: {rest} {constant}");
-            }
-        }
-    }
-
-    #[test]
     fn rejects_repeated_patterns() {
         // Keys turn these into `EERENTHEEERENTHE...`, `atthersthatthersth...` and the like
         for (pattern, times) in [
@@ -798,10 +512,6 @@ mod tests {
             let result = crack(&text);
             assert!(!result.success, "{text:?}: {:?}", result.unencrypted_text);
         }
-        let repetition = |text: &str| repetition(&letters_of(text));
-        assert!(repetition("SDWQYWRBCWOUSFKOSDWQYWRBCWOUSFKO") > 12.0);
-        assert_eq!(repetition(LEMON_CIPHERTEXT), 0.0);
-        assert_eq!(repetition("ABC"), 0.0);
     }
 
     #[test]

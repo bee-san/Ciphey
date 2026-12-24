@@ -1,17 +1,20 @@
-//! Vigenère cipher decoder with automated key detection
-//! Uses Index of Coincidence (IoC) for key length detection and frequency analysis for key discovery
-//! Returns `Option<String>` with the decrypted text if successful
-//! Uses Low sensitivity (the strictest) for gibberish detection: the key search maximises
-//! letter-pair fitness, which is what the English checker looks at, so near-misses pass at
-//! Medium.
+//! Cracks the Vigenère cipher, finding the key length and the key itself.
+//!
+//! The letters of the key take turns to shift the letters of the text, `A` by none and `Z` by 25.
+//! Only ASCII letters change and use up key letters.
+//!
+//! The key search is the one Porta uses, see [`periodic_key`](super::periodic_key): for every key
+//! length it finds the key that gives the most English letter pairs, and improves the best few with
+//! letter quadgrams. The checker sees the plaintext with the most evidence, if it has enough and
+//! enough of its words are known: the key search makes letters look English, so wrong keys give
+//! text that the checker takes, and only the number of letters for each letter of the key and
+//! the words tell them apart.
 
 use super::crack_results::CrackResult;
 use super::interface::{Crack, Decoder};
-use crate::checkers::athena::Athena;
-use crate::checkers::checker_result::CheckResult;
-use crate::checkers::checker_type::{Check, Checker};
+use super::periodic_key::{repetition, Alphabets, KeySearch};
+use super::trithemius_decoder::could_be_polyalphabetic;
 use crate::checkers::english::has_mostly_words;
-use crate::checkers::json_checker::is_json_object_or_array;
 use crate::checkers::lemmeknow_checker::{is_marked_ctf_flag, is_unmarked_ctf_flag};
 use crate::checkers::CheckerTypes;
 use crate::config::get_config;
@@ -19,101 +22,39 @@ use gibberish_or_not::Sensitivity;
 use log::{debug, trace};
 use once_cell::sync::Lazy;
 
-/// Vigenere square where the first index is ciphertext and the second index
-/// is the key
-static VIGENERE_SQUARE: Lazy<Vec<Vec<char>>> = Lazy::new(|| {
-    let mut square = vec![vec![' '; 26]; 26];
-    for (i, row) in square.iter_mut().enumerate() {
-        for (j, element) in row.iter_mut().enumerate() {
-            *element = (((((i as i32) - (j as i32) + 26) % 26) as u8) + b'A') as char;
-        }
-    }
-    square
-});
+/// The 26 alphabets.
+static ALPHABETS: Lazy<Alphabets<26>> =
+    Lazy::new(|| Alphabets::new(|letter, shift| (letter + 26 - shift) % 26));
 
-/// English bigrams for determining fitness
-static ENGLISH_BIGRAMS: Lazy<Vec<Vec<i64>>> = Lazy::new(|| {
-    let mut bigrams_vec = vec![vec![0; 26]; 26];
+/// Only this many letters at the start are searched, ten for each letter of the longest key.
+const SEARCH_LETTERS: usize = 290;
 
-    // Built into the binary. It used to be read at run time from the source directory,
-    // which only exists on the machine that compiled Ciphey: where a prebuilt release
-    // binary runs, and on WebAssembly, every bigram scored 0.
-    let content_lines = include_str!("../storage/ngrams/english_bigrams.txt").split('\n');
-    for line in content_lines {
-        if line.is_empty() {
-            continue;
-        }
-        let line_split: Vec<&str> = line.split_ascii_whitespace().collect();
-        if line_split.is_empty() {
-            continue;
-        }
-        let mut chars_itr = line_split[0].chars();
-        let char1: char = chars_itr
-            .next()
-            .expect("Could not retrieve first char")
-            .to_ascii_uppercase();
-        let char2: char = chars_itr
-            .next()
-            .expect("Could not retrieve second char")
-            .to_ascii_uppercase();
+/// Highest index of coincidence of a long ciphertext, see [`could_be_polyalphabetic`].
+const MAX_COINCIDENCE: f64 = 0.062;
 
-        let fitness = line_split[1]
-            .parse::<i64>()
-            .expect("Could not parse fitness value");
+/// Shortest key. One letter is a Caesar shift, which the Caesar decoder cracks.
+const MIN_PERIOD: usize = 2;
 
-        bigrams_vec[(char1 as u8 - b'A') as usize][(char2 as u8 - b'A') as usize] = fitness;
-    }
+/// Longest key.
+const MAX_PERIOD: usize = 29;
 
-    bigrams_vec
-});
+/// A key needs this many letters of text for each of its own.
+const LETTERS_PER_SHIFT: usize = 3;
 
-/// Lookup tables for [`break_vigenere_letters`], built once from [`VIGENERE_SQUARE`] and
-/// [`ENGLISH_BIGRAMS`] so the key search does flat array reads instead of going through
-/// two `Vec<Vec<_>>` tables (and two `Lazy` checks) per scored bigram.
-struct KeySearchTables {
-    /// `plain[c][k]`: the plaintext letter (0..26) for ciphertext letter `c` under key letter `k`.
-    plain: [[usize; 26]; 26],
-    /// Bigram scores arranged so one slice scores a bigram under all 26 second key letters:
-    /// `scores[p][26 - c + k]` is the score of plaintext letter `p` followed by ciphertext
-    /// letter `c` decrypted with key letter `k`, so `scores[p][26 - c..52 - c]` covers
-    /// `k` = 0..26. This works because `VIGENERE_SQUARE[c][k]` only depends on `c - k`.
-    scores: [[i64; 52]; 26],
-}
+/// How many key lengths are refined.
+const REFINED: usize = 3;
 
-/// See [`KeySearchTables`].
-static KEY_SEARCH_TABLES: Lazy<KeySearchTables> = Lazy::new(|| {
-    let mut plain = [[0; 26]; 26];
-    for (c, row) in plain.iter_mut().enumerate() {
-        for (k, letter) in row.iter_mut().enumerate() {
-            *letter = (VIGENERE_SQUARE[c][k] as u8 - b'A') as usize;
-        }
-    }
-    let mut scores = [[0; 52]; 26];
-    for (p, row) in scores.iter_mut().enumerate() {
-        for (c, plain_row) in plain.iter().enumerate() {
-            for (k, &second) in plain_row.iter().enumerate() {
-                row[26 - c + k] = ENGLISH_BIGRAMS[p][second];
-            }
-        }
-    }
-    KeySearchTables { plain, scores }
-});
+/// Least evidence for a plaintext to be shown to the checker.
+const MIN_EVIDENCE: f64 = 3.0;
+
+/// The same for a flag with a flag word in front of the braces, which is evidence of its own.
+const MIN_EVIDENCE_FOR_FLAG: f64 = 0.0;
 
 /// A candidate with spaces is only checked if at least this share of its words are
 /// English words. In the #1031 harness the right key's output never scores
 /// below 0.78 and a wrong key's that the checker accepted never above 0.62; a near miss in
 /// the #1031 end-to-end cases (`1HE TREASURE IS BURIED ... [W MPG [OZEQF`) scores 0.73.
 const MIN_WORD_RATIO: f64 = 0.75;
-
-/// Keys are only tried if the text has at least this many letters per key letter. With
-/// fewer, the key search found the right key for 22 of about 4,150 texts in the benchmark
-/// (benches/plaintext.rs) and wrong plaintext for 20, and on inputs with no plaintext its
-/// output ended searches on junk such as `afirsadineof` and `cendinheihale`.
-const MIN_LETTERS_PER_KEY_LETTER: usize = 5;
-
-/// How many letters the key search reads, from the start of the text: over 690 for each
-/// letter of the longest key (29), far more than the key search needs.
-const MAX_KEY_SEARCH_LETTERS: usize = 20_000;
 
 /// The Vigenère decoder struct
 pub struct VigenereDecoder;
@@ -133,55 +74,59 @@ impl Crack for Decoder<VigenereDecoder> {
     fn crack(&self, text: &str, checker: &CheckerTypes) -> CrackResult {
         trace!("Attempting Vigenère decryption on text: {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
-
-        let checker_with_sensitivity = checker.with_sensitivity(Sensitivity::Low);
-        let mut checker_result = CheckResult::new(&Checker::<Athena>::new());
-
+        // With a crib, the crib alone decides which of the keys is right
         let crib = get_config().regex.is_some();
-        if !crib && is_json_object_or_array(text) {
-            // Vigenère keeps JSON's shape, so every key would pass as JSON
+        if !crib && !could_be_polyalphabetic(text, MAX_COINCIDENCE) {
             return results;
         }
-        // The key is found from the start of the text and the whole text decrypted with
-        // it: searching every letter of 1 MB took 6.7 s, past the search's timeout (#1138)
-        let letters: Vec<usize> = letter_values(text).take(MAX_KEY_SEARCH_LETTERS).collect();
-        if letters.is_empty() {
-            debug!("No valid characters found in input text");
-            return results;
-        }
-        // A key needs enough ciphertext under each of its letters to be broken: with a
-        // key nearly as long as the text, the key search can make the text say almost
-        // anything, and its junk ended searches (`sheonooninto`, `hathinthethasbec`)
-        let max_key_length = (letters.len() / MIN_LETTERS_PER_KEY_LETTER).min(29);
-        for key_length in 3..=max_key_length {
-            let key = break_vigenere_letters(&letters, key_length);
-            let key_str = key.as_str().trim();
-            if key_str.is_empty() {
+        let letters: Vec<u8> = letter_values(text).take(SEARCH_LETTERS).collect();
+        let longest = MAX_PERIOD.min(letters.len() / LETTERS_PER_SHIFT);
+        let search = KeySearch {
+            alphabets: &*ALPHABETS,
+            letters: &letters,
+        };
+        let keys = search.ranked(
+            MIN_PERIOD..=longest,
+            if crib { MAX_PERIOD } else { REFINED },
+        );
+        let checker = checker.with_sensitivity(Sensitivity::Low);
+        let repetition = repetition(&letters);
+        for candidate in keys {
+            if candidate.shifts.len() < MIN_PERIOD {
                 continue;
             }
-            let decode_attempt = decrypt(text, key_str);
-            // The key search maximises letter-pair fitness, so even wrong keys give text
-            // the statistical checks accept; only words tell them apart. Skipping these
-            // before the checker also keeps them away from the human checker. With a
-            // crib, the crib decides.
+            let key: String = candidate
+                .shifts
+                .iter()
+                .map(|shift| char::from(b'A' + shift))
+                .collect();
+            let plaintext = decrypt(text, &key);
+            let is_flag = is_marked_ctf_flag(&plaintext);
+            let enough = if is_flag {
+                MIN_EVIDENCE_FOR_FLAG
+            } else {
+                MIN_EVIDENCE
+            };
             if !crib
-                && !is_marked_ctf_flag(&decode_attempt)
-                && (!has_mostly_words(&decode_attempt, MIN_WORD_RATIO)
-                    || is_unmarked_ctf_flag(&decode_attempt))
+                && (candidate.evidence < enough + repetition
+                    || !is_flag
+                        && (!has_mostly_words(&plaintext, MIN_WORD_RATIO)
+                            || is_unmarked_ctf_flag(&plaintext)))
             {
                 continue;
             }
-            checker_result = checker_with_sensitivity.check(&decode_attempt);
-            if checker_result.is_identified {
-                results.unencrypted_text = Some(vec![decode_attempt]);
-                results.update_checker(&checker_result);
+            let check = checker.check(&plaintext);
+            if check.is_identified {
+                debug!(
+                    "Vigenère found key {key}, evidence {:.1}",
+                    candidate.evidence
+                );
+                results.unencrypted_text = Some(vec![plaintext]);
+                results.update_checker(&check);
                 results.key = Some(key);
-                return results;
+                break;
             }
         }
-
-        results.unencrypted_text = Some(vec![String::new()]);
-        results.update_checker(&checker_result);
         results
     }
 
@@ -208,101 +153,12 @@ impl Crack for Decoder<VigenereDecoder> {
     }
 }
 
-/// Ported from the PHP implementation shown in https://www.guballa.de/bits-and-bytes/implementierung-des-vigenere-solvers
-/// Attempts to break the Vigenere cipher using bigrams
-#[cfg(test)]
-fn break_vigenere(text: &str, key_length: usize) -> String {
-    break_vigenere_letters(&cipher_letters(text), key_length)
-}
-
-/// The ASCII letters of `text` as 0..26, which is what the key search works on.
-pub(crate) fn cipher_letters(text: &str) -> Vec<usize> {
-    letter_values(text).collect()
-}
-
-/// [`cipher_letters`], one at a time.
-fn letter_values(text: &str) -> impl Iterator<Item = usize> + '_ {
-    // Must be ASCII: `is_alphabetic` also accepts e.g. 'À', whose
-    // `to_ascii_uppercase() as u8 - b'A'` lands outside the 26-entry
-    // VIGENERE_SQUARE and panics. `decrypt` below uses the same filter.
-    // Bytes of multi-byte characters are never ASCII, so filtering bytes is the same
-    // as filtering chars.
+/// The ASCII letters of `text` as 0 to 25. Other letters aren't part of the cipher's alphabet, and
+/// [`decrypt`] skips them too.
+pub(super) fn letter_values(text: &str) -> impl Iterator<Item = u8> + '_ {
     text.bytes()
         .filter(u8::is_ascii_alphabetic)
-        .map(|c| (c.to_ascii_uppercase() - b'A') as usize)
-}
-
-/// [`break_vigenere`] on text already reduced to letters by [`cipher_letters`].
-///
-/// For each key position this scores every pair of adjacent key letters (`key_ch1`,
-/// `key_ch2`) by summing the English bigram scores of the bigrams they decrypt, and keeps
-/// the first best pair in `key_ch1`-major order. All 26 `key_ch2` scores for one
-/// `key_ch1` are summed together, one bigram at a time, from a slice of
-/// [`KeySearchTables::scores`]. The sums are exact integers, so the scores and the key
-/// are the same as summing each pair separately.
-pub(crate) fn break_vigenere_letters(cipher_text: &[usize], key_length: usize) -> String {
-    let tables = &*KEY_SEARCH_TABLES;
-    // (first, second) ciphertext letters of the bigrams scored at one key position.
-    let mut bigrams: Vec<(usize, usize)> = Vec::with_capacity(cipher_text.len() / key_length + 1);
-
-    let mut best_fitness = 0;
-    let mut best_key_ch2 = ' ';
-    let mut best_score_0 = 0;
-    let mut best_key_ch1_0 = ' ';
-    let mut prev_best_score = 0;
-    let mut prev_best_key_ch2 = ' ';
-
-    let mut key = vec![' '; key_length];
-    for (key_idx, key_char) in key.iter_mut().enumerate().take(key_length) {
-        let mut best_key_ch1 = ' ';
-        best_fitness = 0;
-
-        bigrams.clear();
-        bigrams.extend(
-            (key_idx..(cipher_text.len() - 1))
-                .step_by(key_length)
-                .map(|text_idx| (cipher_text[text_idx], cipher_text[text_idx + 1])),
-        );
-
-        for key_ch1 in 0..26 {
-            // fitness[key_ch2] for this key_ch1
-            let mut fitness = [0i64; 26];
-            for &(first, second) in &bigrams {
-                let clear_ch1 = tables.plain[first][key_ch1];
-                let scores: &[i64; 26] = tables.scores[clear_ch1][26 - second..52 - second]
-                    .try_into()
-                    .expect("slice of 26 scores");
-                for (total, score) in fitness.iter_mut().zip(scores) {
-                    *total += score;
-                }
-            }
-            for (key_ch2, &fitness) in fitness.iter().enumerate() {
-                if fitness > best_fitness {
-                    best_fitness = fitness;
-                    best_key_ch1 = ((key_ch1 as u8) + b'A') as char;
-                    best_key_ch2 = ((key_ch2 as u8) + b'A') as char;
-                }
-            }
-        }
-        if key_idx == 0 {
-            best_score_0 = best_fitness;
-            best_key_ch1_0 = best_key_ch1;
-        } else {
-            *key_char = if prev_best_score > best_fitness {
-                prev_best_key_ch2
-            } else {
-                best_key_ch1
-            };
-        }
-        prev_best_score = best_fitness;
-        prev_best_key_ch2 = best_key_ch2
-    }
-    key[0] = if best_fitness > best_score_0 {
-        best_key_ch2
-    } else {
-        best_key_ch1_0
-    };
-    key.into_iter().collect()
+        .map(|c| c.to_ascii_uppercase() - b'A')
 }
 
 /// Decrypt text using the found key
@@ -362,8 +218,7 @@ mod tests {
         let paragraph = "It was the best of times, it was the worst of times, it was the age of \
             wisdom, it was the age of foolishness, it was the epoch of belief, it was the \
             epoch of incredulity. ";
-        let plaintext = paragraph.repeat(MAX_KEY_SEARCH_LETTERS / 100 + 50);
-        assert!(cipher_letters(&plaintext).len() > MAX_KEY_SEARCH_LETTERS);
+        let plaintext = paragraph.repeat(200);
         let options = crate::agent::encode::EncodeOptions::with_key("LEMON");
         let encrypted = crate::agent::encode::encode("vigenere", &plaintext, &options).unwrap();
         let result =
@@ -521,22 +376,22 @@ mod tests {
         // Regression test for https://github.com/bee-san/ciphey/issues/908
         // `ciphey -t "Mjc1NjI2ZDY1N2U2ZjU1NjY3OTY2Ng=="` base64 decodes to
         // "275626d657e6f556679666", which the hexadecimal decoder turns into this string.
-        // 'Ö' (U+00D6) used to become index 149 into VIGENERE_SQUARE and panic.
+        // 'Ö' (U+00D6) used to be taken for a letter of the alphabet and panic.
         let vigenere_decoder = Decoder::<VigenereDecoder>::new();
         let result = vigenere_decoder.crack("'V&ÖWæõVg\u{96}f", &get_athena_checker());
-        assert!(result.unencrypted_text.is_some());
+        assert!(!result.success);
     }
 
     #[test]
     fn test_non_ascii_letters_are_ignored_when_breaking_key() {
         // Regression test for https://github.com/bee-san/ciphey/issues/908 and #902
-        // Non-ASCII letters are not part of the Vigenère alphabet. They used to be fed
-        // into the key search, indexing past VIGENERE_SQUARE ('Ö' -> 149, 'ż' -> 59) or
-        // underflowing ('Ā', 'Ж'). They must be skipped like `decrypt` skips them, so
-        // they neither panic nor shift the key alignment.
+        // Non-ASCII letters are not part of the Vigenère alphabet. The key search must
+        // skip them like `decrypt` skips them, so they neither panic nor shift the key
+        // alignment.
         let text =
             "Altd hlbe Ö tg lrncmwxpo kpxs ż evl ztrsuicp Ā qptspf. Ivplyprr Ж th pw clhoic pozc";
-        let key = break_vigenere(text, 5);
+        let result = Decoder::<VigenereDecoder>::new().crack(text, &get_athena_checker());
+        let key = result.key.expect("No key for Vigenere decoder");
         assert_eq!(key, "HELLO");
         assert_eq!(
             decrypt(text, &key),
@@ -568,137 +423,55 @@ mod tests {
         assert_eq!(result.key.expect("No key for Vigenere decoder"), "HELLO");
     }
 
-    #[test]
-    fn test_vigenere_square_aa() {
-        assert_eq!(VIGENERE_SQUARE[0][0], 'A');
+    /// Asserts that `crack` finds `plaintext` with `key`.
+    #[track_caller]
+    fn assert_cracks(ciphertext: &str, plaintext: &str, key: &str) {
+        let result = Decoder::<VigenereDecoder>::new().crack(ciphertext, &get_athena_checker());
+        assert!(result.success, "{ciphertext:?} wasn't cracked");
+        assert_eq!(result.unencrypted_text.unwrap(), [plaintext]);
+        assert_eq!(result.key.as_deref(), Some(key));
     }
 
     #[test]
-    fn test_vigenere_square_az() {
-        assert_eq!(VIGENERE_SQUARE[0][25], 'B');
+    fn cracks_short_sentences() {
+        // https://github.com/bee-san/Ciphey/issues/1254
+        assert_cracks(
+            "Elq hepeeiep me phcmqr hyhqf gsi azq zew hepi zsnc xts etzqf oj xts ocmpur",
+            "The treasure is buried under the old oak tree near the river by the bridge",
+            "LEMON",
+        );
+        // Without spaces
+        assert_cracks(
+            "ELQHEPEEIEPMEPHCMQRHYHQFGSIAZQZEWHEPIZSNCXTSETZQFOJXTSOCMPUR",
+            "THETREASUREISBURIEDUNDERTHEOLDOAKTREENEARTHERIVERBYTHEBRIDGE",
+            "LEMON",
+        );
     }
 
     #[test]
-    fn test_vigenere_square_za() {
-        assert_eq!(VIGENERE_SQUARE[25][0], 'Z');
+    fn cracks_flags() {
+        // A case of the end-to-end corpus
+        assert_cracks(
+            "emsmxd{oeqi_tckww_vikyr_qaycodw}",
+            "uiuctf{easy_peasy_lemon_squeezy}",
+            "KEY",
+        );
     }
 
     #[test]
-    fn test_vigenere_square_zz() {
-        assert_eq!(VIGENERE_SQUARE[25][25], 'A');
-    }
-
-    #[test]
-    fn test_vigenere_square_mt() {
-        assert_eq!(VIGENERE_SQUARE[12][19], 'T');
-    }
-
-    /// The key search as it was before it used `KEY_SEARCH_TABLES`, kept to check
-    /// that the faster version picks exactly the same keys. Kept as it was, so its loops
-    /// index by key letter.
-    #[allow(clippy::needless_range_loop)]
-    fn break_vigenere_reference(text: &str, key_length: usize) -> String {
-        let mut cipher_text: Vec<usize> = Vec::new();
-        for c in text.chars() {
-            if c.is_ascii_alphabetic() {
-                cipher_text.push(((c.to_ascii_uppercase() as u8) - b'A') as usize);
-            }
-        }
-
-        let mut best_fitness = 0;
-        let mut best_key_ch2 = ' ';
-        let mut best_score_0 = 0;
-        let mut best_key_ch1_0 = ' ';
-        let mut prev_best_score = 0;
-        let mut prev_best_key_ch2 = ' ';
-
-        let mut key = vec![' '; key_length];
-        for (key_idx, key_char) in key.iter_mut().enumerate().take(key_length) {
-            let mut best_key_ch1 = ' ';
-            best_fitness = 0;
-
-            for (key_ch1, _) in ('A'..='Z').enumerate() {
-                for (key_ch2, _) in ('A'..='Z').enumerate() {
-                    let mut fitness = 0;
-                    for text_idx in (key_idx..(cipher_text.len() - 1)).step_by(key_length) {
-                        let clear_ch1 =
-                            (VIGENERE_SQUARE[cipher_text[text_idx]][key_ch1] as u8) - b'A';
-                        let clear_ch2 =
-                            (VIGENERE_SQUARE[cipher_text[text_idx + 1]][key_ch2] as u8) - b'A';
-                        fitness += ENGLISH_BIGRAMS[clear_ch1 as usize][clear_ch2 as usize];
-                    }
-                    if fitness > best_fitness {
-                        best_fitness = fitness;
-                        best_key_ch1 = ((key_ch1 as u8) + b'A') as char;
-                        best_key_ch2 = ((key_ch2 as u8) + b'A') as char;
-                    }
-                }
-            }
-            if key_idx == 0 {
-                best_score_0 = best_fitness;
-                best_key_ch1_0 = best_key_ch1;
-            } else {
-                *key_char = if prev_best_score > best_fitness {
-                    prev_best_key_ch2
-                } else {
-                    best_key_ch1
-                };
-            }
-            prev_best_score = best_fitness;
-            prev_best_key_ch2 = best_key_ch2
-        }
-        key[0] = if best_fitness > best_score_0 {
-            best_key_ch2
-        } else {
-            best_key_ch1_0
-        };
-        key.into_iter().collect()
-    }
-
-    #[test]
-    fn test_key_search_matches_reference() {
-        // Deterministic pseudo-random texts of many lengths, including texts shorter than
-        // the key (empty key positions), repeated letters (tied scores), non-letters and
-        // non-ASCII letters, plus the real ciphertexts from the tests above.
-        let alphabet: Vec<char> =
-            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ .,'!0123456789éÖ"
-                .chars()
-                .collect();
-        let mut seed: u64 = 0x9E37_79B9_7F4A_7C15;
-        let mut texts: Vec<String> = vec![
-            "a".into(),
-            "ab".into(),
-            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into(),
-            "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz".into(),
-            "Altd hlbe tg lrncmwxpo kpxs evl ztrsuicp qptspf. Ivplyprr th pw clhoic pozc".into(),
-            "Altd hlbe Ö tg lrncmwxpo kpxs ż evl ztrsuicp Ā qptspf. Ivplyprr Ж th pw clhoic pozc"
-                .into(),
-            "Ck jdp tqiyr, p vib'u gsebta gonpgl bq tmkxz uqjr dy bpg vvehamf jsgyikg fd xma mavq."
-                .into(),
-        ];
-        for len in (1..40).chain([57, 83, 128, 200]) {
-            let text = (0..len)
-                .map(|_| {
-                    seed ^= seed << 13;
-                    seed ^= seed >> 7;
-                    seed ^= seed << 17;
-                    alphabet[(seed % alphabet.len() as u64) as usize]
-                })
-                .collect();
-            texts.push(text);
-        }
-        for text in &texts {
-            if cipher_letters(text).is_empty() {
-                continue;
-            }
-            // 3..30 is what `crack` uses; 1 and 2 cover a key position per letter or so.
-            for key_length in [1, 2, 3, 4, 5, 6, 7, 9, 11, 13, 17, 23, 29] {
-                assert_eq!(
-                    break_vigenere(text, key_length),
-                    break_vigenere_reference(text, key_length),
-                    "key length {key_length} on {text:?}"
-                );
-            }
+    fn leaves_other_text_alone() {
+        for text in [
+            "",
+            "The treasure is buried under the old oak tree near the river by the bridge",
+            // ROT13, which the Caesar decoder cracks
+            "Gur gernfher vf ohevrq haqre gur byq bnx gerr arne gur evire ol gur oevqtr",
+            // Random letters, and a pattern that a key of its length turns into words
+            "QEOTFMBKNIXDWPLGAZRUVHSCQJTYOWFMZKUEGBXLPIDNRAHVCSQTWZ",
+            "pgceasyv pgceasyv pgceasyv pgceasyv ",
+            "{\"greeting\": \"Elq hepeeiep me phcmqr hyhqf gsi azq zew hepi\"}",
+        ] {
+            let result = Decoder::<VigenereDecoder>::new().crack(text, &get_athena_checker());
+            assert!(!result.success, "{text:?}: {:?}", result.unencrypted_text);
         }
     }
 }
