@@ -150,8 +150,6 @@ pub(crate) struct NearMiss {
     pub(crate) path: Vec<CrackResult>,
     /// How English it is, less the number of keys that the decoders had to choose from.
     pub(crate) evidence: Evidence,
-    /// Whether a checker had accepted it, and the search asked for more after so many ciphers.
-    pub(crate) was_checked: bool,
 }
 
 impl NearMiss {
@@ -174,28 +172,28 @@ impl NearMiss {
             text: text.to_string(),
             path,
             evidence,
-            was_checked: false,
         })
     }
 
     /// `result`, which a checker accepted and the search then rejected, if it is one.
     pub(crate) fn of_result(result: &DecoderResult) -> Option<NearMiss> {
         let (last, path) = result.path.split_last()?;
-        let miss = NearMiss::new(result.text.first()?, path, || last.clone(), 0.0)?;
-        Some(NearMiss {
-            was_checked: true,
-            ..miss
-        })
+        NearMiss::new(result.text.first()?, path, || last.clone(), 0.0)
     }
 
-    /// Its letters in the direction they make sense in: the same for a text and its reversal.
-    fn letters(&self) -> String {
-        let letters = self.text.chars().filter(char::is_ascii_alphabetic);
-        let mut letters: Vec<char> = letters.map(|c| c.to_ascii_lowercase()).collect();
-        if self.evidence.backwards {
-            letters.reverse();
-        }
-        letters.into_iter().collect()
+    /// Whether it is `other` again, perhaps turned round, or with up to a fifth of the characters
+    /// changed: a decoder with nearly the right key makes `whatareth_names` of `whatarethenames`.
+    fn is_like(&self, other: &NearMiss) -> bool {
+        let read = |miss: &NearMiss| {
+            let mut text: Vec<char> = miss.text.to_lowercase().chars().collect();
+            if miss.evidence.backwards {
+                text.reverse();
+            }
+            text
+        };
+        let (a, b) = (read(self), read(other));
+        let same = a.iter().zip(&b).filter(|(a, b)| a == b).count();
+        a.len() == b.len() && same * 5 >= a.len() * 4
     }
 
     /// The order near misses are listed in: the most English first, then the shortest path.
@@ -211,7 +209,7 @@ pub(crate) struct NearMisses {
     /// The evidence that a near miss has to have more of: what the input has as it is, and
     /// [`MIN_EVIDENCE`]. Its words in another order are no news.
     least: f64,
-    /// At most [`MAX_NEAR_MISSES`], each with other letters.
+    /// At most [`MAX_NEAR_MISSES`], none [like](NearMiss::is_like) another.
     best: Vec<NearMiss>,
 }
 
@@ -252,12 +250,7 @@ impl NearMisses {
             if miss.evidence.log10 <= self.least {
                 continue;
             }
-            let letters = miss.letters();
-            match self
-                .best
-                .iter_mut()
-                .find(|known| known.letters() == letters)
-            {
+            match self.best.iter_mut().find(|known| known.is_like(&miss)) {
                 Some(known) if miss.order(known) == Ordering::Less => *known = miss,
                 Some(_) => continue,
                 None => self.best.push(miss),
@@ -411,6 +404,10 @@ mod tests {
             miss(&reversed, &["Reverse", "Affine"]),
             miss(&reversed, &["Affine"]),
             miss(PLAINTEXT, &["Affine", "Reverse"]),
+            miss(
+                &reversed.replace('w', "_"),
+                &["atbash", "caesar", "ASCII shift"],
+            ),
             miss(sentence, &["caesar"]),
         ]);
         let texts: Vec<&str> = misses.best.iter().map(|miss| miss.text.as_str()).collect();

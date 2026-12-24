@@ -9,7 +9,7 @@
 //! assert_eq!(answer.plaintext, None);
 //! assert!(answer.stopped_because.is_some());
 //! assert!(answer.near_misses.is_empty());
-//! assert_eq!(answer.next_steps[0].tool, "decode");
+//! assert!(answer.next_steps.iter().any(|step| step.tool == "decode"));
 //! # Ok::<(), ciphey::CipheyError>(())
 //! ```
 
@@ -115,14 +115,6 @@ pub(super) fn near_misses(report: &SearchReport) -> Vec<NearMiss> {
 fn near_miss(miss: &near_misses::NearMiss) -> NearMiss {
     let backwards = miss.evidence.backwards;
     let reversed = backwards.then(|| cut(miss.text.chars().rev()));
-    let rejected_because = if backwards {
-        "it reads backwards".to_string()
-    } else if miss.was_checked {
-        "it reads as English, but so many readings were tried that some do by chance".to_string()
-    } else {
-        let known = (known_share(&miss.text) * 100.0).round();
-        format!("known words are only {known}% of it")
-    };
     NearMiss {
         text: cut(miss.text.chars()),
         reads_backwards: backwards,
@@ -136,7 +128,29 @@ fn near_miss(miss: &near_misses::NearMiss) -> NearMiss {
             })
             .collect(),
         score: round2(miss.evidence.score()),
-        rejected_because,
+        rejected_because: rejected_because(miss),
+    }
+}
+
+/// Why `miss` isn't an answer. The share of known words is what tells a sentence from letters that
+/// only look like one: it is 100% for each of 2,000 sentences without spaces, and about 50% for
+/// text made of the letter pairs of English.
+fn rejected_because(miss: &near_misses::NearMiss) -> String {
+    let known = if miss.evidence.backwards {
+        known_share(&miss.text.chars().rev().collect::<String>())
+    } else {
+        known_share(&miss.text)
+    };
+    let known = (known * 100.0).round();
+    match (miss.evidence.backwards, known < 100.0) {
+        (true, true) => {
+            format!("it reads backwards, and known English words are only {known}% of `reversed`")
+        }
+        (true, false) => "it reads backwards".to_string(),
+        (false, true) => format!("known English words are only {known}% of it"),
+        (false, false) => {
+            "so many readings were tried that some have English words by chance".to_string()
+        }
     }
 }
 
@@ -198,7 +212,7 @@ pub(super) fn next_steps(
         add(
             "decode_with",
             json!({ "decoder": "reverse", "text": miss.text }),
-            "check the first near miss, turned round",
+            "turns the first near miss round: an answer makes sense as a whole when you read it",
         );
     }
     if report.ending == Some(Ending::TimedOut) && timeout_secs < MAX_TIMEOUT_SECS {
@@ -215,11 +229,6 @@ pub(super) fn next_steps(
             "without `regex`: nothing matched it, so it may be wrong",
         );
     } else if is_letters(input) && !report.skipped.is_empty() {
-        add(
-            "decode",
-            json!({ "regex": "(?i)WORD" }),
-            "WORD = one of 5+ letters that you expect in the plaintext: also tries pairs of ciphers",
-        );
         let skips_reverse = report.skipped.iter().any(|(first, _)| *first == "Reverse");
         if skips_reverse && best.is_none_or(|miss| !miss.evidence.backwards) {
             if is_short(input) {
@@ -231,6 +240,12 @@ pub(super) fn next_steps(
                 add("decode_with", json!({ "decoder": "reverse" }), why);
             }
         }
+        add(
+            "decode",
+            json!({ "regex": "(?i)WORD" }),
+            "only with a WORD you know is in it (a name, 5+ letters): also tries pairs of ciphers, \
+             and finds common words like `the` anywhere",
+        );
     }
     if steps.is_empty() && !can_be_hash {
         steps.push(NextStep {
@@ -284,10 +299,21 @@ mod tests {
         assert_eq!(first.path[0].decoder, "Affine");
         assert_eq!(first.path[0].key.as_deref(), Some("a=25, b=6"));
         assert!((0.1..1.0).contains(&first.score), "{}", first.score);
+        // `kiryuschikcen` isn't a known word
+        let reason = &first.rejected_because;
+        assert!(reason.starts_with("it reads backwards, and"), "{reason}");
         let second = &found[1];
         assert!(!second.reads_backwards && second.reversed.is_none());
         let reason = &second.rejected_because;
-        assert!(reason.starts_with("known words are only"), "{reason}");
+        assert!(
+            reason.starts_with("known English words are only"),
+            "{reason}"
+        );
+        let sentence = "the names of the brothers were on the door";
+        let backwards: String = sentence.chars().rev().collect();
+        let reason = |text| rejected_because(&miss(text, "caesar", "3"));
+        assert_eq!(reason(&backwards), "it reads backwards");
+        assert!(reason(sentence).starts_with("so many readings"));
     }
 
     #[test]
@@ -318,14 +344,14 @@ mod tests {
 
         let reversed: String = INPUT.chars().rev().collect();
         let expected = [
-            crib.clone(),
             turned_round("decode", json!({ "text": reversed })),
+            crib.clone(),
         ];
         assert_eq!(steps(&report(vec![]), INPUT, false), expected);
         // A long text isn't repeated
         let expected = [
-            crib,
             turned_round("decode_with", json!({ "decoder": "reverse" })),
+            crib,
         ];
         assert_eq!(steps(&report(vec![]), &INPUT.repeat(3), false), expected);
 

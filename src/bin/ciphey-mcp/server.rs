@@ -276,7 +276,8 @@ impl CipheyMcp {
             a PNG; `include_svg: false` leaves it out). \
             `status` is `decoded`, `not_found` (the search ended without plaintext) or \
             `timed_out`. Without plaintext, `next_steps` has calls that may find it, and \
-            `near_misses` has readings that ciphey rejected: clues, not answers. An empty \
+            `near_misses` has readings that ciphey rejected: clues, not answers. If you can't \
+            read one as a whole sentence, say that there is no plaintext. An empty \
             `path` means the input already looked like plaintext. If the input can be a hash, \
             `hash_candidates` lists the hash types it can be, with their hashcat modes and John \
             formats, even when it wasn't cracked. If you know the encoding or cipher, have its \
