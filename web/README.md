@@ -195,10 +195,9 @@ look like themselves:
 
 ### The default theme
 
-Its idea is the signal. Ciphey's name flies beside the box on the home page in the
-[International Code of Signals](https://en.wikipedia.org/wiki/International_maritime_signal_flags),
-one flag for each letter: a cipher that is read by looking. By day the colours are the flags'
-(marine blue on cool white), by night a signal lamp's (yellow on navy).
+Its idea is the signal: a cipher that is read by looking. By day the colours are
+[the signal flags'](https://en.wikipedia.org/wiki/International_maritime_signal_flags) (marine blue
+on cool white), by night a signal lamp's (yellow on navy).
 
 - **Type.** [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/) Next, and Mono for
   what is encoded. They were drawn so that I, l and 1, or O and 0, can't be taken for each other,
@@ -208,18 +207,17 @@ one flag for each letter: a cipher that is read by looking. By day the colours a
   plaintext, which is filled with it and set large. Everything else is one of the navy's own greys.
 - **Surfaces.** Tone separates the page's areas. A frame is on what can be typed in, or lies over
   the page. Controls have corners of 10 px, and what holds other things 18 px.
-- **Motion.** What has just come moves for 200 ms: an answer, a dialog, a notification. The flags
-  are hoisted once, on a first visit. Nothing moves with `prefers-reduced-motion`.
+- **Motion.** What has just come moves for 200 ms: an answer, a dialog, a notification. Nothing
+  moves with `prefers-reduced-motion`.
 
 The colours are in `base.css` and the shapes in `src/styles/default.css`, which is for Light, Dark
-and Match Device, and for Capptucin, Darcula and Girly Pop: those are other palettes of it, without
-the flags. The other themes start from the plain shapes in `components.css`, `app.css`,
-`identify.css`, `language.css` and `ai.css`, and no rule of `default.css` reaches them, so a change
-to the default theme goes there. Its rules weigh more than the plain ones: one for all `h2` also
-beats `.history__list h2`.
+and Match Device, and for Capptucin, Darcula and Girly Pop: those are other palettes of it. The
+other themes start from the plain shapes in `components.css`, `app.css`, `identify.css`,
+`language.css` and `ai.css`, and no rule of `default.css` reaches them, so a change to the default
+theme goes there. Its rules weigh more than the plain ones: one for all `h2` also beats
+`.history__list h2`.
 
-The two hoists in `src/styles/default/`, down a halyard and along one, were drawn for this site. To
-make the fonts again (25 KB and 15 KB, for every weight), from
+To make the fonts again (25 KB and 15 KB, for every weight), from
 [Next](https://github.com/google/fonts/tree/main/ofl/atkinsonhyperlegiblenext) and
 [Mono](https://github.com/google/fonts/tree/main/ofl/atkinsonhyperlegiblemono), both SIL Open Font
 License:
