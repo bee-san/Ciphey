@@ -1665,7 +1665,7 @@ mod tests {
         // A reversal and a cracker, with evidence for its key or known words
         let sentence = "therewasanotherreasontooforheropposition";
         assert!(passes(&["Reverse", "Affine"], sentence, english));
-        assert!(!passes(&["Reverse", "Affine"], "hello world", english));
+        assert!(!passes(&["Reverse", "Affine"], "glad he dines", english));
         assert!(passes(&["Reverse", "Vigenere"], "hello world", english));
         assert!(!passes(
             &["Reverse", "Vigenere"],

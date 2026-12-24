@@ -1304,6 +1304,19 @@ await check("home: a share link opens, runs its search, and leaves the address b
   }
 });
 
+await check("home: a share link with an encrypted sentence that was reversed is solved in the default time", async () => {
+  // Affine (a = 25, b = 6), then reversed: names, a typing mistake and no spaces
+  const page = await open("#input=zoybkgpeotgfyzeydtgtcewyzeomipywbsocugtczncpgngzk");
+  try {
+    const r = await decodeResult(page, 60_000);
+    assert(r.plaintext === "whatarethenamesofkiryuschikcenandichibanscrawfish", `got ${r.plaintext ?? r.title}`);
+    assert(/Reverse > Affine/.test(r.path), `by ${r.path}`);
+    return r.path;
+  } finally {
+    await page.closeAll();
+  }
+});
+
 await check("home: the clock waits for Ciphey to load (a share link on a slow connection)", async () => {
   const context = await browser.createBrowserContext();
   const page = await context.newPage();

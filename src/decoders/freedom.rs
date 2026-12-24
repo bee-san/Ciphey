@@ -458,7 +458,7 @@ mod tests {
         assert!(!passes(
             ["caesar", "rot47"],
             "",
-            "TTHE LE D TINTS AS=ANGE T=ANTS;CAR ERERITSE"
+            "TTHE LE D TINTS AS=ANGE T=ANTS;CAR ERERITSE THEDFANGED ASSE" // codespell:ignore
         ));
     }
 
