@@ -39,8 +39,7 @@ use super::interface::Decoder;
 
 use log::{debug, info, trace};
 
-/// The fewest bytes worth decoding. The search throws away anything shorter
-/// (`check_if_string_cant_be_decoded`), so there is no point producing it.
+/// The fewest bytes worth decoding, unless they are two letters.
 const MIN_BYTES: usize = 3;
 
 /// The shortest run of digits accepted without separators: three 3-digit groups.
@@ -172,7 +171,9 @@ fn octal_to_bytes(text: &str) -> Option<Vec<u8>> {
             .collect::<Option<_>>()?,
     };
 
-    if bytes.len() < MIN_BYTES {
+    // Two values may be a word (`117 113` is `OK`)
+    let is_two_letters = || bytes.len() == 2 && bytes.iter().all(u8::is_ascii_alphabetic);
+    if bytes.len() < MIN_BYTES && !is_two_letters() {
         return None;
     }
     Some(bytes)
@@ -391,8 +392,11 @@ mod tests {
     }
 
     #[test]
-    fn octal_with_fewer_than_3_values_fails() {
-        assert_eq!(octal_to_bytes("150 151"), None);
+    fn octal_with_fewer_than_3_values_needs_2_letters() {
+        assert_eq!(octal_to_string("117 113").as_deref(), Some("OK"));
+        // `h!` and the time 14:45, which is `\x0c%`
+        assert_eq!(octal_to_bytes("150 41"), None);
+        assert_eq!(octal_to_bytes("14:45"), None);
         assert_eq!(octal_to_bytes("150"), None);
         assert_eq!(octal_to_bytes("7"), None);
     }

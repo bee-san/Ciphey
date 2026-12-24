@@ -1,8 +1,11 @@
 // First-run configuration module
 mod first_run;
 pub use first_run::run_first_time_setup;
+// The command itself
+mod run;
+pub use run::run;
 
-use std::{fs::File, io::Read};
+use std::{ffi::OsString, fs::File, io::Read};
 
 use crate::cli_pretty_printing;
 use crate::config::{get_config_file_into_struct, load_wordlist, Config};
@@ -19,7 +22,7 @@ use log::trace;
 // At most one of the agent tools, which print JSON like --json
 #[command(group(
     ArgGroup::new("agent_tool")
-        .args(["identify", "explain", "extract"])
+        .args(["identify", "explain", "extract", "guard"])
         .conflicts_with_all(["top_results", "api_mode"])
 ))]
 pub struct Opts {
@@ -92,6 +95,17 @@ pub struct Opts {
     /// the searches may take together. Implies --json
     #[arg(long)]
     extract: bool,
+    /// Check a whole message for what is hidden in it: decode every encoded part and flag
+    /// instructions to an AI model, secrets, shell commands, URLs and IP addresses, as JSON
+    /// (the `guard` tool of ciphey-mcp). --cracking-timeout is how long all the searches may
+    /// take together. Implies --json
+    #[arg(long)]
+    guard: bool,
+    /// With --guard: also print the message with its secrets replaced, as `redacted`, and
+    /// leave them out of the rest
+    // clap doesn't ask for --guard if there is another tool, which it can't be used with
+    #[arg(long, requires = "guard", conflicts_with_all = ["identify", "explain", "extract"])]
+    redact_secrets: bool,
 }
 
 /// A tool of [`crate::agent`] the command line can run instead of decoding.
@@ -104,6 +118,11 @@ pub enum AgentTool {
     Explain,
     /// `--extract`: [`crate::agent::extract::extract`].
     Extract,
+    /// `--guard`: [`crate::agent::guard::guard`].
+    Guard {
+        /// `--redact-secrets`.
+        redact_secrets: bool,
+    },
 }
 
 /// What the command line asks for, see [`parse_cli`].
@@ -116,7 +135,7 @@ pub struct CliRequest {
     /// `--json`: print the answer as JSON, see [`crate::agent::DecodeOutput`]. Also set by
     /// the agent tools.
     pub json: bool,
-    /// `--identify`, `--explain` or `--extract`: run that tool instead of decoding.
+    /// `--identify`, `--explain`, `--extract` or `--guard`: run that tool instead of decoding.
     pub tool: Option<AgentTool>,
 }
 
@@ -158,12 +177,18 @@ pub fn parse_cli_args() -> (String, Config) {
 /// With `--json` the config is the defaults and the command-line options: the config file
 /// is not read or created, and errors are printed as JSON.
 pub fn parse_cli() -> CliRequest {
-    let mut opts = Opts::try_parse().unwrap_or_else(|error| {
+    parse_cli_from(std::env::args_os())
+}
+
+/// [`parse_cli`] for the command line `args`, the program's name first.
+pub fn parse_cli_from(args: impl IntoIterator<Item = OsString>) -> CliRequest {
+    let args: Vec<OsString> = args.into_iter().collect();
+    let mut opts = Opts::try_parse_from(&args).unwrap_or_else(|error| {
         // A caller that asked for JSON reads only JSON, errors included
-        let wants_json = std::env::args().any(|arg| {
+        let wants_json = args.iter().any(|arg| {
             matches!(
-                arg.as_str(),
-                "--json" | "--identify" | "--explain" | "--extract"
+                arg.to_str(),
+                Some("--json" | "--identify" | "--explain" | "--extract" | "--guard")
             )
         });
         if wants_json && error.use_stderr() {
@@ -187,6 +212,10 @@ pub fn parse_cli() -> CliRequest {
         Some(AgentTool::Explain)
     } else if opts.extract {
         Some(AgentTool::Extract)
+    } else if opts.guard {
+        Some(AgentTool::Guard {
+            redact_secrets: opts.redact_secrets,
+        })
     } else {
         None
     };
@@ -413,6 +442,19 @@ mod tests {
                 .err()
                 .expect("should be rejected");
             assert_eq!(error.kind(), ErrorKind::ArgumentConflict, "{args:?}");
+        }
+    }
+
+    #[test]
+    fn redact_secrets_needs_guard() {
+        let opts =
+            Opts::try_parse_from(["ciphey", "--guard", "--redact-secrets", "-t", "x"]).unwrap();
+        assert!(opts.guard && opts.redact_secrets);
+        for args in [
+            &["ciphey", "--redact-secrets", "-t", "x"][..],
+            &["ciphey", "--extract", "--redact-secrets", "-t", "x"][..],
+        ] {
+            assert!(Opts::try_parse_from(args).is_err(), "{args:?}");
         }
     }
 

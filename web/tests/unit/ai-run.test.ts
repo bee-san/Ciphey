@@ -8,7 +8,7 @@ import { BenchError, CipheyBench, type RunOptions, type Workbench } from "../../
 import { NOTHING_ACCEPTED } from "../../src/lib/protocol";
 import { FakeBench, info, INPUT, made, PLAIN, shift } from "./fake-bench";
 
-const SETTINGS: AiSettings = { baseUrl: "https://ai.example/v1", apiKey: "sk-test-0123456789abcdef", remember: false, model: "some-model", maxSteps: 6 };
+const SETTINGS: AiSettings = { baseUrl: "https://ai.example/v1", apiKey: "sk-test-0123456789abcdef", remember: false, model: "some-model", maxSteps: 6, effort: "default" };
 
 type Said = { content?: string; calls?: Array<[name: string, args: unknown]> };
 interface Sent {

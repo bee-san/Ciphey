@@ -391,7 +391,7 @@ const IPV6_PREFIXES: [&str; 18] = [
 
 /// Whether the address `text`, which may have brackets and a port, starts with one of
 /// [`IPV6_PREFIXES`], or is the loopback address or an IPv4 address in IPv6's format.
-fn is_ipv6_in_use(text: &str) -> bool {
+pub(crate) fn is_ipv6_in_use(text: &str) -> bool {
     let text = text.trim().trim_start_matches('[').to_ascii_lowercase();
     let first_group = text.split(':').next().unwrap_or_default();
     (first_group.len() == 4 && IPV6_PREFIXES.iter().any(|p| first_group.starts_with(p)))

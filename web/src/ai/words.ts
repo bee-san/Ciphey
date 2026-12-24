@@ -6,7 +6,7 @@ import type { Outcome } from "./run";
 import type { Service } from "./services";
 
 /** The field under Connection that an error is about. */
-export type Field = "address" | "key" | "model" | "limit";
+export type Field = "address" | "key" | "model" | "effort" | "limit";
 
 export interface Trouble {
   title: string;
@@ -25,6 +25,7 @@ const TROUBLE: Readonly<Record<AiErrorKind, { title: (host: string) => string; f
   not_found: { title: (host) => `${host} Doesn’t Know This Model`, field: "model" },
   no_tools: { title: () => "This Model Can’t Use Tools", field: "model" },
   too_long: { title: () => "Too Long for This Model", field: "model" },
+  effort: { title: () => "This Model Can’t Be Told How Long to Think", field: "effort" },
   rejected: { title: (host) => `${host} Refused the Request` },
   server: { title: (host) => `${host} Had an Error` },
   unreachable: { title: (host) => `Couldn’t Reach ${host}` },
@@ -33,6 +34,9 @@ const TROUBLE: Readonly<Record<AiErrorKind, { title: (host: string) => string; f
   settings: { title: () => "The Connection Isn’t Set Up", field: "address" },
   engine: { title: () => "Ciphey Stopped" },
 };
+
+/** Whether `kind` is one of the errors a run can end with. */
+export const isErrorKind = (kind: unknown): kind is AiErrorKind => typeof kind === "string" && Object.hasOwn(TROUBLE, kind);
 
 /** How to put an error to the reader. `service` is the one at the address, if it's in the list. */
 export function trouble({ kind, message }: AiError, host: string, service: Service | undefined): Trouble {
@@ -71,6 +75,12 @@ export function status({ asked, of, decoding, seconds: waited, tokens, waiting }
   }
   const now = decoding ?? `Waiting for ${model}${waited ? `, ${seconds(waited)}` : ""}.`;
   return `Request ${asked} of up to ${of}. ${now}${tokens ? ` ${count(tokens)} tokens so far.` : ""}`;
+}
+
+/** The same in the chat, where a reply is waited for and not a run watched. */
+export function chatStatus(p: Progress, model: string, host: string): string {
+  if (p.asked && p.waiting) return status(p, model, host);
+  return p.decoding ?? (p.seconds < 5 ? "Thinking…" : `Thinking for ${seconds(p.seconds)}…`);
 }
 
 /** The model's number as a word: it isn't measured, and two decimals would say that it is. */

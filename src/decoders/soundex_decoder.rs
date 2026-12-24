@@ -341,6 +341,12 @@ pub(super) fn word_order_score(text: &str) -> f64 {
     score
 }
 
+/// How often a word is `word` (lower case), by Zipf's law, if it is one of the 12,000 most frequent.
+pub(super) fn frequent_word(word: &str) -> Option<f64> {
+    let word = MODEL.index.get(word).filter(|&&word| word != NO_WORD);
+    word.map(|&word| probability(word))
+}
+
 /// How frequent the word with this index is, by Zipf's law. One in ten words starts a sentence.
 fn probability(word: usize) -> f64 {
     match word {
@@ -383,7 +389,9 @@ fn write_sentence(
 
 #[cfg(test)]
 mod tests {
-    use super::{likeliest_sentences, soundex, SoundexDecoder, MODEL, WORDS_FILE};
+    use super::{
+        frequent_word, likeliest_sentences, probability, soundex, SoundexDecoder, MODEL, WORDS_FILE,
+    };
     use crate::checkers::athena::Athena;
     use crate::checkers::checker_type::{Check, Checker};
     use crate::checkers::CheckerTypes;
@@ -518,6 +526,16 @@ mod tests {
             let result = run(text);
             assert_eq!(result.unencrypted_text, None, "{text:?}");
             assert!(!result.success, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn frequent_words_have_a_probability() {
+        assert_eq!(frequent_word("the"), Some(probability(1)));
+        assert!(frequent_word("dawn").unwrap() < frequent_word("meet").unwrap());
+        // `.` is the first entry of the file, not a word
+        for text in ["", ".", "meetat", "The", "é"] {
+            assert_eq!(frequent_word(text), None, "{text:?}");
         }
     }
 

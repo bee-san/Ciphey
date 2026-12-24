@@ -16,12 +16,13 @@ import { handOff } from "../shell/handoff";
 import { initPage } from "../shell/page";
 import type { ChatMessage } from "./client";
 import { Connection, explain, says } from "./connection";
+import { RunProgress } from "./progress";
 import { type AiEvent, decodeWithAi, type Outcome } from "./run";
 import { AiSearch } from "./search";
 import { serviceAt } from "./services";
 import { Steps } from "./steps";
 import { StepsView } from "./steps-view";
-import { confidence, ending, type Progress, status, trouble } from "./words";
+import { confidence, ending, trouble } from "./words";
 import { CipheyBench } from "./workbench";
 
 initPage();
@@ -50,22 +51,13 @@ interface Run {
   /** Stops it; null when it isn't running. */
   stop: AbortController | null;
   outcome: Outcome | null;
-  /** Which model at which service, as it was when the run went on last. */
-  model: string;
-  host: string;
-  baseUrl: string;
-  asked: number;
-  of: number;
-  /** When the model was asked (performance.now()). */
-  since: number;
-  decoding: string | null;
-  tokens: number;
-  waiting: { error: Extract<AiEvent, { type: "waiting" }>["error"]; from: number; ms: number; now: () => void } | null;
-  thoughts: string;
+  progress: RunProgress;
 }
 
 let run: Run | null = null;
 const connection = new Connection();
+// On a first visit the form is open
+byId<HTMLDetailsElement>("connection").open = connection.missing().length > 0;
 const view = new StepsView(() => decoders);
 
 /** Ciphey loads with the page, so that it's there when Start is pressed. If it can't, a run says so. */
@@ -89,7 +81,8 @@ function start(): void {
   }
   if (!connection.ready()) return;
   const search = new AiSearch(input.value, bench);
-  run = { search, steps: new Steps(search, () => decoders), log: [], stop: null, outcome: null, model: "", host: "", baseUrl: "", asked: 0, of: 0, since: 0, decoding: null, tokens: 0, waiting: null, thoughts: "" };
+  const steps = new Steps(search, () => decoders);
+  run = { search, steps, log: [], stop: null, outcome: null, progress: new RunProgress(steps) };
   void goOn(run, hint.value);
 }
 
@@ -102,7 +95,8 @@ async function goOn(r: Run, known: string): Promise<void> {
   // An answer it isn't to stop at was wrong
   if (r.outcome?.kind === "plaintext") r.steps.wrong.add(r.outcome.node);
   const stop = new AbortController();
-  Object.assign(r, { stop, outcome: null, model: settings.model, host, baseUrl: settings.baseUrl, asked: 0, of: settings.maxSteps, decoding: null, waiting: null, thoughts: "" });
+  Object.assign(r, { stop, outcome: null });
+  r.progress.begin({ of: settings.maxSteps, model: settings.model, host, baseUrl: settings.baseUrl });
   draw();
   byId("run-title").focus({ preventScroll: true });
   announce("Started");
@@ -119,47 +113,16 @@ async function goOn(r: Run, known: string): Promise<void> {
 }
 
 function take(r: Run, event: AiEvent): void {
-  const { steps } = r;
-  switch (event.type) {
-    case "step":
-      Object.assign(r, { asked: event.step, since: performance.now(), decoding: null, waiting: null, thoughts: "" });
-      break;
-    case "thinking":
-    case "text":
-      r.thoughts += event.text;
-      r.waiting = null;
-      think();
-      return;
-    case "waiting":
-      Object.assign(r, { waiting: { error: event.error, from: performance.now(), ms: event.ms, now: event.now }, thoughts: "" });
-      break;
-    case "usage":
-      r.tokens += event.input + event.output;
-      break;
-    case "action":
-      if (event.action.tool === "declare_plaintext" || event.action.tool === "give_up") return;
-      r.decoding = `Running ${steps.title(steps.begin(event.action))}.`;
-      break;
-    case "progress":
-      r.decoding = `Trying every decoder: ${event.done} of ${event.of}.`;
-      break;
-    case "result": {
-      const step = steps.current;
-      steps.end(event);
-      r.decoding = null;
-      if (r === run && step?.made && step.n !== null) announce(`Step ${step.n}, ${steps.title(step)}${steps.strayed(step) ? `, from ${steps.place(step)}` : ""}`);
-      break;
-    }
-    case "misstep":
-      break;
-  }
+  const { changed, say } = r.progress.take(event);
   if (r !== run) return;
-  if (event.type === "usage" || event.type === "progress") drawStatus();
-  else draw();
+  if (say) announce(say);
+  if (changed === "all") draw();
+  else if (changed === "status") drawStatus();
+  else if (changed === "thoughts") think();
 }
 
 /** Puts what went wrong at the field it's about, if there is one. */
-function blame({ host, baseUrl }: Run, { error }: Extract<Outcome, { kind: "error" }>): void {
+function blame({ progress: { host, baseUrl } }: Run, { error }: Extract<Outcome, { kind: "error" }>): void {
   const { field, title } = trouble(error, host, serviceAt(baseUrl));
   if (field) connection.blame(field, says(error.detail, host) ?? `${title}.`);
 }
@@ -169,7 +132,7 @@ function sayOutcome({ search }: Run, outcome: Outcome): void {
   if (outcome.kind === "error") return;
   if (outcome.kind === "plaintext") announce(`${accepted(search, outcome.node) ? "Plaintext found" : "Probable plaintext"}: ${preview(outcome.plaintext, 300)}`);
   else if (outcome.kind === "gave_up") announce(`No plaintext found. ${outcome.why}`);
-  else if (run) announce(ending(outcome, run.asked, run.of).title);
+  else if (run) announce(ending(outcome, run.progress.asked, run.progress.of).title);
 }
 
 // --- What the page shows ------------------------------------------------------------------------
@@ -190,7 +153,7 @@ let thinkFrame = 0;
 function think(): void {
   thinkFrame ||= requestAnimationFrame(() => {
     thinkFrame = 0;
-    view.think(run?.stop ? run.thoughts : "");
+    view.think(run?.stop ? run.progress.thoughts : "");
   });
 }
 
@@ -202,20 +165,16 @@ function drawStatus(): void {
   window.clearTimeout(clock);
   if (!running) return;
   clock = window.setTimeout(drawStatus, 250);
-  const { asked, of, decoding, since, tokens, waiting, model, host, stop } = running;
-  const now = performance.now();
-  // Once the wait is over it's asked again
-  const left = waiting ? waiting.from + waiting.ms - now : 0;
-  if (waiting && left <= 0) Object.assign(running, { waiting: null, since: now });
-  const progress: Progress = { asked, of, decoding, tokens, seconds: Math.floor((now - since) / 1000), waiting: waiting && left > 0 ? { kind: waiting.error.kind, seconds: Math.ceil(left / 1000) } : null };
-  const text = stop?.signal.aborted ? "Stopping…" : status(progress, model, host);
+  const { text: says, waits, part } = running.progress.look();
+  const { asked } = running.progress;
   const line = byId("status-text");
+  const text = running.stop?.signal.aborted ? "Stopping…" : says;
   if (line.textContent !== text) line.textContent = text;
   byId("status-wait").hidden = asked > 0;
   statusBar.hidden = asked === 0;
-  statusBar.setAttribute("aria-label", progress.waiting ? "Time until the next try" : "Requests used");
-  statusBar.value = progress.waiting && waiting ? 1 - left / waiting.ms : (asked - 1) / of;
-  byId("try-now").hidden = !progress.waiting;
+  statusBar.setAttribute("aria-label", waits ? "Time until the next try" : "Requests used");
+  statusBar.value = part;
+  byId("try-now").hidden = !waits;
 }
 
 const accepted = (search: AiSearch, node: number): string | null => search.factsOf(node)?.accepted ?? null;
@@ -228,7 +187,7 @@ function card(r: Run, outcome: Outcome): HTMLElement {
     const search = h("a", { class: "button", href: "../", onclick: () => handOff(r.search.input) }, icon("search"), "Search With Ciphey");
     return plainCard("No Plaintext Found", h("p", {}, outcome.why ? `“${outcome.why}”` : "The AI gave no reason."), h("div", { class: "actions" }, logButton(r), search), hintForm(r, "Continue"));
   }
-  const { title, text, again } = ending(outcome, r.asked, connection.settings.maxSteps || r.of);
+  const { title, text, again } = ending(outcome, r.progress.asked, connection.settings.maxSteps || r.progress.of);
   return plainCard(title, h("p", {}, text), hintForm(r, again));
 }
 
@@ -282,21 +241,21 @@ function answerCard(r: Run, { node, plaintext, reading, confidence: sure, why }:
 }
 
 function errorCard(r: Run, { error }: Extract<Outcome, { kind: "error" }>): HTMLElement {
-  const about = trouble(error, r.host, serviceAt(r.baseUrl));
+  const about = trouble(error, r.progress.host, serviceAt(r.progress.baseUrl));
   const kept = r.steps.list.length ? " Nothing is lost." : "";
   return h(
     "div",
     { class: "notice notice--error", role: "alert" },
     h("p", { class: "notice__title" }, about.title),
     // The field has the service's own words under it
-    ...explain(about, about.field ? null : error.detail, r.host),
+    ...explain(about, about.field ? null : error.detail, r.progress.host),
     about.field ? h("p", {}, `Change it under Connection, then continue.${kept}`) : null,
     h("div", { class: "actions" }, button(about.again, about.again === "Continue" ? "run" : "again", { class: "button button--primary", onclick: () => void goOn(r, "") }), r.log.length ? logButton(r) : null),
   );
 }
 
 /** The whole exchange with the model, for a closer look. The key isn't in it. */
-function logButton({ log, model, baseUrl, outcome }: Run): HTMLElement {
+function logButton({ log, progress: { model, baseUrl }, outcome }: Run): HTMLElement {
   return copyButton("Copy Log", () => JSON.stringify({ model, address: baseUrl, outcome, messages: log }, null, 2), { spoken: "Log copied", icon: "json" });
 }
 
@@ -339,10 +298,7 @@ const stop = () => {
 };
 byId("stop").addEventListener("click", stop);
 byId("try-now").addEventListener("click", () => {
-  const waiting = run?.waiting;
-  if (!run || !waiting) return;
-  Object.assign(run, { waiting: null, since: performance.now() });
-  waiting.now();
+  if (!run?.progress.tryNow()) return;
   byId("stop").focus();
   drawStatus();
 });

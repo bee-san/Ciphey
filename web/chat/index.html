@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en" class="has-history">
+<head>
+<meta charset="utf-8">
+<!--shell:csp-->
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>Chat — Ciphey</title>
+<meta name="description" content="Say what a text is in plain language, and a language model decodes it with Ciphey. Answer back with a hint, and it looks again.">
+<!--shell:social-->
+<link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+<script src="/theme.js"></script>
+</head>
+<body class="app chat-app">
+<a class="skip-link" href="#main">Skip to main content</a>
+
+<header class="sidebar chats" id="sidebar">
+  <div class="chats__head">
+    <a class="sidebar__logo" href="../"><img src="/logo.svg" alt="Ciphey" width="54" height="54"></a>
+    <button type="button" class="icon-button" id="close-chats" aria-label="Close Chats" data-tip="Close" data-tip-at="left" data-icon="x"></button>
+  </div>
+  <button type="button" class="button button--primary sidebar__new" id="new" aria-keyshortcuts="Control+K Meta+K" data-icon="add">New Chat</button>
+  <nav class="history" id="chats" aria-label="Chats">
+    <div class="history__find" id="chats-find" hidden>
+      <label for="find" class="visually-hidden">Search chats</label>
+      <input type="search" id="find" placeholder="Search chats…" autocomplete="off">
+    </div>
+    <div id="chats-list" class="history__list"></div>
+  </nav>
+  <!--shell:tools-->
+</header>
+<div class="chats__backdrop" id="chats-backdrop" hidden></div>
+
+<div class="stage" id="stage">
+<main id="main" class="main ai chat" tabindex="-1">
+  <div class="chat__bar" id="bar">
+    <button type="button" class="icon-button" id="open-chats" aria-label="Chats" aria-expanded="false" aria-controls="sidebar" data-tip="Chats" data-tip-at="start" data-icon="menu"></button>
+    <button type="button" class="button button--flat chat__model" id="model-button" aria-expanded="false"><span id="model-name">Set Up Connection</span></button>
+    <div class="chat__tools">
+      <button type="button" class="button button--flat" id="temporary" data-icon="temporary">Temporary Chat</button>
+      <!--shell:theme-toggle-->
+      <button type="button" class="icon-button" id="more" aria-label="More" data-tip="More" data-tip-at="end" data-icon="more"></button>
+    </div>
+  </div>
+
+  <div class="ai__intro" id="intro">
+    <h1 id="intro-title">Talk to Ciphey</h1>
+    <p>Paste a text and say what is known about it. A language model runs Ciphey’s decoders until the text can be read. If the answer looks wrong, reply with a hint.</p>
+  </div>
+  <h1 class="visually-hidden" id="chat-title" hidden>Chat</h1>
+
+  <div class="notice chat__strip" id="strip" hidden>
+    <p id="strip-text"></p>
+    <button type="button" class="button" id="save-chat" data-icon="history">Save in History</button>
+  </div>
+
+  <!-- What is said in here is chosen: a line about each step and each answer, not all that is added -->
+  <div class="chat__log" id="log" role="log" aria-label="Conversation">
+    <div class="chat__turns" id="turns" aria-live="off"></div>
+    <p class="visually-hidden" role="status" id="announcer"></p>
+  </div>
+
+  <div class="chat__dock" id="dock">
+    <button type="button" class="button chat__latest" id="latest" data-icon="arrow" hidden>Jump to Latest</button>
+    <div class="notice" id="setup" hidden>
+      <p>The chat needs a language model: at a service, with an API key, or on this device with Ollama or LM Studio.</p>
+      <button type="button" class="button button--primary" id="set-up" data-icon="settings">Set Up Connection</button>
+    </div>
+    <p class="notice notice--warning" id="offline" role="status" hidden>This device is offline. Messages can be sent when it’s connected again.</p>
+    <form class="ai__composer chat__composer dropzone" id="composer" novalidate>
+      <div class="commands" id="commands" role="listbox" aria-label="Commands" hidden></div>
+      <div class="chat__attached" id="attached" hidden></div>
+      <label class="visually-hidden" for="message">Message</label>
+      <textarea id="message" rows="1" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-autocomplete="list" aria-controls="commands" aria-describedby="message-error message-note" aria-keyshortcuts="Enter Control+Enter Meta+Enter"></textarea>
+      <p class="composer__error" id="message-error" hidden></p>
+      <input type="file" id="file" aria-label="File to decode" hidden>
+      <div class="composer__actions">
+        <button type="button" class="icon-button" id="open-file" aria-label="Attach File…" data-tip="Attach File…" data-tip-at="start" data-icon="open"></button>
+        <button type="button" class="icon-button" id="open-commands" aria-label="Commands" data-tip="Commands" data-tip-at="start" data-icon="slash"></button>
+        <span class="composer__note" id="count"></span>
+        <button type="submit" class="button button--primary" id="send" data-icon="send">Send</button>
+        <button type="button" class="button button--primary" id="stop" aria-keyshortcuts="Escape" data-icon="stop" hidden>Stop</button>
+      </div>
+      <div class="dropzone__overlay" aria-hidden="true">Drop the file to attach it</div>
+    </form>
+    <p class="chat__note" id="message-note">Messages and every step are sent to <span data-host>the service set up here</span>. Models can be wrong.</p>
+  </div>
+
+  <div class="examples" id="examples">
+    <h2>Examples</h2>
+    <div class="examples__grid" id="examples-list"></div>
+  </div>
+
+  <!--shell:chat-footer-->
+</main>
+</div>
+
+<div id="picker" class="menu picker" popover="auto" role="dialog" aria-label="Model">
+  <label class="visually-hidden" for="model-find">Search models</label>
+  <input type="search" id="model-find" role="combobox" aria-expanded="true" aria-controls="model-list" aria-autocomplete="list" placeholder="Search models…" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="picker__list" id="model-list" role="listbox" aria-label="Models"></div>
+  <p class="picker__note" id="model-note" role="status"></p>
+  <div class="picker__foot">
+    <label for="quick-effort">Thinking:</label>
+    <div class="select"><select id="quick-effort"><option value="default">Default</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div>
+    <button type="button" class="button button--flat" id="open-connection" data-icon="settings">Connection…</button>
+  </div>
+</div>
+
+<dialog id="connection" class="connection" aria-labelledby="connection-title">
+  <h2 id="connection-title">Connection</h2>
+  <!--shell:connection-form-->
+  <div class="actions">
+    <button type="button" class="button button--primary" id="connection-done" data-icon="check">Done</button>
+  </div>
+</dialog>
+
+<dialog id="share-dialog" aria-labelledby="share-title" aria-describedby="share-warning">
+  <h2 id="share-title">Share Chat</h2>
+  <p id="share-warning" class="notice notice--warning">The link holds the whole chat, with its texts and answers, so anyone who gets it can read them. Don’t share secrets, keys, or passwords this way. The chat is after the # of the address, which browsers don’t send to a server.</p>
+  <div class="field" id="share-field">
+    <label for="share-url">Link:</label>
+    <input type="text" id="share-url" class="mono" readonly>
+  </div>
+  <p id="share-long" hidden>This chat is too long for a link. Export it as a Markdown file instead.</p>
+  <div class="actions">
+    <button type="button" class="button button--primary" id="share-copy" data-icon="copy">Copy Link</button>
+    <button type="button" class="button button--primary" id="share-export" data-icon="download" hidden>Export as Markdown</button>
+    <button type="button" class="button" id="share-close" data-icon="x">Close</button>
+  </div>
+  <p class="visually-hidden" role="status"></p>
+</dialog>
+
+<dialog id="shortcuts" aria-labelledby="shortcuts-title">
+  <h2 id="shortcuts-title">Keyboard Shortcuts</h2>
+  <dl class="shortcuts" id="shortcuts-list"></dl>
+  <div class="actions">
+    <button type="button" class="button button--primary" id="shortcuts-close" data-icon="x">Close</button>
+  </div>
+</dialog>
+
+<script type="module" src="/src/chat/main.ts"></script>
+</body>
+</html>

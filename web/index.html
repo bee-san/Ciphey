@@ -27,6 +27,7 @@
     </div>
     <div id="history-list" class="history__list"></div>
   </nav>
+  <a class="button button--flat sidebar__chat" href="chat/" data-icon="chat">Chat</a>
   <button type="button" class="button button--flat sidebar__settings" id="open-settings" data-icon="settings">Settings</button>
 </header>
 
@@ -96,6 +97,14 @@
       <h2>Appearance</h2>
       <span class="form__label" id="l-theme">Theme:</span>
       <div class="form__control"><div class="themes" id="themes" role="radiogroup" aria-labelledby="l-theme"></div></div>
+
+      <h2>Sound</h2>
+      <span class="form__label"></span>
+      <div class="form__control">
+        <div class="check"><input type="checkbox" role="switch" class="switch" id="button-sounds" aria-describedby="sounds-hint"><label for="button-sounds">Play button sounds</label></div>
+        <div class="check"><input type="checkbox" role="switch" class="switch" id="typing-sounds" aria-describedby="sounds-hint"><label for="typing-sounds">Play typing sounds</label></div>
+        <p class="field__hint" id="sounds-hint">Both sound like a mechanical keyboard, on every page.</p>
+      </div>
 
       <h2>Word Lists</h2>
       <label class="form__label" for="words">Word lists:</label>

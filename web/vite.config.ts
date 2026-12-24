@@ -12,7 +12,7 @@ export default defineConfig({
   plugins: [
     shell({
       versionsFile: resolve(import.meta.dirname, "src/wasm/versions.json"),
-      fonts: ["src/styles/tron-ui/fonts", "src/styles/evangelion/fonts", "src/styles/miku/fonts", "src/styles/barbie/fonts", "src/styles/lumon/fonts"].map((dir) => resolve(import.meta.dirname, dir)),
+      fonts: ["src/styles/default/fonts", "src/styles/tron-ui/fonts", "src/styles/evangelion/fonts", "src/styles/miku/fonts", "src/styles/barbie/fonts", "src/styles/lumon/fonts"].map((dir) => resolve(import.meta.dirname, dir)),
       commit: process.env.GITHUB_SHA,
     }),
   ],
@@ -20,13 +20,13 @@ export default defineConfig({
   build: {
     target: "es2022",
     // Three tools, each a page with its own worker and WebAssembly module, loaded only there,
-    // the page where an AI drives the first of them (nothing links to it yet), and the privacy
-    // policy
+    // the chat and the trial page where an AI drives the first of them, and the privacy policy
     rollupOptions: {
       input: {
         decode: resolve(import.meta.dirname, "index.html"),
         identify: resolve(import.meta.dirname, "identify/index.html"),
         language: resolve(import.meta.dirname, "language/index.html"),
+        chat: resolve(import.meta.dirname, "chat/index.html"),
         ai: resolve(import.meta.dirname, "ai/index.html"),
         privacy: resolve(import.meta.dirname, "privacy.html"),
       },

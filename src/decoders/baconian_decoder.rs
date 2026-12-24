@@ -280,6 +280,12 @@ fn case_mode_candidates(text: &str) -> Vec<Candidate> {
     decode_variants(&[codes], "", ["lowercase", "uppercase"])
 }
 
+/// Whether `key`, as the decoder reports it, is one of case mode.
+pub(super) fn reads_letter_case(key: &str) -> bool {
+    // Symbol mode names its two symbols, which are one character each
+    key.contains("lowercase=")
+}
+
 /// Whether `text` looks like a cover text with a message hidden in its letter case.
 ///
 /// It needs at least `COVER_MIN_LETTERS` ASCII letters, to be mostly letters, to have
@@ -640,6 +646,8 @@ mod tests {
     #[test]
     fn decodes_letter_case() {
         assert_cracks(HELLO_IN_CASE, "HELLO", "complete, lowercase=A uppercase=B");
+        assert!(reads_letter_case(&crack(HELLO_IN_CASE).key.unwrap()));
+        assert!(!reads_letter_case(&crack(HELLO_STANDARD).key.unwrap()));
         let candidates: Vec<String> = case_mode_candidates(HELLO_IN_CASE)
             .into_iter()
             .map(|c| c.text)

@@ -135,6 +135,8 @@ pub mod dna_nucleotide_decoder;
 pub mod dtmf_decoder;
 /// The ebcdic_decoder module decodes EBCDIC, the character encoding of IBM mainframes
 pub mod ebcdic_decoder;
+/// How much likelier a text is as English than as letters that say nothing
+mod evidence;
 /// The four_square_decoder module cracks the four-square cipher
 pub mod four_square_decoder;
 /// How freely each decoder can bend junk into text the checkers accept
@@ -158,6 +160,8 @@ pub mod keyboard_layout_decoder;
 pub mod octal_decoder;
 /// The ook_decoder module runs Ook! programs (Brainfuck written as `Ook.` `Ook?` `Ook!`)
 pub mod ook_decoder;
+/// Finds the keys of ciphers whose key letters take turns, such as Vigenère and Porta
+mod periodic_key;
 /// The playfair_decoder module cracks the Playfair cipher
 pub mod playfair_decoder;
 /// The polybius_decoder module decodes the Polybius square cipher

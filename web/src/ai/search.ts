@@ -59,6 +59,9 @@ export function findDecoder(name: string, decoders: readonly DecoderInfo[]): Dec
   return decoders.find((d) => plain(d.name) === wanted || plain(decoderName(d.name)) === wanted) ?? decoders.find((d) => d.aliases.some((a) => plain(a) === wanted));
 }
 
+/** The decoders' names for the model, with how to write a key for those that take one. */
+export const decoderList = (decoders: readonly DecoderInfo[]): string => decoders.map((d) => (d.keyFormat ? `${d.name} (key: ${d.keyFormat})` : d.name)).join("; ");
+
 /** What came of an action: in words for the model, the texts in the tree, and how many there are of them in all. */
 export interface Did {
   said: string;
@@ -97,6 +100,8 @@ export class AiSearch {
     readonly input: string,
     private readonly bench: Workbench,
     at = Date.now(),
+    /** A regular expression that the plaintext has to match, from the reader. The model can give another for one decoder. */
+    private readonly mustMatch = "",
   ) {
     this.tree = new Tree(newSession(`ai-${at}`, at, input, null));
     this.known.set(input, 0);
@@ -158,8 +163,7 @@ export class AiSearch {
   async start(): Promise<{ decoders: string; text: string }> {
     const decoders = await this.bench.decoders();
     await this.learn(0, this.input, null);
-    const list = decoders.map((d) => (d.keyFormat ? `${d.name} (key: ${d.keyFormat})` : d.name)).join("; ");
-    return { decoders: list, text: `T0, the text to decode: ${this.describe(this.tree.get(0) as SessionNode, INSPECT_CHARS)}` };
+    return { decoders: decoderList(decoders), text: `T0, the text to decode: ${this.describe(this.tree.get(0) as SessionNode, INSPECT_CHARS)}` };
   }
 
   /** Does what the model asked, and says what came of it. `onProgress` follows a run of every decoder. */
@@ -177,7 +181,7 @@ export class AiSearch {
     const decoder = await this.find(action.decoder);
     const made = await this.bench.run(node.text, decoder.name, {
       key: action.key,
-      mustMatch: action.all ? NOTHING_ACCEPTED : action.mustMatch,
+      mustMatch: action.all ? NOTHING_ACCEPTED : action.mustMatch || this.mustMatch,
       timeoutMs: ONE_DECODER_MS,
       signal,
     });
@@ -228,7 +232,7 @@ export class AiSearch {
         continue;
       }
       try {
-        const made = await this.bench.run(node.text, name, { timeoutMs: Math.min(EACH_MS, left), signal });
+        const made = await this.bench.run(node.text, name, { mustMatch: this.mustMatch, timeoutMs: Math.min(EACH_MS, left), signal });
         const best = (await this.weigh(name, made)).sort(byPromise)[0];
         if (best) all.push(best);
       } catch (error) {

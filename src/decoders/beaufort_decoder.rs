@@ -7,10 +7,10 @@
 //! don't use up a key letter, as in the Vigenère decoder.
 //!
 //! Since K − C = (25 − C) − (25 − K), a Beaufort ciphertext is a Vigenère ciphertext of
-//! the same plaintext once both the text and the key go through Atbash. So the key search
-//! is the Vigenère decoder's, run on the Atbash of the letters, and the key it finds is
-//! turned back with Atbash. "Variant Beaufort" (P = C + K) is Vigenère with a negated key,
-//! which the Vigenère decoder already cracks, so it isn't handled here.
+//! the same plaintext once both the text and the key go through Atbash. The key search is
+//! the one the Vigenère decoder uses, with Beaufort's alphabets. "Variant Beaufort"
+//! (P = C + K) is Vigenère with a negated key, which the Vigenère decoder already cracks, so
+//! it isn't handled here.
 //!
 //! The search, after cheap checks that turn most text away in microseconds (see
 //! `passes_gates`: too few letters, other symbols or changes of case inside words, an
@@ -20,7 +20,8 @@
 //!    the index of coincidence of their columns, and keep the best six. From 100 letters
 //!    on, text whose columns at the best length read as Caesar shifts of English rather
 //!    than reflected ones is Vigenère, and is left to the Vigenère decoder,
-//! 2. find a key of each length with the Vigenère key search on the Atbash of the letters,
+//! 2. find the key of each length that gives the most English letter pairs (see
+//!    [`KeySearch::best_shifts`]),
 //! 3. score each decryption by how often its quadgrams (runs of four letters) occur in
 //!    English, less a penalty for long keys, and refine the best three keys a letter at
 //!    a time,
@@ -28,7 +29,7 @@
 //!    one letter is Atbash (Z) or an Affine key with a = 25, which those decoders crack.
 //!
 //! On 810 test texts (9 English paragraphs, prefixes of 30 to 200 letters, 10 keys of 2
-//! to 15 letters) it finds 98% of the keys with 15 or more letters of text per key letter,
+//! to 15 letters) its first version, which had a weaker key search, found 98% of the keys with 15 or more letters of text per key letter,
 //! 89% with 10 to 14 and 59% with 6 to 9. The quadgram counts are in
 //! `src/storage/ngrams/english_quadgrams.txt`, and the table is the Vigenère autokey
 //! cracker's: almost every text that gets as far as the key search here is scored there
@@ -41,12 +42,15 @@
 use super::affine_decoder::BIGRAM_LOG_PROBS;
 use super::crack_results::CrackResult;
 use super::interface::{Crack, Decoder};
+use super::periodic_key::{repetition, Alphabets, KeySearch};
 use super::vigenere_autokey_decoder::QUADGRAMS;
-use super::vigenere_decoder::{break_vigenere_letters, cipher_letters};
+use super::vigenere_decoder::letter_values;
 use crate::checkers::CheckerTypes;
+use crate::config::get_config;
 use crate::storage::ENGLISH_FREQS;
 use gibberish_or_not::Sensitivity;
 use log::{debug, trace};
+use once_cell::sync::Lazy;
 
 /// Gate 1: the fewest ASCII letters worth searching.
 const MIN_LETTERS: usize = 20;
@@ -117,6 +121,14 @@ const VIGENERE_GATE_LETTERS: usize = 100;
 /// ones.
 const VIGENERE_PREFERENCE_SCALE: f64 = 1.1;
 
+/// The most evidence for each letter that the text is a repeated pattern (see [`repetition`]), which
+/// a key of the pattern's length can turn into any words. Patterns of 3 to 24 letters have 0.41 or
+/// more, and 1,600 Beaufort ciphertexts of book sentences at most 0.27.
+const MAX_REPETITION: f64 = 0.33;
+
+/// How many letters are searched for such a pattern.
+const REPETITION_LETTERS: usize = 1000;
+
 /// The shortest key searched. A key of one letter is Atbash or Affine.
 const MIN_KEY_LENGTH: usize = 2;
 
@@ -154,12 +166,21 @@ const MAX_CHECKED: usize = 3;
 /// random letters below −5.2 from 84 letters on.
 const MIN_CHECKED_SCORE: f32 = -5.0;
 
+/// The least evidence for the key of a decryption shown to the checker, see
+/// [`Candidate`](super::periodic_key::Candidate). Without it 3 of 42,000 texts that weren't
+/// Beaufort had an answer, with it none, and it rejected none of 651 right keys.
+const MIN_EVIDENCE: f64 = 2.0;
+
 /// The lowest score at which the best decryption is returned for the search to keep
 /// decoding when the checker accepts none.
 const MIN_UNCONFIRMED_SCORE: f32 = -4.6;
 
 /// Number of quadgrams that start with the same letter, 26³.
 const QUADGRAMS_PER_LETTER: usize = 26 * 26 * 26;
+
+/// The 26 alphabets.
+static ALPHABETS: Lazy<Alphabets<26>> =
+    Lazy::new(|| Alphabets::new(|letter, shift| beaufort(shift, letter)));
 
 /// The Beaufort cracker. Call:
 /// `let decoder = Decoder::<BeaufortDecoder>::new()` to create one,
@@ -314,7 +335,7 @@ fn solve<T>(
 
 /// The keys worth showing the checker for `text`, in capitals, best first, with their
 /// scores: at most [`MAX_CHECKED`] different keys of two letters or more, scoring at
-/// least [`MIN_CHECKED_SCORE`]. Empty if `text` fails [`passes_gates`].
+/// least [`MIN_CHECKED_SCORE`], with [`MIN_EVIDENCE`]. Empty if `text` fails [`passes_gates`].
 ///
 /// A key's score is the mean log10 probability of the quadgrams of its decryption, less
 /// `key length / number of quadgrams`: a long key can be fitted to a short text, so it
@@ -328,6 +349,12 @@ fn rank_keys(text: &str) -> Vec<(f32, String)> {
 
 /// [`rank_keys`] without the gates. `text` has at least [`MIN_LETTERS`] ASCII letters.
 fn search_keys(text: &str) -> Vec<(f32, String)> {
+    let cipher: Vec<u8> = letter_values(text).collect();
+    let start = &cipher[..cipher.len().min(REPETITION_LETTERS)];
+    if repetition(start) > MAX_REPETITION * start.len() as f64 {
+        trace!("Beaufort: the text is a pattern that repeats itself");
+        return Vec::new();
+    }
     let letters = cipher_letters(text);
     let lengths = likely_key_lengths(&letters);
     if let Some(&best) = lengths.first() {
@@ -336,15 +363,15 @@ fn search_keys(text: &str) -> Vec<(f32, String)> {
             return Vec::new();
         }
     }
-    let atbash: Vec<usize> = letters.iter().map(|&letter| 25 - letter).collect();
-    let scorer = Scorer::new(letters.iter().map(|&letter| letter as u8).collect());
-
+    let search = KeySearch {
+        alphabets: &*ALPHABETS,
+        letters: &cipher,
+    };
+    let scorer = Scorer::new(cipher.clone());
     let mut keys: Vec<(f32, Vec<u8>)> = lengths
         .into_iter()
-        .filter_map(|length| {
-            let key = from_vigenere_key(&break_vigenere_letters(&atbash, length))?;
-            Some((scorer.score(&key), key))
-        })
+        .map(|length| search.best_shifts(length))
+        .map(|key| (scorer.score(&key), key))
         .collect();
     sort_best_first(&mut keys);
     keys.truncate(KEYS_REFINED);
@@ -368,9 +395,12 @@ fn search_keys(text: &str) -> Vec<(f32, String)> {
             .map(|(score, key)| (*score, key_string(key)))
             .collect::<Vec<_>>()
     );
+    // With a crib, the crib alone decides
+    let crib = get_config().regex.is_some();
     refined
         .into_iter()
         .filter(|(score, _)| *score >= MIN_CHECKED_SCORE)
+        .filter(|(_, key)| crib || search.periodic(key.clone()).evidence >= MIN_EVIDENCE)
         .take(MAX_CHECKED)
         .map(|(score, key)| (score, key_string(&key)))
         .collect()
@@ -584,14 +614,9 @@ fn reflection_preference(letters: &[usize], length: usize) -> f64 {
     total / letters.len().max(1) as f64
 }
 
-/// The Beaufort key, as 0 to 25, for a key the Vigenère key search found on the Atbash
-/// of the text. `None` if a key position has no letter (the search leaves a space when a
-/// column has no letter pairs to score).
-fn from_vigenere_key(vigenere_key: &str) -> Option<Vec<u8>> {
-    vigenere_key
-        .bytes()
-        .map(|byte| byte.is_ascii_uppercase().then(|| 25 - (byte - b'A')))
-        .collect()
+/// The ASCII letters of `text` as 0 to 25.
+fn cipher_letters(text: &str) -> Vec<usize> {
+    letter_values(text).map(usize::from).collect()
 }
 
 /// The shortest key that repeats to `key`: `LEMON` for `LEMONLEMON`. Both decrypt every
@@ -704,8 +729,8 @@ impl Scorer {
 
     /// Improves `key` a letter at a time: for each position, the letter whose decryption
     /// has the best quadgram score, for up to [`REFINE_ROUNDS`] rounds over the key or
-    /// until a round changes nothing. The Vigenère key search picks each letter from the
-    /// pairs of letters next to it, which on short texts gets a few of them wrong;
+    /// until a round changes nothing. The key search only looks at pairs of
+    /// letters, which on short texts gets a few of them wrong;
     /// quadgrams of the whole text tell them apart.
     fn refine(&self, key: &mut [u8]) {
         let length = key.len();
@@ -1194,18 +1219,16 @@ mod tests {
     }
 
     #[test]
-    fn vigenere_keys_turn_into_beaufort_keys() {
-        // Atbash of each letter, and nothing for a key position without a letter
-        assert_eq!(from_vigenere_key("AZ"), Some(vec![25, 0]));
-        assert_eq!(from_vigenere_key("A Z"), None);
-        let atbash: Vec<usize> = cipher_letters(LEMON_CIPHERTEXT)
-            .into_iter()
-            .map(|letter| 25 - letter)
-            .collect();
-        let key = from_vigenere_key(&break_vigenere_letters(&atbash, 5)).unwrap();
-        // The Vigenère key search gets one letter wrong on 66 letters...
-        assert_ne!(key_string(&key), "LEMON");
-        // ...which refining fixes
+    fn repeated_patterns_are_left_alone() {
+        for (pattern, times) in [("xdkozbikr ", 3), ("SDWQYWRBCWOUSFKO", 2), ("qwerasdf", 4)] {
+            assert!(rank_keys(&pattern.repeat(times)).is_empty(), "{pattern}");
+        }
+    }
+
+    #[test]
+    fn refining_corrects_the_key() {
+        let mut key: Vec<u8> = b"LEMON".iter().map(|letter| letter - b'A').collect();
+        key[2] = 3;
         let scorer = Scorer::new(
             cipher_letters(LEMON_CIPHERTEXT)
                 .iter()

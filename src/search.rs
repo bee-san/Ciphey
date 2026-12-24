@@ -53,6 +53,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use crate::agent::{DecodeOutput, DecodeStatus};
 use crate::clock::{Deadline, Instant};
 use crate::config::{self, Config, SearchConfig};
 use crate::detection::{self, CheckerKind, Detection, Sensitivity};
@@ -305,9 +306,9 @@ pub struct Progress {
 /// Where a [`Search`] is in its work.
 enum Phase {
     /// The input hasn't been checked yet.
-    Start(String),
+    Start,
     /// The A* search is running.
-    Searching(AStar),
+    Searching(Box<AStar>),
     /// The search is over.
     Done,
 }
@@ -315,6 +316,8 @@ enum Phase {
 /// Ciphey's search for the plaintext of one input, run a step at a time. See the
 /// [module documentation](self).
 pub struct Search {
+    /// The text it searches
+    input: String,
     /// The config the checkers read while this search runs
     config: &'static SearchConfig,
     /// What it is doing
@@ -331,6 +334,9 @@ pub struct Search {
     state: SearchState,
     /// What it found
     results: Vec<SearchResult>,
+    /// The first result as the search gave it, with its alternatives, for
+    /// [`Search::into_answer`]
+    first: Option<Found>,
     /// How many nodes it expanded, queued and saw, and the deepest node's depth
     counts: (usize, usize, usize, u32),
     /// Set by the A* search once it found its result
@@ -357,13 +363,15 @@ impl Search {
         }
         Ok(Search {
             config,
-            phase: Phase::Start(input.to_string()),
+            input: input.to_string(),
+            phase: Phase::Start,
             sensitivity: options.sensitivity.into(),
             preview_chars: options.preview_chars,
             started: Instant::now(),
             deadline: Deadline::after(options.timeout),
             state: SearchState::Running,
             results: Vec::new(),
+            first: None,
             counts: (0, 0, 0, 0),
             stop: Arc::new(AtomicBool::new(false)),
         })
@@ -403,6 +411,38 @@ impl Search {
             }),
             _ => Ok(self.results.into_iter().next()),
         }
+    }
+
+    /// Steps until the search is over, and returns its answer: what `ciphey --json` prints and
+    /// the `decode` tool of `ciphey-mcp` returns for the same input, timeout and crib, with
+    /// every step's output, a confidence and the other plaintexts it found.
+    ///
+    /// ```
+    /// use ciphey::agent::DecodeStatus;
+    /// use ciphey::search::{Search, SearchOptions};
+    ///
+    /// let search = Search::new("aGVsbG8gdGhlcmUgZ2VuZXJhbA==", SearchOptions::default())?;
+    /// let answer = search.into_answer();
+    /// assert_eq!(answer.status, DecodeStatus::Decoded);
+    /// assert_eq!(answer.plaintext.as_deref(), Some("hello there general"));
+    /// assert_eq!(answer.path[0].decoder, "Base64");
+    /// # Ok::<(), ciphey::CipheyError>(())
+    /// ```
+    pub fn into_answer(mut self) -> DecodeOutput {
+        while self.state == SearchState::Running {
+            self.step(Duration::MAX);
+        }
+        // The answer runs the checker that accepted the plaintext once more
+        config::use_search_config(self.config);
+        let timeout_secs = self.config.config.timeout;
+        let answer = match (&self.first, self.state) {
+            (Some((result, others)), _) => DecodeOutput::found(result, others, timeout_secs),
+            (None, SearchState::TimedOut) => {
+                DecodeOutput::without_plaintext(DecodeStatus::TimedOut, timeout_secs)
+            }
+            (None, _) => DecodeOutput::without_plaintext(DecodeStatus::NotFound, timeout_secs),
+        };
+        answer.or_hash_types(&self.input)
     }
 
     /// Runs one decoder on `text`, as [`decode_with`](crate::decode_with) without a key
@@ -457,14 +497,12 @@ impl Search {
     /// Searches until `step_ends`, the search's own deadline or its end, recording the
     /// nodes it expands in `expanded`.
     fn search_until(&mut self, step_ends: Deadline, expanded: &mut Vec<SearchNode>) {
-        if let Phase::Start(_) = self.phase {
-            let Phase::Start(input) = std::mem::replace(&mut self.phase, Phase::Done) else {
-                unreachable!("the phase was just matched");
-            };
+        if let Phase::Start = self.phase {
+            let input = self.input.clone();
             if self.check_input(&input) {
                 return;
             }
-            self.phase = Phase::Searching(AStar::new(input, self.sensitivity));
+            self.phase = Phase::Searching(Box::new(AStar::new(input, self.sensitivity)));
         }
         let Phase::Searching(astar) = &mut self.phase else {
             return;
@@ -473,7 +511,7 @@ impl Search {
         loop {
             let mut found = Vec::new();
             let mut send = |result: Option<Found>, parent: Option<u64>| {
-                found.extend(result.map(|(result, _)| (result, parent)));
+                found.extend(result.map(|result| (result, parent)));
             };
             let mut watch = |node: &Expanded<'_>| {
                 expanded.push(SearchNode::new(node, preview_chars));
@@ -489,7 +527,8 @@ impl Search {
             for (result, parent) in found {
                 let elapsed = self.started.elapsed();
                 self.results
-                    .push(search_result(result, parent, elapsed, nodes_expanded));
+                    .push(search_result(&result.0, parent, elapsed, nodes_expanded));
+                self.first.get_or_insert(result);
             }
             let over = match end {
                 // The deadline may have passed during the batch: the next step says so
@@ -512,6 +551,7 @@ impl Search {
         if !check.is_identified {
             return false;
         }
+        self.first = Some((crate::plaintext_input(input, &check), Vec::new()));
         let detection = detection::from_check_result(check, input);
         self.results.push(SearchResult {
             plaintext: input.to_string(),
@@ -558,12 +598,12 @@ impl Search {
 /// The [`SearchResult`] for `result`, decoded from node `parent`, found after `elapsed`, with
 /// `nodes_expanded` nodes expanded.
 fn search_result(
-    result: DecoderResult,
+    result: &DecoderResult,
     parent: Option<u64>,
     elapsed: Duration,
     nodes_expanded: usize,
 ) -> SearchResult {
-    let plaintext = result.text.into_iter().next().unwrap_or_default();
+    let plaintext = result.text.first().cloned().unwrap_or_default();
     let detection = result.path.last().and_then(|last| {
         detection::for_accepted_decoding(last.checker_name, last.checker_description, &plaintext)
     });

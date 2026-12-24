@@ -63,6 +63,7 @@ Long description:
 | `detect_plaintext` | Detect plaintext | true | false | false | Says whether a text already is plaintext, and what it is |
 | `identify` | Identify a string | true | false | false | Says what a string is, without decoding it: ranked guesses at an encoding, a hash type, a format or a cipher |
 | `extract` | Extract encoded parts | true | false | false | Finds the encoded parts of a longer text and decodes each one |
+| `guard` | Check a message for hidden content | true | false | false | Decodes what is hidden in a message and flags instructions to an AI, secrets, commands, URLs and IP addresses |
 | `explain` | Explain a structured string | true | false | false | Takes a JWT, URL, UUID, Unix timestamp or IP address apart |
 | `encode` | Encode text | true | false | false | The reverse of `decode_with` |
 | `verify` | Verify a decoding | true | false | false | Replays a decoding and compares the result with the claimed plaintext |

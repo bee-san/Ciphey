@@ -277,13 +277,7 @@ pub fn perform_cracking_with_alternatives(
         );
         cli_pretty_printing::return_early_because_input_text_is_plaintext();
 
-        let mut crack_result = CrackResult::new(&Decoder::default(), text.to_string());
-        crack_result.checker_name = initial_check_for_plaintext.checker_name;
-
-        let output = DecoderResult {
-            text: vec![text.clone()],
-            path: vec![crack_result],
-        };
+        let output = plaintext_input(&text, &initial_check_for_plaintext);
 
         #[cfg(not(target_family = "wasm"))]
         if use_cache {
@@ -383,6 +377,16 @@ pub(crate) fn check_input(text: &str, sensitivity: gibberish_or_not::Sensitivity
         return CheckResult::new(&Checker::<Athena>::new());
     }
     check_plaintext_at(text, sensitivity)
+}
+
+/// The result for an input `text` that already is plaintext, as `check` found: no decoder ran.
+pub(crate) fn plaintext_input(text: &str, check: &CheckResult) -> DecoderResult {
+    let mut crack_result = CrackResult::new(&Decoder::default(), text.to_string());
+    crack_result.checker_name = check.checker_name;
+    DecoderResult {
+        text: vec![text.to_string()],
+        path: vec![crack_result],
+    }
 }
 
 /// Runs the checkers on `text` the way the search does: Athena, or WaitAthena in

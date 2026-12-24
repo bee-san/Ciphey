@@ -8,8 +8,10 @@ WORKDIR /app/ciphey
 COPY Cargo.toml Cargo.lock ./
 COPY src/ src/
 COPY benches/ benches/
-# A workspace member (the WebAssembly bindings): cargo loads every member's manifest
+# The workspace members (the WebAssembly and Python bindings): cargo loads every member's
+# manifest
 COPY wasm/ wasm/
+COPY python/ python/
 RUN cargo build --release
 
 FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e

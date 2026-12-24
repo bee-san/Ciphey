@@ -34,13 +34,17 @@ use crate::parallel::*;
 
 use crate::checkers::athena::Athena;
 use crate::checkers::checker_type::{Check, Checker};
-use crate::checkers::english::{is_convincing, EnglishChecker};
+use crate::checkers::english::{is_short_plaintext, short_plaintext, EnglishChecker};
+use crate::checkers::human_checker::human_checker;
 use crate::checkers::lemmeknow_checker::{
     is_ctf_flag_shaped, is_marked_ctf_flag, is_unmarked_ctf_flag,
 };
 use crate::checkers::CheckerTypes;
 use crate::config::get_config;
-use crate::decoders::freedom::{counted_free_steps, freedom, is_dead_end, too_free, Freedom};
+use crate::decoders::freedom::{
+    counted_free_steps, freedom, is_dead_end, outweighs_chance, outweighs_readings, too_free,
+    Freedom,
+};
 use crate::detection::CheckerKind;
 use crate::searchers::helper_functions::{
     calculate_string_worth, check_if_string_cant_be_decoded, edge_cost, generate_heuristic,
@@ -385,24 +389,32 @@ fn prunes_free_paths() -> bool {
     config.regex.is_none() && config.wordlist.is_none() && !config.top_results
 }
 
-/// Whether `text`, which `checker_name` accepted, is evidence enough for the free steps of a path
-/// of `decoders` (see [`crate::decoders::freedom`]).
+/// Whether `text`, which `checker_name` accepted, is evidence enough for the free steps of `path`,
+/// whose decoders are `decoders` (see [`crate::decoders::freedom`]).
 ///
-/// After one, English needs [`MIN_LETTERS_AFTER_FREE_STEP`] letters. After more, it has to be
-/// [convincing](is_convincing), or a CTF flag with a flag word in its prefix if no step fitted a
-/// key that could have made it.
-fn is_evidence(text: &str, checker_name: &str, decoders: &[&str]) -> bool {
+/// After one, English needs [`MIN_LETTERS_AFTER_FREE_STEP`] letters and has to
+/// [outweigh chance](outweighs_chance). After more, it has to
+/// [outweigh the readings](outweighs_readings), or be a CTF flag with a flag word in its prefix if
+/// no step fitted a key that could have made it.
+fn is_evidence(
+    text: &str,
+    checker_name: &str,
+    path: &[crate::CrackResult],
+    decoders: &[&str],
+) -> bool {
     match counted_free_steps(decoders).count() {
         0 => true,
         1 => {
             checker_name != "English Checker"
-                || text.chars().filter(|c| c.is_alphabetic()).count() >= MIN_LETTERS_AFTER_FREE_STEP
+                || (text.chars().filter(|c| c.is_alphabetic()).count()
+                    >= MIN_LETTERS_AFTER_FREE_STEP
+                    && outweighs_chance(path, text))
         }
         _ => {
             let fitted = decoders
                 .iter()
                 .any(|name| freedom(name) == Freedom::Fitting);
-            is_convincing(text) || (!fitted && is_marked_ctf_flag(text))
+            outweighs_readings(path, text) || (!fitted && is_marked_ctf_flag(text))
         }
     }
 }
@@ -433,7 +445,7 @@ fn result_passes_sanity(node: &AStarNode, input_is_flag: bool) -> bool {
         let names: Vec<&str> = node.state.path.iter().map(|step| step.decoder).collect();
         if !get_config().top_results
             && !accepted_by_crib_or_wordlist(last)
-            && (too_free(&names) || !is_evidence(text, last.checker_name, &names))
+            && (too_free(&names) || !is_evidence(text, last.checker_name, &node.state.path, &names))
         {
             return false;
         }
@@ -460,6 +472,29 @@ fn result_passes_sanity(node: &AStarNode, input_is_flag: bool) -> bool {
     true
 }
 
+/// The texts among `candidates`, made of `input` by the decoder called `decoder` after those
+/// in `path`, that may be a [short plaintext](is_short_plaintext).
+///
+/// Only encodings count, which have one reading of an input ([`Freedom::Fixed`]): the keys
+/// of a cipher turn any two or three letters into words. A decoder that leaves the text as it
+/// is says nothing about it. With a crib there are none, because the crib decides.
+fn short_plaintexts(
+    path: &[&str],
+    decoder: &str,
+    input: &str,
+    candidates: &[String],
+) -> Vec<String> {
+    let mut decoders = path.iter().chain([&decoder]);
+    if decoders.any(|name| freedom(name) != Freedom::Fixed) || get_config().regex.is_some() {
+        return Vec::new();
+    }
+    candidates
+        .iter()
+        .filter(|text| is_short_plaintext(text) && !text.trim().eq_ignore_ascii_case(input.trim()))
+        .cloned()
+        .collect()
+}
+
 /// A decoder and its success rate before the batch, for [`edge_cost`].
 type RatedDecoder = (Box<dyn Crack + Sync>, f32);
 
@@ -474,14 +509,40 @@ struct Expansion<'a> {
     /// The [`edge_cost`] of the step.
     cost: f32,
     /// The result if the decoder's checker accepted one, or else the texts to search on from,
-    /// each with its [`calculate_hash`]. Never empty.
+    /// each with its [`calculate_hash`]. Empty only if there are `short_plaintexts`, and never
+    /// after [`AStar::keep_unseen`].
     texts: Vec<(u64, String)>,
+    /// The [`short_plaintexts`] among what the decoder returned.
+    short_plaintexts: Vec<String>,
     /// The [`AStarNode::id`] of the first text's node, the others follow. Set by
     /// [`AStar::keep_unseen`].
     first_id: u32,
 }
 
 impl Expansion<'_> {
+    /// A result node for `text`, one of `short_plaintexts`.
+    fn short_answer(&self, text: &str) -> AStarNode {
+        let mut step = self.step.clone();
+        step.unencrypted_text = Some(vec![text.to_string()]);
+        step.update_checker(&short_plaintext(text));
+        let mut path = self.parent.state.path.clone();
+        path.push(step);
+        AStarNode {
+            state: DecoderResult {
+                text: vec![text.to_string()],
+                path,
+            },
+            depth: self.parent.depth + 1,
+            // The same for every decoder, as for the results in `expand_node`: the order of the
+            // decoder list says which one describes the text
+            cost: self.parent.cost + 1.0,
+            total_cost: f32::NEG_INFINITY,
+            // It is an answer, not a node of the search
+            id: NO_PARENT,
+            parent: self.parent.id,
+        }
+    }
+
     /// The result node, or a child node for each text.
     fn into_nodes(self) -> Vec<AStarNode> {
         let Expansion {
@@ -490,6 +551,7 @@ impl Expansion<'_> {
             step,
             cost,
             texts,
+            short_plaintexts: _,
             first_id,
         } = self;
         let is_result = step.success;
@@ -609,6 +671,7 @@ fn expand_node<'a>(
                     // turn its input into junk the checkers accept.
                     cost: 1.0,
                     texts: vec![(calculate_hash(&plaintext), plaintext)],
+                    short_plaintexts: Vec::new(),
                     first_id: 0,
                 });
             }
@@ -619,13 +682,15 @@ fn expand_node<'a>(
             }
 
             let cost = edge_cost(decoder.as_ref(), candidates.len(), *success_rate);
+            let short_plaintexts =
+                short_plaintexts(&path_names, decoder.get_name(), text, &candidates);
             let texts: Vec<(u64, String)> = candidates
                 .into_iter()
                 .filter(|candidate| !candidate.is_empty() && calculate_string_worth(candidate))
                 .map(|candidate| (calculate_hash(&candidate), candidate))
                 .filter(|(hash, _)| !seen_strings.contains(hash))
                 .collect();
-            if texts.is_empty() {
+            if texts.is_empty() && short_plaintexts.is_empty() {
                 update_decoder_stats(decoder.get_name(), false);
                 return None;
             }
@@ -635,6 +700,7 @@ fn expand_node<'a>(
                 step,
                 cost,
                 texts,
+                short_plaintexts,
                 first_id: 0,
             })
         })
@@ -738,6 +804,10 @@ pub(crate) struct AStar {
     seen_strings: HashSet<u64>,
     /// Hashes of the results already handled.
     seen_results: HashSet<u64>,
+    /// Words too short for the checkers (`dog`, `OK`) that encodings alone led to, best first,
+    /// at most one more than [`MAX_ALTERNATIVES`](super::MAX_ALTERNATIVES). They are the answer
+    /// if the search ends without another one, see [`AStar::end`].
+    short_answers: Vec<AStarNode>,
     /// The nodes still to expand.
     open_set: ThreadSafePriorityQueue,
     /// The deepest node expanded so far.
@@ -781,6 +851,7 @@ impl AStar {
             sensitivity,
             seen_strings: HashSet::new(),
             seen_results: HashSet::new(),
+            short_answers: Vec::new(),
             open_set,
             curr_depth: 0,
             expanded_nodes: 0,
@@ -830,11 +901,10 @@ impl AStar {
             return ended;
         }
         if stop.load(AtomicOrdering::Relaxed) || deadline.has_passed() {
-            return self.end(StepEnd::Stopped);
+            return self.end(StepEnd::Stopped, send);
         }
         if self.open_set.is_empty() {
-            send(None, None);
-            return self.end(StepEnd::Exhausted);
+            return self.end(StepEnd::Exhausted, send);
         }
 
         let batch = self.open_set.extract_batch(PARALLEL_BATCH_SIZE);
@@ -860,6 +930,7 @@ impl AStar {
                 expand_node(node, &decoders, seen_strings, stop, deadline, sensitivity)
             })
             .collect();
+        self.keep_short_answers(&expansions);
         self.keep_unseen(&mut expansions);
         let (found, expansions): (Vec<Expansion>, Vec<Expansion>) =
             expansions.into_iter().partition(|e| e.step.success);
@@ -937,43 +1008,11 @@ impl AStar {
                 continue;
             }
 
-            debug!(
-                "Found result after expanding {} nodes: {:?}",
-                self.expanded_nodes, node.state.text
-            );
-            decoded_how_many_times(node.depth);
-
-            if let Some(last) = node.state.path.last() {
-                if !last.checker_name.is_empty() {
-                    wait_athena_storage::add_plaintext_result(
-                        text.clone(),
-                        format!("Decoded successfully at depth {}", node.depth),
-                        last.checker_name.to_string(),
-                        last.decoder.to_string(),
-                    );
-                }
-            }
-
-            let parent = parent_of(&node);
-            send(Some((node.state, Vec::new())), parent);
+            self.send_listed(node, send);
         }
 
         if !accepted.is_empty() {
-            let mut accepted = accepted.into_iter();
-            let Some(answer) = accepted.next() else {
-                unreachable!("accepted isn't empty")
-            };
-            debug!(
-                "Found result after expanding {} nodes: {:?}",
-                self.expanded_nodes, answer.state.text
-            );
-            decoded_how_many_times(answer.depth);
-            let alternatives = accepted
-                .take(super::MAX_ALTERNATIVES)
-                .map(|node| node.state)
-                .collect();
-            let parent = parent_of(&answer);
-            send(Some((answer.state, alternatives)), parent);
+            self.send_answer(accepted, send);
             stop.store(true, AtomicOrdering::Relaxed);
             self.seen_at_end = self.seen_strings.len();
             let queued_nodes = self.open_set.len();
@@ -1008,6 +1047,40 @@ impl AStar {
         StepEnd::Running
     }
 
+    /// Sends a result of `top_results` mode, and lists it for the CLI to print at the end.
+    fn send_listed(&self, node: AStarNode, send: Sender<'_>) {
+        if let (Some(text), Some(last)) = (node.state.text.first(), node.state.path.last()) {
+            if !last.checker_name.is_empty() {
+                wait_athena_storage::add_plaintext_result(
+                    text.clone(),
+                    format!("Decoded successfully at depth {}", node.depth),
+                    last.checker_name.to_string(),
+                    last.decoder.to_string(),
+                );
+            }
+        }
+        self.send_answer(vec![node], send);
+    }
+
+    /// Sends the first of `nodes` as the answer and the others as its alternatives.
+    fn send_answer(&self, nodes: Vec<AStarNode>, send: Sender<'_>) {
+        let mut nodes = nodes.into_iter();
+        let Some(answer) = nodes.next() else {
+            return;
+        };
+        debug!(
+            "Found result after expanding {} nodes: {:?}",
+            self.expanded_nodes, answer.state.text
+        );
+        decoded_how_many_times(answer.depth);
+        let alternatives = nodes
+            .take(super::MAX_ALTERNATIVES)
+            .map(|node| node.state)
+            .collect();
+        let parent = parent_of(&answer);
+        send(Some((answer.state, alternatives)), parent);
+    }
+
     /// Drops the texts that an earlier decoder of the batch made too, in the order of the
     /// batch's nodes and the decoder list, and marks the others as seen. Drops the expansions
     /// that are left without a text, counts them all in the decoders' statistics and numbers
@@ -1028,8 +1101,47 @@ impl AStar {
         });
     }
 
-    /// Ends the search with `end`, and frees what it leaves behind.
-    fn end(&mut self, end: StepEnd) -> StepEnd {
+    /// Keeps the best of the short plaintexts in `expansions` for the end of the search, one
+    /// path for each.
+    fn keep_short_answers(&mut self, expansions: &[Expansion]) {
+        let known = self.short_answers.len();
+        for expansion in expansions {
+            let texts = expansion.short_plaintexts.iter();
+            let answers = texts.map(|text| expansion.short_answer(text));
+            self.short_answers
+                .extend(answers.filter(|answer| !shrinks_too_much(answer)));
+        }
+        if self.short_answers.len() > known {
+            // Stable: answers that cost the same stay in the order they were found in
+            self.short_answers.sort_by(|a, b| a.cost.total_cmp(&b.cost));
+            keep_first_of_each_text(&mut self.short_answers);
+            self.short_answers.truncate(super::MAX_ALTERNATIVES + 1);
+        }
+    }
+
+    /// Ends the search, which ran into `end`, and frees what it leaves behind.
+    ///
+    /// Any [`AStar::short_answers`] are sent now, and the search ends with [`StepEnd::Found`]:
+    /// the best one with the others as its alternatives, or in `top_results` mode each by itself,
+    /// after the other results. Otherwise there are no other results, or the search would have
+    /// ended with them.
+    fn end(&mut self, mut end: StepEnd, send: Sender<'_>) -> StepEnd {
+        let mut short_answers = std::mem::take(&mut self.short_answers);
+        // Once the user has agreed to one, the others aren't asked about
+        short_answers.retain(|node| human_checker(&short_plaintext(&node.state.text.concat())));
+        if short_answers.is_empty() {
+            if end == StepEnd::Exhausted {
+                send(None, None);
+            }
+        } else if get_config().top_results {
+            for node in short_answers {
+                self.send_listed(node, send);
+            }
+            end = StepEnd::Found;
+        } else {
+            self.send_answer(short_answers, send);
+            end = StepEnd::Found;
+        }
         self.ended = Some(end);
         self.seen_at_end = self.seen_strings.len();
         let queued_nodes = self.open_set.len();
@@ -1108,6 +1220,43 @@ mod tests {
             panic!("junk accepted as the plaintext of AAAA: {:?}", result.text);
         }
         stopper.join().unwrap();
+    }
+
+    #[test]
+    fn a_stopped_search_answers_with_its_short_words() {
+        let mut search = AStar::new("ZG9n".to_string(), Sensitivity::Medium);
+        let stop = Arc::new(AtomicBool::new(false));
+        let mut found = Vec::new();
+        let mut send = |result: Option<Found>, parent: Option<u64>| found.push((result, parent));
+        // The first step only keeps it: a better answer may follow
+        let end = search.step(&stop, Deadline::NEVER, &mut send, None);
+        assert_eq!(end, StepEnd::Running);
+        stop.store(true, AtomicOrdering::Relaxed);
+        for _ in 0..2 {
+            let end = search.step(&stop, Deadline::NEVER, &mut send, None);
+            assert_eq!(end, StepEnd::Found);
+        }
+        assert_eq!(found.len(), 1);
+        let (result, parent) = found.remove(0);
+        let (answer, _) = result.unwrap();
+        assert_eq!(answer.text, ["dog"]);
+        assert_eq!(answer.path.len(), 1);
+        assert_eq!(answer.path[0].decoder, "Base64");
+        assert!(answer.path[0].success);
+        assert_eq!(parent, Some(0));
+    }
+
+    #[test]
+    fn only_encodings_make_short_plaintexts() {
+        let texts = |path: &[&str], decoder: &str, input: &str| {
+            let candidates = ["dog", "xqz", "to"].map(String::from);
+            short_plaintexts(path, decoder, input, &candidates)
+        };
+        assert_eq!(texts(&["Base32"], "Base64", "ZG9n"), ["dog", "to"]);
+        assert!(texts(&[], "caesar", "grj").is_empty());
+        assert!(texts(&["Reverse"], "Base64", "ZG9n").is_empty());
+        // Not a decoding: the decoder left the text as it was
+        assert_eq!(texts(&[], "URL", "Dog"), ["to"]);
     }
 
     #[test]
@@ -1513,12 +1662,26 @@ mod tests {
         assert!(!passes(&stacked, "131.0.4.45", "LemmeKnow Checker"));
         // Unless the user said what the plaintext looks like
         assert!(passes(&stacked, "131.0.4.45", "Regex Checker"));
+        // A reversal and a cracker, with evidence for its key or known words
+        let sentence = "therewasanotherreasontooforheropposition";
+        assert!(passes(&["Reverse", "Affine"], sentence, english));
+        assert!(!passes(&["Reverse", "Affine"], "glad he dines", english));
+        assert!(passes(&["Reverse", "Vigenere"], "hello world", english));
+        assert!(!passes(
+            &["Reverse", "Vigenere"],
+            "NNOONNOONNNOOONNOONOONNOO",
+            english
+        ));
         // Any other two are too free, whatever they give
-        assert!(!passes(&["Reverse", "Vigenere"], "hello world", english));
-        assert!(!passes(&["rot47", "Affine"], "hello world", english));
+        assert!(!passes(&["Reverse", "Porta"], sentence, english));
+        assert!(!passes(&["rot47", "Affine"], sentence, english));
         // One: the checker decides, but two letters and an accent are junk
         assert!(passes(&["rot47", "Base91"], "tend", english));
         assert!(!passes(&["rot47", "Base91"], "S\u{31e}O", english));
+        // and a cracker with many keys needs more than the checker asks for
+        assert!(passes(&["Hill"], "MEETMEATTHEOLDLIGHTHOUSE", english));
+        assert!(!passes(&["Hill"], "WRONSOTOWEHAWGHETHEF", english));
+        assert!(passes(&["Hill"], "WRONSOTOWEHAWGHETHEF", "Regex Checker"));
     }
 
     #[test]

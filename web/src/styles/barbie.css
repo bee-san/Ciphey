@@ -88,10 +88,10 @@
     object-position: -100vw;
     forced-color-adjust: none;
   }
-  :is(.brand, .sidebar__settings, .tools-nav a, .site-header .icon-button) { color: var(--on-accent); }
+  :is(.brand, .sidebar__settings, .sidebar__chat, .tools-nav a, .site-header .icon-button) { color: var(--on-accent); }
   .tools-nav a { padding-inline: 14px; border-radius: calc(var(--control) / 2); }
   .site-header .icon-button:active { background: var(--accent-soft); }
-  :is(.sidebar__settings, .tools-nav a, .site-header .icon-button):hover { background: var(--surface-hover); color: var(--text); }
+  :is(.sidebar__settings, .sidebar__chat, .tools-nav a, .site-header .icon-button):hover { background: var(--surface-hover); color: var(--text); }
   :is(.sidebar__new, .tools-nav a[aria-current="page"]) { background: var(--surface); border-color: var(--surface); color: var(--accent-text); font-weight: 700; box-shadow: none; }
   .sidebar__settings[aria-current] { background: var(--accent-soft); border-color: var(--accent-soft); color: var(--accent-text); }
   .sidebar__new:is(:hover, :active):not(:disabled) { background: var(--accent-soft); border-color: var(--accent-soft); }
@@ -164,7 +164,7 @@
   /* --- Strings of charms, like a bead curtain drawn aside, where the window has room --- */
 
   .main, .page { position: relative; }
-  :is(.view--new, .page)::before, :is(.view--new, .page)::after {
+  :is(.view--new, .chat--new .chat, .page)::before, :is(.view--new, .chat--new .chat, .page)::after {
     position: absolute;
     z-index: -1;
     top: 0;
@@ -174,10 +174,14 @@
   }
   .view--new::before { right: calc(50% + 366px + max(0px, (100vw - 1410px) / 6)); transform: scaleX(-1); }
   .view--new::after { left: calc(50% + 366px + max(0px, (100vw - 1410px) / 6)); }
+  /* (the chat’s column is a little wider) */
+  .chat--new .chat::before { right: calc(50% + 384px + max(0px, (100vw - 1440px) / 6)); transform: scaleX(-1); }
+  .chat--new .chat::after { left: calc(50% + 384px + max(0px, (100vw - 1440px) / 6)); }
   .page::before { right: 100%; transform: scaleX(-1); }
   .page::after { left: 100%; }
   @media (min-width: 1250px) {
     .view--new::before, .view--new::after { content: ""; width: min(calc((100vw - 1010px) / 2), 200px); }
+    .chat--new .chat::before, .chat--new .chat::after { content: ""; width: min(calc((100vw - 1046px) / 2), 200px); }
   }
   @media (min-width: 1500px) {
     .page::before, .page::after { content: ""; width: min(calc((100vw - 1240px) / 2), 200px); }
@@ -209,7 +213,7 @@
     :is(.site-header, .details__head) { border-bottom: 1px solid; }
     @media (max-width: 760px) { .sidebar { border-right: 0; border-bottom: 1px solid; } }
     :is(.sidebar__logo img, .brand__mark, .spinner) { background: CanvasText; forced-color-adjust: none; }
-    :is(.view--new, .page)::before, :is(.view--new, .page)::after, .box--answer::after { content: none; }
+    :is(.view--new, .chat--new .chat, .page)::before, :is(.view--new, .chat--new .chat, .page)::after, .box--answer::after { content: none; }
     :is(.sidebar, .site-header, .details__head, .graph) { background-image: none; }
     :is(.composer, .ai__composer) textarea { border-width: 1px; border-image-source: none; }
   }

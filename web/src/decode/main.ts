@@ -12,7 +12,8 @@ import { answerOf, type Ending, Graft, isWhole, newSession, type Session, type S
 import { choiceField, decodeHash, intField, MAX_SHARE_CHARS, shareUrl } from "../lib/share";
 import { announce, button, byId, copyButton, copyText, drawIcons, h, icon, notify, printable, readTextFile, setError, showBlocks, wireFileInput } from "../shell/dom";
 import { EngineClient } from "../shell/engine";
-import { handOff, pickUp } from "../shell/handoff";
+import { handOff, pickUp, pickUpSteps } from "../shell/handoff";
+import { initSounds } from "../shell/sounds";
 import { DetailsDialog } from "./details-dialog";
 import { Bench, cipheyWorker, Identifier } from "./engines";
 import { EXAMPLES } from "./examples";
@@ -23,6 +24,8 @@ import { Panel } from "./panel";
 import { type PictureHost, pictureButtons, syncPictureButtons } from "./picture-buttons";
 import { SettingsView } from "./settings-view";
 import { checkInput, CRIB_INVALID, inputLimit, MAX_INPUT_CHARS, memoryBudget, nothingFound } from "./words";
+
+initSounds();
 
 const input = byId<HTMLTextAreaElement>("input");
 const inputError = byId("input-error");
@@ -904,8 +907,17 @@ function openShared(): void {
   });
 }
 
+/** Opens a text that the chat decoded, with its steps. It's in the history once, however often it's opened. */
+function openSteps(s: Session): void {
+  const kept = past.find(s.id);
+  if (!kept && settingsView.settings.keepHistory) past.add(s);
+  open(kept ?? s);
+}
+
 drawIcons();
 const handedOver = pickUp();
 if (handedOver) input.value = handedOver.slice(0, MAX_INPUT_CHARS);
 inputChanged();
-openShared();
+const steps = pickUpSteps();
+if (steps) openSteps(steps);
+else openShared();

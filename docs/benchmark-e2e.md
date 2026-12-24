@@ -4,6 +4,7 @@ How well and how fast the `ciphey` binary decodes, measured on a frozen corpus, 
 corpus run through ciphey 0.12.0 (the last release before the baseline), Python Ciphey 5.14.0 and CyberChef's
 Magic. Decoder PRs use its quick subset to show they don't make Ciphey slower or worse
 ([benches/README.md](../benches/README.md#end-to-end-benchmark-the-check-for-decoder-prs)).
+[agent-benchmark.md](agent-benchmark.md) runs language models on the same corpus.
 
 | Path | What |
 |---|---|
@@ -121,8 +122,8 @@ runner records the corpus's sha256 (v1: `5ea4362e4939…`).
 
 | Category | Cases | What | Python Ciphey | CyberChef (intensive) |
 |---|---:|---|---:|---:|
-| `encoding` | 119 | one layer (a few with Base64 or hex outside) of each of 87 encodings Ciphey decodes, some in two formats, and of 27 it doesn't decode yet | 31 | 40 (46) |
-| `classical` | 59 | 42 ciphers and keys Ciphey cracks (Caesar, ROT13, ROT47, ROT18, Atbash, affine, Vigenère, Beaufort, autokey, railfence, route, substitution, Playfair, Hill, single-byte and repeating-key XOR, ASCII shift, reversed text) and 12 it doesn't have yet | 26 | 0 (3) |
+| `encoding` | 119 | one layer (a few with Base64 or hex outside) of each of 87 encodings Ciphey decoded when the corpus was made, some in two formats, and of 27 it got decoders for later | 31 | 40 (46) |
+| `classical` | 59 | 42 ciphers and keys Ciphey cracked when the corpus was made (Caesar, ROT13, ROT47, ROT18, Atbash, affine, Vigenère, Beaufort, autokey, railfence, route, substitution, Playfair, Hill, single-byte and repeating-key XOR, ASCII shift, reversed text) and 12 it got crackers for later | 26 | 0 (3) |
 | `hash` | 16 | MD5, SHA-1, SHA-256 and NTLM of four common passwords | - | - |
 | `chain` | 40 | 2 to 5 layers, ten of each: half only base encodings, half with a classical cipher inside | 40 | 9 (9) |
 | `flag` | 30 | CTF flags in 12 formats under 30 encodings and chains, 7 of them with random hex inside | 28 | 15 (16) |
@@ -134,9 +135,9 @@ runner records the corpus's sha256 (v1: `5ea4362e4939…`).
 
 101 cases are comparable on all four tools: 62 with an answer and the 39 without one.
 
-**Expected failures.** The `xfail` column marks cases Ciphey can't decode until something
-lands, so that the decoder PRs' gains show up: 39 encodings and ciphers it has no decoder for
-yet, each tagged with its issue from [#1030](https://github.com/bee-san/Ciphey/issues/1030)
+**Expected failures.** The `xfail` column marks cases Ciphey couldn't decode when the
+corpus was made, so that the decoder PRs' gains show up: 39 encodings and ciphers it had no
+decoder for, each tagged with its issue from [#1030](https://github.com/bee-san/Ciphey/issues/1030)
 (Base45 #923, Base62 #924, Bech32 #931, Modhex #932, xxencode #934, Bubble Babble #936,
 UTF-7 #942, EBCDIC #944, Cisco type 7 #949, base-N codes #953, Chuck Norris #954, Manchester
 #955, DNA 2-bit #967, upside-down #970, Zalgo #972, runes #974, Kenny #979, Pig Latin #980,
@@ -144,7 +145,8 @@ reversed words #983, Brainfuck dialects #985, Whitespace #986, ROT8000 #993, Tri
 skip #998, Redefence #999, Porta #1004, four-square #1008, Bifid #1009, Nihilist #1012,
 ADFGX/ADFGVX #1013, columnar #1014, double transposition #1015, fractionated Morse #1016, bit
 rotation #1019, Zstandard #1025, LZ4 #1026, LZ-String #1027), the hashes (#1029), and the other
-languages (gibberish-or-not 6). The summary counts them on their own for Ciphey.
+languages (gibberish-or-not 6). All of those decoders and the hash cracker are on master now; the
+corpus is frozen, so the marks stay. The summary counts them on their own for Ciphey.
 
 **How the ciphertexts were made.** Never with Ciphey's decoders, always with something
 independent: Python's standard library (Base64/32/16/85, Ascii85, binascii, quopri,
@@ -329,19 +331,22 @@ times don't compare.
   this run, cracks them: 16 of 16.
 * `language`: German, French and Italian pass in every form, Spanish only as hex, the other eight
   languages not at all ([#1161](https://github.com/bee-san/Ciphey/issues/1161)).
-* `short`: the same six cases as in the baseline ([#1255](https://github.com/bee-san/Ciphey/issues/1255)).
+* `short`: the same six cases as in the baseline. [#1270](https://github.com/bee-san/Ciphey/pull/1270),
+  merged after this run, finds five of them: 14 of 15. The sixth is `go` in a Caesar cipher. It
+  also solves three of the encodings below, which have short plaintexts: Chuck Norris (`hi mom`),
+  Pikalang (`dog`) and Whitespace (`Run.`).
 * `flag` and `long`: a flag under Vigenère, and a long text in Base64 inside hex.
 * `chain`: 9, 10, 8 and 3 of the ten chains of 2, 3, 4 and 5 layers are solved.
-* `no_answer`: random capitals (Hill) and English-like letters (Baconian behind ROT47)
-  ([#1256](https://github.com/bee-san/Ciphey/issues/1256)).
+* `no_answer`: random capitals (Hill) and English-like letters (Baconian behind ROT47). Neither has
+  an answer since [#1256](https://github.com/bee-san/Ciphey/issues/1256), see below.
 * `encoding` and `classical`: five encodings from the expected failures (UTF-7, Chuck Norris,
   Manchester, Pikalang, Whitespace), T9 with a word outside its dictionary, two zero-width texts
   and the acrostic (the cover text is taken for the plaintext), the 26-letter Baconian (read as
   Four-square), ADFGX and ADFGVX, and one substitution, one Playfair and one Hill cipher.
 
 Four cases that the baseline solved are lost: `enc.bacon26.1`, `enc.zero_width_sep.1`,
-`lang.es.base64` and `lang.es.plain`. The corpus also doesn't show what the rule below costs on
-plain Vigenère.
+`lang.es.base64` and `lang.es.plain`. The corpus also doesn't show what the rule below cost on
+plain Vigenère in that version.
 
 ## Inputs with no answer: the release gate
 
@@ -357,10 +362,18 @@ key chosen to make the output read well). Encodings are *fixed*: their input has
 (`--regex`) or a wordlist accepted the plaintext, or `--top-results` asked for all of them:
 
 * Behind one free step, an English answer needs four letters. The checker also takes a letter or two
-  with an accent, which Base91 makes of random text.
+  with an accent, which Base91 makes of random text. Text without spaces also has to be likelier in
+  English than by chance, by more than the number of keys that were tried. So do the answers of four
+  decoders that made English of random text alone
+  ([#1256](https://github.com/bee-san/Ciphey/issues/1256)): Hill (157,248 keys of 2×2), and by a
+  margin of their own the null cipher, T9, and Baconian in the letter case of a text behind another
+  cipher.
 * Behind two, both must be transforms that people stack (Caesar, ROT47, ROT18, Atbash, Reverse,
-  Reverse each word, the rail fence). At least 60% of the words must be known, with six letters or
-  more in those of three letters and up. A CTF flag with a flag word in its prefix will do too.
+  Reverse each word, the rail fence), or Reverse or Reverse each word and then Affine, Beaufort or
+  Vigenère. The answer has to be 1,000 times likelier in English than the number of readings
+  explains. Behind two transforms, or a reversal and Vigenère, known words will do instead: at least
+  60% of them, with six letters or more in those of three letters and up. So will a CTF flag with a
+  flag word in its prefix behind two transforms.
 * Other paths are never searched. A final Reverse right after a key-fitting step doesn't count as a
   step: "repeating-key XOR, then reverse" is a real layering.
 
@@ -386,16 +399,81 @@ between (ROT13 and Reverse, ROT47 around Base64, Vigenère and Reverse, ...).
 | pairs of ciphers solved | 221/256 | 30/256 | 216/256 |
 | pairs of ciphers with a wrong answer | 18 | 9 | 5 |
 
-The middle column is an earlier version of the rule, in an earlier build. What the rule gives up is
+The middle column is an earlier version of the rule, in an earlier build. What the rule gave up was
 Vigenère under Reverse, which was found 6 times in 32 before: behind another cipher the key-fitting
-crackers make English of random letters too often. A crib (`--regex` with a word of the plaintext)
-switches the rule off, and found 3 of 10 such sentences in 10 s each.
+crackers make English of random letters too often.
 
-It also costs plain Vigenère, which these inputs don't cover. Atbash and then Beaufort undoes Vigenère
-too, and Beaufort's key search is the better one, so the search found many keys that way. Of 100
-held-out sentences of 30 to 79 letters under five keys, master found 62 before the rule (34 of them
-via Atbash and Beaufort) and finds 28 with it; with the ciphertext reversed, 62 before and none now
-([#1254](https://github.com/bee-san/Ciphey/issues/1254)).
+**Vigenère** ([#1254](https://github.com/bee-san/Ciphey/issues/1254)). The rule cost plain Vigenère too,
+which these inputs don't cover. Atbash and then Beaufort undoes Vigenère, and Beaufort's key search was
+the better one, so the search found many keys that way. Now the Vigenère cracker finds them itself: it
+looks for the key with the most English letter pairs, improves it with quadgrams, and only answers if
+the plaintext is 1,000 times likelier in English than the number of keys explains. That is enough to
+allow it behind a reversal. 100 held-out sentences of 30 to 79 letters under `KEY`, `LEMON`, `CIPHER`,
+`SECRET` and `CRYPTO` (2026-12-24, 5 s timeout, no crib):
+
+| | before the rule (`4936513e`) | with the rule (`b77524e0`) | with the new key search |
+|---|---:|---:|---:|
+| Vigenère: right | 58 | 31 | 94 |
+| ... of them via `Vigenere` / `atbash → Beaufort` | 31 / 27 | 31 / 0 | 94 / 0 |
+| Vigenère, then reversed: right | 58 | 0 | 94 |
+| wrong answers, both sets (200 inputs) | 34 | 2 | 0 |
+| inputs without a plaintext answered | | 6/390 | 6/390 |
+| pairs of ciphers solved | | 216/256 | 232/256 |
+
+The six that are missing have 30 to 41 letters, too few for a key of five or six. The corpus v1 verdicts
+are the same with the new key search as without it.
+
+**Behind one free step** (2026-12-24, both builds in one run on a GitHub Actions runner; "before" is
+master at `b77524e0`):
+
+| | before | with the evidence |
+|---|---:|---:|
+| `no_answer` answered (false positives) | 2/39 | 0/39 |
+| all cases correct | 315/376 | 317/376 |
+| the 390 inputs without a plaintext answered | 6/390 | 1/390 |
+| pairs of ciphers solved | 216/256 | 217/256 |
+| Hill, held-out text of 20 to 60 letters, right / wrong | 136 / 3 of 150 | 135 / 1 of 150 |
+| T9, first 2 to 10 words of held-out sentences, right / wrong | 80 / 52 of 150 | 77 / 52 of 150 |
+
+The answer that is left is the input itself, which the English checker accepts: `uerous am the e
+whered be s men ttomullyseasththeveve pe of`. The rule loses one Hill plaintext of 20 letters, and
+T9 pairs of three-letter words such as `288 968` (`but you`): one in five random pairs of three
+digits from 2 to 9 reads as two words as well.
+
+**Behind a reversal** (2026-12-24, both builds in one run on a GitHub Actions runner; "before" is
+master at `ed7c5a25`). The rule had also stopped the search from finding Affine and Beaufort under
+Reverse, which builds from October to December did, such as
+`zoybkgpeotgfyzeydtgtcewyzeomipywbsocugtczncpgngzk`. And its test for known words turned down
+sentences with a few names or typing mistakes in them. Now the evidence for the whole answer is
+compared with the number of readings (`src/decoders/evidence.rs`). 100 held-out sentences of 40 to 80
+letters for each row and column, right / wrong:
+
+| encrypted with | no spaces, before | no spaces, now | as written, before | as written, now |
+|---|---:|---:|---:|---:|
+| Affine, then reversed | 0 / 20 | 100 / 0 | 0 / 0 | 100 / 0 |
+| reversed, then Affine | 0 / 19 | 100 / 0 | 0 / 0 | 100 / 0 |
+| Atbash, Caesar, then reversed | 0 / 23 | 100 / 0 | 0 / 1 | 100 / 0 |
+| Beaufort, then reversed | 0 / 1 | 99 / 0 | 0 / 1 | 76 / 0 |
+| Vigenère, then reversed | 100 / 0 | 100 / 0 | 99 / 0 | 99 / 0 |
+| Caesar, then reversed | 85 / 15 | 100 / 0 | 100 / 0 | 100 / 0 |
+| Atbash, then reversed | 77 / 23 | 100 / 0 | 99 / 1 | 99 / 1 |
+| ROT47, then reversed | 87 / 13 | 100 / 0 | 100 / 0 | 100 / 0 |
+| rail fence, then reversed | 41 / 59 | 73 / 27 | 100 / 0 | 100 / 0 |
+| Affine, Caesar, Atbash or Beaufort alone | 400 / 0 | 400 / 0 | 376 / 0 | 376 / 0 |
+
+Of all 4,400 inputs of that test, which has other pairs too, 3,735 are solved instead of 2,569, with
+43 wrong answers instead of 248, and none that was right before is lost. Most of the wrong ones left are
+a rail fence read with a letter or two at the wrong end. A substitution under Reverse, and Affine under
+a rail fence, still need a crib.
+
+| | before | now |
+|---|---:|---:|
+| `no_answer` answered (false positives) | 0/39 | 0/39 |
+| all cases correct | 325/376 | 329/376 |
+| wrong answers | 10 | 6 |
+| the 390 inputs without a plaintext answered | 1/390 | 1/390 |
+| 2,700 others without one (patterns, few letters, shuffled letters, one-time pads, ...) answered | 416 | 154 |
+| run time per case, geometric mean | 1 | 1.02 |
 
 **Giving up early.** Most of the search space of an input without a plaintext is paths that the rule
 leaves out, so the search runs out of them and answers "not found" instead of running to the timeout:

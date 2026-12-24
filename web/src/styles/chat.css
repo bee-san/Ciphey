@@ -1,0 +1,207 @@
+/* The chat: the chats in the home page's sidebar (app.css), the conversation on the page itself,
+   and the box for the next message, which is under the title of a new chat and then stays at the
+   bottom of the window. The cards, the steps and the form under Connection are the AI page's
+   (ai.css). Only the themes' tokens are used. */
+
+.chat-app { --column: calc(42 * var(--grid)); }
+.chat { display: flex; flex-direction: column; gap: var(--grid); padding-block: 0; }
+.chat-app .stage .chat > :not(.visually-hidden) { width: 100%; max-width: var(--column); margin-inline: auto; }
+/* What gets the focus stays clear of the bar and the box */
+html:has(.chat) { scroll-padding: calc(var(--control) + 2 * var(--grid)) 0 calc(var(--dock, 0px) + var(--grid)); }
+.chat-app .toast { bottom: calc(var(--dock, 0px) + var(--large)); }
+.chat--new .toast { bottom: var(--grid); }
+.chat .turn:focus { outline: none; }
+/* main.ts keeps what is read in its place */
+.chat__log { overflow-anchor: none; }
+
+/* --- The sidebar --- */
+
+.chats__head { display: flex; align-items: center; justify-content: space-between; }
+#close-chats, #open-chats { display: none; }
+.chats .history__list p { font-size: 0.8125rem; }
+.chats__name { min-height: calc(var(--control) - 4px); margin: 2px; }
+.chats__tools ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.chats__tools .button { width: 100%; }
+.chats__backdrop { position: fixed; inset: 0; z-index: 29; background: rgb(0 0 0 / 0.45); }
+
+/* --- The bar over the conversation --- */
+
+.chat-app .stage .chat > .chat__bar.chat__bar { position: sticky; top: 0; z-index: 7; display: flex; align-items: center; gap: var(--small); max-width: none; padding-block: var(--large); background: var(--bg); }
+.chat__model { min-width: 0; font-weight: 700; }
+.chat__model span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chat__model .icon { width: var(--icon); height: var(--icon); }
+.chat__tools { display: flex; flex: none; align-items: center; gap: var(--small); margin-left: auto; }
+.chat__strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--medium) var(--large); }
+.chat__strip p { flex: 1 1 260px; }
+
+/* A new chat: the title, the box and the examples in the middle of the page */
+.chat--new .chat { gap: calc(1.5 * var(--grid)); }
+.chat--new .chat .ai__intro { margin-top: auto; }
+.chat--new .chat__log { display: none; }
+.chat--new .chat .examples { margin-top: 0; margin-bottom: auto; }
+.chat .home-footer { margin-top: 0; padding-bottom: var(--grid); }
+
+/* --- The conversation --- */
+
+.chat__log { flex: 1; }
+.chat__turns { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(2 * var(--grid)); padding-bottom: calc(2 * var(--grid)); }
+.turn { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--large); min-width: 0; }
+
+/* A message is at the trailing side, and the text in it is set apart from what is said about it */
+.turn--reader { justify-items: end; gap: 2px; }
+.turn__message { min-width: 0; max-width: min(100%, calc(34 * var(--grid))); max-height: 40vh; overflow: auto; padding: var(--large) calc(2 * var(--large)); border-radius: calc(2 * var(--radius)) calc(2 * var(--radius)) var(--radius-s) calc(2 * var(--radius)); background: var(--accent-soft); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: plaintext; }
+.turn__message code { padding: 1px var(--small); border-radius: var(--radius-s); background: var(--surface); box-decoration-break: clone; -webkit-box-decoration-break: clone; unicode-bidi: isolate; }
+.turn__message .muted { color: inherit; }
+.turn__file summary { list-style: none; }
+.turn__file summary::-webkit-details-marker { display: none; }
+.turn__file pre { max-height: 24vh; margin: var(--medium) 0 0; padding: var(--medium); overflow: auto; border-radius: var(--radius-s); background: var(--surface); font-size: 0.8125rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.turn__editor { display: grid; gap: var(--medium); width: 100%; padding: var(--large); border: 1px solid var(--border-strong); border-radius: calc(2 * var(--radius)); background: var(--surface); }
+.turn__editor .actions { justify-content: flex-end; }
+.turn__edit { min-height: var(--control); max-height: 40vh; resize: none; font: 1rem/1.5 var(--font-sans); }
+.file-chip { display: inline-flex; align-items: center; gap: var(--medium); max-width: 100%; }
+.file-chip__name { min-width: 0; overflow-wrap: anywhere; font-weight: 700; }
+
+.turn__next .chip { display: inline-flex; align-items: center; text-decoration: none; }
+
+/* What can be done with a turn */
+.turn__tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--small); color: var(--text-muted); font-size: 0.8125rem; }
+.turn--ciphey .turn__tools { margin-left: calc(-1 * var(--medium)); }
+.turn__tools .icon-button { color: inherit; }
+.turn__tools .icon-button:hover { color: var(--text); }
+.turn__tools .icon-button .icon { width: 18px; height: 18px; }
+.turn__tools time { padding-inline: var(--medium); }
+.turn__model { overflow-wrap: anywhere; }
+.turn__foot { display: grid; gap: var(--large); }
+:is(.turn__card, .turn__end, .turn__foot):empty { display: none; }
+
+.turn__end { display: grid; gap: var(--large); }
+.turn__stopped { display: flex; flex-wrap: wrap; align-items: center; gap: var(--medium) var(--large); color: var(--text-muted); }
+.turn__steps .steps { --rail: var(--large); border-width: 1px 0 0; border-radius: 0 0 var(--radius) var(--radius); }
+.turn__status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--medium) var(--large); min-height: var(--control); font-variant-numeric: tabular-nums; }
+.typing { display: inline-flex; gap: 4px; }
+.typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-border); animation: typing 1.2s ease-in-out infinite; }
+.typing i:nth-child(2) { animation-delay: 150ms; }
+.typing i:nth-child(3) { animation-delay: 300ms; }
+@keyframes typing { 0%, 60%, 100% { opacity: 0.3; } 30% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .typing i { animation: none; } }
+
+/* The plaintext, and how it was made, one decoder after another */
+.turn__part { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--medium); }
+.answer__main .turn__part { margin-top: var(--small); padding-top: var(--large); border-top: 1px solid var(--border-strong); }
+.turn__part :is(h3, h4) { font-size: 0.9375rem; font-weight: 700; }
+.way-list { display: grid; gap: var(--large); margin: 0; padding: 0; list-style: none; }
+.way-list li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.way-list span { color: var(--text-muted); font-size: 0.875rem; max-width: 75ch; }
+.way-list code { font-size: 0.8125rem; line-height: 1.5; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere; unicode-bidi: isolate; }
+
+/* --- What the model writes --- */
+
+.md { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--large); line-height: 1.6; overflow-wrap: anywhere; }
+.md > :is(p, ul, ol, blockquote) { max-width: 75ch; }
+.md h3 { margin-top: var(--small); font-size: 1.15rem; font-weight: 700; }
+.md h3.md__minor { font-size: 1rem; }
+.md :is(ul, ol) { margin: 0; padding-left: 1.6em; }
+.md li + li, .md li > :is(ul, ol, p, .md__code) { margin-top: var(--small); }
+.md :not(pre) > code { padding: 1px var(--small); border-radius: var(--radius-s); background: var(--surface-sunken); box-decoration-break: clone; -webkit-box-decoration-break: clone; unicode-bidi: isolate; }
+.md blockquote { display: grid; gap: var(--medium); margin: 0; padding-left: var(--large); border-left: 3px solid var(--border-strong); color: var(--text-muted); }
+.md hr { width: 100%; margin: 0; border: 0; border-top: 1px solid var(--border); }
+.md__code { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.md__bar { display: flex; align-items: center; justify-content: space-between; padding-left: var(--large); border-bottom: 1px solid var(--border); color: var(--text-muted); font-size: 0.8125rem; }
+.md__bar .button { min-height: 32px; }
+.md__code pre { margin: 0; padding: var(--large); overflow-x: auto; font-size: 0.875rem; line-height: 1.5; }
+.md__table { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.md table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+.md :is(th, td) { min-width: 5em; padding: var(--medium) var(--large); text-align: left; vertical-align: top; }
+.md tr + tr td, .md tbody td { border-top: 1px solid var(--border); }
+.md .md--center { text-align: center; }
+.md .md--right { text-align: right; }
+/* Where it's being written: at the end of its last paragraph */
+.md--writing > :last-child:is(p, h3)::after, .md--writing > :last-child:is(ul, ol) > li:last-child::after { content: ""; display: inline-block; width: 0.5em; height: 1em; margin-left: 2px; border-radius: 1px; background: var(--accent-border); vertical-align: -0.12em; }
+
+/* --- The box --- */
+
+.chat__dock { position: sticky; bottom: 0; z-index: 6; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--medium); padding-block: var(--medium) var(--large); background: var(--bg); }
+.chat--new .chat__dock { position: static; padding-block: 0; }
+.chat__dock .notice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--medium) var(--large); }
+.chat__dock .notice p { flex: 1 1 260px; }
+.chat__composer { position: relative; gap: var(--medium); }
+.chat__composer textarea { min-height: var(--control); max-height: 36vh; resize: none; font: 1rem/1.5 var(--font-sans); }
+.chat__composer .composer__note { flex: 1 1 0; text-align: right; font-variant-numeric: tabular-nums; }
+.chat__attached { display: flex; align-items: center; gap: var(--small); padding-left: var(--large); }
+.chat__note { font-size: 0.8125rem; color: var(--text-muted); text-align: center; overflow-wrap: anywhere; }
+.chat__latest { position: absolute; bottom: calc(100% + var(--medium)); left: 50%; translate: -50%; box-shadow: 0 4px 16px rgb(0 0 0 / 0.2); }
+
+/* The commands, over the box */
+.commands { position: absolute; z-index: 8; right: 0; bottom: calc(100% + var(--small)); left: 0; max-height: 40vh; padding: var(--small); overflow-y: auto; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); box-shadow: 0 4px 16px rgb(0 0 0 / 0.25); }
+.chat--new .commands { top: calc(100% + var(--small)); bottom: auto; }
+.commands__item { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--large); min-height: var(--control); padding: var(--small) var(--large); border-radius: var(--radius-s); }
+:is(.commands__item, .picker__item)[aria-selected="true"] { background: var(--accent-soft); }
+.commands__name { min-width: 6em; font-weight: 700; }
+.commands__about { color: var(--text-muted); font-size: 0.875rem; }
+[aria-selected="true"] .commands__about { color: var(--text); }
+
+/* --- Menus --- */
+
+.menu { position: fixed; inset: auto; margin: 0; padding: var(--small); max-width: calc(100vw - 2 * var(--large)); border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text); box-shadow: 0 4px 16px rgb(0 0 0 / 0.25); }
+.menu__item { display: flex; align-items: center; gap: var(--large); width: 100%; min-height: var(--control); padding: 0 var(--large); border: 0; border-radius: var(--radius-s); background: transparent; text-align: left; }
+.menu__item:is(:hover, :focus-visible) { background: var(--accent-soft); }
+.menu__item:focus-visible { outline-offset: -2px; }
+.menu__item kbd { margin-left: auto; padding-left: var(--grid); color: var(--text-muted); font-size: 0.8125rem; }
+.menu__item:is(:hover, :focus-visible) kbd { color: var(--text); }
+
+.picker { width: min(calc(24 * var(--grid)), calc(100vw - 2 * var(--large))); padding: var(--large); }
+.picker:popover-open { display: grid; gap: var(--medium); }
+.picker__list { max-height: min(40vh, 320px); overflow-y: auto; }
+.picker__item { display: flex; align-items: center; justify-content: space-between; gap: var(--medium); min-height: 32px; padding: var(--small) var(--medium); border-radius: var(--radius-s); font: 0.875rem/1.4 var(--font-mono); overflow-wrap: anywhere; }
+.picker__note { color: var(--text-muted); font-size: 0.8125rem; }
+.picker__note:empty { display: none; }
+.picker__foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--medium); padding-top: var(--medium); border-top: 1px solid var(--border); }
+.picker__foot .button { margin-left: auto; }
+
+/* --- Dialogs --- */
+
+.connection { width: min(calc(50 * var(--grid)), calc(100vw - 2 * var(--large))); }
+.connection .ai__connection { padding-inline: 0; }
+#share-url { width: 100%; }
+.shortcuts { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--medium) var(--grid); align-items: baseline; }
+.shortcuts dd { margin: 0; text-align: right; }
+.shortcuts kbd { padding: 2px var(--medium); border: 1px solid var(--border-strong); border-radius: var(--radius-s); background: var(--surface-sunken); font-size: 0.8125rem; white-space: nowrap; }
+
+/* --- Narrow windows: the sidebar is a drawer --- */
+
+@media (max-width: 760px) {
+  #open-chats, #close-chats { display: inline-grid; }
+  .chat { padding-inline: var(--large); }
+  .chat-app .sidebar.chats { position: fixed; z-index: 30; inset: 0 auto 0 0; display: flex; flex-flow: column nowrap; align-items: stretch; width: min(320px, 86vw); height: 100dvh; gap: var(--large); padding: var(--large); border: 0; background-color: var(--surface-sunken); visibility: hidden; transform: translateX(-100%); }
+  .chat-app .sidebar.chats.is-open { visibility: visible; transform: none; }
+  .chat-app .sidebar .history { order: 0; flex: 1 1 0; display: flex; max-height: none; }
+  .chat-app .sidebar .button > .icon { display: block; }
+  .turn__message { max-width: 92%; }
+  .chat--new .chat .ai__intro { margin-top: 0; }
+  .chat--new .chat .examples { margin-bottom: 0; }
+  .chat__bar { gap: 0; }
+  .chat__tools { gap: 0; }
+  /* Its arrow says enough, and it covers less of the answer. The label stays its name */
+  .chat__latest { left: auto; right: 0; translate: none; width: var(--control); padding: 0; border-radius: 50%; font-size: 0; }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
+  .chat-app .sidebar.chats { transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s 240ms; }
+  .chat-app .sidebar.chats.is-open { transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s; }
+}
+@media (max-width: 480px) {
+  /* The card's title says what its icon does, and the text needs the room */
+  .chat .turn__card :is(.answer__card, .answer__none) > .icon { display: none; }
+  /* Its icon says enough beside the others. The label stays its name */
+  #temporary { width: var(--control); padding: 0; font-size: 0; }
+  .chat__composer .composer__actions .button--primary { margin-left: 0; }
+  .chat__composer .composer__note { order: 0; flex-basis: 0; }
+}
+
+/* --- The themes that give the box and its parts shapes of their own --- */
+
+:root[data-theme="lumon"] .chat__composer .commands { border-radius: var(--radius); }
+
+@media (forced-colors: active) {
+  .typing i, .md--writing > :last-child::after { background: CanvasText; forced-color-adjust: none; }
+  :is(.commands__item, .picker__item)[aria-selected="true"], .menu__item:is(:hover, :focus-visible) { outline: 2px solid Highlight; outline-offset: -2px; }
+}
