@@ -1,0 +1,23 @@
+name: bench
+on:
+  push:
+    branches: ["tmp/bench-subst-2"]
+permissions:
+  contents: read
+jobs:
+  pr:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 31d1c92f35b3eae7755c51c4ea838a7239338cbd
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: subst-2204
+      - run: cargo build --release --locked --bin ciphey
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bin-pr
+          path: target/release/ciphey
