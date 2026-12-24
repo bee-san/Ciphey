@@ -185,7 +185,7 @@ pub fn bigram_fitness(text: &str) -> Option<f64> {
         }
         previous = Some(index);
     }
-    (pairs > 0).then(|| sum / pairs as f64)
+    (pairs > 0).then_some(sum / pairs as f64)
 }
 
 /// Whether `word`, in lower case, is a common English word of one to three characters,
