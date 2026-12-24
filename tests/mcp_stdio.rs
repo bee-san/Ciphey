@@ -531,6 +531,8 @@ fn decode_with_cracks_decodes_and_decrypts() {
                 "truncated": false,
                 "key": "13",
                 "is_plaintext": true,
+                "score": 0.76,
+                "known_words": 1.0,
                 "detection": { "checker": "english", "description": "Words", "confidence": null },
                 "flags": [],
             }],
@@ -732,6 +734,15 @@ fn detect_plaintext_identifies_text() {
     assert_eq!(
         output["detection"],
         json!({ "checker": "english", "description": "Words", "confidence": null })
+    );
+
+    // English from right to left
+    let backwards = "hsifwarcsnabihcidnaneckihcsuyrikfosemanehteratahw";
+    let output = detect(&mut client, json!({ "text": backwards }));
+    assert_eq!(output["reads_backwards"], true, "{output}");
+    assert_eq!(
+        output["reversed"], "whatarethenamesofkiryuschikcenandichibanscrawfish",
+        "{output}"
     );
 
     // Base64 isn't plaintext until it's decoded.

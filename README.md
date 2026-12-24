@@ -473,7 +473,7 @@ If nothing was found, the answer says what the search did, so that an assistant 
       "truncated": false,
       "key": "13",
       "is_plaintext": true,
-      "score": 0.54,
+      "score": 0.76,
       "known_words": 1.0,
       "detection": { "checker": "english", "description": "Words", "confidence": null },
       "flags": []
@@ -504,7 +504,7 @@ If nothing was found, the answer says what the search did, so that an assistant 
 - `score` says how English the letters are for the number of keys tried, from 0 (chance) to 1 (like a sentence). It is the same measure for every decoder, and that of `near_misses`. Another encoding or cipher underneath and other languages score 0 too. It is left out if there are fewer than ten letters.
 - `known_words` is the share of the letters that are in known English words, if the score is above 0. It is nearly 1 for sentences and about 0.5 for letters that only look like English.
 - `reads_backwards` and `reversed` are there if the letters make more sense from right to left.
-- Vigenère, Beaufort, Porta, autokey and substitution return their best three keys even if they are sure that none is right.
+- Vigenère, Beaufort, Porta and autokey return their best three keys even if they accept none of them.
 
 `detect_plaintext` with `{"text": "192.168.0.1"}` gives:
 

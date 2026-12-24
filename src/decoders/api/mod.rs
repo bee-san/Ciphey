@@ -37,7 +37,7 @@ pub struct Decoded {
     pub candidates: Vec<Candidate>,
     /// Whether `candidates` were decrypted with a key from the caller, and not cracked.
     #[serde(skip)]
-    pub with_key: bool,
+    pub(crate) with_key: bool,
     /// The hash types the text can be, whether or not the hash was cracked. Only the
     /// [`hash`](crate::decoders::hash) decoder fills it in. See
     /// [`identify_hash`](crate::decoders::identify_hash).
