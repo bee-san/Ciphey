@@ -19,6 +19,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::english::Reading;
+use super::not_found::cut;
 use crate::detection::{detect_plaintext, CheckerKind, DetectOptions, Detection};
 
 /// Result of the `detect_plaintext` tool.
@@ -46,7 +47,7 @@ impl DetectOutput {
     /// Runs the checks `options` asks for on `text`.
     pub fn new(text: &str, options: &DetectOptions) -> Self {
         let detection = detect_plaintext(text, options);
-        let reversed = turned_round(text, options);
+        let reversed = turned_round(text, detection.is_some(), options);
         Self {
             is_plaintext: detection.is_some(),
             detection: detection.as_ref().map(DetectionOutput::from),
@@ -60,17 +61,20 @@ impl DetectOutput {
     }
 }
 
-/// `text` turned round and cut to 120 characters, if `options` ask for the English checker, it
-/// accepts that, and the letters make more sense that way.
-fn turned_round(text: &str, options: &DetectOptions) -> Option<String> {
+/// `text` turned round and cut to 120 characters, if `options` ask for the English checker and it
+/// accepts that. If `text` `is_plaintext` as it is, its letters have to make more sense the other
+/// way round too.
+fn turned_round(text: &str, is_plaintext: bool, options: &DetectOptions) -> Option<String> {
     let mut checkers = options.enabled_checkers();
     if !checkers.any(|kind| kind == CheckerKind::English) {
         return None;
     }
-    let reversed = Reading::of(text, 0.0).reversed?;
-    let whole: String = text.chars().rev().collect();
+    if is_plaintext && Reading::of(text, 0.0).reversed.is_none() {
+        return None;
+    }
+    let reversed: String = text.trim().chars().rev().collect();
     let english = options.clone().checkers([CheckerKind::English]);
-    detect_plaintext(&whole, &english).map(|_| reversed)
+    detect_plaintext(&reversed, &english).map(|_| cut(reversed.chars()))
 }
 
 /// What one of ciphey's plaintext checkers found.
@@ -124,6 +128,7 @@ mod tests {
         for text in [
             "whatarethenamesofkiryuschikcenandichibanscrawfish",
             "The names of the brothers were on the door.",
+            "\"Would you not?\" \"Truly, madame, I think so.",
         ] {
             assert!(!detect(text).reads_backwards, "{text}");
             let answer = detect(&reverse(text));

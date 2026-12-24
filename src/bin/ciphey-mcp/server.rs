@@ -943,6 +943,8 @@ mod tests {
         let response = DetectOutput {
             is_plaintext: false,
             detection: None,
+            reads_backwards: false,
+            reversed: None,
             checkers: vec!["english".to_string()],
         };
         let runner = FakeRunner {
