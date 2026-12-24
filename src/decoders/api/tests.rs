@@ -2357,3 +2357,75 @@ fn results_serialize_to_json() {
     assert_eq!(info["aliases"], serde_json::json!(["rot13"]));
     assert!(info["key_format"].as_str().unwrap().contains("ROT13"));
 }
+
+// Best guesses
+
+#[test]
+fn crackers_that_accept_no_key_return_their_best_guesses_if_asked() {
+    // Too short for their crackers to be sure of the key
+    let cases = [
+        (
+            "vigenere",
+            "ssirrdtuqnmpkvngiuopeipgupgdwro",
+            "LEMON",
+            "howdespicablyhaveiactedshecried",
+        ),
+        (
+            "beaufort",
+            "lteakedzydnluaaikosfhzleldymgsp",
+            "SHADOW",
+            "howdespicablyhaveiactedshecried",
+        ),
+        (
+            "porta",
+            "wgawapkruujhqniqwdovzxnvkruujhqni",
+            "CASTLE",
+            "itwasayellowcarhesaidbigyellowcar",
+        ),
+    ];
+    let guess = DecodeOptions::default().best_guesses(true);
+    for (decoder, ciphertext, key, plaintext) in cases {
+        let silent = decode_with(decoder, ciphertext, &DecodeOptions::default()).unwrap();
+        assert!(silent.is_empty(), "{silent:?}");
+        let decoded = decode_with(decoder, ciphertext, &guess).unwrap();
+        assert_eq!(decoded.plaintext(), None, "{decoded:?}");
+        assert!(decoded.candidates.len() <= 3, "{decoded:?}");
+        let first = &decoded.candidates[0];
+        assert_eq!((&*first.text, first.key.as_deref()), (plaintext, Some(key)));
+    }
+
+    // Right in most letters: LEMON gives `ihopeineverridicule...`
+    let ciphertext = "tladrquskizemymtlthejuemodilmgnogsr";
+    let decoded = decode_with("vigenere_autokey", ciphertext, &guess).unwrap();
+    assert_eq!(decoded.plaintext(), None);
+    assert!((1..=3).contains(&decoded.candidates.len()), "{decoded:?}");
+    for candidate in &decoded.candidates {
+        let key = candidate.key.as_deref().unwrap();
+        assert_first(
+            &with_key("vigenere_autokey", ciphertext, key),
+            &candidate.text,
+        );
+    }
+}
+
+#[test]
+fn best_guesses_dont_replace_an_answer_or_a_format() {
+    let guess = DecodeOptions::default().best_guesses(true);
+    let default = DecodeOptions::default();
+    // Cracked, not encrypted, a pattern that some key turns into any words, and a decoder
+    // without a key
+    for (decoder, text) in [
+        ("beaufort", BEAUFORT_CASTLE),
+        ("vigenere", "192.168.0.1"),
+        ("vigenere", "XQKZXQKZXQKZXQKZXQKZXQKZXQKZ"),
+        ("beaufort", "XQKZXQKZXQKZXQKZXQKZXQKZXQKZ"),
+        ("porta", "XQKZXQKZXQKZXQKZXQKZXQKZXQKZ"),
+        ("base64", "!!!"),
+    ] {
+        assert_eq!(
+            decode_with(decoder, text, &guess).unwrap(),
+            decode_with(decoder, text, &default).unwrap(),
+            "{decoder}"
+        );
+    }
+}

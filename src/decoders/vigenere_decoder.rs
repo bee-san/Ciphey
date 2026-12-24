@@ -11,8 +11,8 @@
 //! the words tell them apart.
 
 use super::crack_results::CrackResult;
-use super::interface::{Crack, Decoder, MAX_GUESSES};
-use super::periodic_key::{repetition, Alphabets, Candidate, KeySearch};
+use super::interface::{Crack, Decoder};
+use super::periodic_key::{repetition, Alphabets, KeySearch};
 use super::trithemius_decoder::could_be_polyalphabetic;
 use crate::checkers::english::has_mostly_words;
 use crate::checkers::lemmeknow_checker::{is_marked_ctf_flag, is_unmarked_ctf_flag};
@@ -27,7 +27,7 @@ pub(super) static ALPHABETS: Lazy<Alphabets<26>> =
     Lazy::new(|| Alphabets::new(|letter, shift| (letter + 26 - shift) % 26));
 
 /// Only this many letters at the start are searched, ten for each letter of the longest key.
-const SEARCH_LETTERS: usize = 290;
+pub(super) const SEARCH_LETTERS: usize = 290;
 
 /// Highest index of coincidence of a long ciphertext, see [`could_be_polyalphabetic`].
 pub(super) const MAX_COINCIDENCE: f64 = 0.062;
@@ -80,10 +80,21 @@ impl Crack for Decoder<VigenereDecoder> {
             return results;
         }
         let letters: Vec<u8> = letter_values(text).take(SEARCH_LETTERS).collect();
-        let keys = ranked_keys(&letters, if crib { MAX_PERIOD } else { REFINED });
+        let longest = MAX_PERIOD.min(letters.len() / LETTERS_PER_SHIFT);
+        let search = KeySearch {
+            alphabets: &*ALPHABETS,
+            letters: &letters,
+        };
+        let keys = search.ranked(
+            MIN_PERIOD..=longest,
+            if crib { MAX_PERIOD } else { REFINED },
+        );
         let checker = checker.with_sensitivity(Sensitivity::Low);
         let repetition = repetition(&letters);
         for candidate in keys {
+            if candidate.shifts.len() < MIN_PERIOD {
+                continue;
+            }
             let key = key_string(&candidate.shifts);
             let plaintext = decrypt(text, &key);
             if !crib && !is_proven(&plaintext, candidate.evidence - repetition) {
@@ -109,8 +120,12 @@ impl Crack for Decoder<VigenereDecoder> {
             return Vec::new();
         }
         let letters: Vec<u8> = letter_values(text).take(SEARCH_LETTERS).collect();
-        let keys = ranked_keys(&letters, MAX_GUESSES).into_iter();
-        let keys = keys.map(|candidate| key_string(&candidate.shifts));
+        let search = KeySearch {
+            alphabets: &*ALPHABETS,
+            letters: &letters,
+        };
+        let keys = search.guesses().into_iter();
+        let keys = keys.map(|key| key_string(&key.shifts));
         keys.map(|key| (decrypt(text, &key), key)).collect()
     }
 
@@ -135,20 +150,6 @@ impl Crack for Decoder<VigenereDecoder> {
     fn get_link(&self) -> &str {
         self.link
     }
-}
-
-/// The most likely keys of `letters` (0 to 25), the best first, from the `refined` most likely key
-/// lengths.
-fn ranked_keys(letters: &[u8], refined: usize) -> Vec<Candidate> {
-    let longest = MAX_PERIOD.min(letters.len() / LETTERS_PER_SHIFT);
-    let search = KeySearch {
-        alphabets: &*ALPHABETS,
-        letters,
-    };
-    let mut keys = search.ranked(MIN_PERIOD..=longest, refined);
-    // One that repeats itself can turn out to be shorter
-    keys.retain(|key| key.shifts.len() >= MIN_PERIOD);
-    keys
 }
 
 /// The ASCII letters of `text` as 0 to 25. Other letters aren't part of the cipher's alphabet, and

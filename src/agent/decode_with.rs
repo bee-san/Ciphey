@@ -19,6 +19,7 @@ use super::english::Reading;
 use super::flags::{flags, Flag};
 use super::DetectionOutput;
 use crate::decoders::freedom::log10_keys;
+use crate::decoders::porta_decoder;
 use crate::{Candidate, CrackResult, Decoded, Decoder, HashCandidate};
 
 /// Result of the `list_decoders` tool.
@@ -203,6 +204,9 @@ impl CandidateOutput {
     /// `candidate`, which the cracker called `cracked_by` chose the key of, if one did.
     fn new(candidate: Candidate, cracked_by: Option<&'static str>) -> Self {
         let log10_keys = cracked_by.map_or(0.0, |decoder| {
+            if let ("Porta", Some(key)) = (decoder, &candidate.key) {
+                return porta_decoder::log10_keys(key);
+            }
             let mut step = CrackResult::new(&Decoder::default(), candidate.text.clone());
             step.decoder = decoder;
             step.key.clone_from(&candidate.key);

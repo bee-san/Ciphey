@@ -41,10 +41,10 @@
 
 use super::affine_decoder::BIGRAM_LOG_PROBS;
 use super::crack_results::CrackResult;
-use super::interface::{Crack, Decoder, MAX_GUESSES};
-use super::periodic_key::{repetition, Alphabets, KeySearch};
+use super::interface::{Crack, Decoder};
+use super::periodic_key::{is_pattern, Alphabets, KeySearch};
 use super::vigenere_autokey_decoder::QUADGRAMS;
-use super::vigenere_decoder::letter_values;
+use super::vigenere_decoder::{letter_values, SEARCH_LETTERS};
 use crate::checkers::CheckerTypes;
 use crate::config::get_config;
 use crate::storage::ENGLISH_FREQS;
@@ -121,12 +121,7 @@ const VIGENERE_GATE_LETTERS: usize = 100;
 /// ones.
 const VIGENERE_PREFERENCE_SCALE: f64 = 1.1;
 
-/// The most evidence for each letter that the text is a repeated pattern (see [`repetition`]), which
-/// a key of the pattern's length can turn into any words. Patterns of 3 to 24 letters have 0.41 or
-/// more, and 1,600 Beaufort ciphertexts of book sentences at most 0.27.
-const MAX_REPETITION: f64 = 0.33;
-
-/// How many letters are searched for such a pattern.
+/// How many letters are searched for a pattern that repeats itself.
 const REPETITION_LETTERS: usize = 1000;
 
 /// The shortest key searched. A key of one letter is Atbash or Affine.
@@ -265,9 +260,14 @@ impl Crack for Decoder<BeaufortDecoder> {
         if !passes_gates(text) {
             return Vec::new();
         }
-        let keys = refined_keys(text).into_iter().take(MAX_GUESSES);
-        keys.map(|key| (decrypt(text, &key.name), key.name))
-            .collect()
+        let letters: Vec<u8> = letter_values(text).take(SEARCH_LETTERS).collect();
+        let search = KeySearch {
+            alphabets: &*ALPHABETS,
+            letters: &letters,
+        };
+        let keys = search.guesses().into_iter();
+        let keys = keys.map(|key| key_string(&key.shifts));
+        keys.map(|key| (decrypt(text, &key), key)).collect()
     }
 
     /// Gets all tags for this decoder
@@ -358,34 +358,9 @@ fn rank_keys(text: &str) -> Vec<(f32, String)> {
 
 /// [`rank_keys`] without the gates. `text` has at least [`MIN_LETTERS`] ASCII letters.
 fn search_keys(text: &str) -> Vec<(f32, String)> {
-    // With a crib, the crib alone decides
-    let crib = get_config().regex.is_some();
-    refined_keys(text)
-        .into_iter()
-        .filter(|key| key.score >= MIN_CHECKED_SCORE)
-        .filter(|key| crib || key.evidence >= MIN_EVIDENCE)
-        .take(MAX_CHECKED)
-        .map(|key| (key.score, key.name))
-        .collect()
-}
-
-/// A key that the search ended with.
-#[derive(Debug)]
-struct RefinedKey {
-    /// Its score, see [`rank_keys`].
-    score: f32,
-    /// Its evidence, see [`Candidate`](super::periodic_key::Candidate).
-    evidence: f64,
-    /// The key in capitals.
-    name: String,
-}
-
-/// The best keys for `text`, however bad, the best first: at most [`KEYS_REFINED`]. None if it is
-/// a pattern or Vigenère.
-fn refined_keys(text: &str) -> Vec<RefinedKey> {
     let cipher: Vec<u8> = letter_values(text).collect();
     let start = &cipher[..cipher.len().min(REPETITION_LETTERS)];
-    if repetition(start) > MAX_REPETITION * start.len() as f64 {
+    if is_pattern(start) {
         trace!("Beaufort: the text is a pattern that repeats itself");
         return Vec::new();
     }
@@ -422,14 +397,22 @@ fn refined_keys(text: &str) -> Vec<RefinedKey> {
         refined.push((scorer.score(key), key.to_vec()));
     }
     sort_best_first(&mut refined);
-    let refined = refined.into_iter().map(|(score, key)| RefinedKey {
-        score,
-        name: key_string(&key),
-        evidence: search.periodic(key).evidence,
-    });
-    let refined: Vec<RefinedKey> = refined.collect();
-    trace!("Beaufort keys: {refined:?}");
+    trace!(
+        "Beaufort keys: {:?}",
+        refined
+            .iter()
+            .map(|(score, key)| (*score, key_string(key)))
+            .collect::<Vec<_>>()
+    );
+    // With a crib, the crib alone decides
+    let crib = get_config().regex.is_some();
     refined
+        .into_iter()
+        .filter(|(score, _)| *score >= MIN_CHECKED_SCORE)
+        .filter(|(_, key)| crib || search.periodic(key.clone()).evidence >= MIN_EVIDENCE)
+        .take(MAX_CHECKED)
+        .map(|(score, key)| (score, key_string(&key)))
+        .collect()
 }
 
 /// The cheap checks, in one pass over the text: at least [`MIN_LETTERS`] ASCII letters,

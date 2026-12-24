@@ -8,6 +8,7 @@
 //! the most English letter pairs. [`KeySearch::ranked`] improves the best of these keys with
 //! letter quadgrams.
 
+use super::interface::MAX_GUESSES;
 use crate::storage::ngrams::{LetterRun, BIGRAMS, QUADGRAM_TABLE};
 use std::collections::HashMap;
 use std::ops::RangeInclusive;
@@ -27,6 +28,16 @@ const REPEATED: f64 = 1.37;
 
 /// ...and from one that is another letter, `log10(0.1 / 25 / (1 / 26))`.
 const NOT_REPEATED: f64 = -0.98;
+
+/// The most [`repetition`] for each letter of a text. Patterns of 3 to 24 letters have 0.41 or more,
+/// and 1,600 Beaufort ciphertexts of book sentences at most 0.27.
+const MAX_REPETITION: f64 = 0.33;
+
+/// The longest key that [`KeySearch::guesses`] looks for.
+const MAX_GUESSED_PERIOD: usize = 29;
+
+/// How many letters it needs for each letter of a key.
+const LETTERS_PER_GUESSED_SHIFT: usize = 3;
 
 /// The `N` alphabets of a cipher.
 pub(super) struct Alphabets<const N: usize> {
@@ -81,6 +92,20 @@ impl<const N: usize> KeySearch<'_, N> {
             .map(|key| self.periodic(self.refine(key.shifts)))
             .collect();
         sort_best_first(&mut keys);
+        keys
+    }
+
+    /// The best [`MAX_GUESSES`] keys of two letters or more, however little evidence they have:
+    /// what a cracker says when it isn't sure of any. None if the letters are a pattern, see
+    /// [`is_pattern`].
+    pub(super) fn guesses(&self) -> Vec<Candidate> {
+        if is_pattern(self.letters) {
+            return Vec::new();
+        }
+        let longest = MAX_GUESSED_PERIOD.min(self.letters.len() / LETTERS_PER_GUESSED_SHIFT);
+        let mut keys = self.ranked(2..=longest, MAX_GUESSES);
+        // One that repeats itself was shortened
+        keys.retain(|key| key.shifts.len() > 1);
         keys
     }
 
@@ -222,6 +247,12 @@ impl<const N: usize> KeySearch<'_, N> {
         }
         costs
     }
+}
+
+/// Whether `letters` are a pattern that repeats itself, going by their [`repetition`]. A key of
+/// the pattern's length can turn it into any words.
+pub(super) fn is_pattern(letters: &[u8]) -> bool {
+    repetition(letters) > MAX_REPETITION * letters.len() as f64
 }
 
 /// log10 of how many keys of this length there are with `N` alphabets, and of any other length that

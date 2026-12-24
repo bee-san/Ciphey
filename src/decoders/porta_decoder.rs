@@ -40,7 +40,9 @@
 
 use super::crack_results::CrackResult;
 use super::interface::{Crack, Decoder, MAX_GUESSES};
-use super::periodic_key::{repetition, sort_best_first, Alphabets, Candidate, Evidence, KeySearch};
+use super::periodic_key::{
+    self, is_pattern, repetition, sort_best_first, Alphabets, Candidate, Evidence, KeySearch,
+};
 use super::route_transposition_decoder::drops_whitespace;
 use super::t9_decoder::listed_words;
 use super::trithemius_decoder::could_be_polyalphabetic;
@@ -179,7 +181,11 @@ impl Crack for Decoder<PortaDecoder> {
         if !could_be_polyalphabetic(text, MAX_COINCIDENCE) {
             return Vec::new();
         }
-        let keys = ranked_keys(&search_letters(text));
+        let letters = search_letters(text);
+        if is_pattern(&letters) {
+            return Vec::new();
+        }
+        let keys = ranked_keys(&letters);
         let keys = keys.iter().take(MAX_GUESSES);
         keys.map(|key| (decrypt(text, &key.shifts), key_name(&key.shifts)))
             .collect()
@@ -263,6 +269,12 @@ fn key_name(shifts: &[u8]) -> String {
     let spellings = 1 << shifts.len().min(LONGEST_SPELLED);
     let word = (0..spellings).map(spell).find(|word| is_word(word));
     word.unwrap_or_else(|| spell(0))
+}
+
+/// log10 of how many keys there are with as many letters as `key`, which [`key_name`] wrote.
+pub(crate) fn log10_keys(key: &str) -> f64 {
+    let letters = key.split(' ').next().map_or(0, str::len);
+    periodic_key::log10_keys::<13>(letters)
 }
 
 /// Finds the most likely keys of `letters` (0 to 25), the one with the most evidence first.
