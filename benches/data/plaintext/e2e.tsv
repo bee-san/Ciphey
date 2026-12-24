@@ -5,7 +5,7 @@
 # and README examples), plaintext_input, flags (8 flags x 9 encodings), ctf (validated
 # cases of the closed CTF-corpus PR #848 and public challenges: picoCTF 13, Mod 26 and
 # Bases, OverTheWire Krypton 0 and 1) and no_answer (random digits, hex, hashes, letters,
-# Base64 of random bytes, card and phone numbers).
+# Base64 of random bytes, card and phone numbers; the hash cracker finds the two of `ciphey`).
 issue1031	base64	SGVsbG8sIFdvcmxkISBUaGlzIGlzIGEgdGVzdCBvZiBjaXBoZXku	Hello, World! This is a test of ciphey.
 issue1031	rot13	Gur dhvpx oebja sbk whzcf bire gur ynml qbt	The quick brown fox jumps over the lazy dog
 issue1031	base64_three_times_ctf_flag	V20xNGFGb3pkSFZOTTA0d1RUSlNabGxxV1RCWU1teDZXREphTVdKdU1EMD0=	flag{n3st3d_b64_is_fun}

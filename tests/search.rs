@@ -47,6 +47,7 @@ fn search_api() {
     plaintext_input_is_found_in_the_first_step();
     a_format_is_found_despite_the_whitespace_around_it();
     nothing_to_search_is_exhausted();
+    text_without_a_plaintext_gets_no_answer();
     a_timeout_is_timed_out();
     each_search_has_its_own_options();
     interleaved_searches_keep_their_own_options();
@@ -181,6 +182,23 @@ fn nothing_to_search_is_exhausted() {
     assert_eq!(search.state(), SearchState::Exhausted);
     assert!(search.results().is_empty());
     assert!(Search::new("", options()).unwrap().run().unwrap().is_none());
+}
+
+fn text_without_a_plaintext_gets_no_answer() {
+    // #1256: each was read as English by one key-fitting decoder, or by Baconian behind ROT47
+    for (input, junk) in [
+        ("DONKESRPQONFYCDHCFHK", "WRONSOTOWEHAWGHETHEF"),
+        ("trand t cte was leaitst versulloums gre", "FLUB"),
+        (
+            "relomerorl ilorntid uine on rleryourrsatw sthealencliou wied",
+            "LONEHEEYER",
+        ),
+        ("4961120871966029", "496 a us won by"),
+    ] {
+        let (search, _) = steps(input, options(), Duration::from_secs(1));
+        let answer = search.result().map(|found| found.plaintext.clone());
+        assert_eq!(answer, None, "{input} used to be {junk}");
+    }
 }
 
 fn a_timeout_is_timed_out() {
