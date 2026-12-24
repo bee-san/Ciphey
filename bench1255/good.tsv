@@ -1,0 +1,870 @@
+base64|cat	Y2F0
+base64x2|cat	WTJGMA==
+hex|cat	636174
+hex_spaced|cat	63 61 74
+base64_of_hex|cat	NjM2MTc0
+base32|cat	MNQXI===
+url|cat	%63%61%74
+decimal|cat	99 97 116
+octal|cat	143 141 164
+binary|cat	01100011 01100001 01110100
+base58|cat	aP6K
+base85|cat	V_|d
+ascii85|cat	@psH
+html|cat	&#99;&#97;&#116;
+escapes|cat	\x63\x61\x74
+morse|cat	-.-. .- -
+a1z26|cat	3 1 20
+base64|key	a2V5
+base64x2|key	YTJWNQ==
+hex|key	6b6579
+hex_spaced|key	6b 65 79
+base64_of_hex|key	NmI2NTc5
+base32|key	NNSXS===
+url|key	%6b%65%79
+decimal|key	107 101 121
+octal|key	153 145 171
+binary|key	01101011 01100101 01111001
+base58|key	d5FW
+base85|key	Yh`%
+ascii85|key	CLqb
+html|key	&#107;&#101;&#121;
+escapes|key	\x6b\x65\x79
+morse|key	-.- . -.--
+a1z26|key	11 5 25
+base64|win	d2lu
+base64x2|win	ZDJsdQ==
+hex|win	77696e
+hex_spaced|win	77 69 6e
+base64_of_hex|win	Nzc2OTZl
+base32|win	O5UW4===
+url|win	%77%69%6e
+decimal|win	119 105 110
+octal|win	167 151 156
+binary|win	01110111 01101001 01101110
+base58|win	h7L9
+base85|win	cWG_
+ascii85|win	GA1p
+html|win	&#119;&#105;&#110;
+escapes|win	\x77\x69\x6e
+morse|win	.-- .. -.
+a1z26|win	23 9 14
+base64|dog	ZG9n
+base64x2|dog	Wkc5bg==
+hex|dog	646f67
+hex_spaced|dog	64 6f 67
+base64_of_hex|dog	NjQ2ZjY3
+base32|dog	MRXWO===
+url|dog	%64%6f%67
+decimal|dog	100 111 103
+octal|dog	144 157 147
+binary|dog	01100100 01101111 01100111
+base58|dog	ajdp
+base85|dog	WN&8
+ascii85|dog	A8c)
+html|dog	&#100;&#111;&#103;
+escapes|dog	\x64\x6f\x67
+morse|dog	-.. --- --.
+a1z26|dog	4 15 7
+base64|yes	eWVz
+base64x2|yes	ZVdWeg==
+hex|yes	796573
+hex_spaced|yes	79 65 73
+base64_of_hex|yes	Nzk2NTcz
+base32|yes	PFSXG===
+url|yes	%79%65%73
+decimal|yes	121 101 115
+octal|yes	171 145 163
+binary|yes	01111001 01100101 01110011
+base58|yes	hmzS
+base85|yes	d1Z3
+ascii85|yes	H"D$
+html|yes	&#121;&#101;&#115;
+escapes|yes	\x79\x65\x73
+morse|yes	-.-- . ...
+a1z26|yes	25 5 19
+base64|no	bm8=
+base64x2|no	Ym04PQ==
+hex|no	6e6f
+hex_spaced|no	6e 6f
+base64_of_hex|no	NmU2Zg==
+base32|no	NZXQ====
+url|no	%6e%6f
+decimal|no	110 111
+octal|no	156 157
+binary|no	01101110 01101111
+base58|no	9QS
+base85|no	Zf^
+ascii85|no	DJo
+html|no	&#110;&#111;
+escapes|no	\x6e\x6f
+morse|no	-. ---
+a1z26|no	14 15
+base64|hi	aGk=
+base64x2|hi	YUdrPQ==
+hex|hi	6869
+hex_spaced|hi	68 69
+base64_of_hex|hi	Njg2OQ==
+base32|hi	NBUQ====
+url|hi	%68%69
+decimal|hi	104 105
+octal|hi	150 151
+binary|hi	01101000 01101001
+base58|hi	8wr
+base85|hi	XlV
+ascii85|hi	BP@
+html|hi	&#104;&#105;
+escapes|hi	\x68\x69
+morse|hi	.... ..
+a1z26|hi	8 9
+base64|go	Z28=
+base64x2|go	WjI4PQ==
+hex|go	676f
+hex_spaced|go	67 6f
+base64_of_hex|go	Njc2Zg==
+base32|go	M5XQ====
+url|go	%67%6f
+decimal|go	103 111
+octal|go	147 157
+binary|go	01100111 01101111
+base58|go	8sY
+base85|go	XKw
+ascii85|go	B5[
+html|go	&#103;&#111;
+escapes|go	\x67\x6f
+morse|go	--. ---
+a1z26|go	7 15
+base64|ok	b2s=
+base64x2|ok	YjJzPQ==
+hex|ok	6f6b
+hex_spaced|ok	6f 6b
+base64_of_hex|ok	NmY2Yg==
+base32|ok	N5VQ====
+url|ok	%6f%6b
+decimal|ok	111 107
+octal|ok	157 153
+binary|ok	01101111 01101011
+base58|ok	9Un
+base85|ok	Z)*
+ascii85|ok	Def
+html|ok	&#111;&#107;
+escapes|ok	\x6f\x6b
+morse|ok	--- -.-
+a1z26|ok	15 11
+base64|up	dXA=
+base64x2|up	ZFhBPQ==
+hex|up	7570
+hex_spaced|up	75 70
+base64_of_hex|up	NzU3MA==
+base32|up	OVYA====
+url|up	%75%70
+decimal|up	117 112
+octal|up	165 160
+binary|up	01110101 01110000
+base58|up	9wM
+base85|up	b#M
+ascii85|up	F`7
+html|up	&#117;&#112;
+escapes|up	\x75\x70
+morse|up	..- .--.
+a1z26|up	21 16
+base64|me	bWU=
+base64x2|me	YldVPQ==
+hex|me	6d65
+hex_spaced|me	6d 65
+base64_of_hex|me	NmQ2NQ==
+base32|me	NVSQ====
+url|me	%6d%65
+decimal|me	109 101
+octal|me	155 145
+binary|me	01101101 01100101
+base58|me	9Kr
+base85|me	ZDj
+ascii85|me	D.N
+html|me	&#109;&#101;
+escapes|me	\x6d\x65
+morse|me	-- .
+a1z26|me	13 5
+base64|it	aXQ=
+base64x2|it	YVhRPQ==
+hex|it	6974
+hex_spaced|it	69 74
+base64_of_hex|it	Njk3NA==
+base32|it	NF2A====
+url|it	%69%74
+decimal|it	105 116
+octal|it	151 164
+binary|it	01101001 01110100
+base58|it	92T
+base85|it	X><
+ascii85|it	Blj
+html|it	&#105;&#116;
+escapes|it	\x69\x74
+morse|it	.. -
+a1z26|it	9 20
+base64|us	dXM=
+base64x2|us	ZFhNPQ==
+hex|us	7573
+hex_spaced|us	75 73
+base64_of_hex|us	NzU3Mw==
+base32|us	OVZQ====
+url|us	%75%73
+decimal|us	117 115
+octal|us	165 163
+binary|us	01110101 01110011
+base58|us	9wQ
+base85|us	b#n
+ascii85|us	F`R
+html|us	&#117;&#115;
+escapes|us	\x75\x73
+morse|us	..- ...
+a1z26|us	21 19
+base64|we	d2U=
+base64x2|we	ZDJVPQ==
+hex|we	7765
+hex_spaced|we	77 65
+base64_of_hex|we	Nzc2NQ==
+base32|we	O5SQ====
+url|we	%77%65
+decimal|we	119 101
+octal|we	167 145
+binary|we	01110111 01100101
+base58|we	A5z
+base85|we	cVz
+ascii85|we	G@^
+html|we	&#119;&#101;
+escapes|we	\x77\x65
+morse|we	.-- .
+a1z26|we	23 5
+base64|in	aW4=
+base64x2|in	YVc0PQ==
+hex|in	696e
+hex_spaced|in	69 6e
+base64_of_hex|in	Njk2ZQ==
+base32|in	NFXA====
+url|in	%69%6e
+decimal|in	105 110
+octal|in	151 156
+binary|in	01101001 01101110
+base58|in	92M
+base85|in	X>I
+ascii85|in	Bl3
+html|in	&#105;&#110;
+escapes|in	\x69\x6e
+morse|in	.. -.
+a1z26|in	9 14
+base64|on	b24=
+base64x2|on	YjI0PQ==
+hex|on	6f6e
+hex_spaced|on	6f 6e
+base64_of_hex|on	NmY2ZQ==
+base32|on	N5XA====
+url|on	%6f%6e
+decimal|on	111 110
+octal|on	157 156
+binary|on	01101111 01101110
+base58|on	9Uq
+base85|on	Z*B
+ascii85|on	Df,
+html|on	&#111;&#110;
+escapes|on	\x6f\x6e
+morse|on	--- -.
+a1z26|on	15 14
+base64|to	dG8=
+base64x2|to	ZEc4PQ==
+hex|to	746f
+hex_spaced|to	74 6f
+base64_of_hex|to	NzQ2Zg==
+base32|to	ORXQ====
+url|to	%74%6f
+decimal|to	116 111
+octal|to	164 157
+binary|to	01110100 01101111
+base58|to	9rv
+base85|to	bZ-
+ascii85|to	FDh
+html|to	&#116;&#111;
+escapes|to	\x74\x6f
+morse|to	- ---
+a1z26|to	20 15
+base64|at	YXQ=
+base64x2|at	WVhRPQ==
+hex|at	6174
+hex_spaced|at	61 74
+base64_of_hex|at	NjE3NA==
+base32|at	MF2A====
+url|at	%61%74
+decimal|at	97 116
+octal|at	141 164
+binary|at	01100001 01110100
+base58|at	8R9
+base85|at	VRQ
+ascii85|at	@<;
+html|at	&#97;&#116;
+escapes|at	\x61\x74
+morse|at	.- -
+a1z26|at	1 20
+base64|by	Ynk=
+base64x2|by	WW5rPQ==
+hex|by	6279
+hex_spaced|by	62 79
+base64_of_hex|by	NjI3OQ==
+base32|by	MJ4Q====
+url|by	%62%79
+decimal|by	98 121
+octal|by	142 171
+binary|by	01100010 01111001
+base58|by	8Ve
+base85|by	VtD
+ascii85|by	@X.
+html|by	&#98;&#121;
+escapes|by	\x62\x79
+morse|by	-... -.--
+a1z26|by	2 25
+base64|sun	c3Vu
+base64x2|sun	YzNWdQ==
+hex|sun	73756e
+hex_spaced|sun	73 75 6e
+base64_of_hex|sun	NzM3NTZl
+base32|sun	ON2W4===
+url|sun	%73%75%6e
+decimal|sun	115 117 110
+octal|sun	163 165 156
+binary|sun	01110011 01110101 01101110
+base58|sun	fnKP
+base85|sun	b9HV
+ascii85|sun	F*2@
+html|sun	&#115;&#117;&#110;
+escapes|sun	\x73\x75\x6e
+morse|sun	... ..- -.
+a1z26|sun	19 21 14
+base64|red	cmVk
+base64x2|red	Y21Waw==
+hex|red	726564
+hex_spaced|red	72 65 64
+base64_of_hex|red	NzI2NTY0
+base32|red	OJSWI===
+url|red	%72%65%64
+decimal|red	114 101 100
+octal|red	162 145 144
+binary|red	01110010 01100101 01100100
+base58|red	fRcf
+base85|red	a%E%
+ascii85|red	Eb/b
+html|red	&#114;&#101;&#100;
+escapes|red	\x72\x65\x64
+morse|red	.-. . -..
+a1z26|red	18 5 4
+base64|run	cnVu
+base64x2|run	Y25WdQ==
+hex|run	72756e
+hex_spaced|run	72 75 6e
+base64_of_hex|run	NzI3NTZl
+base32|run	OJ2W4===
+url|run	%72%75%6e
+decimal|run	114 117 110
+octal|run	162 165 156
+binary|run	01110010 01110101 01101110
+base58|run	fSqT
+base85|run	a&>M
+ascii85|run	Ecl7
+html|run	&#114;&#117;&#110;
+escapes|run	\x72\x75\x6e
+morse|run	.-. ..- -.
+a1z26|run	18 21 14
+base64|mom	bW9t
+base64x2|mom	Ylc5dA==
+hex|mom	6d6f6d
+hex_spaced|mom	6d 6f 6d
+base64_of_hex|mom	NmQ2ZjZk
+base32|mom	NVXW2===
+url|mom	%6d%6f%6d
+decimal|mom	109 111 109
+octal|mom	155 157 155
+binary|mom	01101101 01101111 01101101
+base58|mom	dkyJ
+base85|mom	ZEtM
+ascii85|mom	D/X7
+html|mom	&#109;&#111;&#109;
+escapes|mom	\x6d\x6f\x6d
+morse|mom	-- --- --
+a1z26|mom	13 15 13
+base64|dad	ZGFk
+base64x2|dad	WkdGaw==
+hex|dad	646164
+hex_spaced|dad	64 61 64
+base64_of_hex|dad	NjQ2MTY0
+base32|dad	MRQWI===
+url|dad	%64%61%64
+decimal|dad	100 97 100
+octal|dad	144 141 144
+binary|dad	01100100 01100001 01100100
+base58|dad	aiZy
+base85|dad	WMO0
+ascii85|dad	A79!
+html|dad	&#100;&#97;&#100;
+escapes|dad	\x64\x61\x64
+morse|dad	-.. .- -..
+a1z26|dad	4 1 4
+base64|fox	Zm94
+base64x2|fox	Wm05NA==
+hex|fox	666f78
+hex_spaced|fox	66 6f 78
+base64_of_hex|fox	NjY2Zjc4
+base32|fox	MZXXQ===
+url|fox	%66%6f%78
+decimal|fox	102 111 120
+octal|fox	146 157 170
+binary|fox	01100110 01101111 01111000
+base58|fox	bQby
+base85|fox	W^Z@
+ascii85|fox	AoDn
+html|fox	&#102;&#111;&#120;
+escapes|fox	\x66\x6f\x78
+morse|fox	..-. --- -..-
+a1z26|fox	6 15 24
+base64|cup	Y3Vw
+base64x2|cup	WTNWdw==
+hex|cup	637570
+hex_spaced|cup	63 75 70
+base64_of_hex|cup	NjM3NTcw
+base32|cup	MN2XA===
+url|cup	%63%75%70
+decimal|cup	99 117 112
+octal|cup	143 165 160
+binary|cup	01100011 01110101 01110000
+base58|cup	aQcX
+base85|cup	V|8!
+ascii85|cup	@s)_
+html|cup	&#99;&#117;&#112;
+escapes|cup	\x63\x75\x70
+morse|cup	-.-. ..- .--.
+a1z26|cup	3 21 16
+base64|hat	aGF0
+base64x2|hat	YUdGMA==
+hex|hat	686174
+hex_spaced|hat	68 61 74
+base64_of_hex|hat	Njg2MTc0
+base32|hat	NBQXI===
+url|hat	%68%61%74
+decimal|hat	104 97 116
+octal|hat	150 141 164
+binary|hat	01101000 01100001 01110100
+base58|hat	c4Vy
+base85|hat	Xkl~
+ascii85|hat	BOPu
+html|hat	&#104;&#97;&#116;
+escapes|hat	\x68\x61\x74
+morse|hat	.... .- -
+a1z26|hat	8 1 20
+base64|ice	aWNl
+base64x2|ice	YVdObA==
+hex|ice	696365
+hex_spaced|ice	69 63 65
+base64_of_hex|ice	Njk2MzY1
+base32|ice	NFRWK===
+url|ice	%69%63%65
+decimal|ice	105 99 101
+octal|ice	151 143 145
+binary|ice	01101001 01100011 01100101
+base58|ice	cQ8U
+base85|ice	X=7y
+ascii85|ice	Bk(]
+html|ice	&#105;&#99;&#101;
+escapes|ice	\x69\x63\x65
+morse|ice	.. -.-. .
+a1z26|ice	9 3 5
+base64|map	bWFw
+base64x2|map	YldGdw==
+hex|map	6d6170
+hex_spaced|map	6d 61 70
+base64_of_hex|map	NmQ2MTcw
+base32|map	NVQXA===
+url|map	%6d%61%70
+decimal|map	109 97 112
+octal|map	155 141 160
+binary|map	01101101 01100001 01110000
+base58|map	djuZ
+base85|map	ZDDW
+ascii85|map	D..A
+html|map	&#109;&#97;&#112;
+escapes|map	\x6d\x61\x70
+morse|map	-- .- .--.
+a1z26|map	13 1 16
+base64|sea	c2Vh
+base64x2|sea	YzJWaA==
+hex|sea	736561
+hex_spaced|sea	73 65 61
+base64_of_hex|sea	NzM2NTYx
+base32|sea	ONSWC===
+url|sea	%73%65%61
+decimal|sea	115 101 97
+octal|sea	163 145 141
+binary|sea	01110011 01100101 01100001
+base58|sea	fm6Y
+base85|sea	b7f%
+ascii85|sea	F(Jb
+html|sea	&#115;&#101;&#97;
+escapes|sea	\x73\x65\x61
+morse|sea	... . .-
+a1z26|sea	19 5 1
+base64|sky	c2t5
+base64x2|sky	YzJ0NQ==
+hex|sky	736b79
+hex_spaced|sky	73 6b 79
+base64_of_hex|sky	NzM2Yjc5
+base32|sky	ONVXS===
+url|sky	%73%6b%79
+decimal|sky	115 107 121
+octal|sky	163 153 171
+binary|sky	01110011 01101011 01111001
+base58|sky	fmZS
+base85|sky	b8C4
+ascii85|sky	F)-%
+html|sky	&#115;&#107;&#121;
+escapes|sky	\x73\x6b\x79
+morse|sky	... -.- -.--
+a1z26|sky	19 11 25
+base64|ten	dGVu
+base64x2|ten	ZEdWdQ==
+hex|ten	74656e
+hex_spaced|ten	74 65 6e
+base64_of_hex|ten	NzQ2NTZl
+base32|ten	ORSW4===
+url|ten	%74%65%6e
+decimal|ten	116 101 110
+octal|ten	164 145 156
+binary|ten	01110100 01100101 01101110
+base58|ten	g6ah
+base85|ten	bY*S
+ascii85|ten	FCf=
+html|ten	&#116;&#101;&#110;
+escapes|ten	\x74\x65\x6e
+morse|ten	- . -.
+a1z26|ten	20 5 14
+base64|two	dHdv
+base64x2|two	ZEhkdg==
+hex|two	74776f
+hex_spaced|two	74 77 6f
+base64_of_hex|two	NzQ3NzZm
+base32|two	OR3W6===
+url|two	%74%77%6f
+decimal|two	116 119 111
+octal|two	164 167 157
+binary|two	01110100 01110111 01101111
+base58|two	g7xA
+base85|two	ba!t
+ascii85|two	FE_X
+html|two	&#116;&#119;&#111;
+escapes|two	\x74\x77\x6f
+morse|two	- .-- ---
+a1z26|two	20 23 15
+base64|one	b25l
+base64x2|one	YjI1bA==
+hex|one	6f6e65
+hex_spaced|one	6f 6e 65
+base64_of_hex|one	NmY2ZTY1
+base32|one	N5XGK===
+url|one	%6f%6e%65
+decimal|one	111 110 101
+octal|one	157 156 145
+binary|one	01101111 01101110 01100101
+base58|one	eRrc
+base85|one	Z*FA
+ascii85|one	Df0+
+html|one	&#111;&#110;&#101;
+escapes|one	\x6f\x6e\x65
+morse|one	--- -. .
+a1z26|one	15 14 5
+base64|try	dHJ5
+base64x2|try	ZEhKNQ==
+hex|try	747279
+hex_spaced|try	74 72 79
+base64_of_hex|try	NzQ3Mjc5
+base32|try	ORZHS===
+url|try	%74%72%79
+decimal|try	116 114 121
+octal|try	164 162 171
+binary|try	01110100 01110010 01111001
+base58|try	g7aG
+base85|try	baHt
+ascii85|try	FE2X
+html|try	&#116;&#114;&#121;
+escapes|try	\x74\x72\x79
+morse|try	- .-. -.--
+a1z26|try	20 18 25
+base64|low	bG93
+base64x2|low	Ykc5Mw==
+hex|low	6c6f77
+hex_spaced|low	6c 6f 77
+base64_of_hex|low	NmM2Zjc3
+base32|low	NRXXO===
+url|low	%6c%6f%77
+decimal|low	108 111 119
+octal|low	154 157 167
+binary|low	01101100 01101111 01110111
+base58|low	dRVY
+base85|low	Y;Sh
+ascii85|low	Ci=L
+html|low	&#108;&#111;&#119;
+escapes|low	\x6c\x6f\x77
+morse|low	.-.. --- .--
+a1z26|low	12 15 23
+base64|big	Ymln
+base64x2|big	WW1sbg==
+hex|big	626967
+hex_spaced|big	62 69 67
+base64_of_hex|big	NjI2OTY3
+base32|big	MJUWO===
+url|big	%62%69%67
+decimal|big	98 105 103
+octal|big	142 151 147
+binary|big	01100010 01101001 01100111
+base58|big	a4DU
+base85|big	Vrgd
+ascii85|big	@VKH
+html|big	&#98;&#105;&#103;
+escapes|big	\x62\x69\x67
+morse|big	-... .. --.
+a1z26|big	2 9 7
+base64|old	b2xk
+base64x2|old	YjJ4aw==
+hex|old	6f6c64
+hex_spaced|old	6f 6c 64
+base64_of_hex|old	NmY2YzY0
+base32|old	N5WGI===
+url|old	%6f%6c%64
+decimal|old	111 108 100
+octal|old	157 154 144
+binary|old	01101111 01101100 01100100
+base58|old	eRhm
+base85|old	Z){`
+ascii85|old	Derq
+html|old	&#111;&#108;&#100;
+escapes|old	\x6f\x6c\x64
+morse|old	--- .-.. -..
+a1z26|old	15 12 4
+base64|new	bmV3
+base64x2|new	Ym1WMw==
+hex|new	6e6577
+hex_spaced|new	6e 65 77
+base64_of_hex|new	NmU2NTc3
+base32|new	NZSXO===
+url|new	%6e%65%77
+decimal|new	110 101 119
+octal|new	156 145 167
+binary|new	01101110 01100101 01110111
+base58|new	e5hG
+base85|new	Ze@1
+ascii85|new	DIn"
+html|new	&#110;&#101;&#119;
+escapes|new	\x6e\x65\x77
+morse|new	-. . .--
+a1z26|new	14 5 23
+base64|hot	aG90
+base64x2|hot	YUc5MA==
+hex|hot	686f74
+hex_spaced|hot	68 6f 74
+base64_of_hex|hot	Njg2Zjc0
+base32|hot	NBXXI===
+url|hot	%68%6f%74
+decimal|hot	104 111 116
+octal|hot	150 157 164
+binary|hot	01101000 01101111 01110100
+base58|hot	c5Zm
+base85|hot	Xm4}
+ascii85|hot	BQ%t
+html|hot	&#104;&#111;&#116;
+escapes|hot	\x68\x6f\x74
+morse|hot	.... --- -
+a1z26|hot	8 15 20
+base64|fun	ZnVu
+base64x2|fun	Wm5WdQ==
+hex|fun	66756e
+hex_spaced|fun	66 75 6e
+base64_of_hex|fun	NjY3NTZl
+base32|fun	MZ2W4===
+url|fun	%66%75%6e
+decimal|fun	102 117 110
+octal|fun	146 165 156
+binary|fun	01100110 01110101 01101110
+base58|fun	bR4H
+base85|fun	W_4}
+ascii85|fun	Ap%t
+html|fun	&#102;&#117;&#110;
+escapes|fun	\x66\x75\x6e
+morse|fun	..-. ..- -.
+a1z26|fun	6 21 14
+base64|go on	Z28gb24=
+base64x2|go on	WjI4Z2IyND0=
+hex|go on	676f206f6e
+hex_spaced|go on	67 6f 20 6f 6e
+base64_of_hex|go on	Njc2ZjIwNmY2ZQ==
+base32|go on	M5XSA33O
+url|go on	%67%6f%20%6f%6e
+decimal|go on	103 111 32 111 110
+octal|go on	147 157 40 157 156
+binary|go on	01100111 01101111 00100000 01101111 01101110
+base58|go on	CfqW1sK
+base85|go on	XKx^HZU
+ascii85|go on	B5\o2D?
+html|go on	&#103;&#111;&#32;&#111;&#110;
+escapes|go on	\x67\x6f\x20\x6f\x6e
+morse|go on	--. --- / --- -.
+base64|to do	dG8gZG8=
+base64x2|to do	ZEc4Z1pHOD0=
+hex|to do	746f20646f
+hex_spaced|to do	74 6f 20 64 6f
+base64_of_hex|to do	NzQ2ZjIwNjQ2Zg==
+base32|to do	ORXSAZDP
+url|to do	%74%6f%20%64%6f
+decimal|to do	116 111 32 100 111
+octal|to do	164 157 40 144 157
+binary|to do	01110100 01101111 00100000 01100100 01101111
+base58|to do	E8uQntN
+base85|to do	bZ;PJZv
+ascii85|to do	FDi:4DZ
+html|to do	&#116;&#111;&#32;&#100;&#111;
+escapes|to do	\x74\x6f\x20\x64\x6f
+morse|to do	- --- / -.. ---
+base64|I am	SSBhbQ==
+base64x2|I am	U1NCaGJRPT0=
+hex|I am	4920616d
+hex_spaced|I am	49 20 61 6d
+base64_of_hex|I am	NDkyMDYxNmQ=
+base32|I am	JEQGC3I=
+url|I am	%49%20%61%6d
+decimal|I am	73 32 97 109
+octal|I am	111 40 141 155
+binary|I am	01001001 00100000 01100001 01101101
+base58|I am	2sQyPz
+base85|I am	Ng!cu
+ascii85|I am	8K_GY
+html|I am	&#73;&#32;&#97;&#109;
+escapes|I am	\x49\x20\x61\x6d
+morse|I am	.. / .- --
+base64|hi mom	aGkgbW9t
+base64x2|hi mom	YUdrZ2JXOXQ=
+hex|hi mom	6869206d6f6d
+hex_spaced|hi mom	68 69 20 6d 6f 6d
+base64_of_hex|hi mom	Njg2OTIwNmQ2ZjZk
+base32|hi mom	NBUSA3LPNU======
+url|hi mom	%68%69%20%6d%6f%6d
+decimal|hi mom	104 105 32 109 111 109
+octal|hi mom	150 151 40 155 157 155
+binary|hi mom	01101000 01101001 00100000 01101101 01101111 01101101
+base58|hi mom	tzcywfsr
+base85|hi mom	XlWpAZ*2
+ascii85|hi mom	BPAT+Df#
+html|hi mom	&#104;&#105;&#32;&#109;&#111;&#109;
+escapes|hi mom	\x68\x69\x20\x6d\x6f\x6d
+morse|hi mom	.... .. / -- --- --
+base64|do it	ZG8gaXQ=
+base64x2|do it	Wkc4Z2FYUT0=
+hex|do it	646f206974
+hex_spaced|do it	64 6f 20 69 74
+base64_of_hex|do it	NjQ2ZjIwNjk3NA==
+base32|do it	MRXSA2LU
+url|do it	%64%6f%20%69%74
+decimal|do it	100 111 32 105 116
+octal|do it	144 157 40 151 164
+binary|do it	01100100 01101111 00100000 01101001 01110100
+base58|do it	CLCuWz7
+base85|do it	WN#p8bN
+ascii85|do it	A8`T)F8
+html|do it	&#100;&#111;&#32;&#105;&#116;
+escapes|do it	\x64\x6f\x20\x69\x74
+morse|do it	-.. --- / .. -
+base64|Run.	UnVuLg==
+base64x2|Run.	VW5WdUxnPT0=
+hex|Run.	52756e2e
+hex_spaced|Run.	52 75 6e 2e
+base64_of_hex|Run.	NTI3NTZlMmU=
+base32|Run.	KJ2W4LQ=
+url|Run.	%52%75%6e%2e
+decimal|Run.	82 117 110 46
+octal|Run.	122 165 156 56
+binary|Run.	01010010 01110101 01101110 00101110
+base58|Run.	37FRqX
+base85|Run.	Qgv=F
+ascii85|Run.	;KZk0
+html|Run.	&#82;&#117;&#110;&#46;
+escapes|Run.	\x52\x75\x6e\x2e
+base64|OK	T0s=
+base64x2|OK	VDBzPQ==
+hex|OK	4f4b
+hex_spaced|OK	4f 4b
+base64_of_hex|OK	NGY0Yg==
+base32|OK	J5FQ====
+url|OK	%4f%4b
+decimal|OK	79 75
+octal|OK	117 113
+binary|OK	01001111 01001011
+base58|OK	72z
+base85|OK	PfG
+ascii85|OK	:J1
+html|OK	&#79;&#75;
+escapes|OK	\x4f\x4b
+morse|OK	--- -.-
+base64|Yes!	WWVzIQ==
+base64x2|Yes!	V1dWeklRPT0=
+hex|Yes!	59657321
+hex_spaced|Yes!	59 65 73 21
+base64_of_hex|Yes!	NTk2NTczMjE=
+base32|Yes!	LFSXGII=
+url|Yes!	%59%65%73%21
+decimal|Yes!	89 101 115 33
+octal|Yes!	131 145 163 41
+binary|Yes!	01011001 01100101 01110011 00100001
+base58|Yes!	3HXyUt
+base85|Yes!	S!Ht}
+ascii85|Yes!	=_2Xt
+html|Yes!	&#89;&#101;&#115;&#33;
+escapes|Yes!	\x59\x65\x73\x21
+base64|NO	Tk8=
+base64x2|NO	VGs4PQ==
+hex|NO	4e4f
+hex_spaced|NO	4e 4f
+base64_of_hex|NO	NGU0Zg==
+base32|NO	JZHQ====
+url|NO	%4e%4f
+decimal|NO	78 79
+octal|NO	116 117
+binary|NO	01001110 01001111
+base58|NO	6xe
+base85|NO	PEP
+ascii85|NO	:/:
+html|NO	&#78;&#79;
+escapes|NO	\x4e\x4f
+morse|NO	-. ---
+base64|Hey	SGV5
+base64x2|Hey	U0dWNQ==
+hex|Hey	486579
+hex_spaced|Hey	48 65 79
+base64_of_hex|Hey	NDg2NTc5
+base32|Hey	JBSXS===
+url|Hey	%48%65%79
+decimal|Hey	72 101 121
+octal|Hey	110 145 171
+binary|Hey	01001000 01100101 01111001
+base58|Hey	RKPv
+base85|Hey	NM(5
+ascii85|Hey	87d&
+html|Hey	&#72;&#101;&#121;
+escapes|Hey	\x48\x65\x79
+morse|Hey	.... . -.--
+base64|dog\n	ZG9nCg==
+base64x2|dog\n	Wkc5bkNnPT0=
+hex|dog\n	646f670a
+hex_spaced|dog\n	64 6f 67 0a
+base64_of_hex|dog\n	NjQ2ZjY3MGE=
+base32|dog\n	MRXWOCQ=
+url|dog\n	%64%6f%67%0a
+decimal|dog\n	100 111 103 10
+octal|dog\n	144 157 147 12
+binary|dog\n	01100100 01101111 01100111 00001010
+base58|dog\n	3ZuBUd
+base85|dog\n	WN&8*
+ascii85|dog\n	A8c)f
+html|dog\n	&#100;&#111;&#103;&#10;
+escapes|dog\n	\x64\x6f\x67\x0a
