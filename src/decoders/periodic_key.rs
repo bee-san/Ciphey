@@ -53,7 +53,7 @@ impl<const N: usize> Alphabets<N> {
     }
 
     /// Decrypts a letter, 0 to 25.
-    fn decrypt(&self, letter: u8, shift: u8) -> u8 {
+    pub(super) fn decrypt(&self, letter: u8, shift: u8) -> u8 {
         self.plain[usize::from(shift)][usize::from(letter)]
     }
 }

@@ -50,6 +50,8 @@ export interface DecodeResult {
   checkerName: string | null;
   description: string | null;
   confidence: number | null;
+  /** Whether only the search's last pass found it, over pairs of ciphers. */
+  deepPass: boolean;
   /** When the search found it. */
   elapsedMs: number;
   /** The tree node it came from, if the engine reports the tree. */
@@ -111,7 +113,7 @@ export interface DecoderInfo {
 }
 
 /** What a checker said of a text it accepted, and when the search got there (null if none did). */
-export type Accepted = Pick<DecodeResult, "checker" | "checkerName" | "description" | "confidence"> & { elapsedMs: number | null };
+export type Accepted = Pick<DecodeResult, "checker" | "checkerName" | "description" | "confidence" | "deepPass"> & { elapsedMs: number | null };
 
 /** What one decoder made of a text. */
 export interface Decoding {

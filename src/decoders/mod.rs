@@ -94,7 +94,8 @@ pub mod backslash_escape_decoder;
 pub mod baconian_decoder;
 /// The base32_decoder module decodes base32
 pub mod base32_decoder;
-/// The base32_variants_decoder module decodes base32hex, Crockford's Base32 and z-base-32
+/// The base32_variants_decoder module decodes base32hex, Crockford's Base32, z-base-32 and the
+/// Nano alphabet
 pub mod base32_variants_decoder;
 /// The base36_decoder module decodes Base36 (bytes as one big-endian radix-36 integer)
 pub mod base36_decoder;
@@ -136,6 +137,8 @@ pub mod dtmf_decoder;
 pub mod ebcdic_decoder;
 /// How much likelier a text is as English than as letters that say nothing
 mod evidence;
+/// The keys of Vigenère and Beaufort whose plaintext is a rail fence, which several decoders share
+pub(crate) mod fenced_key;
 /// The four_square_decoder module cracks the four-square cipher
 pub mod four_square_decoder;
 /// How freely each decoder can bend junk into text the checkers accept

@@ -66,6 +66,7 @@ fn search_steps_report_the_tree_and_the_answer() {
     assert_eq!(result["checkerName"], "English Checker");
     assert_eq!(result["description"], "Words");
     assert_eq!(result["confidence"], Value::Null);
+    assert_eq!(result["deepPass"], false);
     let path: Vec<&str> = result["path"]
         .as_array()
         .unwrap()

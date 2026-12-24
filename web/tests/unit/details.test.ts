@@ -31,7 +31,7 @@ function known(part: Partial<Known> = {}): Known {
     text: node.text,
     before: base64.text,
     decoder: { name: "caesar", tags: ["caesar", "shift"], description: "Shifts every letter.", link: "https://en.wikipedia.org/wiki/Caesar_cipher", aliases: ["rot13"], keyFormat: null },
-    accepted: { checker: "lemmeknow", checkerName: "LemmeKnow Checker", description: "Email Address", confidence: 0.5, elapsedMs: 1234 },
+    accepted: { checker: "lemmeknow", checkerName: "LemmeKnow Checker", description: "Email Address", confidence: 0.5, deepPass: false, elapsedMs: 1234 },
     found: {
       ...found(
         match({ id: 0, name: "Uniform Resource Locator (URL)", matched: "example.com", rarity: 0.7, tags: ["Identifiers", "URL"], link: "https://look.example/example.com", fragment: true }),
@@ -159,6 +159,12 @@ describe("everything about a box", () => {
     tree.session.ending = "found";
     expect(values(details(lone("x", { tree })), "Search")).toEqual(["Its settings and time are unknown: the history doesn’t keep them"]);
     expect(toMarkdown(details(lone("x", { found: null })))).toContain("Ciphey couldn’t look for known formats.");
+  });
+
+  it("says when only the deep pass found an answer", () => {
+    const accepted = (deepPass: boolean) => ({ checker: "english", checkerName: "English Checker", description: "Words", confidence: null, deepPass, elapsedMs: 5 });
+    expect(values(details(known({ accepted: accepted(true) })), "Found by")).toEqual(["The deep pass, which tries many pairs of ciphers. Check that it makes sense"]);
+    expect(values(details(known({ accepted: accepted(false) })), "Found by")).toEqual([]);
   });
 
   it("writes out 100 formats and each regular expression once; the JSON has all of them", () => {
