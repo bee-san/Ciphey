@@ -2,14 +2,15 @@
 
 The site at <https://bee-san.github.io/Ciphey/>: Ciphey, pyWhat and gibberish-or-not in the
 browser. The home page tells you what a text is and decodes it if it's encoded; two more pages
-go deeper into one tool each, and on a fourth a language model does the decoding:
+go deeper into one tool each, and on two others a language model does the decoding:
 
 | Page | Path | Runs |
 | --- | --- | --- |
 | Home | `/Ciphey/` | Ciphey's search, through its browser API (`wasm/`, [docs/wasm.md](../docs/wasm.md)), and pyWhat |
+| Chat | `/Ciphey/chat/` | Ciphey's decoders, one at a time, as a model at a service of the reader's choice says. The reader says what the text is, and replies with hints |
 | Identify | `/Ciphey/identify/` | [pyWhat](https://github.com/bee-san/pyWhat)'s `wasm` feature |
 | Is it language? | `/Ciphey/language/` | [gibberish-or-not](https://github.com/bee-san/gibberish-or-not)'s `wasm` feature |
-| Decode with an AI | `/Ciphey/ai/` | Ciphey's decoders, one at a time, as a model at a service of the reader's choice says. It's a trial: no page links to it, and it's `noindex` |
+| Decode with an AI | `/Ciphey/ai/` | The same engine as the chat's, with its steps drawn as a tree. It's a trial: no page links to it, and it's `noindex` |
 
 The privacy policy, `/Ciphey/privacy.html`, is a page of text. It covers the site, the MCP server
 and the command-line program, and the listings of Ciphey's Claude plugin link to it
@@ -18,8 +19,8 @@ changes.
 
 Everything runs in the browser. The site has no analytics and no cookies: fonts are
 files of the site (two for the default theme, seven for the others), icons are inline SVG, and the pages'
-Content Security Policy only allows the site's own files, and word lists from GitHub. The AI page
-is the exception: it's there to send texts to an AI service, and says so. Elsewhere there are three
+Content Security Policy only allows the site's own files, and word lists from GitHub. The chat and
+the AI page are the exception: they're there to send texts to an AI service, and say so. Elsewhere there are three
 ways out, and all have to be pressed. Importing a word list in Settings asks GitHub for
 that file, and sends it nothing else. Some of pyWhat's formats come with a lookup link
 (Shodan for an IP address, a block explorer for a wallet), which sends that match to the site it
@@ -119,8 +120,8 @@ it.
 ## Decoding with an AI
 
 `src/ai/` lets a language model steer Ciphey instead of the search: it sees every text made so
-far, chooses which decoder runs on which of them, and says which text is the plaintext. The page
-at `/Ciphey/ai/` shows it at work. The engine has no DOM code:
+far, chooses which decoder runs on which of them, and says which text is the plaintext. The
+[chat](#the-chat) and the page at `/Ciphey/ai/` show it at work. The engine has no DOM code:
 
 ```ts
 const search = new AiSearch(input, new CipheyBench());
@@ -171,7 +172,9 @@ const outcome = await decodeWithAi({ search, settings: loadAiSettings(), signal,
   step each went on from, what came of it in words, and the lane of its branch. The step that made
   a text first is the one it's from, as in the tree, so the list, the verdict and the SVG agree.
 - `steps-view.ts` draws the list, its rail and the panel. A row that says the same as before
-  isn't touched, so the focus and what is being read stay while the AI goes on.
+  isn't touched, so the focus and what is being read stay while the AI goes on. `step-row.ts` has
+  the rows themselves, and `progress.ts` the sentence about where a run is, both for the chat too.
+- The HTML of the form under Connection is in `scripts/connection.ts`, once for both pages.
 - `main.ts` has the run, its status and the verdict; `words.ts` what they say; `services.ts` the
   services in the list. To add one, measure first what a browser may do with it.
 
@@ -179,6 +182,32 @@ The page sends the text, what is decoded from it and the hint to the address und
 It says so beside Start and in a footer of its own, and the privacy policy does too. Its
 `connect-src` allows `https:`, `http://localhost:*` and `http://127.0.0.1:*`, since that address
 can be any. A run isn't kept: it's gone when the page is closed.
+
+### The chat
+
+At `/Ciphey/chat/` the reader says what they have ("it's a flag, I think it starts with HTCE: ...")
+and gets a card with the plaintext, the decoders on the way to it and other texts it could be. A
+reply is a hint: the search runs again on the same text, and its answer is another card. In
+`src/chat/`:
+
+- `message.ts` finds the text to decode in a message, by rules and without asking the model, so
+  that the message shows what was taken for it at once. It's what is between backticks, what has
+  the look of a code, what comes after "decode this:", or a line or the rest of a sentence without
+  the words people talk about a text with. If only that last rule finds something, the language
+  worker looks at it: what reads as language is talk. After the first text, a message is a hint
+  unless it clearly brings another one. A pattern comes from the message too: "it starts with
+  HTCE" makes `(?i)^HTCE` the checker's crib and is told to the model. "It's a flag" makes none,
+  since every shift of a Caesar cipher keeps the braces.
+- `conversation.ts` is the conversation as plain data: what each run is told (all that was said of
+  the text, and what earlier runs answered), how its outcome is kept, and what is read back after a
+  reload. It's in `sessionStorage`, without the key, until New Chat or the end of the tab.
+- `turn-view.ts` draws the turns, and `main.ts` has the runs. A run that was stopped, or ended with
+  an error, goes on from its steps; after a reload it starts again.
+- Open on Home Page leaves the tree of the run for the home page (`src/shell/handoff.ts`), which
+  shows it as one of its own and keeps it in the history once.
+- The conversation is a `role="log"` whose turns are `aria-live="off"`: what is said is one line for
+  each step and each answer, by the live region inside it. The focus goes to the card of an answer,
+  unless something is being written.
 
 ## Design
 
@@ -450,7 +479,7 @@ npm run preview        # serves dist/ as GitHub Pages does, at http://127.0.0.1:
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Unit tests (Vitest): the pages' logic in `src/lib/`, `src/decode/` and `src/ai/` |
+| `npm test` | Unit tests (Vitest): the pages' logic in `src/lib/`, `src/decode/`, `src/ai/` and `src/chat/` |
 | `npm run e2e` | End-to-end test in headless Chrome (see below). Needs `CHROME` and a build |
 | `npm run measure` | Transfer sizes and load times on a cold cache, throttled. Needs `CHROME` and a build |
 | `npm run screenshots` | The screenshots in `screenshots/`. Needs `CHROME` and a build |
@@ -470,6 +499,7 @@ src/workers/*.worker.ts                                  one Web Worker per tool
                                                         WebAssembly module and does the work
 src/lib/                                                 logic without the DOM (unit-tested)
 src/ai/                                                  the search steered by a language model
+src/chat/                                                the chat: messages, the conversation, its turns
                                                         (unit-tested), and its page (main.ts)
 src/shell/                                               what every page shares: theme, DOM
                                                         helpers, the worker client
@@ -570,11 +600,11 @@ design/                                                  the social card, and th
   headers):
   `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'`.
   On the home page, `connect-src` also has `https://raw.githubusercontent.com`, for importing
-  word lists, and on the AI page `https: http://localhost:* http://127.0.0.1:*`, for the service
-  the reader names. There are no inline scripts or styles (`public/theme.js`, which applies the saved
+  word lists, and in the chat and on the AI page `https: http://localhost:* http://127.0.0.1:*`,
+  for the service the reader names. There are no inline scripts or styles (`public/theme.js`, which applies the saved
   theme before the first paint, is a file for this reason), and the pages can't send anything
   anywhere but the site itself, which only serves static files, and that one host, which gets
-  the address of the file asked for, without cookies or a referrer. (The AI page can, and does:
+  the address of the file asked for, without cookies or a referrer. (The chat and the AI page can, and do:
   see [Its page](#its-page).) A `<meta>` policy doesn't
   reach into the workers, which do the WebAssembly work: their own code is what keeps them on
   the site (they fetch only their `.wasm` file), and the end-to-end test checks it.
@@ -583,12 +613,12 @@ design/                                                  the social card, and th
   where only `http(s)` links become links. The links in pyWhat's results open in a new tab
   with `rel="noopener noreferrer"`, and every page sets `referrer: no-referrer`.
 - What the site stores, all of it in this browser: in `localStorage`, `ciphey-theme`,
-  `ciphey-key-sounds`, `ciphey-settings`, `ciphey-word-lists` and `ciphey-history`, and from the AI page `ciphey-ai`,
-  its connection, with the key only if it's to be remembered; in `sessionStorage`, the hand-off
-  between tools. The history holds the texts checked, their plaintexts and the start
+  `ciphey-key-sounds`, `ciphey-settings`, `ciphey-word-lists` and `ciphey-history`, and from the chat and the AI page `ciphey-ai`,
+  their connection, with the key only if it's to be remembered; in `sessionStorage`, which is gone
+  when the tab is closed, the hand-off between tools and `ciphey-chat`, the conversation. The history holds the texts checked, their plaintexts and the start
   of the other texts tried, for the newest 100 texts or 2 million characters. Each can be
   removed on its own, Settings clears them all, and "Keep a history in this browser" turns it
-  off. A word list from GitHub is kept with the repository and path it came from. Whatever is read back is checked field by field (`parseHistory`, `parseSettings`).
+  off. A word list from GitHub is kept with the repository and path it came from. Whatever is read back is checked field by field (`parseHistory`, `parseSettings`, `parseTurns`).
 - Identify's lookup links say which site they open and that the match goes there, and
   formats tagged as credentials, tokens or keys get none. The home page's details show the same
   links as text only, since that page promises that a text only leaves it through Share.
@@ -602,8 +632,8 @@ design/                                                  the social card, and th
   [data sources](https://github.com/bee-san/pyWhat/blob/main/docs/data-sources.md) and
   gibberish-or-not's NOTICE have the rest.
 - The end-to-end test fails if any request (WebSockets included, from the pages or the
-  workers) leaves the site's origin, but for the word lists it imports and the AI page's
-  service (it answers those itself, so it never asks either), if a built page's policy isn't exactly this one and its
+  workers) leaves the site's origin, but for the word lists it imports and the chat's and the AI
+  page's service (it answers those itself, so it never asks either), if a built page's policy isn't exactly this one and its
   first element, if the policy blocks anything, if hostile input becomes markup, or if the
   console shows an error.
 
@@ -702,6 +732,12 @@ The target is WCAG 2.2 AA.
   at the limit, and brought back after New; a refused key, a busy service and a model that can't be
   reached are explained where they can be put right; the key is only in one header, goes to one
   service, and isn't stored unless it's to be remembered; and no other page links to it;
+- in the chat, the same model finds a plaintext from a message with words around the text, the
+  answer has each decoder on the way, and its link opens the steps on the home page; a reply runs
+  the search again with the hint; Escape stops a run and it goes on from there; the conversation
+  survives a reload and New Chat, with Undo; every error of a service is explained in the
+  conversation; the box grows, sends with Enter and stays at the bottom of the window; and an
+  answer is said and gets the focus;
 - every page has its tags for link previews, and the picture they name is on the site;
 - and the accessibility and privacy checks above pass.
 

@@ -34,6 +34,9 @@ const TROUBLE: Readonly<Record<AiErrorKind, { title: (host: string) => string; f
   engine: { title: () => "Ciphey Stopped" },
 };
 
+/** Whether `kind` is one of the errors a run can end with. */
+export const isErrorKind = (kind: unknown): kind is AiErrorKind => typeof kind === "string" && Object.hasOwn(TROUBLE, kind);
+
 /** How to put an error to the reader. `service` is the one at the address, if it's in the list. */
 export function trouble({ kind, message }: AiError, host: string, service: Service | undefined): Trouble {
   const { title, field = null } = TROUBLE[kind];
