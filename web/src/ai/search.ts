@@ -59,6 +59,9 @@ export function findDecoder(name: string, decoders: readonly DecoderInfo[]): Dec
   return decoders.find((d) => plain(d.name) === wanted || plain(decoderName(d.name)) === wanted) ?? decoders.find((d) => d.aliases.some((a) => plain(a) === wanted));
 }
 
+/** The decoders' names for the model, with how to write a key for those that take one. */
+export const decoderList = (decoders: readonly DecoderInfo[]): string => decoders.map((d) => (d.keyFormat ? `${d.name} (key: ${d.keyFormat})` : d.name)).join("; ");
+
 /** What came of an action: in words for the model, the texts in the tree, and how many there are of them in all. */
 export interface Did {
   said: string;
@@ -160,8 +163,7 @@ export class AiSearch {
   async start(): Promise<{ decoders: string; text: string }> {
     const decoders = await this.bench.decoders();
     await this.learn(0, this.input, null);
-    const list = decoders.map((d) => (d.keyFormat ? `${d.name} (key: ${d.keyFormat})` : d.name)).join("; ");
-    return { decoders: list, text: `T0, the text to decode: ${this.describe(this.tree.get(0) as SessionNode, INSPECT_CHARS)}` };
+    return { decoders: decoderList(decoders), text: `T0, the text to decode: ${this.describe(this.tree.get(0) as SessionNode, INSPECT_CHARS)}` };
   }
 
   /** Does what the model asked, and says what came of it. `onProgress` follows a run of every decoder. */

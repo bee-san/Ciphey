@@ -13,11 +13,16 @@ export interface AiSettings {
   model: string;
   /** How many times the model may be asked before it has to answer. */
   maxSteps: number;
+  /** How long a reasoning model thinks. Some models refuse to be told, so by default they aren't. */
+  effort: Effort;
 }
+
+export const EFFORTS = ["default", "low", "medium", "high"] as const;
+export type Effort = (typeof EFFORTS)[number];
 
 export const AI_KEY = "ciphey-ai";
 export const MAX_STEPS = 100;
-export const AI_DEFAULTS: Readonly<AiSettings> = { baseUrl: "https://openrouter.ai/api/v1", apiKey: "", remember: false, model: "", maxSteps: 20 };
+export const AI_DEFAULTS: Readonly<AiSettings> = { baseUrl: "https://openrouter.ai/api/v1", apiKey: "", remember: false, model: "", maxSteps: 20, effort: "default" };
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -32,6 +37,7 @@ export function parseAiSettings(raw: unknown): AiSettings {
     remember: v.remember === true,
     model: text(v.model, "", 200),
     maxSteps: typeof steps === "number" && steps >= 1 && steps <= MAX_STEPS ? Math.round(steps) : AI_DEFAULTS.maxSteps,
+    effort: EFFORTS.find((e) => e === v.effort) ?? AI_DEFAULTS.effort,
   };
 }
 
