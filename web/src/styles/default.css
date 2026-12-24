@@ -319,24 +319,6 @@
 @keyframes arrive { from { opacity: 0; translate: 0 8px; } }
 @keyframes appear { from { opacity: 0; } }
 
-/* --- The hoist, in the flags' own colours, so only where the palette is theirs --- */
-
-:root:is(:not([data-theme]), [data-theme="light"], [data-theme="dark"]) {
-  .view--new::before { content: ""; background: url("./default/hoist-row.svg") left / contain no-repeat; aspect-ratio: 424 / 73; width: min(100%, 300px); }
-  /* Whoever has been here before gets to the box sooner */
-  &.has-history .view--new::before { content: none; }
-  /* Beside the box, where there's room */
-  @media (min-width: 1240px) {
-    .view--new::before, &.has-history .view--new::before { content: ""; position: absolute; top: 8px; left: -108px; width: 68px; aspect-ratio: 73 / 424; background-image: url("./default/hoist.svg"); }
-  }
-  /* It is hoisted once, on a first visit */
-  @media (prefers-reduced-motion: no-preference) {
-    &:not(.has-history) .view--new::before { animation: hoist 700ms var(--ease-out); }
-  }
-}
-
-@keyframes hoist { from { opacity: 0; transform: translateY(56px); } }
-
 /* The reader's own colours: the logo in the text's, and the filled parts keep an edge */
 @media (forced-colors: active) {
   :root:is(:not([data-theme]), [data-theme="light"], [data-theme="dark"], [data-theme="capptucin"], [data-theme="darcula"], [data-theme="girly"]) {

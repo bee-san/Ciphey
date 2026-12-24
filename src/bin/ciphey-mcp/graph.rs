@@ -198,21 +198,24 @@ fn encode_png(pixmap: &Pixmap) -> Option<Vec<u8>> {
     Some(file)
 }
 
-/// The colors of `pixmap`, slightly rounded, and the index of each pixel's color among them.
+/// The colors of `pixmap`, without those that are nearly the same, and the index of each
+/// pixel's color among them.
 /// `None` if there are more than 256.
 fn with_palette(pixmap: &Pixmap) -> Option<(Vec<u8>, Vec<u8>)> {
-    // The edges of text have hundreds of shades: those too close to tell apart become one
+    // The edges of text have hundreds of shades: those too close to tell apart become one,
+    // the first of them, so the background keeps its exact color
     let round = |channel: u8| (channel / 5) * 5;
     let mut colors: HashMap<[u8; 3], u8> = HashMap::new();
     let mut palette = Vec::new();
     let mut indexes = Vec::with_capacity(pixmap.pixels().len());
     for pixel in pixmap.pixels() {
-        let color = [pixel.red(), pixel.green(), pixel.blue()].map(round);
-        let index = match colors.get(&color) {
+        let color = [pixel.red(), pixel.green(), pixel.blue()];
+        let group = color.map(round);
+        let index = match colors.get(&group) {
             Some(&index) => index,
             None => {
                 let index = u8::try_from(colors.len()).ok()?;
-                colors.insert(color, index);
+                colors.insert(group, index);
                 palette.extend(color);
                 index
             }
@@ -474,7 +477,8 @@ mod tests {
         let picture = png(&graph).unwrap();
         let (info, pixels) = read_png(&picture);
         assert_eq!((info.width, info.height), (936, 236));
-        assert_eq!(pixels[..3], [255, 255, 255]);
+        // The canvas of the graph, #eaeef8
+        assert_eq!(pixels[..3], [234, 238, 248]);
         assert!(picture.len() < 25_000, "{}", picture.len());
 
         // The text is drawn: another text of the same length gives another picture

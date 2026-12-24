@@ -10,8 +10,8 @@
 // made and can be decoded further; the answer's card opens everything known about it, to copy
 // or share; the steps can be saved as an SVG; the history, the word lists and the themes are kept; a bad
 // crib is reported at the crib; Share makes a link with a preview, and the link that one leads
-// to opens and runs its search. Identify: a few strings are
-// identified and highlighted, and the filters and sorting work. Is it language?: a sentence
+// to opens and runs its search; a key typed in a text box makes a sound, unless that is switched off.
+// Identify: a few strings are identified and highlighted, and the filters and sorting work. Is it language?: a sentence
 // is language, a keyboard mash isn't. The AI page: a scripted model steers the real decoders to
 // a plaintext, and what can go wrong with a service is explained. On every page: axe-core finds no WCAG 2.2 A/AA or
 // best-practice violations, in every theme, at desktop and phone widths; keyboard focus is
@@ -1481,34 +1481,34 @@ for (const theme of ["tron-legacy", ...EVANGELION, "miku", "barbie", "lumon"]) {
   });
 }
 
-await check("default: its fonts are on every page, the name in flags on the home page, and only the shapes in the command line’s themes", async () => {
+await check("default: its fonts are on every page, no flags on the identify page, and only the shapes in the command line’s themes", async () => {
   const seen = [];
-  for (const [saved, flags] of [[undefined, true], ["dark", true], ["darcula", false], ["miku", null]]) {
+  for (const [saved, ours] of [[undefined, true], ["dark", true], ["darcula", false], ["miku", null]]) {
     const page = await open("", { saved });
     try {
       await engineReady(page);
       const look = () =>
         page.evaluate(async () => {
           await document.fonts.ready;
-          const hoist = getComputedStyle(document.getElementById("view-new"), "::before");
+          const before = getComputedStyle(document.getElementById("view-new"), "::before");
           return {
             fonts: performance.getEntriesByType("resource").filter((r) => r.name.includes("atkinson")).length,
             text: getComputedStyle(document.body).fontFamily.includes("Atkinson Hyperlegible Next") && getComputedStyle(document.getElementById("input")).fontFamily.includes("Atkinson Hyperlegible Mono"),
-            flags: hoist.content !== "none" && hoist.backgroundImage.includes("hoist"),
+            flags: before.content !== "none",
           };
         });
       const home = await look();
-      const ours = flags !== null;
-      assert(home.text === ours && home.fonts === (ours ? 2 : 0) && home.flags === (flags === true), `${saved ?? "match device"}: ${JSON.stringify(home)}`);
-      seen.push(`${saved ?? "match device"}${home.flags ? " with flags" : ""}`);
-      if (flags !== true) continue;
-      // On a phone they are above the title, and make room for the box after a first visit
+      const themed = ours !== null;
+      assert(home.text === themed && home.fonts === (themed ? 2 : 0) && (ours === null || !home.flags), `${saved ?? "match device"}: ${JSON.stringify(home)}`);
+      seen.push(`${saved ?? "match device"}`);
+      if (ours !== true) continue;
+      // Not on a phone either, before or after a first visit
       await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
-      assert((await look()).flags, "no flags on a phone");
+      assert(!(await look()).flags, "flags on a phone");
       await submit(page, EXAMPLES.find((x) => x.id === "morse").input);
       await decodeResult(page, 30_000);
       await page.click("#new");
-      assert(!(await look()).flags, "the flags are still there after the first visit");
+      assert(!(await look()).flags, "the flags are back after the first visit");
     } finally {
       await page.closeAll();
     }
@@ -1768,6 +1768,115 @@ await check("theme: the button switches theme and the choice is remembered", asy
     const kept = await page.evaluate(() => [document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor]);
     assert(kept[0] === "dark", `after reload ${kept}`);
     return kept[1];
+  } finally {
+    await page.closeAll();
+  }
+});
+
+// --- The sound of typing --------------------------------------------------------------------
+
+/** Counts what the page asks of the browser's audio from now on. */
+const countSounds = (page) =>
+  page.evaluate(() => {
+    window.__sounds = 0;
+    window.__audio = [];
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...rest) {
+      window.__sounds++;
+      return start.apply(this, rest);
+    };
+    window.AudioContext = class extends AudioContext {
+      constructor(...rest) {
+        super(...rest);
+        window.__audio.push(this);
+      }
+    };
+  });
+
+/** How many sounds `act` made. Keys less than 30 ms apart make one, so it waits before. */
+async function sounds(page, act) {
+  await new Promise((r) => setTimeout(r, 60));
+  const before = await page.evaluate(() => window.__sounds);
+  await act(page.keyboard);
+  return (await page.evaluate(() => window.__sounds)) - before;
+}
+
+/** What makes no sound in a text box. */
+const QUIET = {
+  "Shift, Control, Alt and Meta": async (k) => {
+    for (const key of ["Shift", "Control", "Alt", "Meta"]) await k.press(key);
+  },
+  Escape: (k) => k.press("Escape"),
+  "an arrow key": (k) => k.press("ArrowLeft"),
+  "a paste": async (k) => {
+    await k.down("Control");
+    await k.press("v");
+    await k.up("Control");
+  },
+};
+
+for (const [path, box] of [["", "#input"], ["identify/", "#text"], ["language/", "#text"], ["ai/", "#input"]]) {
+  await check(`sound: each key typed on ${path || "home"} makes one, and nothing else does`, async () => {
+    const page = await open(path);
+    try {
+      await countSounds(page);
+      await page.click(box);
+      for (const [what, act] of Object.entries(QUIET)) assert((await sounds(page, act)) === 0, `${what} made a sound`);
+      assert((await page.evaluate(() => window.__audio.length)) === 0, "the browser’s audio was asked for before a key was typed");
+      const first = await sounds(page, (k) => k.press("a"));
+      assert(first === 1, `the first key made ${first} sounds`);
+      await page.waitForFunction(() => window.__audio[0].state === "running", { timeout: 10_000 });
+      for (const key of ["b", "Space", "Backspace"]) {
+        const made = await sounds(page, (k) => k.press(key));
+        assert(made === 1, `${key} made ${made} sounds`);
+      }
+      const held = await sounds(page, async (k) => {
+        for (let i = 0; i < 4; i++) {
+          await k.down("c");
+          await new Promise((r) => setTimeout(r, 40));
+        }
+        await k.up("c");
+      });
+      assert(held === 1, `a key held down made ${held} sounds`);
+      for (const [what, act] of Object.entries(QUIET)) assert((await sounds(page, act)) === 0, `${what} made a sound, after the first key`);
+      await page.$eval("button", (el) => el.focus());
+      assert((await sounds(page, (k) => k.press("x"))) === 0, "a key on a button made a sound");
+      assert((await page.evaluate(() => window.__audio.length)) === 1, "more than one AudioContext");
+      return "one a key";
+    } finally {
+      await page.closeAll();
+    }
+  });
+}
+
+await check("sound: on at first, off at one press in the settings, for every page and after a reload", async () => {
+  const page = await open("");
+  try {
+    const typed = async (box) => {
+      await countSounds(page);
+      await page.focus(box);
+      return sounds(page, (k) => k.press("a"));
+    };
+    const on = () => page.$eval("#key-sounds", (el) => el.checked);
+    await page.click("#open-settings");
+    assert(await on(), "off at first");
+    await page.click("#key-sounds");
+    assert((await typed("#words")) === 0, "a sound right after it was switched off");
+    await page.reload({ waitUntil: "load" });
+    assert((await typed("#input")) === 0, "a sound after a reload");
+    await page.click("#open-settings");
+    assert(!(await on()), "on again after a reload");
+    await page.goto(`${base}language/`, { waitUntil: "load" });
+    assert((await typed("#text")) === 0, "a sound on another page");
+    await page.goto(base, { waitUntil: "load" });
+    await page.click("#open-settings");
+    await page.click('label[for="key-sounds"]');
+    await page.click("#new");
+    assert((await typed("#input")) === 1, "no sound after it was switched on again");
+    await page.reload({ waitUntil: "load" });
+    await page.click("#open-settings");
+    assert(await on(), "off after a reload, though it was switched on");
+    return "kept";
   } finally {
     await page.closeAll();
   }

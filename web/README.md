@@ -81,8 +81,20 @@ nothing to draw, so the buttons are off, and their tooltip says why.
 
 Settings has the themes (light and dark, the command line's Capptucin, Darcula and Girly Pop,
 [tron-ui](https://github.com/bee-san/tron-ui)'s Tron Legacy, CLU and ENCOM, two after Neon
-Genesis Evangelion, Evangelion and NERV, Hatsune Miku, Barbie, and Lumon, after Severance), word
-lists, the search's options, and what pyWhat should leave out.
+Genesis Evangelion, Evangelion and NERV, Hatsune Miku, Barbie, and Lumon, after Severance), the
+sound of typing, word lists, the search's options, and what pyWhat should leave out.
+
+### The sound of typing
+
+Each key typed in a text box makes a soft, deep “thock”, like a keyboard with foam in it. It's on
+until it's switched off in Settings, and that counts for every page and theme.
+`src/shell/key-sounds.ts` computes the sound with the Web Audio API, so there's no file to
+download: a thump that falls from 300 to 170 Hz and a tap of noise under 600 Hz, 60 ms in all.
+Pitch and level vary a little from key to key, and the wide keys are deeper.
+
+Shortcuts (a paste is one), modifiers, Escape, the arrow keys and a key held down are silent, and
+keys less than 30 ms apart make one sound. The browser's audio is first asked for at the first key,
+since browsers don't allow it sooner, and let go after half a minute without one.
 
 ### Word lists
 
@@ -195,10 +207,9 @@ look like themselves:
 
 ### The default theme
 
-Its idea is the signal. Ciphey's name flies beside the box on the home page in the
-[International Code of Signals](https://en.wikipedia.org/wiki/International_maritime_signal_flags),
-one flag for each letter: a cipher that is read by looking. By day the colours are the flags'
-(marine blue on cool white), by night a signal lamp's (yellow on navy).
+Its idea is the signal: a cipher that is read by looking. By day the colours are
+[the signal flags'](https://en.wikipedia.org/wiki/International_maritime_signal_flags) (marine blue
+on cool white), by night a signal lamp's (yellow on navy).
 
 - **Type.** [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/) Next, and Mono for
   what is encoded. They were drawn so that I, l and 1, or O and 0, can't be taken for each other,
@@ -208,18 +219,17 @@ one flag for each letter: a cipher that is read by looking. By day the colours a
   plaintext, which is filled with it and set large. Everything else is one of the navy's own greys.
 - **Surfaces.** Tone separates the page's areas. A frame is on what can be typed in, or lies over
   the page. Controls have corners of 10 px, and what holds other things 18 px.
-- **Motion.** What has just come moves for 200 ms: an answer, a dialog, a notification. The flags
-  are hoisted once, on a first visit. Nothing moves with `prefers-reduced-motion`.
+- **Motion.** What has just come moves for 200 ms: an answer, a dialog, a notification. Nothing
+  moves with `prefers-reduced-motion`.
 
 The colours are in `base.css` and the shapes in `src/styles/default.css`, which is for Light, Dark
-and Match Device, and for Capptucin, Darcula and Girly Pop: those are other palettes of it, without
-the flags. The other themes start from the plain shapes in `components.css`, `app.css`,
-`identify.css`, `language.css` and `ai.css`, and no rule of `default.css` reaches them, so a change
-to the default theme goes there. Its rules weigh more than the plain ones: one for all `h2` also
-beats `.history__list h2`.
+and Match Device, and for Capptucin, Darcula and Girly Pop: those are other palettes of it. The
+other themes start from the plain shapes in `components.css`, `app.css`, `identify.css`,
+`language.css` and `ai.css`, and no rule of `default.css` reaches them, so a change to the default
+theme goes there. Its rules weigh more than the plain ones: one for all `h2` also beats
+`.history__list h2`.
 
-The two hoists in `src/styles/default/`, down a halyard and along one, were drawn for this site. To
-make the fonts again (25 KB and 15 KB, for every weight), from
+To make the fonts again (25 KB and 15 KB, for every weight), from
 [Next](https://github.com/google/fonts/tree/main/ofl/atkinsonhyperlegiblenext) and
 [Mono](https://github.com/google/fonts/tree/main/ofl/atkinsonhyperlegiblemono), both SIL Open Font
 License:
@@ -243,7 +253,8 @@ entry in `SOCIAL`. Their addresses are whole ones on `https://bee-san.github.io/
 the apps don't resolve relative ones.
 
 The card is `public/og.png`, drawn from `design/social-card.html` by `npm run social-card`. It
-has colours of its own and shows what the page's “Hidden CTF flag” example goes through.
+has the Dark theme's colours, copied by hand from `base.css`, and shows what the page's “Hidden
+CTF flag” example goes through.
 Chat apps draw it about 400 px wide, so what has to be read there must be large.
 
 #### Previews of shared texts
@@ -572,7 +583,7 @@ design/                                                  the social card, and th
   where only `http(s)` links become links. The links in pyWhat's results open in a new tab
   with `rel="noopener noreferrer"`, and every page sets `referrer: no-referrer`.
 - What the site stores, all of it in this browser: in `localStorage`, `ciphey-theme`,
-  `ciphey-settings`, `ciphey-word-lists` and `ciphey-history`, and from the AI page `ciphey-ai`,
+  `ciphey-key-sounds`, `ciphey-settings`, `ciphey-word-lists` and `ciphey-history`, and from the AI page `ciphey-ai`,
   its connection, with the key only if it's to be remembered; in `sessionStorage`, the hand-off
   between tools. The history holds the texts checked, their plaintexts and the start
   of the other texts tried, for the newest 100 texts or 2 million characters. Each can be
@@ -657,6 +668,9 @@ The target is WCAG 2.2 AA.
   text leaves nothing of the last one on the page, and a long text it kept in part is whole
   again when opened; word lists, themes and settings are kept,
   and a crib that isn't a valid regex is explained and not used;
+- a key typed in a text box of any page makes one sound, and shortcuts, modifiers, a key held down
+  and buttons none; no audio is asked for before the first key; and the switch in Settings turns it
+  off for every page and after a reload;
 - the default theme's two fonts are on the page and the name in flags is on the home page, not in the
   command line's themes, which have only its shapes, and none of it in a theme with its own;
 - a Tron theme picked in Settings is on all three pages and after a reload, and its fonts,
