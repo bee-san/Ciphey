@@ -110,7 +110,7 @@ fn is_monotonous(letters: &[u8]) -> bool {
     }
     let total = letters.len() as f64;
     let pairs: usize = counts.iter().map(|&n| n * n.saturating_sub(1)).sum();
-    pairs as f64 / (total * (total - 1.0)) > 0.08 + 1.5 / total
+    pairs as f64 / (total * (total - 1.0)) > 0.12 + 1.0 / total
 }
 
 /// How much likelier `letters` are in English, by the three before each, than at random, as a

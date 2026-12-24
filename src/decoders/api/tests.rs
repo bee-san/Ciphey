@@ -2226,14 +2226,28 @@ fn decodings_that_are_not_plaintext_come_back_unmarked() {
     let decoded = caesar("xkcd");
     assert_eq!(decoded.candidates.len(), 25, "{decoded:#?}");
     assert!(decoded.plaintext().is_none());
-    assert!(decoded
-        .candidates
-        .iter()
-        .all(|c| c.key.is_none() && !c.is_plaintext()));
-    assert!(
-        decoded.candidates.iter().any(|c| c.text == "kxpq"),
-        "ROT13 is among them"
-    );
+    assert!(decoded.candidates.iter().all(|c| !c.is_plaintext()));
+    let rot13 = decoded.candidates.iter().find(|c| c.text == "kxpq");
+    let rot13 = rot13.expect("ROT13 is among them");
+    assert_eq!(rot13.key.as_deref(), Some("13"));
+
+    // Each with the key that gives it
+    for (decoder, text) in [
+        (
+            "affine",
+            "zoybkgpeotgfyzeydtgtcewyzeomipywbsocugtczncpgngzk",
+        ),
+        ("railfence", "xqzjk vwpfm dhgtl"),
+        ("rot47", "xqzjk vwpfm dhgtl"),
+    ] {
+        let decoded = decode_with(decoder, text, &DecodeOptions::default()).unwrap();
+        assert!(decoded.candidates.len() > 1, "{decoder}: {decoded:#?}");
+        for candidate in decoded.candidates {
+            let decrypted = with_key(decoder, text, candidate.key.as_deref().unwrap());
+            let texts = decrypted.candidates.iter().map(|c| &c.text);
+            assert!(texts.into_iter().any(|t| *t == candidate.text), "{decoder}");
+        }
+    }
 
     // A Base64 decoding that isn't English is still the decoding
     let decoded = base64("AAECAwQFBgc=");
