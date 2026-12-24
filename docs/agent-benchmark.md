@@ -27,11 +27,13 @@ A range is the lower and the higher of the two runs. Ciphey alone, the same buil
   wrong answers in two runs instead of 60.
 * **Opus 5.6 and Sonnet 5.6 go from 59% to 71% and from 51% to 64%.** What holds them back is
   [refusals](#refusals), not mistakes: they have 18 wrong answers in 2,984 sessions, in both arms together.
-* **Chains and ciphers gain the most**, and that is where Ciphey is needed: Haiku goes from 11% to 66%
+* **Hashes, chains and ciphers gain the most**: Haiku goes from 25% to 100% on hashes, from 11% to 66%
   on chains and from 25% to 69% on classical ciphers.
 * **Wrong answers that sound sure** are mostly Haiku's: 33 without Ciphey and 23 with it, in two runs.
   15 of the 23 came without a tool call. Haiku decoded the text itself and got a word or a letter
   wrong ("string password" for "strong password").
+
+The cases that a model refused in neither arm:
 
 | model | cases, all runs | correct without | correct with | gained with Ciphey | lost with Ciphey | wrong without | wrong with |
 |---|---:|---:|---:|---:|---:|---:|---:|
