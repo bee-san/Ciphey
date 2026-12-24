@@ -34,9 +34,7 @@ use crate::parallel::*;
 
 use crate::checkers::athena::Athena;
 use crate::checkers::checker_type::{Check, Checker};
-use crate::checkers::english::{
-    is_convincing, is_short_plaintext, short_plaintext, EnglishChecker,
-};
+use crate::checkers::english::{is_short_plaintext, short_plaintext, EnglishChecker};
 use crate::checkers::human_checker::human_checker;
 use crate::checkers::lemmeknow_checker::{
     is_ctf_flag_shaped, is_marked_ctf_flag, is_unmarked_ctf_flag,
@@ -44,7 +42,8 @@ use crate::checkers::lemmeknow_checker::{
 use crate::checkers::CheckerTypes;
 use crate::config::get_config;
 use crate::decoders::freedom::{
-    counted_free_steps, freedom, is_dead_end, outweighs_chance, too_free, Freedom,
+    counted_free_steps, freedom, is_dead_end, outweighs_chance, outweighs_readings, too_free,
+    Freedom,
 };
 use crate::detection::CheckerKind;
 use crate::searchers::helper_functions::{
@@ -394,9 +393,9 @@ fn prunes_free_paths() -> bool {
 /// whose decoders are `decoders` (see [`crate::decoders::freedom`]).
 ///
 /// After one, English needs [`MIN_LETTERS_AFTER_FREE_STEP`] letters and has to
-/// [outweigh chance](outweighs_chance). After more, it has to be
-/// [convincing](is_convincing), or a CTF flag with a flag word in its prefix if no step fitted a
-/// key that could have made it.
+/// [outweigh chance](outweighs_chance). After more, it has to
+/// [outweigh the readings](outweighs_readings), or be a CTF flag with a flag word in its prefix if
+/// no step fitted a key that could have made it.
 fn is_evidence(
     text: &str,
     checker_name: &str,
@@ -415,7 +414,7 @@ fn is_evidence(
             let fitted = decoders
                 .iter()
                 .any(|name| freedom(name) == Freedom::Fitting);
-            is_convincing(text) || (!fitted && is_marked_ctf_flag(text))
+            outweighs_readings(path, text) || (!fitted && is_marked_ctf_flag(text))
         }
     }
 }
@@ -1663,7 +1662,10 @@ mod tests {
         assert!(!passes(&stacked, "131.0.4.45", "LemmeKnow Checker"));
         // Unless the user said what the plaintext looks like
         assert!(passes(&stacked, "131.0.4.45", "Regex Checker"));
-        // A reversal and a cracker that asks for evidence for its key: known words too
+        // A reversal and a cracker, with evidence for its key or known words
+        let sentence = "therewasanotherreasontooforheropposition";
+        assert!(passes(&["Reverse", "Affine"], sentence, english));
+        assert!(!passes(&["Reverse", "Affine"], "hello world", english));
         assert!(passes(&["Reverse", "Vigenere"], "hello world", english));
         assert!(!passes(
             &["Reverse", "Vigenere"],
@@ -1671,8 +1673,8 @@ mod tests {
             english
         ));
         // Any other two are too free, whatever they give
-        assert!(!passes(&["Reverse", "Beaufort"], "hello world", english));
-        assert!(!passes(&["rot47", "Affine"], "hello world", english));
+        assert!(!passes(&["Reverse", "Porta"], sentence, english));
+        assert!(!passes(&["rot47", "Affine"], sentence, english));
         // One: the checker decides, but two letters and an accent are junk
         assert!(passes(&["rot47", "Base91"], "tend", english));
         assert!(!passes(&["rot47", "Base91"], "S\u{31e}O", english));
