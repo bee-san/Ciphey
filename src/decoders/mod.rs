@@ -134,6 +134,8 @@ pub mod dna_nucleotide_decoder;
 pub mod dtmf_decoder;
 /// The ebcdic_decoder module decodes EBCDIC, the character encoding of IBM mainframes
 pub mod ebcdic_decoder;
+/// How much likelier a text is as English than as letters that say nothing
+mod evidence;
 /// The four_square_decoder module cracks the four-square cipher
 pub mod four_square_decoder;
 /// How freely each decoder can bend junk into text the checkers accept

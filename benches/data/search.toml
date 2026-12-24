@@ -1225,6 +1225,14 @@ input = "dGVlTSBlbSB0YSBlaHQgZGxvIGVzdW9odGhnaWwgcmV0ZmEgdGhnaW5kaW0gZG5hIGduaXJ
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# a = 25 and b = 6, then reversed: names and a typing mistake, and no spaces
+kind = "multi"
+name = "affine_reverse"
+layers = ["Affine", "Reverse"]
+input = "zoybkgpeotgfyzeydtgtcewyzeomipywbsocugtczncpgngzk"
+expected = "whatarethenamesofkiryuschikcenandichibanscrawfish"
+
+[[case]]
 kind = "multi"
 name = "base64_reverse"
 layers = ["Base64", "Reverse"]

@@ -7,18 +7,17 @@
 //! the checkers see, until one of them passes by chance. So the search counts these free steps,
 //! and unless a crib or a wordlist accepted the answer:
 //!
-//! * with one free step, the checkers decide, and for the decoders that found most of the junk
-//!   with it alone the answer must also [outweigh chance](outweighs_chance);
-//! * with two, both must be transforms that people stack, such as ROT13 and Reverse, and the
-//!   answer must be convincing by itself: known words, or a CTF flag with a flag word;
-//! * a cracker that asks for evidence for its key ([`Vigenère`](PROVEN)) may also follow a
-//!   Reverse, if the answer is convincing;
+//! * with one free step, the checkers decide, but the answer must also
+//!   [outweigh chance](outweighs_chance): text without spaces, and what the decoders found that
+//!   made most of the junk with one step alone;
+//! * with two, both must be transforms that people stack, such as ROT13 and Reverse, or a
+//!   Reverse and then a cracker that is allowed [after one](AFTER_REVERSAL). The answer must have
+//!   more [evidence](super::evidence) than the number of readings explains, or be
+//!   [convincing by its words](outweighs_readings);
 //! * other paths are [`too_free`] and aren't searched. That also ends the search of an input
 //!   without a plaintext in about a second instead of at the timeout.
 //!
-//! The words are what tells the answers behind two transforms apart: `docs/benchmark-e2e.md`
-//! has the numbers. They don't help behind a key-fitting cracker, which picks the key that
-//! makes the most words (`EUROPEHASIO`, from the Null cipher and shuffled letters).
+//! `docs/benchmark-e2e.md` has the numbers.
 //!
 //! One step doesn't count: reversing the text right after a key-fitting step, as the last
 //! step. "XOR with a repeating key, then reverse" is a real layering: the XOR cracker fits its
@@ -27,9 +26,11 @@
 
 use super::baconian_decoder::reads_letter_case;
 use super::crack_results::CrackResult;
-use super::soundex_decoder::split_score;
-use super::{hill_decoder, t9_decoder};
-use crate::storage::ngrams::LetterRun;
+use super::evidence::evidence;
+use super::{hill_decoder, periodic_key, t9_decoder};
+use crate::checkers::english::{identify, is_convincing};
+use gibberish_or_not::{is_word, Lang, Sensitivity};
+use std::collections::HashSet;
 
 /// How a decoder can turn text that says nothing into text that passes the checks.
 ///
@@ -141,19 +142,19 @@ const STACKED: &[&str] = &[
     "railfence",
 ];
 
-/// The [`FITTING`] crackers that only answer if the plaintext is so much more likely in English
-/// than at random that the number of keys is no explanation (see
-/// [`periodic_key`](super::periodic_key)). A [`REVERSALS`] step before one only doubles the
-/// readings: with 43,000 texts that weren't Vigenère, its cracker had no wrong answer.
-const PROVEN: &[&str] = &["Vigenere"];
-
-/// The [`TRANSFORMS`] with a single reading that a [`PROVEN`] cracker can't undo itself, as it
-/// does Caesar's.
+/// The [`TRANSFORMS`] with a single reading that a cracker can't undo itself, as it does
+/// Caesar's.
 const REVERSALS: &[&str] = &["Reverse", "Reverse each word"];
+
+/// The crackers that may follow one of the [`REVERSALS`], which only doubles the readings, so what
+/// they find is as good as without it. The other order needs no search of its own: reversing a
+/// text and changing its letters can be undone in either order, and only the text that is the
+/// right way round looks like English to a cracker.
+const AFTER_REVERSAL: &[&str] = &["Affine", "Beaufort", "Vigenere"];
 
 /// Whether a path of `decoders` (by name) is too free to follow: two or more steps count as
 /// free (see [`counted_free_steps`]), except two [`STACKED`] transforms, or one of the
-/// [`REVERSALS`] and a [`PROVEN`] cracker, with the second one last.
+/// [`REVERSALS`] and a cracker that may be [after it](AFTER_REVERSAL), with the second one last.
 ///
 /// A path that is too free stays too free, whatever follows, so the search doesn't extend it.
 pub fn too_free(decoders: &[&str]) -> bool {
@@ -162,34 +163,71 @@ pub fn too_free(decoders: &[&str]) -> bool {
         [] | [_] => false,
         [first, second] => {
             let allowed = STACKED.contains(first) && STACKED.contains(second)
-                || REVERSALS.contains(first) && PROVEN.contains(second);
+                || REVERSALS.contains(first) && AFTER_REVERSAL.contains(second);
             !allowed || decoders.last() != Some(second)
         }
         _ => true,
     }
 }
 
-/// How much likelier than chance an answer has to be, as a power of ten, once the number of keys
-/// that were tried is taken off.
-const MARGIN: f64 = 2.0;
+/// The least [`evidence`] for what the decoders that hide a message in a text find, the Null cipher
+/// and Baconian in the letter case of a text.
+const MIN_HIDDEN_EVIDENCE: f64 = 2.0;
 
 /// The least [`t9_decoder::evidence`] for a sentence. Of 200,000 random strings of 16 digits the
 /// decoder reads 1.0% as English and 0.02% have this much; of phrases of two words 95% have it, of
 /// three or more 99%.
 const MIN_T9_EVIDENCE: f64 = 1.25;
 
-/// Whether the plaintext `text` that `path` found is more than what its key-fitting step finds in
-/// text that says nothing. The English checker had accepted it, but these four decoders show it so
-/// many readings that some pass:
+/// Behind two free steps, the least [`evidence`] once the number of readings is taken off.
 ///
+/// With 3, none of 390 inputs without a plaintext had an answer that needed it, and with 2 one did.
+/// Held-out sentences of 40 to 80 letters behind a reversal and Affine all had 9 or more left.
+/// Beaufort has many more keys, and there the one with the least had 2.4.
+const MARGIN: f64 = 3.0;
+
+/// Text without spaces needs [`evidence`] from this many letters on, see [`outweighs_chance`].
+/// Shorter ones are single words, which the English checker looks up.
+const MIN_LETTERS_FOR_EVIDENCE: usize = 8;
+
+/// log10 of how many readings of its input the decoder of `step` chose this one from, 0 if that
+/// isn't known here.
+fn log10_readings(step: &CrackResult) -> f64 {
+    let key = step.key.as_deref().unwrap_or_default();
+    match step.decoder {
+        "caesar" => 25f64.log10(),
+        "railfence" => 72f64.log10(),
+        "rot47" => 93f64.log10(),
+        "Affine" => 285f64.log10(),
+        "Hill" => hill_decoder::log10_keys(key),
+        "Beaufort" | "Vigenere" | "Vigenere Autokey" => periodic_key::log10_keys::<26>(key.len()),
+        "Monoalphabetic Substitution" => {
+            // Alphabets that only differ in letters that the text doesn't have give the same reading
+            let letters = step.encrypted_text.bytes().filter(u8::is_ascii_alphabetic);
+            let different: HashSet<u8> = letters.map(|b| b.to_ascii_lowercase()).collect();
+            (27 - different.len()..=26)
+                .map(|n| (n as f64).log10())
+                .sum()
+        }
+        _ => 0.0,
+    }
+}
+
+/// Whether the plaintext `text`, behind the only free step of `path` or none, is more than what the
+/// decoders find in text that says nothing. The English checker had accepted it, but it takes some
+/// junk, and these show it so many readings that some pass:
+///
+/// * **Text without spaces**, with any free step. The checker only has its letters to go by, and
+///   accepts sentences written backwards (`noitisopporehrofootnosaerrehtonasawereht`), pieces of
+///   sentences from a wrong rail fence and what the substitution cracker makes of random letters.
+///   They have less evidence than there are keys. Of 599 sentences of 40 to 80 letters behind Affine,
+///   Caesar, Atbash, Beaufort and Vigenère all had more.
 /// * **Hill** tries 157,248 keys of 2×2. Of random strings of 20 letters 5% had one that made
-///   English of them (`WRONSOTOWEHAWGHETHEF`), and 0.02% with this rule, which loses 4% of the
-///   plaintexts of 20 letters and under 1% of longer ones. The letters have to be likelier as
-///   English than as random letters by more than the number of keys.
-/// * **Null cipher** picks a few letters out of a text by 26 rules, so they are compared with
-///   letters that are as frequent as in English. Splitting into words isn't enough:
-///   `YTIETINTAR` is `TIE TIN TAR` and two letters. Of 32,000 texts without a message 147 had one,
-///   and 12 with this rule, which loses 1% of the messages.
+///   English of them (`WRONSOTOWEHAWGHETHEF`), and 1 in 6,000 with this rule, which loses 5% of
+///   the plaintexts of 20 letters and under 1% from 30 on.
+/// * **Null cipher** picks a few letters out of a text by 26 rules. Splitting into words isn't
+///   enough: `YTIETINTAR` is `TIE TIN TAR` and two letters. Of 12,000 texts without a message 68 had
+///   one, and 8 with this rule, which loses 1% of the messages.
 /// * **Baconian** in the letter case of a cover text reads any text whose case changes often,
 ///   as ROT47's other shifts make it. If there is a free step too, it has to be like the Null
 ///   cipher.
@@ -197,12 +235,11 @@ const MIN_T9_EVIDENCE: f64 = 1.25;
 pub(crate) fn outweighs_chance(path: &[CrackResult], text: &str) -> bool {
     let decoders: Vec<&str> = path.iter().map(|step| step.decoder).collect();
     let has_free_step = counted_free_steps(&decoders).next().is_some();
-    let key = |step: &CrackResult| step.key.clone().unwrap_or_default();
+    let is_unspaced = has_free_step && is_unspaced_sentence(text);
     path.iter().all(|step| match step.decoder {
-        "Hill" => evidence(text, Noise::Uniform) >= hill_decoder::log10_keys(&key(step)) + MARGIN,
-        "Null cipher" => evidence(text, Noise::English) >= MARGIN,
-        "Baconian" if has_free_step && reads_letter_case(&key(step)) => {
-            evidence(text, Noise::English) >= MARGIN
+        "Null cipher" => evidence(text) >= MIN_HIDDEN_EVIDENCE,
+        "Baconian" if has_free_step && reads_letter_case(step.key.as_deref().unwrap_or("")) => {
+            evidence(text) >= MIN_HIDDEN_EVIDENCE
         }
         "T9" => step
             .unencrypted_text
@@ -212,40 +249,45 @@ pub(crate) fn outweighs_chance(path: &[CrackResult], text: &str) -> bool {
             .is_none_or(|sentence| {
                 t9_decoder::evidence(&step.encrypted_text, sentence) >= MIN_T9_EVIDENCE
             }),
+        name if name == "Hill" || is_unspaced && freedom(name) != Freedom::Fixed => {
+            evidence(text) >= log10_readings(step)
+        }
         _ => true,
     })
 }
 
-/// The letters that chance gives.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Noise {
-    /// Every letter is as likely.
-    Uniform,
-    /// They are as frequent as in English.
-    English,
+/// Whether `text` is long enough for a sentence and has no spaces between its words. Other
+/// languages don't count: there is no evidence for them.
+fn is_unspaced_sentence(text: &str) -> bool {
+    let text = text.trim();
+    let letters = text.chars().filter(|c| c.is_alphabetic()).count();
+    letters >= MIN_LETTERS_FOR_EVIDENCE
+        && !text.contains(char::is_whitespace)
+        && !is_word(&text.to_lowercase())
+        && identify(text, Sensitivity::Medium).is_none_or(|language| language == Lang::En)
 }
 
-/// What a letter that isn't in a word takes off the [`evidence`].
-const STRAY_LETTER_PENALTY: f64 = 1.5;
-
-/// How much likelier the ASCII letters of `text` are as English than as `noise`, as a power of
-/// ten, by the letters before each or by the frequent words they split into. The words are better
-/// evidence for short messages, whose words may be next to each other in few others: `MEETATDAWN`
-/// has two letters after `MEETAT` that English seldom has there.
-fn evidence(text: &str, noise: Noise) -> f64 {
-    let letters: String = text
-        .chars()
-        .filter(char::is_ascii_alphabetic)
-        .map(|letter| letter.to_ascii_lowercase())
-        .collect();
-    let by_chance = |letter| match noise {
-        Noise::Uniform => -26f64.log10(),
-        Noise::English => LetterRun::default().push(letter),
-    };
-    let mut run = LetterRun::default();
-    let as_letters: f64 = letters.bytes().map(|letter| run.push(letter)).sum();
-    let as_words = split_score(&letters, |letter| by_chance(letter) - STRAY_LETTER_PENALTY);
-    as_letters.max(as_words) - letters.bytes().map(by_chance).sum::<f64>()
+/// Whether the plaintext `text`, behind the two free steps of `path`, is more than the number of
+/// readings of the input explains. The English checker had accepted it.
+///
+/// Its [`evidence`] has to outweigh that number by [`MARGIN`]. A name or a typing mistake doesn't
+/// hurt it much: `whatarethenamesofkiryuschikcenandichibanscrawfish` has 8.5, and 5.5 is enough
+/// behind Reverse and Affine.
+///
+/// A short text can't have that much. Behind the steps with few readings, the [`STACKED`] ones, and
+/// behind Vigenère, whose cracker asks for evidence itself, known words will do too
+/// ([`is_convincing`]).
+pub(crate) fn outweighs_readings(path: &[CrackResult], text: &str) -> bool {
+    let readings: f64 = path.iter().map(log10_readings).sum();
+    if evidence(text) >= readings + MARGIN {
+        return true;
+    }
+    let words_will_do = path.iter().all(|step| {
+        freedom(step.decoder) == Freedom::Fixed
+            || STACKED.contains(&step.decoder)
+            || step.decoder == "Vigenere"
+    });
+    words_will_do && is_convincing(text) && (!is_unspaced_sentence(text) || evidence(text) >= 0.0)
 }
 
 /// Whether every step after a path of `decoders` (by name) would make it [`too_free`].
@@ -350,6 +392,78 @@ mod tests {
     }
 
     #[test]
+    fn unspaced_sentences_need_more_evidence_than_there_are_keys() {
+        let passes = |decoder, text: &str| outweighs_chance(&[step(decoder, "", text, "")], text);
+        // Both are English to the checker
+        assert!(passes("Affine", "therewasanotherreasontooforheropposition"));
+        let backwards = "noitisopporehrofootnosaerrehtonasawereht";
+        assert!(!passes("Affine", backwards));
+        assert!(!passes("atbash", backwards));
+        assert!(!passes(
+            "railfence",
+            "toseherefobersteetelthoryfnldoteaidwhaerinrdgamrff"
+        ));
+        // Without a free step nobody could have made it up
+        assert!(passes("Base64", backwards));
+        // The checker looks words up, and needs no help with spaces
+        assert!(passes("caesar", "mississippi"));
+        assert!(passes("caesar", "kiryu"));
+        assert!(passes(
+            "caesar",
+            "noitisoppo rehrofootnosaer rehtona sawereht"
+        ));
+
+        // What the substitution cracker made of another cipher. With 17 different letters, 10^21
+        // of its alphabets differ
+        let substitution = |text: &str| {
+            let step = step("Monoalphabetic Substitution", text, text, "");
+            outweighs_chance(&[step], text)
+        };
+        assert!(!substitution(
+            "derelivemydiferthanoldabledisuninethaveitdowevertatecapsagal"
+        ));
+        assert!(substitution(
+            "hiscountenancerathergainedinausterityandhescarcelyopenedhislips"
+        ));
+    }
+
+    #[test]
+    fn two_free_steps_need_evidence_for_their_readings() {
+        let passes = |decoders: [&'static str; 2], key, text: &str| {
+            let steps = [
+                step(decoders[0], "", "", ""),
+                step(decoders[1], "", text, key),
+            ];
+            outweighs_readings(&steps, text)
+        };
+        let names = "whatarethenamesofkiryuschikcenandichibanscrawfish";
+        assert!(passes(["Reverse", "Affine"], "a=25, b=6", names));
+        assert!(passes(["Reverse", "caesar"], "20", names));
+        assert!(passes(["Reverse", "atbash"], "", names));
+        // A longer key needs more: 10^1.3 key lengths and 26 shifts for each letter
+        let sentence = "therewasanotherreasontooforheropposition";
+        assert!(passes(["Reverse", "Beaufort"], "SECRET", sentence));
+        assert!(!passes(
+            ["Reverse", "Beaufort"],
+            "SECRETSECRETSECRET",
+            sentence
+        ));
+
+        // Short texts can't have that much, so their words count behind steps with few readings
+        assert!(passes(["Reverse", "caesar"], "3", "glad he dines"));
+        assert!(passes(["Reverse", "Vigenere"], "KEY", "glad he dines"));
+        assert!(!passes(["Reverse", "Affine"], "a=3, b=1", "glad he dines"));
+        // but not for text that is likelier by chance
+        assert!(!passes(["Reverse", "caesar"], "3", "tententententententen"));
+        // From an input without a plaintext: shuffled letters behind ROT47
+        assert!(!passes(
+            ["caesar", "rot47"],
+            "",
+            "TTHE LE D TINTS AS=ANGE T=ANTS;CAR ERERITSE THEDFANGED ASSE" // codespell:ignore
+        ));
+    }
+
+    #[test]
     fn t9_needs_evidence() {
         let passes = |digits: &str, sentence: &str| {
             outweighs_chance(&[step("T9", digits, sentence, "")], sentence)
@@ -370,7 +484,7 @@ mod tests {
     #[test]
     fn a_final_reverse_after_a_fitting_step_is_not_counted() {
         assert!(!too_free(&["Vigenere", "Reverse"]));
-        assert!(too_free(&["Reverse", "Beaufort"]));
+        assert!(too_free(&["Reverse", "Porta"]));
         assert!(too_free(&["Reverse", "Vigenere", "Reverse"]));
         assert!(too_free(&["Vigenere", "Reverse", "Base64"]));
         let counted: Vec<_> = counted_free_steps(&["Base64", "Vigenere", "Reverse"]).collect();
@@ -378,7 +492,7 @@ mod tests {
     }
 
     #[test]
-    fn one_free_step_or_two_transforms_are_allowed() {
+    fn one_free_step_or_two_that_go_together_are_allowed() {
         for path in [
             &[][..],
             &["Base64", "Vigenere"],
@@ -386,7 +500,8 @@ mod tests {
             &["atbash", "Reverse each word"],
             &["Reverse", "Base64", "caesar"],
             &["rot47", "railfence"],
-            &["Reverse", "Vigenere"],
+            &["Reverse", "Affine"],
+            &["Reverse", "Beaufort"],
             &["Base64", "Reverse each word", "Vigenere"],
         ] {
             assert!(!too_free(path), "{path:?}");
@@ -398,7 +513,9 @@ mod tests {
         for path in [
             &["atbash", "Vigenere"][..],
             &["Vigenere", "Vigenere"],
-            &["Reverse", "Affine"],
+            &["caesar", "Affine"],
+            &["Affine", "Reverse"],
+            &["Reverse", "Porta"],
             &["Reverse", "caesar", "Base64"],
             &["Reverse", "caesar", "Reverse"],
         ] {
