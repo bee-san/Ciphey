@@ -96,7 +96,8 @@ pub mod backslash_escape_decoder;
 pub mod baconian_decoder;
 /// The base32_decoder module decodes base32
 pub mod base32_decoder;
-/// The base32_variants_decoder module decodes base32hex, Crockford's Base32 and z-base-32
+/// The base32_variants_decoder module decodes base32hex, Crockford's Base32, z-base-32 and the
+/// Nano alphabet
 pub mod base32_variants_decoder;
 /// The base36_decoder module decodes Base36 (bytes as one big-endian radix-36 integer)
 pub mod base36_decoder;
