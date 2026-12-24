@@ -746,11 +746,11 @@ mod tests {
         );
         // Else only `--top-results` lists it
         let short = "the lazy dog";
-        let step = |name| CrackResult {
-            decoder: name,
+        let behind_caesar = |decoder| CrackResult {
+            decoder,
             ..step(&Decoder::<CaesarDecoder>::new(), short, "English Checker")
         };
-        let path = vec![step("caesar"), step("Vigenere")];
+        let path = vec![behind_caesar("caesar"), behind_caesar("Vigenere")];
         assert!(confidence(&found(short, path)) < 0.7);
         // Reversing after a key-fitting step isn't counted, as in the search
         let reverse = || {
