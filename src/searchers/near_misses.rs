@@ -9,7 +9,8 @@ use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::time::Duration;
 
-use crate::decoders::freedom::{freedom, log10_keys, too_free, Freedom, SUBSTITUTION};
+use super::deep_pass;
+use crate::decoders::freedom::{freedom, log10_keys, Freedom, SUBSTITUTION};
 use crate::storage::ngrams::LetterRun;
 use crate::{CrackResult, DecoderResult};
 
@@ -309,7 +310,7 @@ pub struct SearchReport {
 impl SearchReport {
     /// The report of a search that ended with `ending` after `elapsed`, whose near misses are
     /// `near_misses`, and that tried every decoder behind each of `first_ciphers` but those that
-    /// made the path too free.
+    /// neither of its passes tries there.
     pub(crate) fn new(
         ending: Ending,
         elapsed: Duration,
@@ -324,21 +325,21 @@ impl SearchReport {
                 .iter()
                 .copied()
                 .filter(|(first, second)| {
-                    first_ciphers.contains(first) && too_free(&[first, second])
+                    first_ciphers.contains(first) && !deep_pass::tries(first, second)
                 })
                 .collect(),
         }
     }
 }
 
-/// Two ciphers that people use one after the other, in the order that undoes them, the most
-/// common first.
+/// Two ciphers that people may use one after the other, in the order that undoes them, the most
+/// common first. The deep pass has most of the common ones, these are what it leaves out.
 const COMMON_PAIRS: &[(&str, &str)] = &[
-    ("atbash", "Vigenere"),
-    ("railfence", "Affine"),
-    ("railfence", "Vigenere"),
-    ("Affine", "railfence"),
-    ("Reverse", "Columnar Transposition"),
+    ("Vigenere", "Columnar Transposition"),
+    ("Affine", "Vigenere"),
+    ("railfence", "Columnar Transposition"),
+    ("railfence", "Playfair"),
+    ("caesar", "Playfair"),
 ];
 
 /// The first cipher in `path`, if there is one.
@@ -484,11 +485,11 @@ mod tests {
             )
         };
         assert!(report(&[]).skipped.is_empty());
-        let skipped = report(&["railfence", "caesar"]).skipped;
+        let skipped = report(&["railfence", "atbash"]).skipped;
         assert!(!skipped.is_empty());
         for (first, second) in skipped {
             assert_eq!(first, "railfence");
-            assert!(too_free(&[first, second]));
+            assert!(!deep_pass::tries(first, second));
         }
         // A renamed decoder would never be listed again
         for name in COMMON_PAIRS

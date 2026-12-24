@@ -18,9 +18,8 @@
 //!    and in transpositions of it (reversed text, rail fence).
 //! 4. No Caesar, Atbash or Affine key turns it into English, and it isn't English as it is.
 //!
-//! In a search, other decoders wait for the slowest. There, [`crack_quickly`] gives up early and
-//! leaves texts under 100 letters alone, and the search comes back to the [`open_question`]s once it
-//! has nothing better to do.
+//! In a search, other decoders wait for the slowest. So [`crack_quickly`] is for the search's first
+//! pass, and the thorough search for the deep pass.
 //!
 //! Every substitution of one plaintext has the same letter pattern, so results are cached
 //! by pattern. The 25 Caesar shifts of a ciphertext, which a search with a crib tries next,
@@ -46,9 +45,6 @@ use std::time::Duration;
 /// Fewer letters than this have too many keys that make sentences of them: of 30 letters without
 /// spaces, the search is sure of the key in 1 text of 20.
 const MIN_LETTERS: usize = 30;
-
-/// [`crack_quickly`] leaves texts with fewer letters than this alone. They take the longest.
-const MIN_QUICK_LETTERS: usize = 100;
 
 /// Minimum index of coincidence of a long text. A substitution doesn't change it. English has
 /// about 0.066, Vigenère averages 0.044 and random letters 0.038. Short texts vary more, so they
@@ -95,21 +91,18 @@ pub(crate) fn forget_search_cache() {
 }
 
 /// What [`Crack::crack`] does, but in less time, for the searches that try every decoder on many
-/// texts. `None` if it doesn't look at `text` at all, because it is no substitution or too short to
-/// be quick. It runs on one thread.
-pub(crate) fn crack_quickly(text: &str, checker: &CheckerTypes) -> Option<CrackResult> {
+/// texts. `None` if it doesn't look at `text` at all, because it is no substitution or has fewer than
+/// `min_letters`: the shorter a text, the longer it takes. It runs on one thread.
+pub(crate) fn crack_quickly(
+    text: &str,
+    checker: &CheckerTypes,
+    min_letters: usize,
+) -> Option<CrackResult> {
     let ciphertext = Ciphertext::parse(text).ok()?;
-    (ciphertext.letters.len() >= MIN_QUICK_LETTERS).then(|| {
+    (ciphertext.letters.len() >= min_letters).then(|| {
         let decoder = Decoder::<MonoalphabeticSubstitutionDecoder>::new();
         decoder.crack_with(text, checker, Effort::Quick)
     })
-}
-
-/// Whether [`Crack::crack`] may find a key for `text` that [`crack_quickly`] didn't: the letter
-/// pattern of the text if so. Texts with the same pattern have the same plaintext.
-pub(crate) fn open_question(text: &str) -> Option<u64> {
-    let ciphertext = Ciphertext::parse(text).ok()?;
-    Some(ciphertext.pattern)
 }
 
 /// The monoalphabetic substitution cracker. Call:
@@ -1219,19 +1212,17 @@ mod tests {
     }
 
     #[test]
-    fn a_quick_search_leaves_short_texts_open() {
+    fn a_quick_search_leaves_short_texts_alone() {
         let checker = athena();
         let (short, plaintext) = SHORT[1];
-        assert!(crack_quickly(short, &checker).is_none());
-        assert!(open_question(short).is_some());
-        assert_eq!(open_question(short), open_question(&caesar(short, 1)));
+        assert!(crack_quickly(short, &checker, short.len() + 1).is_none());
+        assert!(crack_quickly(short, &checker, short.len()).is_some());
         // Long ones are cracked
-        let result = crack_quickly(CIPHEY_CIPHERTEXT, &checker).unwrap();
+        let result = crack_quickly(CIPHEY_CIPHERTEXT, &checker, 100).unwrap();
         assert_eq!(result.unencrypted_text.unwrap(), [CIPHEY_PLAINTEXT]);
         // Neither looks at what isn't a cryptogram
         for text in ["Hello, World!", plaintext, "aGVsbG8gdGhlcmUgZ2VuZXJhbA=="] {
-            assert!(crack_quickly(text, &checker).is_none(), "{text}");
-            assert_eq!(open_question(text), None, "{text}");
+            assert!(crack_quickly(text, &checker, 1).is_none(), "{text}");
         }
     }
 

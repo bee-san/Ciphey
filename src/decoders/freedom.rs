@@ -29,6 +29,7 @@ use super::crack_results::CrackResult;
 use super::evidence::evidence;
 use super::{hill_decoder, periodic_key, t9_decoder};
 use crate::checkers::english::{identify, is_convincing};
+use crate::checkers::lemmeknow_checker::is_marked_ctf_flag;
 use gibberish_or_not::{is_word, Lang, Sensitivity};
 use std::collections::HashSet;
 
@@ -146,20 +147,21 @@ const STACKED: &[&str] = &[
 /// Caesar's.
 const REVERSALS: &[&str] = &["Reverse", "Reverse each word"];
 
-/// The crackers that only answer if the plaintext is so much likelier in English than by chance
-/// that the number of their keys is no explanation, by better models of English than
-/// [`evidence`](super::evidence) has: see [`periodic_key`](super::periodic_key) and
-/// [`substitution_key`](super::substitution_key).
-const PROVEN: &[&str] = &[SUBSTITUTION, "Vigenere"];
-
 /// The crackers that may follow one of the [`REVERSALS`], which only doubles the readings, so what
 /// they find is as good as without it. The other order needs no search of its own: reversing a
 /// text and changing its letters can be undone in either order, and only the text that is the
 /// right way round looks like English to a cracker.
-const AFTER_REVERSAL: &[&str] = &["Affine", "Beaufort", SUBSTITUTION, "Vigenere"];
+const AFTER_REVERSAL: &[&str] = &["Affine", "Beaufort", "Vigenere"];
 
 /// The cracker of simple substitutions, the ones of Caesar and Affine among them.
+///
+/// It only answers if the plaintext is so much likelier in English than by chance that the number of
+/// its keys is no explanation, by a better model of English than [`evidence`] has: see
+/// [`substitution_key`](super::substitution_key).
 pub(crate) const SUBSTITUTION: &str = "Monoalphabetic Substitution";
+
+/// What it leaves open is which of the keys is right that differ in two letters.
+const SUBSTITUTIONS_LEFT: f64 = 325.0;
 
 /// Whether a path of `decoders` (by name) is too free to follow: two or more steps count as
 /// free (see [`counted_free_steps`]), except two [`STACKED`] transforms, or one of the
@@ -194,6 +196,9 @@ const MIN_T9_EVIDENCE: f64 = 1.25;
 /// Held-out sentences of 40 to 80 letters behind a reversal and Affine all had 9 or more left.
 /// Beaufort has many more keys, and there the one with the least had 2.4.
 const MARGIN: f64 = 3.0;
+
+/// The [`evidence`] of a CTF flag with a flag word in it, see [`margin_over_choices`].
+const FLAG_EVIDENCE: f64 = 8.0;
 
 /// Text without spaces needs [`evidence`] from this many letters on, see [`outweighs_chance`].
 /// Shorter ones are single words, which the English checker looks up.
@@ -230,7 +235,7 @@ fn log10_readings(step: &CrackResult) -> f64 {
 ///   accepts sentences written backwards (`noitisopporehrofootnosaerrehtonasawereht`) and pieces of
 ///   sentences from a wrong rail fence. They have less evidence than there are keys. Of 599
 ///   sentences of 40 to 80 letters behind Affine, Caesar, Atbash, Beaufort and Vigenère all had
-///   more. The substitution cracker asks for more [itself](PROVEN).
+///   more. The substitution cracker asks for more [itself](SUBSTITUTION).
 /// * **Hill** tries 157,248 keys of 2×2. Of random strings of 20 letters 5% had one that made
 ///   English of them (`WRONSOTOWEHAWGHETHEF`), and 1 in 6,000 with this rule, which loses 5% of
 ///   the plaintexts of 20 letters and under 1% from 30 on.
@@ -285,7 +290,7 @@ fn is_unspaced_sentence(text: &str) -> bool {
 /// behind Reverse and Affine.
 ///
 /// A short text can't have that much. Behind the steps with few readings, the [`STACKED`] ones, and
-/// behind a cracker that [asks for evidence itself](PROVEN), known words will do too
+/// behind Vigenère, whose cracker asks for evidence itself, known words will do too
 /// ([`is_convincing`]).
 pub(crate) fn outweighs_readings(path: &[CrackResult], text: &str) -> bool {
     let readings: f64 = path.iter().map(log10_readings).sum();
@@ -295,21 +300,91 @@ pub(crate) fn outweighs_readings(path: &[CrackResult], text: &str) -> bool {
     let words_will_do = path.iter().all(|step| {
         freedom(step.decoder) == Freedom::Fixed
             || STACKED.contains(&step.decoder)
-            || PROVEN.contains(&step.decoder)
+            || step.decoder == "Vigenere"
     });
     words_will_do && is_convincing(text) && (!is_unspaced_sentence(text) || evidence(text) >= 0.0)
+}
+
+/// log10 of how many keys the decoder of `step` tried on the way to this one, for the deep pass.
+///
+/// The crackers that look for a keyed square or alphabet have a bar of their own for the ones that
+/// are no keyword, so what counts is how many keywords they try, 12,000.
+///
+/// Some keys are much likelier than others, and only the evidence would decide between a reading and
+/// the same one with a few letters moved from its end to its start: a rail fence starts on the top
+/// rail unless somebody chose another offset, and a skip is a small number.
+fn log10_choices(step: &CrackResult) -> f64 {
+    let key = step.key.as_deref().unwrap_or_default();
+    match step.decoder {
+        "railfence" if key.ends_with("offset=0") => 8f64.log10(),
+        "railfence" if key.contains("offset=") => 72f64.log10() + 3.0,
+        "Skip" => {
+            let skip = key
+                .strip_prefix("skip=")
+                .and_then(|key| key.split(',').next());
+            skip.and_then(|skip| skip.parse::<f64>().ok())
+                .map_or(2.0, |skip| (4.0 * skip).log10())
+        }
+        "Vigenere" | "Vigenere Autokey" | "Beaufort" | "Porta" => {
+            let letters = key.bytes().filter(u8::is_ascii_alphabetic).count();
+            if step.decoder == "Porta" {
+                periodic_key::log10_keys::<13>(letters)
+            } else {
+                periodic_key::log10_keys::<26>(letters)
+            }
+        }
+        "Columnar Transposition" | "Double Transposition" => key
+            .split("columns=")
+            .skip(1)
+            .filter_map(|rest| rest.split(',').next()?.parse::<u32>().ok())
+            .map(|columns| (1..=columns).map(|n| f64::from(n).log10()).sum::<f64>())
+            .sum(),
+        SUBSTITUTION => SUBSTITUTIONS_LEFT.log10(),
+        "Redefence" => 34_404f64.log10(),
+        "Route Transposition" => 150f64.log10(),
+        "Trithemius" => 1_300f64.log10(),
+        "Single-byte XOR" | "ASCII shift" => 255f64.log10(),
+        "Repeating-key XOR" => {
+            let bytes = key
+                .strip_prefix("0x")
+                .map_or(key.len(), |hex| hex.len() / 2);
+            255f64.log10() * bytes as f64
+        }
+        "Playfair"
+        | "Bifid"
+        | "Trifid"
+        | "Nihilist Substitution"
+        | "Fractionated Morse"
+        | "ADFGX / ADFGVX"
+        | "Morbit" => 12_000f64.log10(),
+        "Two-square" | "Four-square" => 2.0 * 12_000f64.log10(),
+        "Polybius Square" | "Pollux" | "Keyboard shift" | "Keyboard layout" => 1.0,
+        _ => log10_readings(step),
+    }
+}
+
+/// How much more [`evidence`] the plaintext `text` has than there were keys to choose from on the
+/// way to it, as a power of ten. The deep pass goes by this.
+///
+/// A CTF flag with a flag word in front of its braces is evidence by itself: about as likely as one
+/// in 10^8 by chance, however few of its letters are English.
+pub(crate) fn margin_over_choices(path: &[CrackResult], text: &str) -> f64 {
+    let choices: f64 = path.iter().map(log10_choices).sum();
+    let evidence = if is_marked_ctf_flag(text) {
+        evidence(text).max(FLAG_EVIDENCE)
+    } else {
+        evidence(text)
+    };
+    evidence - choices
 }
 
 /// [`log10_readings`], or about how many there are if that doesn't know the decoder of `step`: a
 /// few for a transform, and for a cracker 26!, the number of alphabets. It is for texts that no
 /// checker accepted, where a guess that is too high does no harm.
-///
-/// The substitution cracker only returns such a text if its evidence outweighs all of its keys. What
-/// it leaves open is which of the ones that differ in two letters is right, and those are 325.
 pub(crate) fn log10_keys(step: &CrackResult) -> f64 {
     let known = log10_readings(step);
     match freedom(step.decoder) {
-        _ if step.decoder == SUBSTITUTION => 325f64.log10(),
+        _ if step.decoder == SUBSTITUTION => SUBSTITUTIONS_LEFT.log10(),
         _ if known > 0.0 => known,
         Freedom::Fixed => 0.0,
         Freedom::Transform => 1.2,
@@ -376,6 +451,43 @@ mod tests {
         step.unencrypted_text = Some(vec![output.to_string()]);
         step.key = Some(key.to_string());
         step
+    }
+
+    #[test]
+    fn the_deep_pass_weighs_evidence_against_the_keys() {
+        let text = "maybeevenifyouhaventbeenthereforalongtime";
+        let margin = |steps: &[(&'static str, &str)], text: &str| {
+            let path: Vec<CrackResult> = steps
+                .iter()
+                .map(|(name, key)| step(name, "", text, key))
+                .collect();
+            margin_over_choices(&path, text)
+        };
+        let affine = [("railfence", "rails=5, offset=0"), ("Affine", "a=15, b=4")];
+        let vigenere = [("railfence", "rails=5, offset=0"), ("Vigenere", "SECRET")];
+        let long_key = [
+            ("railfence", "rails=5, offset=0"),
+            ("Vigenere", "SECRETSECRET"),
+        ];
+        assert!(margin(&affine, text) > margin(&vigenere, text));
+        assert!(margin(&vigenere, text) > margin(&long_key, text) + 8.0);
+        assert!(margin(&affine, text) > 10.0, "{}", margin(&affine, text));
+        // What the crackers make of random letters, which the English checker accepts
+        for junk in [
+            "heepmonlareatissatlicklebreshoabyenalmfrnofe",
+            "raythecraiflydangmerwedslemp",
+        ] {
+            let margin = margin(&[("Vigenere", "ADOWZEA"), ("railfence", "")], junk);
+            assert!(margin < 0.0, "{junk} {margin}");
+        }
+        // The columns of a transposition can be in any order
+        let columns = |key| margin(&[("Reverse", ""), ("Columnar Transposition", key)], text);
+        assert!(
+            columns("columns=3, order=2-1-3") > columns("columns=8, order=1-2-3-4-5-6-7-8") + 3.0
+        );
+        // Few letters, but the format is evidence
+        let flag = margin(&[("Reverse", ""), ("Skip", "5")], "flag{x9_k2_z7}");
+        assert!(flag > 5.0, "{flag}");
     }
 
     #[test]
@@ -468,13 +580,6 @@ mod tests {
         assert!(passes(["Reverse", "caesar"], "3", "glad he dines"));
         assert!(passes(["Reverse", "Vigenere"], "KEY", "glad he dines"));
         assert!(!passes(["Reverse", "Affine"], "a=3, b=1", "glad he dines"));
-        // The substitution cracker knows better, but it has to be made of words
-        assert!(passes(
-            ["Reverse", SUBSTITUTION],
-            "",
-            "hewantedtogoandhedidntseethatmrsloanehaddetermined"
-        ));
-        assert!(!passes(["Reverse", SUBSTITUTION], "", "xqzkjvwpfmglad"));
         // but not for text that is likelier by chance
         assert!(!passes(["Reverse", "caesar"], "3", "tententententententen"));
         // From an input without a plaintext: shuffled letters behind ROT47

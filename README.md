@@ -438,7 +438,7 @@ If nothing was found, the answer says what the search did, so that an assistant 
       "rejected_because": "it reads backwards"
     }
   ],
-  "skipped": "most pairs of ciphers, such as Reverse > Monoalphabetic Substitution, atbash > Vigenere, railfence > Affine: tried only with a `regex` crib",
+  "skipped": "pairs of ciphers such as Vigenere > Columnar Transposition, railfence > Columnar Transposition: tried only with a `regex` crib",
   "next_steps": [
     {
       "tool": "decode_with",
@@ -448,7 +448,7 @@ If nothing was found, the answer says what the search did, so that an assistant 
     {
       "tool": "decode",
       "arguments": { "regex": "(?i)WORD" },
-      "why": "only with a WORD you know is in it (a name, 5+ letters): also tries pairs of ciphers, and finds common words like `the` anywhere"
+      "why": "only with a WORD you know is in it (a name, 5+ letters): also tries more pairs of ciphers, and finds common words like `the` anywhere"
     }
   ]
 }
@@ -459,7 +459,7 @@ If nothing was found, the answer says what the search did, so that an assistant 
 - `skipped` says which paths the search leaves out unless a `regex` crib says what to look for.
 - `next_steps` are up to three calls that try something the search didn't. A step without `text` means the same text again.
 
-`confidence` is calibrated on the [end-to-end benchmark](docs/benchmark-e2e.md)'s corpus: answers given 0.95 (encodings only, accepted as English or as a format LemmeKnow knows) were right 113 times in 113, answers given 0.9 (one cipher step) 77 times in 81, and answers given 0.62 (the input already read as English) 6 times in 10. A word of two or three letters gets 0.6: Ciphey answers with one only behind encodings, and if it finds nothing else. Other plaintexts the search accepted are listed in `alternatives`, most likely first.
+`confidence` is calibrated on the [end-to-end benchmark](docs/benchmark-e2e.md)'s corpus: answers given 0.95 (encodings only, accepted as English or as a format LemmeKnow knows) were right 113 times in 113, answers given 0.9 (one cipher step) 77 times in 81, and answers given 0.62 (the input already read as English) 6 times in 10. A word of two or three letters gets 0.6: Ciphey answers with one only behind encodings, and if it finds nothing else. If nothing else is left to try and there is time, the search goes on with pairs of ciphers, such as a rail fence and then Vigenère ([the deep pass](docs/benchmark-e2e.md#the-deep-pass)). Its answers have `deep_pass: true` and get 0.8: 8,992 of 9,141 were right in a test where every text had two or three ciphers on it. Other plaintexts the search accepted are listed in `alternatives`, most likely first.
 
 `decode_with` with `{"decoder": "rot13", "text": "Uryyb jbeyq"}` gives the result below. `status` is `plaintext_found`, `no_plaintext` (none of the candidates passed the check, so judge them yourself) or `no_candidates` (the text isn't in that decoder's format). A result holds at most 100 candidates and 65,536 characters of their text; `total_candidates` says how many there were, and a candidate cut short has `truncated` set.
 

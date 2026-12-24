@@ -136,6 +136,8 @@ pub mod dtmf_decoder;
 pub mod ebcdic_decoder;
 /// How much likelier a text is as English than as letters that say nothing
 mod evidence;
+/// The keys of Vigenère and Beaufort whose plaintext is a rail fence, which several decoders share
+pub(crate) mod fenced_key;
 /// The four_square_decoder module cracks the four-square cipher
 pub mod four_square_decoder;
 /// How freely each decoder can bend junk into text the checkers accept

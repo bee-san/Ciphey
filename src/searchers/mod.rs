@@ -35,6 +35,8 @@ pub(crate) mod astar;
 /// which searches for the plaintext.
 #[cfg(not(target_family = "wasm"))]
 mod bfs;
+/// The second pass of the search, over the pairs of ciphers that the first one leaves out.
+pub(crate) mod deep_pass;
 /// This module contains helper functions used by the A* search algorithm.
 mod helper_functions;
 /// What a search that found nothing can say about it

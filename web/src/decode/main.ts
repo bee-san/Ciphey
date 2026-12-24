@@ -621,7 +621,7 @@ function decodeAs(node: SessionNode, decoder: string, made: Decoding): void {
   tree.markPath(child.id);
   if (made.checker) {
     child.plain = acceptedAs(made);
-    accepted.set(child, { checker: made.checker, checkerName: made.checkerName, description: made.description, confidence: null, elapsedMs: null });
+    accepted.set(child, { checker: made.checker, checkerName: made.checkerName, description: made.description, confidence: null, deepPass: false, elapsedMs: null });
     putFirst(session, child.id);
   }
   drawResult();
@@ -764,7 +764,7 @@ function onUpdate(s: Search, update: SearchUpdate): void {
   s.graft.add(update.nodes);
   for (const r of update.results) {
     const node = s.graft.addResult(r, acceptedAs(r));
-    accepted.set(node, { checker: r.checker, checkerName: r.checkerName, description: r.description, confidence: r.confidence, elapsedMs: r.elapsedMs });
+    accepted.set(node, { checker: r.checker, checkerName: r.checkerName, description: r.description, confidence: r.confidence, deepPass: r.deepPass, elapsedMs: r.elapsedMs });
     // What the reader asked for now goes before an older answer
     if (s.found.length === 0) putFirst(s.shown.session, node.id);
     if (!s.found.includes(node)) s.found.push(node);

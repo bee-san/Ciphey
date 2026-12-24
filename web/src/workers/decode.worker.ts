@@ -197,6 +197,7 @@ function withStepTexts(r: SearchResult, texts: Map<number, { parent: number | nu
     checkerName: r.checkerName,
     description: r.description,
     confidence: r.confidence,
+    deepPass: r.deepPass,
     elapsedMs: r.elapsedMs,
     nodeId: r.nodeId,
   };

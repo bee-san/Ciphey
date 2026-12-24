@@ -59,7 +59,7 @@ impl Crack for Decoder<RailfenceDecoder> {
         let mut best: Option<(usize, usize, usize, f64)> = None;
         let mut offset_zero: Vec<(usize, f64)> = Vec::new();
 
-        for rails in 2..10 {
+        for rails in 2..=MAX_RAILS {
             // Should be less than (rail * 2 - 3). This is the max offset
             for offset in 0..=(rails * 2 - 3) {
                 let decoded_text = railfence_decoder(text, rails, offset);
@@ -173,6 +173,9 @@ impl Crack for Decoder<RailfenceDecoder> {
     }
 }
 
+/// Most rails tried.
+pub(super) const MAX_RAILS: usize = 9;
+
 /// How much worse (in summed log10 bigram probability) the offset-0 candidate may be than
 /// a better candidate with the same number of rails and still be preferred. A rotation of
 /// the plaintext only differs in the letter pairs around the wrap.
@@ -188,7 +191,16 @@ const MIN_LETTERS_FOR_RANKED_FALLBACK: usize = 20;
 /// then rail 1's, and so on: a stable counting sort of the positions by rail.
 pub(crate) fn railfence_decoder(text: &str, rails: usize, offset: usize) -> String {
     // One position per character, not per byte, so multibyte text decodes correctly.
-    let len = text.chars().count();
+    let positions = plaintext_positions(text.chars().count(), rails, offset);
+    let mut plaintext = vec!['\0'; positions.len()];
+    for (c, position) in text.chars().zip(positions) {
+        plaintext[position] = c;
+    }
+    plaintext.into_iter().collect()
+}
+
+/// Where each character of a ciphertext of `len` characters is in the plaintext.
+pub(super) fn plaintext_positions(len: usize, rails: usize, offset: usize) -> Vec<usize> {
     let rail_of: Vec<usize> = zigzag(rails, offset).take(len).collect();
 
     // next[r]: where rail r's next position goes in the rail-by-rail order.
@@ -208,12 +220,7 @@ pub(crate) fn railfence_decoder(text: &str, rails: usize, offset: usize) -> Stri
         order[next[rail]] = position;
         next[rail] += 1;
     }
-
-    let mut plaintext = vec!['\0'; len];
-    for (c, &position) in text.chars().zip(&order) {
-        plaintext[position] = c;
-    }
-    plaintext.into_iter().collect()
+    order
 }
 
 /// Returns an iterator that yields the indexes of a zigzag pattern with the specified number of rails and offset
@@ -282,7 +289,7 @@ mod tests {
         }
         // Same rails and offsets as `crack`.
         for text in &texts {
-            for rails in 2..10 {
+            for rails in 2..=MAX_RAILS {
                 for offset in 0..=(rails * 2 - 3) {
                     assert_eq!(
                         railfence_decoder(text, rails, offset),
