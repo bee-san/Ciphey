@@ -56,9 +56,10 @@
     <h3>The Chat, and Decoding With an AI</h3>
     <p>In the chat, and on one more page that is a trial, a language model chooses the decoders. That can’t be done without showing it the text, so these pages are different:</p>
     <ul>
-      <li>When a message is sent or a run is started there, the text, what is said about it and everything decoded from it are sent from the browser to the AI service chosen under Connection, and to nobody else. That service’s privacy policy applies to them. With a model on the same device, they don’t leave it. Before that, the pages only ask the service for its list of models, when the Model field is used, and for a word, when Check Connection is pressed.</li>
+      <li>When a message is sent or a run is started there, the text, what is said about it and everything decoded from it are sent from the browser to the AI service chosen under Connection, and to nobody else. That service’s privacy policy applies to them. With a model on the same device, they don’t leave it. Before that, the pages only ask the service for its list of models, when the Model field or the list at the top of the chat is used, and for a word, when Check Connection is pressed.</li>
       <li>The API key is sent to that service with each request, and to nobody else. It’s only stored, in this browser, if Remember the Key is switched on. The service’s address and the model’s name are stored there too.</li>
-      <li>The conversation in the chat is stored in the browser until New Chat is pressed or the tab is closed, so that a reload doesn’t lose it. An answer that is opened on the home page is in the history there. The trial page’s runs aren’t stored.</li>
+      <li>The chats are stored in the browser, so that they can be opened again: the newest 100, or up to 1.5 million characters. Each can be deleted, and Delete All Chats removes them all. A temporary chat is only stored until its tab is closed, and so is every chat if the history is switched off in the home page’s settings. An answer that is opened on the home page is in the history there. The trial page’s runs aren’t stored.</li>
+      <li>Share in the chat makes a link that holds the whole chat, and sends nothing by itself. The chat is in the part of the address that browsers don’t send to any server, so only who gets the link can read it.</li>
     </ul>
 
     <h2>Contact</h2>

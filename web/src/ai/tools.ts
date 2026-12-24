@@ -23,7 +23,7 @@ const TEXT = { type: "string", description: "Which text, by its name: T0 is the 
 const WHY = { type: "string", description: "The reason, in one short sentence for the person watching." };
 const SKIP = { type: "integer", description: "How many results to leave out, to see the ones after them. 0 at first." };
 
-function tool(name: Action["tool"], description: string, properties: Record<string, unknown>, required: string[]): Tool {
+function tool(name: Action["tool"] | "take_text", description: string, properties: Record<string, unknown>, required: string[]): Tool {
   return {
     type: "function",
     function: { name, description, parameters: { type: "object", properties: { ...properties, why: WHY }, required: [...required, "why"], additionalProperties: false } },
@@ -45,6 +45,14 @@ export const ENDING_TOOLS: readonly Tool[] = [
   ),
   tool("give_up", "Ends the search without a plaintext, when every sensible way has led nowhere.", {}, []),
 ];
+
+/** The chat's own, for a message whose text to decode the rules in src/chat/message.ts didn't find. */
+export const TAKE_TEXT: Tool = tool(
+  "take_text",
+  "Makes a part of the person's last message T0, the text to decode. The other functions work once there is a T0.",
+  { text: { type: "string", description: "That part of the message, copied exactly." } },
+  ["text"],
+);
 
 export const TOOLS: readonly Tool[] = [
   tool("try_every_decoder", "Runs every decoder on a text without a key, and lists the best text each one made, the likeliest first.", { text_name: TEXT, skip: SKIP }, ["text_name"]),

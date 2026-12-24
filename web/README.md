@@ -7,7 +7,7 @@ go deeper into one tool each, and on two others a language model does the decodi
 | Page | Path | Runs |
 | --- | --- | --- |
 | Home | `/Ciphey/` | Ciphey's search, through its browser API (`wasm/`, [docs/wasm.md](../docs/wasm.md)), and pyWhat |
-| Chat | `/Ciphey/chat/` | Ciphey's decoders, one at a time, as a model at a service of the reader's choice says. The reader says what the text is, and replies with hints |
+| Chat | `/Ciphey/chat/` | Ciphey's decoders, one at a time, as a model at a service of the reader's choice says. The reader says what the text is or asks about it, and the model answers in words |
 | Identify | `/Ciphey/identify/` | [pyWhat](https://github.com/bee-san/pyWhat)'s `wasm` feature |
 | Is it language? | `/Ciphey/language/` | [gibberish-or-not](https://github.com/bee-san/gibberish-or-not)'s `wasm` feature |
 | Decode with an AI | `/Ciphey/ai/` | The same engine as the chat's, with its steps drawn as a tree. It's a trial: no page links to it, and it's `noindex` |
@@ -186,28 +186,51 @@ can be any. A run isn't kept: it's gone when the page is closed.
 ### The chat
 
 At `/Ciphey/chat/` the reader says what they have ("it's a flag, I think it starts with HTCE: ...")
-and gets a card with the plaintext, the decoders on the way to it and other texts it could be. A
-reply is a hint: the search runs again on the same text, and its answer is another card. In
-`src/chat/`:
+and a model answers in words, streamed as Markdown, with a card for the plaintext, the decoders on
+the way to it and other texts it could be. A question needs no text, and a reply is about the same
+text. The engine is `src/ai/talk.ts`: the AI page's functions (`Calls` in `run.ts`), but a turn ends
+when the model has written its answer, so `give_up` isn't offered. In `src/chat/`:
 
 - `message.ts` finds the text to decode in a message, by rules and without asking the model, so
   that the message shows what was taken for it at once. It's what is between backticks, what has
   the look of a code, what comes after "decode this:", or a line or the rest of a sentence without
   the words people talk about a text with. If only that last rule finds something, the language
-  worker looks at it: what reads as language is talk. After the first text, a message is a hint
-  unless it clearly brings another one. A pattern comes from the message too: "it starts with
+  worker looks at it: what reads as language is talk. If the rules find nothing, the model can point
+  out a part of the message (`take_text`), which has to be in it. After the first text, a message is
+  a hint unless it clearly brings another one. A pattern comes from the message too: "it starts with
   HTCE" makes `(?i)^HTCE` the checker's crib and is told to the model. "It's a flag" makes none,
   since every shift of a Caesar cipher keeps the braces.
-- `conversation.ts` is the conversation as plain data: what each run is told (all that was said of
-  the text, and what earlier runs answered), how its outcome is kept, and what is read back after a
-  reload. It's in `sessionStorage`, without the key, until New Chat or the end of the tab.
-- `turn-view.ts` draws the turns, and `main.ts` has the runs. A run that was stopped, or ended with
-  an error, goes on from its steps; after a reload it starts again.
+- `conversation.ts` is a chat's turns as plain data: what each run is told (up to 24,000
+  characters of what was said before, the earlier cards and the pattern), how its outcome is kept,
+  and what is read back.
+- `chats.ts` keeps the chats in `localStorage`, without the key: the newest 100, or 1.5 million
+  characters, the pinned ones and the open one last to go. It reads the list again before each
+  change, since another tab may have made one. A temporary chat, and every chat if the home page's
+  settings keep no history, is in `sessionStorage`. `chats-view.ts` is the sidebar, a drawer up to
+  760 px, with what is behind it `inert`.
+- `markdown.ts` reads what the model writes into data, and `markdown-view.ts` draws it with
+  `textContent`. It's read again with each piece that arrives, and the blocks that stay the same
+  stay on the page. HTML in it is text, a picture is a link, and a link that doesn't show where it
+  leads has its host after it.
+- `composer.ts` is the box: a file or a paste from 2,000 characters on is attached, and `/` lists
+  the commands (`commands.ts`, with what is offered after an answer).
+- `model-picker.ts` has the service's models and how long they think (`reasoning_effort`, which is
+  only sent if it isn't Default, since many models refuse it). There's no temperature: reasoning
+  models refuse that too. The connection's form is the AI page's, in a dialog.
+- `export.ts` makes a Markdown file of a chat, or a link with all of it, deflated, in the fragment.
+  A link has neither the steps nor the service's address, and there's none for a chat that would
+  make it longer than 16,000 characters. What it opens is a temporary copy, under a line that says
+  that its author can have written anything in it.
+- `turn-view.ts` draws the turns, and `main.ts` has the runs. A run that was stopped, cut or ended
+  with an error goes on from its steps and its words; after a reload it starts from its words.
+- Editing, deleting and answering again don't ask: a toast has Undo.
 - Open on Home Page leaves the tree of the run for the home page (`src/shell/handoff.ts`), which
   shows it as one of its own and keeps it in the history once.
-- The conversation is a `role="log"` whose turns are `aria-live="off"`: what is said is one line for
-  each step and each answer, by the live region inside it. The focus goes to the card of an answer,
-  unless something is being written.
+- The page scrolls along with an answer until its start is under the bar at the top, and then
+  stays, so that it can be read while it's written. Jump to Latest follows its end.
+- The conversation is a `role="log"` whose turns are `aria-live="off"`: what is said is a line for
+  each step, and each answer once it's whole, by the live region inside it. The focus stays in the
+  box, but on a touch screen, whose keyboard would cover the answer, it goes to the answer.
 
 ## Design
 
@@ -613,9 +636,9 @@ design/                                                  the social card, and th
   where only `http(s)` links become links. The links in pyWhat's results open in a new tab
   with `rel="noopener noreferrer"`, and every page sets `referrer: no-referrer`.
 - What the site stores, all of it in this browser: in `localStorage`, `ciphey-theme`,
-  `ciphey-key-sounds`, `ciphey-settings`, `ciphey-word-lists` and `ciphey-history`, and from the chat and the AI page `ciphey-ai`,
+  `ciphey-key-sounds`, `ciphey-settings`, `ciphey-word-lists` and `ciphey-history`, from the chat `ciphey-chats`, and from the chat and the AI page `ciphey-ai`,
   their connection, with the key only if it's to be remembered; in `sessionStorage`, which is gone
-  when the tab is closed, the hand-off between tools and `ciphey-chat`, the conversation. The history holds the texts checked, their plaintexts and the start
+  when the tab is closed, the hand-off between tools, `ciphey-chat-open`, which chat the tab shows, and `ciphey-chat`, a temporary one. The history holds the texts checked, their plaintexts and the start
   of the other texts tried, for the newest 100 texts or 2 million characters. Each can be
   removed on its own, Settings clears them all, and "Keep a history in this browser" turns it
   off. A word list from GitHub is kept with the repository and path it came from. Whatever is read back is checked field by field (`parseHistory`, `parseSettings`, `parseTurns`).
@@ -652,7 +675,9 @@ The target is WCAG 2.2 AA.
   puts focus back on the box. The details and the share dialog are native `<dialog>`s: Escape
   closes the one in front, and the focus goes back to the button that opened it. What is
   announced while the details are open is said by a live region inside them, since the page
-  behind a dialog can't be heard. A press anywhere on the answer's card opens its details, but
+  behind a dialog can't be heard. In the chat, Ctrl+K (⌘+K) starts a new one, the up arrow in an
+  empty box edits the last message, Ctrl+Shift+C copies the last answer, and Ctrl+/ lists the
+  shortcuts. A press anywhere on the answer's card opens its details, but
   the keyboard has one stop for it, the Details button, and the card has a focus ring with it.
 - Colour: the tokens are in `src/styles/base.css`. Text is at least 4.5:1 on every surface
   it's used on, and the frames of fields and focus rings at least 3:1, in every theme (the default
@@ -733,11 +758,14 @@ The target is WCAG 2.2 AA.
   reached are explained where they can be put right; the key is only in one header, goes to one
   service, and isn't stored unless it's to be remembered; and no other page links to it;
 - in the chat, the same model finds a plaintext from a message with words around the text, the
-  answer has each decoder on the way, and its link opens the steps on the home page; a reply runs
-  the search again with the hint; Escape stops a run and it goes on from there; the conversation
-  survives a reload and New Chat, with Undo; every error of a service is explained in the
-  conversation; the box grows, sends with Enter and stays at the bottom of the window; and an
-  answer is said and gets the focus;
+  answer has each decoder on the way and what the model wrote, and its link opens the steps on the
+  home page; a reply is about the same text, and a question needs none; a service that streams shows
+  the answer while it's written, the page stays where it's read, and Stop ends the request; a
+  message can be edited, deleted and answered again, with Undo; the chats can be opened, found,
+  renamed, pinned and deleted, and survive a reload; a temporary one isn't kept, a link opens a copy
+  and a file has it all; the box takes a file, a long paste and commands, grows and sends with
+  Enter; the model and its thinking are chosen at the top; on a phone the chats are a drawer; every
+  error of a service is explained in the conversation; and hostile Markdown stays text;
 - every page has its tags for link previews, and the picture they name is on the site;
 - and the accessibility and privacy checks above pass.
 
