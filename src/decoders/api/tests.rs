@@ -2273,6 +2273,12 @@ fn empty_and_repeated_decodings_are_dropped() {
 
 #[test]
 fn keys_are_shared_out_between_candidates() {
+    let decoder = Decoder::<crate::decoders::caesar_decoder::CaesarDecoder>::new();
+    let candidate_keys = |key: Option<&str>, count| {
+        let mut result = CrackResult::new(&decoder, "text".to_string());
+        result.key = key.map(str::to_string);
+        result.take_keys(count)
+    };
     assert_eq!(
         candidate_keys(Some("a=5, b=8"), 1),
         [Some("a=5, b=8".into())]
@@ -2284,6 +2290,12 @@ fn keys_are_shared_out_between_candidates() {
     assert_eq!(candidate_keys(Some("0x01, 0x02"), 3), [None, None, None]);
     assert_eq!(candidate_keys(None, 2), [None, None]);
     assert!(candidate_keys(Some("key"), 0).is_empty());
+
+    // Keys that have a comma themselves
+    let mut result = CrackResult::new(&decoder, "text".to_string());
+    result.candidate_keys = vec!["a=5, b=8".to_string(), "a=7, b=3".to_string()];
+    let keys = [Some("a=5, b=8".into()), Some("a=7, b=3".into())];
+    assert_eq!(result.take_keys(2), keys);
 }
 
 #[test]

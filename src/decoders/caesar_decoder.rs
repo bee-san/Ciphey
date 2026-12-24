@@ -112,6 +112,7 @@ impl Crack for Decoder<CaesarDecoder> {
             return results;
         }
         results.unencrypted_text = Some(decoded_strings);
+        results.candidate_keys = (1..=25).map(|shift| shift.to_string()).collect();
         results
     }
     /// Gets all tags for this decoder

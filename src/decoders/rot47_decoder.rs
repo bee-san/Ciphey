@@ -89,6 +89,9 @@ impl Crack for Decoder<ROT47Decoder> {
             results.update_checker(&checker_result);
             return results;
         }
+        results.candidate_keys = (1..=decoded_strings.len())
+            .map(|shift| shift.to_string())
+            .collect();
         results.unencrypted_text = Some(decoded_strings);
         results
     }

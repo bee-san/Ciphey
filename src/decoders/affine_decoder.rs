@@ -128,6 +128,7 @@ impl Crack for Decoder<AffineDecoder> {
         let checker_with_sensitivity = checker.with_sensitivity(Sensitivity::Low);
 
         let mut candidates = Vec::with_capacity(KEYS_CHECKED);
+        let mut keys = Vec::with_capacity(KEYS_CHECKED);
         for ((a, b), decoded_text) in decryptions_to_check(text) {
             let checker_result = checker_with_sensitivity.check(&decoded_text);
             if checker_result.is_identified {
@@ -138,6 +139,7 @@ impl Crack for Decoder<AffineDecoder> {
                 return results;
             }
             candidates.push(decoded_text);
+            keys.push(format!("a={a}, b={b}"));
         }
 
         if candidates.is_empty() {
@@ -145,6 +147,8 @@ impl Crack for Decoder<AffineDecoder> {
             return results;
         }
         candidates.truncate(CANDIDATES_RETURNED);
+        keys.truncate(CANDIDATES_RETURNED);
+        results.candidate_keys = keys;
         results.unencrypted_text = Some(candidates);
         results
     }

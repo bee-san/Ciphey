@@ -1,0 +1,274 @@
+//! What a search that found no plaintext can still say: which rejected texts came nearest to
+//! English, which ciphers it left out, how it ended.
+//!
+//! The search offers [`NearMisses`] every text its decoders make. They only watch: nothing here
+//! changes what the search does next or what it accepts.
+
+use std::cmp::Ordering;
+use std::collections::BTreeSet;
+use std::time::Duration;
+
+use crate::decoders::freedom::{freedom, log10_keys, too_free, word_evidence, Freedom};
+use crate::storage::ngrams::LetterRun;
+use crate::{CrackResult, DecoderResult};
+
+/// The most near misses a search keeps.
+pub(crate) const MAX_NEAR_MISSES: usize = 5;
+
+/// The least [`Evidence::log10`] of a near miss.
+const MIN_EVIDENCE: f64 = 4.0;
+
+/// The fewest letters a near miss has.
+const MIN_LETTERS: usize = 10;
+
+/// How many letters are read. More would only say the same, and cost time on long texts.
+const MAX_LETTERS: usize = 200;
+
+/// Letters after which a text that reads like noise in both directions is given up on...
+const PROBE_LETTERS: usize = 12;
+
+/// ...because its evidence is under this. Sentences have more than that from their first
+/// letters on, but names and rare words can start one.
+const MIN_PROBE_EVIDENCE: f64 = -5.0;
+
+/// How much of an English text's letters says that it is English, on average, as a power of ten
+/// for each letter: what [`Evidence::score`] is measured against.
+const ENGLISH_PER_LETTER: f64 = 0.55;
+
+/// How English a text's letters are, read from the direction that makes more sense.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Evidence {
+    /// How much likelier they are as English than as random letters, as a power of ten.
+    pub(crate) log10: f64,
+    /// How many letters that is about.
+    pub(crate) letters: usize,
+    /// Whether they were read from the last to the first.
+    pub(crate) backwards: bool,
+}
+
+impl Evidence {
+    /// The evidence in `text`, or `None` if it has none to speak of: few letters, more other
+    /// characters than a sentence has, or letters that make no sense in either direction.
+    pub(crate) fn of(text: &str) -> Option<Evidence> {
+        let (mut letters, mut others) = (Vec::with_capacity(MAX_LETTERS.min(text.len())), 0);
+        for c in text.chars() {
+            if c.is_ascii_alphabetic() {
+                letters.push(c.to_ascii_lowercase() as u8);
+                if letters.len() == MAX_LETTERS {
+                    break;
+                }
+            } else if !c.is_whitespace() {
+                others += 1;
+            }
+        }
+        if letters.len() < MIN_LETTERS || others * 3 > letters.len() {
+            return None;
+        }
+        let forwards = letter_evidence(letters.iter());
+        let backwards = letter_evidence(letters.iter().rev());
+        let is_backwards = backwards > forwards;
+        let mut log10 = forwards.max(backwards);
+        if log10 == f64::NEG_INFINITY {
+            return None;
+        }
+        // Words say more about short texts than letters do, but take longer to find
+        if log10 > 0.0 {
+            if is_backwards {
+                letters.reverse();
+            }
+            log10 = log10.max(word_evidence(&String::from_utf8_lossy(&letters)));
+        }
+        Some(Evidence {
+            log10,
+            letters: letters.len(),
+            backwards: is_backwards,
+        })
+    }
+
+    /// The evidence as a share of what an English text of this length has, from 0 to 1.
+    pub(crate) fn score(&self) -> f64 {
+        (self.log10 / (self.letters as f64 * ENGLISH_PER_LETTER)).clamp(0.0, 1.0)
+    }
+}
+
+/// How much likelier `letters` are in English, by the three before each, than at random, as a
+/// power of ten. Negative infinity if the first [`PROBE_LETTERS`] make no sense.
+fn letter_evidence<'a>(letters: impl Iterator<Item = &'a u8>) -> f64 {
+    let random = 26f64.log10();
+    let mut run = LetterRun::default();
+    let mut evidence = 0.0;
+    for (index, &letter) in letters.enumerate() {
+        evidence += run.push(letter) + random;
+        if index == PROBE_LETTERS && evidence < MIN_PROBE_EVIDENCE {
+            return f64::NEG_INFINITY;
+        }
+    }
+    evidence
+}
+
+/// A text the search made and didn't accept.
+#[derive(Debug, Clone)]
+pub(crate) struct NearMiss {
+    /// The text.
+    pub(crate) text: String,
+    /// The decoders that made it, in order.
+    pub(crate) path: Vec<CrackResult>,
+    /// How English it is, less the number of keys that the decoders had to choose from.
+    pub(crate) evidence: Evidence,
+    /// Whether a checker had accepted it, and the search asked for more after so many ciphers.
+    pub(crate) was_checked: bool,
+}
+
+impl NearMiss {
+    /// `text`, made by the decoders in `path` and then `last`, if it is as English as a near
+    /// miss has to be and more than `floor`.
+    pub(crate) fn new(
+        text: &str,
+        path: &[CrackResult],
+        last: impl FnOnce() -> CrackResult,
+        floor: f64,
+    ) -> Option<NearMiss> {
+        let mut evidence = Evidence::of(text)?;
+        if evidence.log10 <= floor {
+            return None;
+        }
+        let mut path = path.to_vec();
+        path.push(last());
+        evidence.log10 -= path.iter().map(log10_keys).sum::<f64>();
+        (evidence.log10 > floor).then(|| NearMiss {
+            text: text.to_string(),
+            path,
+            evidence,
+            was_checked: false,
+        })
+    }
+
+    /// `result`, which a checker accepted and the search then rejected, if it is one.
+    pub(crate) fn of_result(result: &DecoderResult) -> Option<NearMiss> {
+        let (last, path) = result.path.split_last()?;
+        let miss = NearMiss::new(result.text.first()?, path, || last.clone(), MIN_EVIDENCE)?;
+        Some(NearMiss {
+            was_checked: true,
+            ..miss
+        })
+    }
+
+    /// Its letters in the direction they make sense in: the same for a text and its reversal.
+    fn letters(&self) -> String {
+        let letters = self.text.chars().filter(char::is_ascii_alphabetic);
+        let mut letters: Vec<char> = letters.map(|c| c.to_ascii_lowercase()).collect();
+        if self.evidence.backwards {
+            letters.reverse();
+        }
+        letters.into_iter().collect()
+    }
+
+    /// The order near misses are listed in: the most English first, then the shortest path.
+    fn order(&self, other: &NearMiss) -> Ordering {
+        let evidence = other.evidence.log10.total_cmp(&self.evidence.log10);
+        evidence.then_with(|| self.path.len().cmp(&other.path.len()))
+    }
+}
+
+/// The texts of a search that came nearest to English, the best first.
+#[derive(Debug, Default)]
+pub(crate) struct NearMisses {
+    /// At most [`MAX_NEAR_MISSES`], each with other letters.
+    best: Vec<NearMiss>,
+}
+
+impl NearMisses {
+    /// How much evidence a text needs to become one.
+    pub(crate) fn floor(&self) -> f64 {
+        match self.best.get(MAX_NEAR_MISSES - 1) {
+            Some(last) => last.evidence.log10,
+            None => MIN_EVIDENCE,
+        }
+    }
+
+    /// Adds `misses`, in the order the search made them.
+    pub(crate) fn extend(&mut self, misses: impl IntoIterator<Item = NearMiss>) {
+        for miss in misses {
+            let letters = miss.letters();
+            match self
+                .best
+                .iter_mut()
+                .find(|known| known.letters() == letters)
+            {
+                Some(known) if miss.order(known) == Ordering::Less => *known = miss,
+                Some(_) => continue,
+                None => self.best.push(miss),
+            }
+            // Stable, so of equals the one found first stays first
+            self.best.sort_by(NearMiss::order);
+            self.best.truncate(MAX_NEAR_MISSES);
+        }
+    }
+}
+
+/// How a search ended that found nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Ending {
+    /// There was nothing left to try.
+    Finished,
+    /// It ran out of time.
+    TimedOut,
+}
+
+/// What a search did, for the answer when it found nothing: see
+/// [`DecodeOutput::or_report`](crate::agent::DecodeOutput::or_report).
+#[derive(Debug, Clone, Default)]
+pub struct SearchReport {
+    /// How it ended, `None` if it found something or didn't run.
+    pub(crate) ending: Option<Ending>,
+    /// How long it ran.
+    pub(crate) elapsed: Duration,
+    /// The rejected texts that came nearest to English, the best first.
+    pub(crate) near_misses: Vec<NearMiss>,
+    /// Pairs of ciphers that it would have tried if it had known what to look for.
+    pub(crate) skipped: Vec<(&'static str, &'static str)>,
+}
+
+impl SearchReport {
+    /// The report of a search that ended with `ending`, whose near misses are `near_misses`, and
+    /// that tried every decoder behind each of `first_ciphers` but those that made the path too
+    /// free.
+    pub(crate) fn new(
+        ending: Ending,
+        near_misses: NearMisses,
+        first_ciphers: &BTreeSet<&'static str>,
+    ) -> SearchReport {
+        SearchReport {
+            ending: Some(ending),
+            elapsed: Duration::ZERO,
+            near_misses: near_misses.best,
+            skipped: COMMON_PAIRS
+                .iter()
+                .copied()
+                .filter(|(first, second)| {
+                    first_ciphers.contains(first) && too_free(&[first, second])
+                })
+                .collect(),
+        }
+    }
+}
+
+/// Two ciphers that people use one after the other, in the order that undoes them, the most
+/// common first.
+const COMMON_PAIRS: &[(&str, &str)] = &[
+    ("Reverse", "Affine"),
+    ("Reverse", "Beaufort"),
+    ("Reverse", "Monoalphabetic Substitution"),
+    ("atbash", "Vigenere"),
+    ("railfence", "Affine"),
+    ("railfence", "Vigenere"),
+    ("Affine", "railfence"),
+    ("Reverse", "Columnar Transposition"),
+];
+
+/// The first cipher among `decoders` (by name), if there is one.
+pub(crate) fn first_cipher(path: &[CrackResult]) -> Option<&'static str> {
+    path.iter()
+        .map(|step| step.decoder)
+        .find(|name| freedom(name) != Freedom::Fixed)
+}

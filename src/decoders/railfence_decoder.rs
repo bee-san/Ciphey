@@ -45,6 +45,7 @@ impl Crack for Decoder<RailfenceDecoder> {
         trace!("Trying railfence with text {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
         let mut decoded_strings = Vec::new();
+        let mut keys = Vec::new();
         // (index into decoded_strings, rails, offset, mean bigram fitness)
         let mut best: Option<(usize, usize, usize, f64)> = None;
         let mut offset_zero: Vec<(usize, f64)> = Vec::new();
@@ -69,6 +70,7 @@ impl Crack for Decoder<RailfenceDecoder> {
                     }
                 }
                 decoded_strings.push(decoded_text);
+                keys.push(format!("rails={rails}, offset={offset}"));
             }
         }
 
@@ -85,6 +87,7 @@ impl Crack for Decoder<RailfenceDecoder> {
                 return results;
             }
             results.unencrypted_text = Some(decoded_strings);
+            results.candidate_keys = keys;
             return results;
         }
 
@@ -137,6 +140,7 @@ impl Crack for Decoder<RailfenceDecoder> {
             }
         }
         results.unencrypted_text = Some(decoded_strings);
+        results.candidate_keys = keys;
         results
     }
     /// Gets all tags for this decoder

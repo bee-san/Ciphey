@@ -695,11 +695,7 @@ mod tests {
                 checker: Some("English Checker".to_string()),
                 identified_as: Some("Words".to_string()),
                 confidence: Some(0.9),
-                alternatives: Vec::new(),
-                flags: Vec::new(),
-                untrusted: true,
-                timeout_secs: DEFAULT_TIMEOUT_SECS,
-                hash_candidates: Vec::new(),
+                ..DecodeOutput::without_plaintext(DecodeStatus::Decoded, DEFAULT_TIMEOUT_SECS)
             },
             svg: None,
         })

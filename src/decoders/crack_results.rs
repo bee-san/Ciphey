@@ -25,6 +25,10 @@ pub struct CrackResult {
     pub checker_description: &'static str,
     /// Key is optional as decoders do not use keys.
     pub key: Option<String>,
+    /// The key that gave each of the texts in `unencrypted_text`, if there are several and the
+    /// decoder says so. They don't fit in `key`: a key can have a comma itself (`a=5, b=8`).
+    #[serde(skip)]
+    pub candidate_keys: Vec<String>,
     /// Description is a short description of the decoder
     pub description: &'static str,
     /// Link is a link to more info about the decoder
@@ -46,6 +50,7 @@ impl CrackResult {
             checker_name: "",
             checker_description: "",
             key: None,
+            candidate_keys: Vec::new(),
             description: decoder_used.description,
             link: decoder_used.link,
             hash_candidates: Vec::new(),
@@ -57,6 +62,24 @@ impl CrackResult {
         self.checker_name = checker_result.checker_name;
         self.checker_description = checker_result.checker_description;
         self.success = checker_result.is_identified;
+    }
+
+    /// Takes out the key of each of the `count` texts the decoder returned: the ones in
+    /// `candidate_keys`, or its `key` if it returned one text or listed `count` keys separated by
+    /// `, ` there (as the single-byte XOR cracker does). `None` for a text whose key it didn't
+    /// say.
+    pub(crate) fn take_keys(&mut self, count: usize) -> Vec<Option<String>> {
+        let listed = std::mem::take(&mut self.candidate_keys);
+        if !listed.is_empty() && listed.len() == count {
+            return listed.into_iter().map(Some).collect();
+        }
+        match self.key.as_deref() {
+            Some(key) if count == 1 => vec![Some(key.to_string())],
+            Some(key) if count > 1 && key.split(", ").count() == count => {
+                key.split(", ").map(|key| Some(key.to_string())).collect()
+            }
+            _ => vec![None; count],
+        }
     }
 
     /// Converts CrackResult into JSON
@@ -123,6 +146,7 @@ impl<'de> Deserialize<'de> for CrackResult {
                 checker_name: "",
                 checker_description: "",
                 key: temp_cr.key,
+                candidate_keys: Vec::new(),
                 description: decoder.get_description(),
                 link: decoder.get_link(),
                 hash_candidates: temp_cr.hash_candidates,
@@ -145,6 +169,7 @@ impl<'de> Deserialize<'de> for CrackResult {
             checker_name: checker.get_name(),
             checker_description: checker.get_description(),
             key: temp_cr.key,
+            candidate_keys: Vec::new(),
             description: decoder.get_description(),
             link: decoder.get_link(),
             hash_candidates: temp_cr.hash_candidates,
