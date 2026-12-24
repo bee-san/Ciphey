@@ -2650,6 +2650,24 @@ await check("chat: an answer appears while it’s written, the page follows it o
       await answered(page);
       const all = await written(page);
       assert(all.startsWith(kept.trimEnd().slice(0, 200)) && all.length > kept.length && service.seen.asked === 2, "Continue didn’t add to it");
+      // Leaving in the middle of an answer keeps what there is of it, and ends the request
+      await chord(page, ["Control"], "k");
+      await say(page, "and Vigenère?");
+      await page.waitForFunction(() => document.querySelector(".md")?.textContent.includes("w20 "));
+      await chord(page, ["Control"], "k");
+      assert(!(await page.$(".turn")), "Ctrl+K during an answer");
+      await page.click("#chats-list .history__open");
+      assert((await answered(page)) === "stopped" && (await written(page)).includes("w20 "), "what was written is lost");
+      // A temporary chat that is left can be brought back
+      await page.click("#new");
+      await page.click("#temporary");
+      await say(page, "a secret");
+      await page.waitForFunction(() => document.querySelector(".md")?.textContent.includes("w5 "));
+      await page.click("#stop");
+      await answered(page);
+      await page.click("#chats-list .history__open");
+      await page.click("#undo");
+      assert((await text(page, ".turn__message")) === "a secret" && !(await page.$eval("#strip", (el) => el.hidden)), "Undo didn’t bring the temporary chat back");
       return `${lengths.join(", ")} characters, stopped after ${sent} of 400 words`;
     });
   } finally {

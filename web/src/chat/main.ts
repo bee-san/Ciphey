@@ -236,7 +236,11 @@ function showTurns(turns: Turn[]): void {
 
 /** Opens a chat, or a new one. */
 function open(next: Chat): void {
-  halt();
+  // What was written so far stays in the one that is left
+  if (running) {
+    halt();
+    keep();
+  }
   works.clear();
   views.clear();
   list.replaceChildren();
@@ -536,21 +540,23 @@ const write = framed(() => {
 
 // --- The sidebar --------------------------------------------------------------------------------
 
+/** A temporary chat that was left is nowhere else: the others are in the history. */
+function offerBack(before: Chat): void {
+  if (!before.temporary || !before.turns.length) return;
+  notify("The temporary chat was cleared.", () => {
+    open(before);
+    keep();
+    toComposer();
+  });
+}
+
 function startNew(): void {
-  const { temporary, turns } = chat;
   const before = chat;
   open(newChat(!keepsHistory()));
   chats.leave();
   sidebar.drawer(false, false);
   composer.box.focus({ preventScroll: true });
-  // The others are in the history
-  if (temporary && turns.length) {
-    notify("The temporary chat was cleared.", () => {
-      open(before);
-      keep();
-      toComposer();
-    });
-  }
+  offerBack(before);
 }
 
 /** Changes something about a chat in the list, which can be the one on the page. */
@@ -593,10 +599,12 @@ const exportChat = (of: Chat) => saveFile(fileName(of), toMarkdown(of), "text/ma
 const sidebar = new ChatsView(chats, {
   open: (next) => {
     if (next.id === chat.id) return;
+    const before = chat;
     chats.refresh();
     open(chats.find(next.id) ?? next);
     keep();
     toComposer();
+    offerBack(before);
   },
   rename: (of, name) => change(of, { name }),
   pin: (of) => change(of, { pinned: !of.pinned }),
