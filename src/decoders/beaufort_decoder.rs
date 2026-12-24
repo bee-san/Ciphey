@@ -16,17 +16,16 @@
 //! `passes_gates`: too few letters, other symbols or changes of case inside words, an
 //! index of coincidence or letter frequencies like English's, or a Caesar, Atbash or
 //! Affine key that reads it as English):
-//! 1. rank the key lengths from 2 to 20 letters (and at most a sixth of the text) by
-//!    the index of coincidence of their columns, and keep the best six. From 100 letters
-//!    on, text whose columns at the best length read as Caesar shifts of English rather
-//!    than reflected ones is Vigenère, and is left to the Vigenère decoder,
-//! 2. find the key of each length that gives the most English letter pairs (see
-//!    [`KeySearch::best_shifts`]),
-//! 3. score each decryption by how often its quadgrams (runs of four letters) occur in
-//!    English, less a penalty for long keys, and refine the best three keys a letter at
-//!    a time,
-//! 4. show the best three distinct keys of two or more letters to the checker. A key of
-//!    one letter is Atbash (Z) or an Affine key with a = 25, which those decoders crack.
+//! 1. from 100 letters on, text whose columns at the best-ranked key length read as Caesar
+//!    shifts of English rather than reflected ones is Vigenère, and is left to the
+//!    Vigenère decoder,
+//! 2. the shared key search ([`KeySearch::ranked`]) ranks the keys of 2 to 29 letters (and
+//!    at most a third of the text): for every length it finds the key that gives the most
+//!    English letter pairs, and improves the best three with letter quadgrams,
+//! 3. the checker sees each key's decryption, best first, if its key has enough evidence
+//!    ([`is_proven`]): how many times likelier the plaintext is in English than as random
+//!    letters, less the number of keys there are to choose from. A key of one letter is
+//!    Atbash (Z) or an Affine key with a = 25, which those decoders crack.
 //!
 //! On 810 test texts (9 English paragraphs, prefixes of 30 to 200 letters, 10 keys of 2
 //! to 15 letters) its first version, which had a weaker key search, found 98% of the keys with 15 or more letters of text per key letter,
@@ -42,9 +41,8 @@
 use super::affine_decoder::BIGRAM_LOG_PROBS;
 use super::crack_results::CrackResult;
 use super::interface::{Crack, Decoder};
-use super::periodic_key::{is_pattern, Alphabets, KeySearch};
-use super::vigenere_autokey_decoder::QUADGRAMS;
-use super::vigenere_decoder::{guess_keys, letter_values};
+use super::periodic_key::{is_pattern, repetition, Alphabets, Candidate, KeySearch};
+use super::vigenere_decoder::{guess_keys, is_proven, key_string, letter_values};
 use crate::checkers::CheckerTypes;
 use crate::config::get_config;
 use crate::storage::ENGLISH_FREQS;
@@ -124,54 +122,29 @@ const VIGENERE_PREFERENCE_SCALE: f64 = 1.1;
 /// How many letters are searched for a pattern that repeats itself.
 const REPETITION_LETTERS: usize = 1000;
 
+/// Only this many letters at the start are searched, ten for each letter of the longest key.
+const SEARCH_LETTERS: usize = 290;
+
 /// The shortest key searched. A key of one letter is Atbash or Affine.
 const MIN_KEY_LENGTH: usize = 2;
 
 /// The longest key searched.
-const MAX_KEY_LENGTH: usize = 20;
+const MAX_KEY_LENGTH: usize = 29;
 
-/// Keys may be at most a sixth as long as the text, so every key letter decrypts at least
-/// six letters. With fewer the key search rarely finds the right key, but it can fit a
-/// key to almost any short text: with a cap of a quarter, 2 to 12% of strings of 20 to 40
-/// random letters without spaces got a key whose decryption the checker accepted.
-const MIN_LETTERS_PER_KEY_LETTER: usize = 6;
+/// A key needs this many letters of text for each of its own.
+const LETTERS_PER_KEY_LETTER: usize = 3;
 
-/// How many key lengths are searched: the ones whose columns have the highest average
-/// index of coincidence. Searching all of them finds hardly any more keys (3 more of the
-/// 810 test texts) and takes twice as long.
-const KEY_LENGTHS_SEARCHED: usize = 6;
+/// The fewest letters of text each letter of a key may decrypt for the key length that gate 7
+/// tests to be estimated. With fewer, a column is too short to tell its index of coincidence
+/// from a wrong length's.
+const GATE_LETTERS_PER_KEY_LETTER: usize = 6;
 
-/// How many of the best-scoring keys are refined. Refining is most of the cost of a search
-/// that finds nothing, as on short Vigenère and Vigenère autokey ciphertexts, which pass
-/// the gates. Refining five keys instead found 4 more of the 810 test keys (578) and took
-/// 1.7 times as long on such text.
+/// How many key lengths gate 7 ranks by index of coincidence; it tests the best one.
+const GATE_KEY_LENGTHS: usize = 6;
+
+/// How many of the best keys are refined. Refining is most of the cost of a search that finds
+/// nothing, as on short Vigenère ciphertexts, which pass the gates.
 const KEYS_REFINED: usize = 3;
-
-/// The most rounds of refinement. Each round tries every letter at every key position,
-/// and stops early once a round changes nothing. Four rounds find 23 more keys than two
-/// in the 810 test texts, most of them with 6 to 14 letters per key letter; more rounds
-/// find no more.
-const REFINE_ROUNDS: usize = 4;
-
-/// The most decryptions shown to the checker.
-const MAX_CHECKED: usize = 3;
-
-/// The lowest score a decryption shown to the checker may have. Correct decryptions score
-/// −4.1 to −4.3 on average (−4.9 at worst on 20 to 60 letters), and the best key for
-/// random letters below −5.2 from 84 letters on.
-const MIN_CHECKED_SCORE: f32 = -5.0;
-
-/// The least evidence for the key of a decryption shown to the checker, see
-/// [`Candidate`](super::periodic_key::Candidate). Without it 3 of 42,000 texts that weren't
-/// Beaufort had an answer, with it none, and it rejected none of 651 right keys.
-const MIN_EVIDENCE: f64 = 2.0;
-
-/// The lowest score at which the best decryption is returned for the search to keep
-/// decoding when the checker accepts none.
-const MIN_UNCONFIRMED_SCORE: f32 = -4.6;
-
-/// Number of quadgrams that start with the same letter, 26³.
-const QUADGRAMS_PER_LETTER: usize = 26 * 26 * 26;
 
 /// The 26 alphabets.
 pub(super) static ALPHABETS: Lazy<Alphabets<26>> =
@@ -216,7 +189,7 @@ impl Crack for Decoder<BeaufortDecoder> {
 
     /// Searches for the key. On success the plaintext is the only element of
     /// `unencrypted_text` and `key` holds the key in capitals. When the checker accepts
-    /// none of the decryptions but the best one still reads like English, that one is
+    /// none of the decryptions but the best one still has enough evidence, that one is
     /// returned unconfirmed, with its key, so the search can keep decoding it.
     ///
     /// Decryptions are checked with Low sensitivity, like the other classical ciphers.
@@ -234,8 +207,9 @@ impl Crack for Decoder<BeaufortDecoder> {
             let check = checker.check(plaintext);
             check.is_identified.then_some(check)
         };
-
-        match solve(text, keys, &mut confirm) {
+        // With a crib, the crib alone decides which of the keys is right
+        let crib = get_config().regex.is_some();
+        match solve(text, keys, crib, &mut confirm) {
             Outcome::Confirmed {
                 plaintext,
                 key,
@@ -309,41 +283,45 @@ enum Outcome<T> {
 }
 
 /// Cracks `text` with `keys`, what [`rank_keys`] found for it: shows the decryptions,
-/// best first, to `confirm` until it returns `Some`, so `confirm` runs at most
-/// [`MAX_CHECKED`] times.
+/// best first, to `confirm` until it returns `Some`. A decryption is only shown if its key
+/// has enough evidence ([`is_proven`]), unless a crib decides (`crib`). When `confirm`
+/// accepts none of them, the first one shown is returned unconfirmed.
 fn solve<T>(
     text: &str,
-    keys: Vec<(f32, String)>,
+    keys: Vec<Candidate>,
+    crib: bool,
     confirm: &mut dyn FnMut(&str) -> Option<T>,
 ) -> Outcome<T> {
-    for (score, key) in &keys {
-        let plaintext = decrypt(text, key);
+    let mut unconfirmed: Option<(String, String)> = None;
+    for candidate in keys {
+        let key = key_string(&candidate.shifts);
+        let plaintext = decrypt(text, &key);
+        if !crib && !is_proven(&plaintext, candidate.evidence) {
+            continue;
+        }
         if let Some(check) = confirm(&plaintext) {
-            trace!("Beaufort key {key} (score {score:.3}) confirmed");
+            trace!(
+                "Beaufort key {key} (evidence {:.1}) confirmed",
+                candidate.evidence
+            );
             return Outcome::Confirmed {
                 plaintext,
-                key: key.clone(),
+                key,
                 check,
             };
         }
+        unconfirmed.get_or_insert((plaintext, key));
     }
-    match keys.into_iter().next() {
-        Some((score, key)) if score >= MIN_UNCONFIRMED_SCORE => Outcome::Unconfirmed {
-            plaintext: decrypt(text, &key),
-            key,
-        },
-        _ => Outcome::Failed,
+    match unconfirmed {
+        Some((plaintext, key)) => Outcome::Unconfirmed { plaintext, key },
+        None => Outcome::Failed,
     }
 }
 
-/// The keys worth showing the checker for `text`, in capitals, best first, with their
-/// scores: at most [`MAX_CHECKED`] different keys of two letters or more, scoring at
-/// least [`MIN_CHECKED_SCORE`], with [`MIN_EVIDENCE`]. Empty if `text` fails [`passes_gates`].
-///
-/// A key's score is the mean log10 probability of the quadgrams of its decryption, less
-/// `key length / number of quadgrams`: a long key can be fitted to a short text, so it
-/// has to read better than a short one to beat it.
-fn rank_keys(text: &str) -> Vec<(f32, String)> {
+/// The keys worth showing the checker for `text`, best first, with their evidence: what
+/// [`KeySearch::ranked`] finds, less the evidence of a repeated pattern. Empty if `text`
+/// fails [`passes_gates`].
+fn rank_keys(text: &str) -> Vec<Candidate> {
     if !passes_gates(text) {
         return Vec::new();
     }
@@ -351,7 +329,7 @@ fn rank_keys(text: &str) -> Vec<(f32, String)> {
 }
 
 /// [`rank_keys`] without the gates. `text` has at least [`MIN_LETTERS`] ASCII letters.
-fn search_keys(text: &str) -> Vec<(f32, String)> {
+fn search_keys(text: &str) -> Vec<Candidate> {
     let cipher: Vec<u8> = letter_values(text).collect();
     let start = &cipher[..cipher.len().min(REPETITION_LETTERS)];
     if is_pattern(start) {
@@ -359,53 +337,38 @@ fn search_keys(text: &str) -> Vec<(f32, String)> {
         return Vec::new();
     }
     let letters = cipher_letters(text);
-    let lengths = likely_key_lengths(&letters);
-    if let Some(&best) = lengths.first() {
+    if let Some(&best) = likely_key_lengths(&letters).first() {
         if looks_like_vigenere(&letters, best) {
             trace!("Beaufort: the columns at key length {best} read as Vigenère");
             return Vec::new();
         }
     }
+    let sample = &cipher[..cipher.len().min(SEARCH_LETTERS)];
     let search = KeySearch {
         alphabets: &*ALPHABETS,
-        letters: &cipher,
+        letters: sample,
     };
-    let scorer = Scorer::new(cipher.clone());
-    let mut keys: Vec<(f32, Vec<u8>)> = lengths
-        .into_iter()
-        .map(|length| search.best_shifts(length))
-        .map(|key| (scorer.score(&key), key))
-        .collect();
-    sort_best_first(&mut keys);
-    keys.truncate(KEYS_REFINED);
-
-    let mut refined: Vec<(f32, Vec<u8>)> = Vec::with_capacity(keys.len());
-    for (_, mut key) in keys {
-        scorer.refine(&mut key);
-        // LEMONLEMON decrypts the same as LEMON, and a key of one letter is Atbash or
-        // Affine, which their own decoders crack
-        let key = primitive_period(&key);
-        if key.len() < MIN_KEY_LENGTH || refined.iter().any(|(_, seen)| seen == key) {
-            continue;
-        }
-        refined.push((scorer.score(key), key.to_vec()));
-    }
-    sort_best_first(&mut refined);
-    trace!(
-        "Beaufort keys: {:?}",
-        refined
-            .iter()
-            .map(|(score, key)| (*score, key_string(key)))
-            .collect::<Vec<_>>()
-    );
+    let longest = MAX_KEY_LENGTH.min(sample.len() / LETTERS_PER_KEY_LETTER);
+    let repetition = repetition(sample);
     // With a crib, the crib alone decides
     let crib = get_config().regex.is_some();
-    refined
-        .into_iter()
-        .filter(|(score, _)| *score >= MIN_CHECKED_SCORE)
-        .filter(|(_, key)| crib || search.periodic(key.clone()).evidence >= MIN_EVIDENCE)
-        .take(MAX_CHECKED)
-        .map(|(score, key)| (score, key_string(&key)))
+    let keys = search.ranked(
+        MIN_KEY_LENGTH..=longest,
+        if crib { MAX_KEY_LENGTH } else { KEYS_REFINED },
+    );
+    trace!(
+        "Beaufort keys: {:?}",
+        keys.iter()
+            .map(|key| (key_string(&key.shifts), key.evidence))
+            .collect::<Vec<_>>()
+    );
+    keys.into_iter()
+        // A key of one letter is Atbash or Affine, which their own decoders crack
+        .filter(|key| key.shifts.len() >= MIN_KEY_LENGTH)
+        .map(|key| Candidate {
+            shifts: key.shifts,
+            evidence: key.evidence - repetition,
+        })
         .collect()
 }
 
@@ -541,14 +504,14 @@ fn index_of_coincidence(counts: &[u32; 26], total: usize) -> f64 {
     pairs as f64 / (total as f64 * (total - 1) as f64)
 }
 
-/// The [`KEY_LENGTHS_SEARCHED`] key lengths, from [`MIN_KEY_LENGTH`] to [`MAX_KEY_LENGTH`]
-/// and at most a [`MIN_LETTERS_PER_KEY_LETTER`]th of the text, whose columns (the letters
+/// The [`GATE_KEY_LENGTHS`] key lengths, from [`MIN_KEY_LENGTH`] to [`MAX_KEY_LENGTH`]
+/// and at most a [`GATE_LETTERS_PER_KEY_LETTER`]th of the text, whose columns (the letters
 /// that one key letter decrypts) have the highest average index of coincidence. A column
 /// of the right length is a Caesar shift of English, with English's index of
 /// coincidence; a wrong one mixes several shifts and has a lower one. Shorter lengths
 /// come first on ties.
 fn likely_key_lengths(letters: &[usize]) -> Vec<usize> {
-    let longest = MAX_KEY_LENGTH.min(letters.len() / MIN_LETTERS_PER_KEY_LETTER);
+    let longest = MAX_KEY_LENGTH.min(letters.len() / GATE_LETTERS_PER_KEY_LETTER);
     let mut lengths: Vec<(f64, usize)> = (MIN_KEY_LENGTH..=longest)
         .map(|length| (mean_column_coincidence(letters, length), length))
         .collect();
@@ -556,7 +519,7 @@ fn likely_key_lengths(letters: &[usize]) -> Vec<usize> {
     lengths.sort_by(|a, b| b.0.total_cmp(&a.0));
     lengths
         .into_iter()
-        .take(KEY_LENGTHS_SEARCHED)
+        .take(GATE_KEY_LENGTHS)
         .map(|(_, length)| length)
         .collect()
 }
@@ -622,31 +585,6 @@ fn cipher_letters(text: &str) -> Vec<usize> {
     letter_values(text).map(usize::from).collect()
 }
 
-/// The shortest key that repeats to `key`: `LEMON` for `LEMONLEMON`. Both decrypt every
-/// text the same way.
-fn primitive_period(key: &[u8]) -> &[u8] {
-    (1..key.len())
-        .filter(|&period| key.len().is_multiple_of(period))
-        .find(|&period| {
-            key.iter()
-                .zip(key.iter().cycle().skip(period))
-                .all(|(a, b)| a == b)
-        })
-        .map_or(key, |period| &key[..period])
-}
-
-/// `key`, as 0 to 25, in capitals.
-fn key_string(key: &[u8]) -> String {
-    key.iter()
-        .map(|&letter| char::from(b'A' + letter))
-        .collect()
-}
-
-/// Sorts `(score, key)` pairs best first, keeping the order of ties.
-fn sort_best_first(keys: &mut [(f32, Vec<u8>)]) {
-    keys.sort_by(|a, b| b.0.total_cmp(&a.0));
-}
-
 /// Beaufort with key letter `key` on `letter`, both 0 to 25. It encrypts and decrypts.
 fn beaufort(key: u8, letter: u8) -> u8 {
     (key + 26 - letter) % 26
@@ -677,123 +615,6 @@ pub(crate) fn decrypt(text: &str, key: &str) -> String {
             char::from(base + beaufort(shift, c as u8 - base))
         })
         .collect()
-}
-
-/// Scores Beaufort keys for one ciphertext by the English quadgrams of their decryptions.
-struct Scorer {
-    /// The ciphertext's ASCII letters as 0 to 25. At least [`MIN_LETTERS`] of them.
-    cipher: Vec<u8>,
-    /// log10 probability of every quadgram, see `QUADGRAMS`.
-    table: &'static [f32],
-}
-
-impl Scorer {
-    /// A scorer for the letters `cipher`, at least four of them.
-    fn new(cipher: Vec<u8>) -> Scorer {
-        Scorer {
-            cipher,
-            table: &QUADGRAMS,
-        }
-    }
-
-    /// The number of quadgrams in the text.
-    fn quadgrams(&self) -> usize {
-        self.cipher.len() - 3
-    }
-
-    /// The letters decrypted with `key`.
-    fn decrypt(&self, key: &[u8]) -> Vec<u8> {
-        self.cipher
-            .iter()
-            .zip(key.iter().cycle())
-            .map(|(&letter, &key)| beaufort(key, letter))
-            .collect()
-    }
-
-    /// The key's score: the mean log10 probability of the quadgrams of its decryption,
-    /// less the key length per quadgram.
-    fn score(&self, key: &[u8]) -> f32 {
-        let quadgrams = self.quadgrams() as f64;
-        ((self.total(&self.decrypt(key)) - key.len() as f64) / quadgrams) as f32
-    }
-
-    /// The sum of the log10 probabilities of every quadgram of `plain`.
-    fn total(&self, plain: &[u8]) -> f64 {
-        let mut index = 0;
-        let mut sum = 0.0;
-        for (i, &letter) in plain.iter().enumerate() {
-            index = index % QUADGRAMS_PER_LETTER * 26 + usize::from(letter);
-            if i >= 3 {
-                sum += f64::from(self.table[index]);
-            }
-        }
-        sum
-    }
-
-    /// Improves `key` a letter at a time: for each position, the letter whose decryption
-    /// has the best quadgram score, for up to [`REFINE_ROUNDS`] rounds over the key or
-    /// until a round changes nothing. The key search only looks at pairs of
-    /// letters, which on short texts gets a few of them wrong;
-    /// quadgrams of the whole text tell them apart.
-    fn refine(&self, key: &mut [u8]) {
-        let length = key.len();
-        let mut plain = self.decrypt(key);
-        for _ in 0..REFINE_ROUNDS {
-            let mut changed = false;
-            for (position, key_letter) in key.iter_mut().enumerate() {
-                let current = *key_letter;
-                let mut best = (self.around(&plain, position, length), current);
-                for letter in (0..26).filter(|&letter| letter != current) {
-                    self.set_column(&mut plain, position, length, letter);
-                    let score = self.around(&plain, position, length);
-                    if score > best.0 {
-                        best = (score, letter);
-                    }
-                }
-                self.set_column(&mut plain, position, length, best.1);
-                if best.1 != current {
-                    *key_letter = best.1;
-                    changed = true;
-                }
-            }
-            if !changed {
-                break;
-            }
-        }
-    }
-
-    /// Decrypts the letters at key position `position` of a key of `length` letters in
-    /// `plain` with the key letter `key`.
-    fn set_column(&self, plain: &mut [u8], position: usize, length: usize, key: u8) {
-        let column = plain[position..].iter_mut().step_by(length);
-        for (plain, &letter) in column.zip(self.cipher[position..].iter().step_by(length)) {
-            *plain = beaufort(key, letter);
-        }
-    }
-
-    /// The sum of the log10 probabilities of the quadgrams of `plain` that contain a letter
-    /// at key position `position` of a key of `length` letters: the ones that change when
-    /// that key letter does. With a key of fewer than four letters that is all of them.
-    fn around(&self, plain: &[u8], position: usize, length: usize) -> f64 {
-        if length < 4 {
-            return self.total(plain);
-        }
-        let last = plain.len() - 4;
-        let mut sum = 0.0;
-        // The quadgram starting at `start` has the letter at `start + offset`
-        for offset in 0..4 {
-            let mut start = (position + length - offset) % length;
-            while start <= last {
-                let quadgram = &plain[start..start + 4];
-                let index = quadgram
-                    .iter()
-                    .fold(0, |index, &letter| index * 26 + usize::from(letter));
-                sum += f64::from(self.table[index]);
-                start += length;
-            }
-        }
-        sum
-    }
 }
 
 #[cfg(test)]
@@ -937,13 +758,90 @@ mod tests {
         }
     }
 
+    /// Short held-out sentences without spaces, 20 to 39 letters, that the shared key
+    /// search finds: (ciphertext, key, plaintext). The first four have word keys and the
+    /// last four random-letter keys. The cracker's own search before the shared one found
+    /// 11 of 60 word-key and 12 of 60 random-letter texts of this length, and missed these.
+    const SHORT: [(&str, &str, &str); 8] = [
+        ("wxcymthtjkealaznstfbyo", "SECRET", "whatsallthathedemanded"),
+        (
+            "wnmqkxryvultcaisxmvziwyuvzez",
+            "LEMON",
+            "praydonottalkofthatodiousman",
+        ),
+        (
+            "skaugchrnhcgaxtnlacrxjyrqdgwoadm",
+            "ORANGE",
+            "whatachangeyouhavemadeinyourself",
+        ),
+        (
+            "yutcsddbjcweeavamxhuavqxfilracdaanwy",
+            "WINTER",
+            "yourmotherinsistsuponyouracceptingit",
+        ),
+        ("joyquimoyqunhhesvass", "FVYJCA", "whatisthatinyourhand"),
+        (
+            "ijspanysqkmayfqmdnqxphivr",
+            "QLGJL",
+            "icouldnotbelieveittobeyou",
+        ),
+        (
+            "nihuxmxeoplwmxhlqlwxfrvildwchei",
+            "LWBEKAT",
+            "youknowhimtoowelltodoubttherest",
+        ),
+        (
+            "kqbkkwelxappcrlxavuidlxtauwyatzvvcpzmd",
+            "DXBDNKK",
+            "thatdogsaboyitsabitchsaidtomdecisively",
+        ),
+    ];
+
+    #[test]
+    fn cracks_short_sentences_without_spaces() {
+        for (ciphertext, key, plaintext) in SHORT {
+            let result = crack(ciphertext);
+            assert!(result.success, "{key}: {:?}", result.unencrypted_text);
+            assert_eq!(
+                result.unencrypted_text,
+                Some(vec![plaintext.to_string()]),
+                "{key}"
+            );
+            assert_eq!(result.key.as_deref(), Some(key));
+        }
+    }
+
+    #[test]
+    fn rejects_short_text_that_is_not_beaufort() {
+        // Random letters, shuffled English and Vigenère ciphertexts of 20 to 39 letters
+        // without spaces. A key of up to a third of the text can fit any of them, and
+        // only the evidence tells a right key from the wrong ones.
+        for text in [
+            "tixlzwxuqaoyhubfdlph",
+            "mrdshaxgnifymfyzcettoeeaagy",
+            "gffjkgrvugfwgmjalnfeickjtsatvwkcj",
+            "ljpwkfppwfbiaxlmarznlmsaobwftgdyholqlqi",
+            // Shuffled English
+            "ljessbdirrwiefaytnkoi",
+            "inehydeistialayorauzwhzdog",
+            // Vigenère ciphertexts, with word and random-letter keys
+            "aoaysjgzufvefquuwakaousowut",
+            "oeduuawdpbywwslrorckhrxw",
+            "zvwjckvptzooauyriiqkedfijieqbal",
+        ] {
+            let result = crack(text);
+            assert!(!result.success, "{text:?}: {:?}", result.unencrypted_text);
+            assert_eq!(result.unencrypted_text, None, "{text:?}");
+        }
+    }
+
     #[test]
     fn finds_every_key_first() {
         for (ciphertext, key, _) in SOLVED {
             let keys = rank_keys(ciphertext);
             assert_eq!(
-                keys.first().map(|(_, found)| found.as_str()),
-                Some(key),
+                keys.first().map(|found| key_string(&found.shifts)),
+                Some(key.to_string()),
                 "{keys:?}"
             );
         }
@@ -1120,7 +1018,7 @@ mod tests {
 
     #[test]
     fn checks_at_most_three_decryptions() {
-        // Even when the checker accepts nothing, it is asked at most MAX_CHECKED times
+        // Even when the checker accepts nothing, it is asked at most KEYS_REFINED times
         let texts = [
             LEMON_CIPHERTEXT,
             SECRET_CIPHERTEXT,
@@ -1133,12 +1031,12 @@ mod tests {
         ];
         for text in texts {
             let mut calls = 0;
-            let outcome = solve(text, rank_keys(text), &mut |_| -> Option<()> {
+            let outcome = solve(text, rank_keys(text), false, &mut |_| -> Option<()> {
                 calls += 1;
                 None
             });
-            assert!(calls <= MAX_CHECKED, "{calls} calls for {text:?}");
-            assert!(rank_keys(text).len() <= MAX_CHECKED, "{text:?}");
+            assert!(calls <= KEYS_REFINED, "{calls} calls for {text:?}");
+            assert!(rank_keys(text).len() <= KEYS_REFINED, "{text:?}");
             assert!(!matches!(outcome, Outcome::Confirmed { .. }));
         }
     }
@@ -1147,7 +1045,7 @@ mod tests {
     fn stops_at_the_first_accepted_decryption() {
         let mut calls = 0;
         let keys = rank_keys(LEMON_CIPHERTEXT);
-        let outcome = solve(LEMON_CIPHERTEXT, keys, &mut |plaintext| {
+        let outcome = solve(LEMON_CIPHERTEXT, keys, false, &mut |plaintext| {
             calls += 1;
             (plaintext == LIGHTHOUSE).then_some(())
         });
@@ -1160,12 +1058,14 @@ mod tests {
 
     #[test]
     fn returns_the_best_decryption_unconfirmed() {
-        // When the checker accepts nothing, the best decryption is returned if it reads
-        // like English, so the search can decode it further
+        // When the checker accepts nothing, the best decryption is returned if its key has
+        // enough evidence, so the search can decode it further
         let keys = rank_keys(FORTIFICATION_CIPHERTEXT);
-        let outcome = solve(FORTIFICATION_CIPHERTEXT, keys, &mut |_| -> Option<
+        let outcome = solve(FORTIFICATION_CIPHERTEXT, keys, false, &mut |_| -> Option<
             CheckResult,
-        > { None });
+        > {
+            None
+        });
         match outcome {
             Outcome::Unconfirmed { plaintext, key } => {
                 assert_eq!(plaintext, LONG_PLAINTEXT);
@@ -1207,18 +1107,24 @@ mod tests {
         let text = format!("{LEMON_CIPHERTEXT} ÖVæ\u{96}f");
         assert!(passes_gates(&text));
         let keys = rank_keys(&text);
-        assert_eq!(keys.first().map(|(_, key)| key.as_str()), Some("LEMON"));
+        assert_eq!(
+            keys.first().map(|key| key_string(&key.shifts)),
+            Some("LEMON".to_string())
+        );
     }
 
     #[test]
-    fn primitive_period_of_keys() {
-        assert_eq!(primitive_period(b"LEMONLEMON"), b"LEMON");
-        assert_eq!(primitive_period(b"ZZ"), b"Z");
-        assert_eq!(primitive_period(b"ABAB"), b"AB");
-        assert_eq!(primitive_period(b"ABABA"), b"ABABA");
-        assert_eq!(primitive_period(b"ABCABD"), b"ABCABD");
-        assert_eq!(primitive_period(b"Q"), b"Q");
-        assert_eq!(primitive_period(b""), b"");
+    fn refining_corrects_the_key() {
+        // The shared refinement, with Beaufort's alphabets
+        let letters = letter_values(LEMON_CIPHERTEXT).collect::<Vec<u8>>();
+        let search = KeySearch {
+            alphabets: &*ALPHABETS,
+            letters: &letters,
+        };
+        let mut key = letter_values("LQBON").collect::<Vec<u8>>();
+        key[2] = 3;
+        let refined = search.refine(key);
+        assert_eq!(key_string(&refined), "LEMON");
     }
 
     #[test]
@@ -1229,51 +1135,10 @@ mod tests {
     }
 
     #[test]
-    fn refining_corrects_the_key() {
-        let mut key: Vec<u8> = b"LEMON".iter().map(|letter| letter - b'A').collect();
-        key[2] = 3;
-        let scorer = Scorer::new(
-            cipher_letters(LEMON_CIPHERTEXT)
-                .iter()
-                .map(|&l| l as u8)
-                .collect(),
-        );
-        let mut refined = key;
-        scorer.refine(&mut refined);
-        assert_eq!(key_string(&refined), "LEMON");
-    }
-
-    #[test]
-    fn refining_scores_only_the_quadgrams_that_change() {
-        // `around` must agree with re-scoring the whole text
-        let scorer = Scorer::new(
-            cipher_letters(CASTLE_CIPHERTEXT)
-                .iter()
-                .map(|&l| l as u8)
-                .collect(),
-        );
-        for length in [2, 3, 4, 5, 6, 9, 13] {
-            let key: Vec<u8> = (0..length as u8).map(|i| (i * 7 + 3) % 26).collect();
-            for position in 0..length {
-                let mut plain = scorer.decrypt(&key);
-                let before_total = scorer.total(&plain);
-                let before = scorer.around(&plain, position, length);
-                scorer.set_column(&mut plain, position, length, (key[position] + 11) % 26);
-                let delta_total = scorer.total(&plain) - before_total;
-                let delta = scorer.around(&plain, position, length) - before;
-                assert!(
-                    (delta_total - delta).abs() < 1e-6,
-                    "length {length}, position {position}: {delta_total} vs {delta}"
-                );
-            }
-        }
-    }
-
-    #[test]
     fn likely_key_lengths_rank_the_true_length_first() {
         let letters = cipher_letters(FORTIFICATION_CIPHERTEXT);
         let lengths = likely_key_lengths(&letters);
-        assert_eq!(lengths.len(), KEY_LENGTHS_SEARCHED);
+        assert_eq!(lengths.len(), GATE_KEY_LENGTHS);
         assert_eq!(lengths[0], 13, "{lengths:?}");
         // At most a sixth of the text
         let letters = cipher_letters("abcdefghijklmnopqrstuvwxyz");
