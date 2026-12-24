@@ -233,10 +233,10 @@ pub(super) fn next_steps(
         if skips_reverse && best.is_none_or(|miss| !miss.evidence.backwards) {
             if is_short(input) {
                 let reversed: String = input.chars().rev().collect();
-                let why = "the text turned round: tries every cipher behind Reverse";
+                let why = "the text turned round: finds ciphers that this search didn't try";
                 add("decode", json!({ "text": reversed }), why);
             } else {
-                let why = "then `decode` its output: tries every cipher behind Reverse";
+                let why = "then `decode` its output: finds ciphers that this search didn't try";
                 add("decode_with", json!({ "decoder": "reverse" }), why);
             }
         }
