@@ -33,7 +33,7 @@ When in doubt, use `decode`. It peels several layers and breaks classical cipher
 - `status`
   - `decoded`: `plaintext` is the answer, and `path` lists the decoders that gave it, with their keys. An empty `path` means that the input already looked like plaintext.
   - `timed_out`: try again with a larger `timeout_secs` (30 at most) or a `regex`.
-  - `not_found`: the search ended without an answer. Try `identify`, or `decode_with` if you suspect a cipher. If that gives nothing either, say so instead of guessing.
+  - `not_found`: the search ended without an answer. Do the calls in `next_steps`. `near_misses` are readings that ciphey rejected, best first: read them, also backwards (`reversed`), but report one only if it is a whole sentence that you can read, and check it with `verify`. Otherwise say that there is no answer instead of guessing.
 - `confidence`: how likely the plaintext is to be right, from 0 to 1. Answers with 0.9 are right about nine times in ten. Below 0.5, tell the user that it is uncertain.
 - `alternatives`: other plaintexts that passed the checks, best first. Read them when `confidence` is low or the plaintext makes no sense, and choose the one that fits.
 - `hash_candidates`: the hash types that the input can be, with their hashcat modes and John formats. A hash can't be decoded, only cracked by trying words. With `not_found`, tell the user the likely types.
