@@ -1339,8 +1339,8 @@ async function keyboardPass(path, tabs, saved) {
           const ring = focused.outlineStyle !== "none" && parseFloat(focused.outlineWidth) >= 2;
           const label = el.id || el.dataset.example || el.textContent.trim().slice(0, 20) || el.tagName;
           const on = look(focused);
-          // A segmented radio shows its ring on its label, and the home page's text on its box
-          const holder = el.matches(".segmented input") ? el.nextElementSibling : el.matches(".composer textarea") ? el.closest(".composer") : null;
+          // A segmented radio shows its ring on its label, and the text to decode on its box
+          const holder = el.matches(".segmented input") ? el.nextElementSibling : el.matches("textarea") ? el.closest(".composer, .ai__composer") : null;
           const shown = holder && getComputedStyle(holder);
           const labelRing = shown ? shown.outlineStyle !== "none" && parseFloat(shown.outlineWidth) >= 2 : false;
           el.blur();
@@ -1479,6 +1479,41 @@ for (const theme of ["tron-legacy", ...EVANGELION, "miku", "barbie", "lumon"]) {
   });
 }
 
+await check("default: its fonts are on every page, the name in flags on the home page, and only the shapes in the command line’s themes", async () => {
+  const seen = [];
+  for (const [saved, flags] of [[undefined, true], ["dark", true], ["darcula", false], ["miku", null]]) {
+    const page = await open("", { saved });
+    try {
+      await engineReady(page);
+      const look = () =>
+        page.evaluate(async () => {
+          await document.fonts.ready;
+          const hoist = getComputedStyle(document.getElementById("view-new"), "::before");
+          return {
+            fonts: performance.getEntriesByType("resource").filter((r) => r.name.includes("atkinson")).length,
+            text: getComputedStyle(document.body).fontFamily.includes("Atkinson Hyperlegible Next") && getComputedStyle(document.getElementById("input")).fontFamily.includes("Atkinson Hyperlegible Mono"),
+            flags: hoist.content !== "none" && hoist.backgroundImage.includes("hoist"),
+          };
+        });
+      const home = await look();
+      const ours = flags !== null;
+      assert(home.text === ours && home.fonts === (ours ? 2 : 0) && home.flags === (flags === true), `${saved ?? "match device"}: ${JSON.stringify(home)}`);
+      seen.push(`${saved ?? "match device"}${home.flags ? " with flags" : ""}`);
+      if (flags !== true) continue;
+      // On a phone they are above the title, and make room for the box after a first visit
+      await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
+      assert((await look()).flags, "no flags on a phone");
+      await submit(page, EXAMPLES.find((x) => x.id === "morse").input);
+      await decodeResult(page, 30_000);
+      await page.click("#new");
+      assert(!(await look()).flags, "the flags are still there after the first visit");
+    } finally {
+      await page.closeAll();
+    }
+  }
+  return seen.join(", ");
+});
+
 await check("tron: picked in the settings, it’s on every page and after a reload, and its fonts load only then", async () => {
   const page = await open("");
   const look = () =>
@@ -1489,7 +1524,7 @@ await check("tron: picked in the settings, it’s on every page and after a relo
         font: getComputedStyle(document.body).fontFamily.includes("Chakra Petch"),
         scanlines: getComputedStyle(document.body, "::after").content !== "none",
         grid: getComputedStyle(document.body, "::before").content !== "none",
-        files: performance.getEntriesByType("resource").filter((r) => r.name.endsWith(".woff2")).length,
+        files: performance.getEntriesByType("resource").filter((r) => /chakra-petch|share-tech-mono/.test(r.name)).length,
       };
     });
   const isTron = (s) => s.theme === "tron-legacy" && s.font && s.scanlines && s.grid && s.files > 0;
@@ -1661,7 +1696,7 @@ await check("barbie: picked in the settings, it’s on every page and after a re
     const dark = () => page.$eval("#theme-toggle", (el) => el.getAttribute("aria-pressed"));
     assert((await dark()) === "false", "the button says the theme is dark");
     await page.click("#theme-toggle");
-    assert((await dark()) === "true" && (await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)) === "rgb(32, 35, 38)", "the button doesn’t switch to dark");
+    assert((await dark()) === "true" && (await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)) === "rgb(12, 19, 48)", "the button doesn’t switch to dark");
     return `${picked.files} font files`;
   } finally {
     await page.closeAll();
@@ -2545,7 +2580,7 @@ for (const path of ["", "identify/", "language/", "ai/", "privacy.html"]) {
       "twitter:title": tags.get("og:title"),
       "twitter:description": tags.get("og:description"),
       "twitter:image": `${site}og.png`,
-      "theme-color": "#3daee9",
+      "theme-color": "#17389b",
     };
     for (const [name, content] of Object.entries(expected)) assert(tags.get(name) === content, `${name} is ${tags.get(name)}, not ${content}`);
     assert(tags.get("og:description") && tags.get("og:image:alt"), "no description, or none of the picture");

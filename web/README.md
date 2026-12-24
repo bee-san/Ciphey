@@ -16,8 +16,8 @@ and the command-line program, and the listings of Ciphey's Claude plugin link to
 ([claude/](../claude/README.md)): keep its address, and change it when what they store or send
 changes.
 
-Everything runs in the browser. The site has no analytics and no cookies: fonts are the
-system's (the Tron, Evangelion, Hatsune Miku, Barbie and Lumon themes' seven are files of the site), icons are inline SVG, and the pages'
+Everything runs in the browser. The site has no analytics and no cookies: fonts are
+files of the site (two for the default theme, seven for the others), icons are inline SVG, and the pages'
 Content Security Policy only allows the site's own files, and word lists from GitHub. The AI page
 is the exception: it's there to send texts to an AI service, and says so. Elsewhere there are three
 ways out, and all have to be pressed. Importing a word list in Settings asks GitHub for
@@ -170,13 +170,11 @@ can be any. A run isn't kept: it's gone when the page is closed.
 
 ## Design
 
-The pages follow the [KDE Human Interface Guidelines](https://develop.kde.org/hig/), so they
-look and read like one application rather than a web page of its own invention:
+The pages behave as the [KDE Human Interface Guidelines](https://develop.kde.org/hig/) say, and
+look like themselves:
 
-- **Looks.** Breeze Light and Breeze Dark colours (moved only as far as contrast needs),
-  Kirigami's units (spacing of 4, 6 and 8 px, an 18 px grid, 5 px corners, 36 px controls and
-  44 px on touch screens), flat surfaces with one-pixel frames, one highlight colour, and
-  one-pixel line icons on a 16-unit grid. Headings are larger, not bold.
+- **Looks.** [The default theme](#the-default-theme)'s are its own, and so are the other themes'.
+  Line icons are on a 16-unit grid, and controls are 44 px tall on touch screens in every theme.
 - **Layout.** History in a sidebar at the left, the content in the middle, and the panel of
   the selected box at the right; on a narrow window the sidebar becomes a toolbar. Settings
   is a form with each label in front of its control.
@@ -195,6 +193,47 @@ look and read like one application rather than a web page of its own invention:
 - **Progress.** A bar while searching, since the time limit is known; a spinner only while
   Ciphey downloads.
 
+### The default theme
+
+Its idea is the signal. Ciphey's name flies beside the box on the home page in the
+[International Code of Signals](https://en.wikipedia.org/wiki/International_maritime_signal_flags),
+one flag for each letter: a cipher that is read by looking. By day the colours are the flags'
+(marine blue on cool white), by night a signal lamp's (yellow on navy).
+
+- **Type.** [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/) Next, and Mono for
+  what is encoded. They were drawn so that I, l and 1, or O and 0, can't be taken for each other,
+  which is what reading Base64, hashes and keys comes down to. Titles are heavy and close, and
+  every size in rem is 6.25% larger than the browser's.
+- **Colour.** The accent has three jobs: a view's main action, the way to the plaintext, and the
+  plaintext, which is filled with it and set large. Everything else is one of the navy's own greys.
+- **Surfaces.** Tone separates the page's areas. A frame is on what can be typed in, or lies over
+  the page. Controls have corners of 10 px, and what holds other things 18 px.
+- **Motion.** What has just come moves for 200 ms: an answer, a dialog, a notification. The flags
+  are hoisted once, on a first visit. Nothing moves with `prefers-reduced-motion`.
+
+The colours are in `base.css` and the shapes in `src/styles/default.css`, which is for Light, Dark
+and Match Device, and for Capptucin, Darcula and Girly Pop: those are other palettes of it, without
+the flags. The other themes start from the plain shapes in `components.css`, `app.css`,
+`identify.css`, `language.css` and `ai.css`, and no rule of `default.css` reaches them, so a change
+to the default theme goes there. Its rules weigh more than the plain ones: one for all `h2` also
+beats `.history__list h2`.
+
+The two hoists in `src/styles/default/`, down a halyard and along one, were drawn for this site. To
+make the fonts again (25 KB and 15 KB, for every weight), from
+[Next](https://github.com/google/fonts/tree/main/ofl/atkinsonhyperlegiblenext) and
+[Mono](https://github.com/google/fonts/tree/main/ofl/atkinsonhyperlegiblemono), both SIL Open Font
+License:
+
+```sh
+latin=U+0020-007E,U+00A0-00FF,U+0131,U+0152-0153,U+2013-2014,U+2018-201A,U+201C-201E,U+2026,U+2190-2193,U+2212
+fonttools varLib.instancer "AtkinsonHyperlegibleNext[wght].ttf" wght=400:800 -o next.ttf
+pyftsubset next.ttf --flavor=woff2 --layout-features=kern,liga,mark,mkmk,ccmp,locl,lnum,tnum \
+  --unicodes=$latin --output-file=atkinson-hyperlegible-next-latin-400-800-normal.woff2
+fonttools varLib.instancer "AtkinsonHyperlegibleMono[wght].ttf" wght=400:700 -o mono.ttf
+pyftsubset mono.ttf --flavor=woff2 --layout-features=kern,mark,mkmk,ccmp,locl \
+  --unicodes=$latin --output-file=atkinson-hyperlegible-mono-latin-400-700-normal.woff2
+```
+
 ### Link previews
 
 A link to any page shows the page's title, a line about it and the social card in chat apps and
@@ -204,7 +243,7 @@ entry in `SOCIAL`. Their addresses are whole ones on `https://bee-san.github.io/
 the apps don't resolve relative ones.
 
 The card is `public/og.png`, drawn from `design/social-card.html` by `npm run social-card`. It
-uses the dark theme's colours and shows what the page's “Hidden CTF flag” example goes through.
+has colours of its own and shows what the page's “Hidden CTF flag” example goes through.
 Chat apps draw it about 400 px wide, so what has to be read there must be large.
 
 #### Previews of shared texts
@@ -241,7 +280,7 @@ grid, in tron-ui's look. The markup is the same for every theme.
 - `src/styles/tron.css` has what only this site needs, such as the grid and the logo's colour,
   and `base.css` fills the site's tokens from tron-ui's.
 
-The browser only downloads the fonts in a theme that uses them (Evangelion, NERV, Hatsune Miku
+The browser only downloads a font in a theme that uses it (Evangelion, NERV, Hatsune Miku
 and Lumon have Share Tech Mono too).
 
 ### The Evangelion themes
@@ -426,6 +465,7 @@ src/shell/                                               what every page shares:
 src/styles/                                              the pages' stylesheet, the home page's
                                                         (app.css, which the AI page has too) and
                                                         the AI page's; tokens in base.css
+src/styles/default.css, src/styles/default/              the default theme's shapes, fonts and flags
 src/styles/tron-ui/, scripts/tron.ts                     the Tron themes' stylesheet and fonts,
                                                         and what fits them to the site
 src/styles/evangelion.css, src/styles/evangelion/        the Evangelion themes' shapes, their
@@ -574,22 +614,23 @@ The target is WCAG 2.2 AA.
   behind a dialog can't be heard. A press anywhere on the answer's card opens its details, but
   the keyboard has one stop for it, the Details button, and the card has a focus ring with it.
 - Colour: the tokens are in `src/styles/base.css`. Text is at least 4.5:1 on every surface
-  it's used on, and the frames of controls and focus rings at least 3:1, in every theme.
+  it's used on, and the frames of fields and focus rings at least 3:1, in every theme (the default
+  theme's buttons are filled, without a frame).
   Colour is never the only sign: a plaintext has a tick, what removes something a red ×:
 
   | Pair | Light | Dark | Capptucin | Darcula | Girly Pop | Tron Legacy | Tron CLU | Tron ENCOM | Evangelion | NERV | Hatsune Miku | Barbie | Lumon | Its screens | Its sidebar |
   | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-  | text on window, view, button | 13.3, 15.2, 14.8 | 15.3, 17.6, 13.6 | 10.8, 9.9, 7.5 | 14.8, 13.3, 11.0 | 13.5, 12.7, 11.1 | 19.0, 18.2, 16.7 | 18.6, 17.9, 16.8 | 17.8, 17.1, 15.2 | 16.6, 14.6, 12.6 | 8.6, 8.2, 7.9 | 16.6, 14.8, 12.5 | 16.4, 18.0, 18.0 | 12.7, 14.0, 13.5 | 14.6, 14.6, 12.5 | 7.3, 8.6, 8.6 |
-  | muted text on window, view, button | 5.2, 6.0, 5.8 | 7.8, 9.0, 6.9 | 7.8, 7.1, 5.4 | 8.0, 7.2, 6.0 | 8.7, 8.1, 7.1 | 8.5, 8.1, 7.4 | 8.0, 7.7, 7.3 | 7.9, 7.5, 6.7 | 8.8, 7.7, 6.7 | 6.6, 6.2, 6.0 | 9.2, 8.2, 6.9 | 7.1, 7.8, 7.8 | 5.9, 6.5, 6.3 | 9.1, 9.1, 7.8 | 5.5, 6.4, 6.4 |
-  | links on window, view | 4.7, 5.4 | 5.1, 5.9 | 12.2, 11.1 | 11.4, 10.2 | 9.0, 8.5 | 15.7, 15.0 | 9.5, 9.2 | 14.8, 14.2 | 8.5, 7.5 | 12.4, 11.8 | 8.3, 7.4 | 5.8, 6.4 | 5.0, 5.5 | 10.0, 10.0 | 5.8, 6.8 |
-  | text on highlights (lowest of six) | 10.8 | 8.4 | 5.8 | 8.0 | 6.4 | 8.8 | 8.6 | 5.7 | 6.3 | 4.8 | 6.1 | 12.0 | 9.3 | – | – |
-  | text on a selected item, the plaintext | 11.4, 12.6 | 8.8, 13.6 | 6.5, 7.3 | 8.8, 10.2 | 8.8, 9.6 | 14.3, 15.7 | 9.2, 15.5 | 13.5, 14.9 | 9.5, 10.8 | 6.8, 6.7 | 9.5, 11.9 | 13.3, 15.7 | 11.1, 11.9 | 8.1, 10.0 | 12.7, 12.7 |
-  | muted text on a hovered item, the plaintext | 5.0, 5.0 | 5.7, 6.9 | 5.0, 5.3 | 4.8, 5.5 | 6.0, 6.1 | 6.8, 7.0 | 6.8, 6.7 | 6.3, 6.6 | 5.9, 5.7 | 5.7, 5.1 | 5.5, 6.6 | 6.5, 6.8 | 5.4, 5.5 | 6.2, 6.3 | 8.4, 9.5 |
-  | red and green text and icons on view | 5.8 | 7.0 | 5.9 | 7.0 | 12.4 | 8.1 | 6.9 | 19.1 | 4.6 | 5.1 | 5.6 | 6.1 | 5.2 | 8.1 | 5.7 |
-  | green text on view, the plaintext | 5.5, 4.5 | 6.3, 4.8 | 9.1, 6.8 | 10.3, 7.9 | 12.7, 9.6 | 16.2, 14.0 | 15.6, 13.4 | 14.2, 12.4 | 13.9, 10.3 | 11.1, 9.1 | 7.3, 5.9 | 5.4, 4.7 | 5.8, 4.9 | 10.0, 6.8 | 5.7, 8.4 |
-  | control frames on window, view | 3.0, 3.4 | 3.4, 3.9 | 5.2, 4.8 | 5.2, 4.7 | 5.1, 4.8 | 4.4, 4.3 | 3.8, 3.7 | 4.6, 4.4 | 5.0, 4.4 | 4.0, 3.8 | 5.3, 4.7 | 3.7, 4.1 | 3.4, 3.7 | 4.9, 4.9 | 3.7, 4.3 |
-  | highlight frames on window, view, button | 3.0, 3.4, 3.3 | 6.3, 7.2, 5.6 | 11.1, 10.2, 7.7 | 14.1, 12.7, 10.5 | 7.7, 7.2, 6.3 | 15.7, 15.0, 13.8 | 9.5, 9.2, 8.6 | 14.8, 14.2, 12.6 | 15.8, 13.9, 12.0 | 6.8, 6.5, 6.2 | 8.2, 7.3, 6.1 | 4.0, 4.4, 4.4 | 5.0, 5.5, 5.3 | 10.0, 10.0, 8.5 | 4.8, 5.7, 5.7 |
-  | focus ring on window, view, button | 3.5, 4.0, 3.9 | 6.3, 7.2, 5.6 | 10.8, 9.9, 7.5 | 11.4, 10.2, 8.5 | 13.2, 12.4, 10.8 | 19.0, 18.2, 16.7 | 18.6, 17.9, 16.8 | 17.8, 17.1, 15.2 | 16.6, 14.6, 12.6 | 16.7, 15.9, 15.3 | 16.6, 14.8, 12.5 | 16.4, 18.0, 18.0 | 5.0, 5.5, 5.3 | 15.1, 15.1, 12.9 | 7.3, 8.6, 8.6 |
+  | text on window, view, button | 15.7, 17.0, 13.8 | 16.1, 14.3, 10.6 | 10.8, 9.9, 7.5 | 14.8, 13.3, 11.0 | 13.5, 12.7, 11.1 | 19.0, 18.2, 16.7 | 18.6, 17.9, 16.8 | 17.8, 17.1, 15.2 | 16.6, 14.6, 12.6 | 8.6, 8.2, 7.9 | 16.6, 14.8, 12.5 | 16.4, 18.0, 18.0 | 12.7, 14.0, 13.5 | 14.6, 14.6, 12.5 | 7.3, 8.6, 8.6 |
+  | muted text on window, view, button | 6.7, 7.3, 5.9 | 9.7, 8.6, 6.3 | 7.8, 7.1, 5.4 | 8.0, 7.2, 6.0 | 8.7, 8.1, 7.1 | 8.5, 8.1, 7.4 | 8.0, 7.7, 7.3 | 7.9, 7.5, 6.7 | 8.8, 7.7, 6.7 | 6.6, 6.2, 6.0 | 9.2, 8.2, 6.9 | 7.1, 7.8, 7.8 | 5.9, 6.5, 6.3 | 9.1, 9.1, 7.8 | 5.5, 6.4, 6.4 |
+  | links on window, view | 9.3, 10.1 | 10.1, 9.0 | 12.2, 11.1 | 11.4, 10.2 | 9.0, 8.5 | 15.7, 15.0 | 9.5, 9.2 | 14.8, 14.2 | 8.5, 7.5 | 12.4, 11.8 | 8.3, 7.4 | 5.8, 6.4 | 5.0, 5.5 | 10.0, 10.0 | 5.8, 6.8 |
+  | text on highlights (lowest of six) | 12.1 | 7.6 | 5.8 | 8.0 | 6.4 | 8.8 | 8.6 | 5.7 | 6.3 | 4.8 | 6.1 | 12.0 | 9.3 | – | – |
+  | text on a selected item, the plaintext | 11.7, 10.1 | 8.2, 11.8 | 6.5, 7.3 | 8.8, 10.2 | 8.8, 9.6 | 14.3, 15.7 | 9.2, 15.5 | 13.5, 14.9 | 9.5, 10.8 | 6.8, 6.7 | 9.5, 11.9 | 13.3, 15.7 | 11.1, 11.9 | 8.1, 10.0 | 12.7, 12.7 |
+  | muted text on a hovered item, the plaintext | 5.3, 10.1 | 5.2, 11.8 | 5.0, 5.3 | 4.8, 5.5 | 6.0, 6.1 | 6.8, 7.0 | 6.8, 6.7 | 6.3, 6.6 | 5.9, 5.7 | 5.7, 5.1 | 5.5, 6.6 | 6.5, 6.8 | 5.4, 5.5 | 6.2, 6.3 | 8.4, 9.5 |
+  | red and green text and icons on view | 6.5 | 7.5 | 5.9 | 7.0 | 12.4 | 8.1 | 6.9 | 19.1 | 4.6 | 5.1 | 5.6 | 6.1 | 5.2 | 8.1 | 5.7 |
+  | green text on view, the plaintext | 6.7, 5.7 | 8.9, 6.8 | 9.1, 6.8 | 10.3, 7.9 | 12.7, 9.6 | 16.2, 14.0 | 15.6, 13.4 | 14.2, 12.4 | 13.9, 10.3 | 11.1, 9.1 | 7.3, 5.9 | 5.4, 4.7 | 5.8, 4.9 | 10.0, 6.8 | 5.7, 8.4 |
+  | control frames on window, view | 3.6, 3.9 | 5.4, 4.8 | 5.2, 4.8 | 5.2, 4.7 | 5.1, 4.8 | 4.4, 4.3 | 3.8, 3.7 | 4.6, 4.4 | 5.0, 4.4 | 4.0, 3.8 | 5.3, 4.7 | 3.7, 4.1 | 3.4, 3.7 | 4.9, 4.9 | 3.7, 4.3 |
+  | highlight frames on window, view, button | 9.3, 10.1, 8.2 | 11.8, 10.5, 7.8 | 11.1, 10.2, 7.7 | 14.1, 12.7, 10.5 | 7.7, 7.2, 6.3 | 15.7, 15.0, 13.8 | 9.5, 9.2, 8.6 | 14.8, 14.2, 12.6 | 15.8, 13.9, 12.0 | 6.8, 6.5, 6.2 | 8.2, 7.3, 6.1 | 4.0, 4.4, 4.4 | 5.0, 5.5, 5.3 | 10.0, 10.0, 8.5 | 4.8, 5.7, 5.7 |
+  | focus ring on window, view, button | 9.3, 10.1, 8.2 | 16.1, 14.3, 10.6 | 10.8, 9.9, 7.5 | 11.4, 10.2, 8.5 | 13.2, 12.4, 10.8 | 19.0, 18.2, 16.7 | 18.6, 17.9, 16.8 | 17.8, 17.1, 15.2 | 16.6, 14.6, 12.6 | 16.7, 15.9, 15.3 | 16.6, 14.8, 12.5 | 16.4, 18.0, 18.0 | 5.0, 5.5, 5.3 | 15.1, 15.1, 12.9 | 7.3, 8.6, 8.6 |
 
 - `prefers-reduced-motion` turns animation off, and the layout works from 320 px wide.
 - The end-to-end test runs axe-core with the WCAG 2.0 to 2.2 A and AA rules and the best
@@ -616,6 +657,8 @@ The target is WCAG 2.2 AA.
   text leaves nothing of the last one on the page, and a long text it kept in part is whole
   again when opened; word lists, themes and settings are kept,
   and a crib that isn't a valid regex is explained and not used;
+- the default theme's two fonts are on the page and the name in flags is on the home page, not in the
+  command line's themes, which have only its shapes, and none of it in a theme with its own;
 - a Tron theme picked in Settings is on all three pages and after a reload, and its fonts,
   grid and scanlines aren't there in the other themes; the same for Evangelion and NERV, with
   their titles' font, stripes and honeycomb, and for Hatsune Miku, with its font, twin tails

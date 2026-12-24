@@ -89,7 +89,7 @@ export function social(page: PageId, title: string): string {
     named("twitter:description", esc(description)),
     named("twitter:image", image),
     named("twitter:image:alt", esc(CARD_ALT)),
-    named("theme-color", "#3daee9"),
+    named("theme-color", "#17389b"),
   ].join("\n");
 }
 
@@ -106,7 +106,7 @@ function readVersions(file: string): Versions {
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string);
 
-// Breeze-style icons: a 16-unit grid, one-pixel lines (the .icon class)
+// Line icons on a 16-unit grid (the .icon class)
 const svg = (cls: string, paths: string) => `<svg class="${cls}" viewBox="0 0 16 16" width="22" height="22" aria-hidden="true" focusable="false">${paths}</svg>`;
 const SUN = svg("icon icon--sun", '<circle cx="8" cy="8" r="2.5"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/>');
 const MOON = svg("icon icon--moon", '<path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7z"/>');
@@ -134,6 +134,7 @@ const credits = (base: string): string => `<ul>
         <li>pyWhat’s file signatures come from Wikipedia’s <a href="https://en.wikipedia.org/wiki/List_of_file_signatures">List of file signatures</a> (CC BY-SA 4.0).</li>
         <li>gibberish-or-not’s English model is built from <a href="https://tatoeba.org">Tatoeba</a> sentences (CC BY 2.0 FR, by the Tatoeba contributors), public-domain Project Gutenberg books and the public-domain Moby word lists.</li>
         <li>The rest is in pyWhat’s <a href="https://github.com/bee-san/pyWhat/blob/main/docs/data-sources.md">data sources</a> and gibberish-or-not’s <a href="https://github.com/bee-san/gibberish-or-not/blob/main/NOTICE">NOTICE</a>.</li>
+        <li>The pages are in <a href="${base}fonts/OFL-atkinson-hyperlegible-next.txt">Atkinson Hyperlegible Next</a> and <a href="${base}fonts/OFL-atkinson-hyperlegible-mono.txt">Mono</a> (SIL Open Font License).</li>
         <li>The Tron themes are <a href="https://github.com/bee-san/tron-ui">tron-ui</a>’s (MIT), with the typefaces <a href="${base}fonts/OFL-chakra-petch.txt">Chakra Petch</a> and <a href="${base}fonts/OFL-share-tech-mono.txt">Share Tech Mono</a> (SIL Open Font License).</li>
         <li>The Evangelion and NERV themes have titles in <a href="${base}fonts/OFL-noto-serif.txt">Noto Serif</a> (SIL Open Font License).</li>
         <li>The Hatsune Miku theme is in <a href="${base}fonts/OFL-m-plus-rounded-1c.txt">M PLUS Rounded 1c</a> (SIL Open Font License).</li>

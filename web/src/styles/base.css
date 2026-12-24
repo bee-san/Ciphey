@@ -1,38 +1,38 @@
-/* Design tokens, after the KDE Human Interface Guidelines (https://develop.kde.org/hig/).
-   Colours are Breeze Light and Breeze Dark, with the ones that carry text or mark a control
-   moved just far enough to meet WCAG contrast: text is at least 4.5:1 on the surfaces it is
-   used on, and control boundaries and focus rings at least 3:1 (the numbers are in
-   web/README.md). Sizes are Kirigami's units. light-dark() follows the system theme unless
-   data-theme pins one (public/theme.js applies it before the first paint); the attribute
-   works on any element, which is how Settings draws its samples. */
+/* Design tokens. The colours here are the default theme's, Light and Dark: flag blue on cool white
+   by day, a signal lamp's yellow on night navy (default.css has the shapes, and the reasons).
+   Text is at least 4.5:1 on the surfaces it is used on, and control boundaries and focus rings
+   at least 3:1 (the numbers are in web/README.md, and tests/unit/themes.test.ts computes them).
+   light-dark() follows the system theme unless data-theme pins one (public/theme.js applies it
+   before the first paint); the attribute works on any element, which is how Settings draws its
+   samples. The sizes are the plain ones every theme starts from. */
 
 :root, [data-theme] {
-  --bg: light-dark(#eff0f1, #202326);
-  --surface: light-dark(#ffffff, #141618);
-  --button: light-dark(#fcfcfc, #292c30);
-  --text: light-dark(#232629, #fcfcfc);
-  --surface-sunken: light-dark(#f7f8f8, #1a1c1f);
-  --surface-hover: light-dark(#d8effb, #1e3c4c);
-  --accent-soft: light-dark(#c1e5f8, #234d63);
-  --success-soft: light-dark(#d8f0e2, #173125);
-  --danger-soft: light-dark(#f8dde0, #381e23);
-  --warning-soft: light-dark(#fde6d1, #3d2714);
-  --border: light-dark(#c6c8c9, #4c4e51);
-  --border-strong: light-dark(#898a8b, #737577);
-  --text-muted: light-dark(#616364, #b6b7b8);
-  --accent: #3daee9;
-  --on-accent: #232629;
-  --accent-hover: #6ec2ee;
-  --accent-border: light-dark(#3392c4, #3daee9);
-  --accent-text: light-dark(#25688c, #6ac1ee);
-  --link: light-dark(#246fa1, #1d99f3);
-  --success: light-dark(#1b7842, #27ae60);
-  --danger: light-dark(#b53845, #e7858f);
-  --warning: light-dark(#d66500, #f67400);
-  --edge: light-dark(#898a8b, #737577);
-  --line-strong: light-dark(#3392c4, #3daee9);
-  --focus: light-dark(#2f86b3, #3daee9);
-  --focus-soft: light-dark(#c1e5f8, #234d63);
+  --bg: light-dark(#f4f6fb, #0c1330);
+  --surface: light-dark(#ffffff, #151e42);
+  --button: light-dark(#e2e8f6, #26326a);
+  --text: light-dark(#101a3a, #eef1fc);
+  --surface-sunken: light-dark(#eaeef8, #111939);
+  --surface-hover: light-dark(#d3dcf4, #303e7d);
+  --accent-soft: light-dark(#c9d6f8, #35437f);
+  --success-soft: light-dark(#d9f2e1, #12393f);
+  --danger-soft: light-dark(#fce1e3, #47203c);
+  --warning-soft: light-dark(#ffeccb, #45321f);
+  --border: light-dark(#d3daea, #2c3767);
+  --border-strong: light-dark(#7580a2, #7d8ac2);
+  --text-muted: light-dark(#4b5576, #b3bcdf);
+  --accent: light-dark(#17389b, #ffc933);
+  --on-accent: light-dark(#ffffff, #0c1330);
+  --accent-hover: light-dark(#0f2873, #ffd96b);
+  --accent-border: light-dark(#17389b, #ffc933);
+  --accent-text: light-dark(#17389b, #ffd15c);
+  --link: light-dark(#17389b, #aebfff);
+  --success: light-dark(#11693a, #63d694);
+  --danger: light-dark(#b51f2d, #ff9298);
+  --warning: light-dark(#b35900, #ff9f45);
+  --edge: light-dark(#7580a2, #7d8ac2);
+  --line-strong: light-dark(#17389b, #ffc933);
+  --focus: light-dark(#17389b, #eef1fc);
+  --focus-soft: light-dark(#c9d6f8, #35437f);
 
   /* Highlight colours for pyWhat's matches (backgrounds behind text, and their swatches) */
   --hl-1: light-dark(#ffe58a, #5c4a00);
@@ -45,7 +45,7 @@
   --font-sans: "Noto Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Liberation Sans", Arial, sans-serif;
   --font-mono: "Hack", ui-monospace, "SFMono-Regular", "SF Mono", Menlo, "Cascadia Mono", "Segoe UI Mono", "Roboto Mono", "DejaVu Sans Mono", "Liberation Mono", Consolas, monospace;
 
-  /* Kirigami.Units: smallSpacing, mediumSpacing, largeSpacing, gridUnit, cornerRadius */
+  /* Spacing, the grid the steps' boxes are laid out on (lib/layout.ts), and corners */
   --small: 4px;
   --medium: 6px;
   --large: 8px;
@@ -73,7 +73,7 @@
   --page-width: 1206px;
   --gutter: clamp(8px, 3vw, 18px);
 }
-/* Fingers need more than a mouse pointer does (Kirigami's tablet mode) */
+/* Fingers need more than a mouse pointer does */
 @media (pointer: coarse) {
   :root { --control: 44px; }
 }
@@ -82,7 +82,8 @@
 [data-theme="light"] { color-scheme: light; }
 [data-theme="dark"], [data-theme="capptucin"], [data-theme="darcula"], [data-theme="girly"] { color-scheme: dark; }
 
-/* The themes of Ciphey's command line, on dark backgrounds of the same family */
+/* The themes of Ciphey's command line, on dark backgrounds of the same family. They have the
+   default theme's shapes */
 [data-theme="capptucin"] {
   --button: #363a4f;
   --warning: #f5a97f;
@@ -435,7 +436,7 @@ body {
 
 main { flex: 1; }
 
-/* Kirigami.Heading: levels 1 to 4 are 1.35, 1.2, 1.15 and 1.1 times the text, not bold */
+/* Levels 1 to 4 are 1.35, 1.2, 1.15 and 1.1 times the text. A theme makes more of them */
 h1, h2, h3, h4 { margin: 0; line-height: 1.3; font-weight: 400; }
 h1 { font-size: 1.35rem; }
 h2 { font-size: 1.2rem; }

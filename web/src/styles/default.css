@@ -1,0 +1,353 @@
+/* The default theme: Light, Dark and Match Device, and the shapes of Capptucin, Darcula and Girly
+   Pop, which are other palettes of it. Its idea is the signal: Ciphey's name flies beside the box
+   in the International Code of Signals, a cipher that is read by looking. By day the colours are
+   the flags', by night the lamp's.
+
+   Tone separates the page's areas, not lines: a frame is on what can be typed in or lies over the
+   page. The accent is for a view's main action, the way to the plaintext, and the plaintext, which
+   is filled with it. Only base.css's tokens are used, so the other palettes need nothing here. */
+
+/* Atkinson Hyperlegible Next and Mono, latin subsets, 25 KB and 15 KB for every weight
+   (web/README.md says how they were made). They were drawn so that I, l and 1, or O and 0, can't be
+   taken for each other, which is what reading Base64 and keys comes down to. SIL Open Font License,
+   default/fonts/OFL-atkinson-hyperlegible-next.txt and OFL-atkinson-hyperlegible-mono.txt */
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("./default/fonts/atkinson-hyperlegible-next-latin-400-800-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Mono";
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("./default/fonts/atkinson-hyperlegible-mono-latin-400-700-normal.woff2") format("woff2");
+}
+
+:root:is(:not([data-theme]), [data-theme="light"], [data-theme="dark"], [data-theme="capptucin"], [data-theme="darcula"], [data-theme="girly"]) {
+  /* Every size in rem goes up with this one */
+  font-size: 106.25%;
+  --font-sans: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Atkinson Hyperlegible Mono", ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, monospace;
+  --medium: 8px;
+  --large: 12px;
+  --radius: 10px;
+  --radius-s: 6px;
+  /* What holds other things has rounder corners than what is pressed */
+  --round: 18px;
+  --control: 40px;
+  /* Tooltips are the page's colours the other way round */
+  --tip: var(--text);
+  --on-tip: var(--bg);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  @media (pointer: coarse) { --control: 44px; }
+
+  body { caret-color: var(--accent-text); scrollbar-color: var(--border-strong) transparent; -webkit-tap-highlight-color: transparent; }
+
+  /* --- Type --- */
+
+  :is(h1, h2, h3, h4) { font-weight: 700; line-height: 1.2; text-wrap: balance; }
+  h1 { font-size: 2.25rem; font-weight: 800; letter-spacing: -0.025em; line-height: 1.05; }
+  h2 { font-size: 1.25rem; letter-spacing: -0.01em; }
+  h3 { font-size: 1.0625rem; }
+  .view--new h1 { font-size: clamp(2.5rem, 11vw, 4.25rem); }
+  :is(.page-intro .lede, .ai__intro p, .intro p) { font-size: 1.125rem; line-height: 1.5; max-width: 62ch; text-wrap: pretty; }
+  .icon { stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* The logo in the theme's colour */
+  :is(.sidebar__logo img, .brand__mark) {
+    background: var(--accent);
+    mask: url("/logo.svg") center / contain no-repeat;
+    object-position: -100vw;
+    forced-color-adjust: none;
+  }
+
+  /* --- Controls --- */
+
+  :focus-visible { outline-offset: 2px; }
+  :is(.button, .chip, .icon-button, .link-button, .tools-nav a) { touch-action: manipulation; }
+  :is(.button, .chip, .link-button, .example) { border-color: transparent; background: var(--button); font-weight: 600; }
+  :is(.button, .chip, .icon-button, .example, .tools-nav a) { transition: background-color 150ms, transform 150ms var(--ease-out); }
+  :is(.button, .chip) { padding-inline: 14px; }
+  .button { gap: var(--medium); }
+  :is(.button, .chip, .link-button, .example):is(:hover, :active):not(:disabled, [aria-disabled="true"]) { border-color: transparent; background: var(--surface-hover); }
+  .button--flat { background: transparent; }
+  :is(.icon-button, .tools-nav a):hover:not(:disabled) { border-color: transparent; }
+  :is(.icon-button, .button--flat) .icon { width: 20px; height: 20px; }
+  .button--primary { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+  .button--primary:is(:hover, :active):not(:disabled) { background: var(--accent-hover); }
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.button, .chip, .icon-button, .example):active:not(:disabled, [aria-disabled="true"]) { transform: scale(0.97); }
+  }
+
+  :is(select, .token-field) { background: var(--surface); }
+  select { padding-right: 34px; }
+  .select::after { right: 15px; border-width: 0 1.5px 1.5px 0; }
+  .field > :is(label, legend), .field__label { font-weight: 600; }
+
+  input.switch {
+    width: 42px;
+    height: 24px;
+    margin-top: 0;
+    border-radius: 12px;
+    &::after { top: 3px; left: 3px; width: 16px; height: 16px; border: 0; background: var(--border-strong); transition: transform 150ms var(--ease-out); }
+    &:checked { background: var(--accent); }
+    &:checked::after { left: 3px; background: var(--on-accent); transform: translateX(18px); }
+  }
+
+  .disclosure { border-color: transparent; background: var(--surface-sunken); }
+  .disclosure > summary { font-weight: 600; }
+  .disclosure > summary::before { border-width: 0 1.5px 1.5px 0; }
+  .disclosure__summary { font-weight: 400; }
+
+  /* --- The page's areas --- */
+
+  .sidebar { gap: var(--large); padding: var(--grid) 16px; border: 0; background: var(--surface-sunken); }
+  .sidebar__logo { display: flex; align-items: center; gap: 10px; margin-bottom: var(--medium); color: var(--text); font-size: 1.5rem; font-weight: 800; letter-spacing: -0.025em; text-decoration: none; }
+  .sidebar__logo::after { content: "Ciphey" / ""; }
+  .sidebar__logo img { height: 40px; }
+  .sidebar__settings[aria-current] { background: var(--accent-soft); }
+  /* With nothing in it yet, it isn't an area of its own */
+  &:not(.has-history) .sidebar { background: transparent; }
+  .history__list { border: 0; background: transparent; }
+  .history__list h2 { padding: var(--large) var(--large) var(--small); border: 0; background: transparent; font-size: 0.8125rem; letter-spacing: 0; }
+  .history__item { border-radius: var(--radius); }
+  .history__open { padding-block: 7px; }
+  .history__item + .history__item { margin-top: 2px; }
+  .main { gap: 28px; padding: 28px clamp(16px, 2.2vw, 36px); }
+  .home-footer { border: 0; }
+  /* In line with a view that is narrower than the window */
+  .main:has(> :is(.view--new, .view--settings):not([hidden])) .home-footer { width: 100%; max-width: 760px; margin-inline: auto; }
+
+  .site-header { border: 0; background: transparent; }
+  .site-header__inner { padding-block: 14px; }
+  .brand { font-weight: 800; font-size: 1.375rem; letter-spacing: -0.025em; }
+  .tools-nav a { font-weight: 600; }
+  .tools-nav a[aria-current="page"] { border-radius: var(--radius); background: var(--button); box-shadow: none; font-weight: 600; }
+  .page { padding-top: 40px; }
+  .ai { gap: 24px; }
+  .ai__intro { gap: var(--large); max-width: none; }
+  .page-intro { max-width: none; margin-bottom: 36px; }
+  .page-intro .lede { margin-top: var(--large); }
+  .prose h2 { margin-top: 28px; }
+  .site-footer { border: 0; }
+
+  :is(.panel, .answer__card, .answer__none, .graph, .steps, .ai__panel, .verdict) { border-color: transparent; border-radius: var(--round); }
+  .workbench { gap: 36px; }
+  .panel--input { padding: 24px; }
+  /* What comes out stands on the page itself, in cards of its own */
+  .panel--output { padding: 0; border: 0; background: transparent; }
+  .panel__head { min-height: var(--control); align-items: center; }
+  .empty { padding: 32px 24px; border-radius: var(--round); background: var(--surface-sunken); }
+  .empty__title { font-size: 1.25rem; font-weight: 700; }
+  @media (max-width: 520px) { .panel--input { padding: 16px; } }
+
+  :is(.others ul, .inside ul, .ways__list, .lists, .texts, .sample) { border-color: transparent; }
+  /* What is hovered in a list stays inside its round corners */
+  :is(.others ul, .ways__list) { overflow: clip; }
+
+  :is(.notice, .composer__error) { padding: 14px 16px; border-color: transparent; border-radius: 14px; }
+  .badge, .tags li, .count-badge { border-color: transparent; border-radius: var(--radius-s); background: var(--surface-sunken); }
+  .badge--success { background: var(--success-soft); }
+  .badge--accent, .count-badge { background: var(--accent-soft); }
+
+  /* --- Home: the box, and the name in flags --- */
+
+  .view--new { position: relative; gap: 20px; max-width: 760px; }
+  .view--new > .intro { gap: 14px; margin-bottom: var(--medium); }
+  .examples { gap: var(--large); margin-top: 20px; }
+  .examples__grid { gap: var(--medium); }
+  .example { padding: 10px 14px; }
+
+  /* The text and its buttons are one object: the focus ring and the red of an error go around it */
+  :is(.composer, .ai__composer) { gap: 0; border: 1px solid var(--border-strong); border-radius: var(--round); background: var(--surface); }
+  :is(.composer, .ai__composer):hover { border-color: var(--accent-border); }
+  :is(.composer, .ai__composer):has(> textarea:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
+  :is(.composer, .ai__composer):has(> textarea[aria-invalid="true"]) { border-color: var(--danger); }
+  :is(.composer, .ai__composer) > textarea { min-height: 150px; padding: 18px 20px; border: 0; border-radius: var(--round); background: transparent; font-size: 1rem; }
+  :is(.composer, .ai__composer) > textarea:focus-visible { outline: none; }
+  :is(.composer, .ai__composer) .composer__error { margin: 0 12px 4px; }
+  :is(.composer, .ai__composer) .dropzone__overlay { border-radius: calc(var(--round) - 1px); }
+  .composer__actions { gap: var(--large); padding: 12px; }
+  .ai__composer .hint { padding: var(--large) 12px 0; }
+
+  /* --- The answer --- */
+
+  .view--result { gap: 28px; }
+  .answer { gap: 20px; }
+  .answer__none { padding: 22px 24px; }
+  .answer__title { font-weight: 700; }
+  .answer__card {
+    --text: var(--on-accent);
+    --text-muted: var(--on-accent);
+    --link: var(--on-accent);
+    --success: var(--on-accent);
+    --focus: var(--on-accent);
+    --border-strong: var(--on-accent);
+    --accent-border: var(--on-accent);
+    --surface: color-mix(in srgb, var(--on-accent) 8%, var(--accent));
+    --button: color-mix(in srgb, var(--on-accent) 17%, var(--accent));
+    --surface-hover: color-mix(in srgb, var(--on-accent) 26%, var(--accent));
+    gap: 16px;
+    padding: 22px 24px;
+    background: var(--accent);
+    color: var(--on-accent);
+    caret-color: var(--on-accent);
+    ::selection { background: var(--on-accent); color: var(--accent); }
+  }
+  /* The first thing to do with an answer is to copy it. Its main button would be accent on accent */
+  .answer__card .button--primary { background: var(--button); color: var(--text); }
+  .answer__card .button--primary:is(:hover, :active):not(:disabled) { background: var(--surface-hover); }
+  .answer__card :is(.answer__actions, .actions) > .button:first-child { background: var(--on-accent); color: var(--accent); }
+  .answer__card:has(#details-open:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .answer__card .answer__main { gap: var(--medium); }
+  /* What is encoded is in the fixed-width font. What it says is set as text */
+  .answer__card .answer__text { font: 700 1.5rem/1.3 var(--font-sans); letter-spacing: -0.01em; }
+  .answer__card > .icon { width: var(--icon-flat); height: var(--icon-flat); margin-top: 1px; }
+  /* The answer has the card's whole width, and the buttons a row under it, in line with it */
+  .answer__card > .answer__main { flex-basis: calc(100% - var(--icon-flat) - 16px); }
+  .answer__card > .answer__actions { margin-left: calc(var(--icon-flat) + 16px); }
+
+  /* --- The steps --- */
+
+  .graph-head { margin-bottom: var(--large); }
+  .graph-tools { flex: 1 1 auto; justify-content: space-between; row-gap: var(--small); margin-inline: -10px; }
+  .graph-tools .button { padding-inline: 10px; font-size: 0.875rem; }
+  .graph-tools .zoom { gap: 0; margin-left: auto; padding: 0; border: 0; }
+  .graph { background: var(--surface-sunken); }
+  .graph__line--path { stroke-width: 2.5; }
+  .box { background: var(--surface); }
+  .box__name { font-weight: 600; }
+  .box--answer { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .box--answer :is(.box__text, .box__tag) { color: inherit; }
+  .box--answer:hover { border-color: var(--text); }
+  /* Selected, it stays filled and gets a second line inside its frame */
+  .box--answer[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--on-accent); }
+  .box--answer[aria-pressed="true"] :is(.box__text, .box__tag) { color: inherit; }
+
+  :is(.inspector, .ai__panel) h3 { font-size: 0.9375rem; }
+  .inspector { gap: 22px; padding: 24px 20px; border: 0; background: var(--surface-sunken); }
+  .ai__panel { padding: 20px; background: var(--surface-sunken); }
+  .steps { padding: var(--medium) 0; overflow: clip; }
+  .step__name { font-weight: 600; }
+  :is(.facts, .evidence) dt { text-align: left; }
+  .facts { gap: var(--small) 16px; }
+
+  /* --- Settings --- */
+
+  .view--settings { gap: 32px; max-width: 760px; }
+  .form { gap: var(--large) 24px; }
+  .form__label { justify-content: flex-start; text-align: left; font-weight: 600; }
+  .form > h2 { margin-top: 32px; padding-top: 0; border: 0; font-size: 1.5rem; }
+  .form > h2:first-child { margin-top: 0; }
+  .theme { padding: 10px; border: 2px solid transparent; border-radius: 14px; background: var(--surface-sunken); }
+  .theme:has(input:checked) { border-color: var(--accent-border); }
+  .theme__sample { border-radius: 8px; }
+
+  /* --- Identify and Is It Language? --- */
+
+  .highlighter { background: var(--surface); }
+  .matches { gap: var(--large); }
+  .match { padding: 16px 20px 18px; border: 0; border-radius: 14px; gap: var(--large); }
+  .match.is-active { box-shadow: inset 0 0 0 2px var(--border-strong); }
+  /* The colour a format has in the text is beside its name */
+  .match__name::before { content: ""; display: inline-block; width: 0.85em; height: 0.85em; margin-right: 0.5em; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--hl); vertical-align: -0.08em; }
+  .match__matched code, .match__chips code { padding: 2px 7px; border-radius: var(--radius-s); }
+  .match__exploit pre { border: 0; border-radius: var(--radius); }
+
+  .verdict { padding: 24px; background: var(--surface); }
+  .verdict--yes { background: var(--accent); color: var(--on-accent); }
+  .verdict--yes .verdict__detail { color: inherit; }
+  .verdict--yes .verdict__mark { background: var(--on-accent); color: var(--accent); }
+  .verdict__title { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
+  .score { margin-top: 28px; }
+  .score__value { font-size: 1.5rem; }
+  .score--yes .score__fill { background: var(--accent-border); }
+
+  /* --- Over the page: a line and a shadow set it apart --- */
+
+  :is(dialog, .toast) { border-color: var(--border-strong); background: var(--surface); box-shadow: 0 18px 50px -12px rgb(6 12 40 / 0.45); }
+  dialog { border-radius: 20px; padding: 26px; }
+  dialog::backdrop { background: rgb(6 12 40 / 0.55); }
+  .details { padding: 0; }
+  .details .details__head { background: var(--surface); }
+  .details .sample { background: var(--surface-sunken); }
+  @media (max-width: 600px) { .details { border: 0; border-radius: 0; } }
+  .toast { padding: var(--medium) var(--medium) var(--medium) 18px; border-radius: 14px; }
+  [data-tip]::after { padding: 5px 10px; border: 0; border-radius: 8px; background: var(--tip); color: var(--on-tip); }
+
+  .spinner { border-width: 3px; }
+  progress { height: 8px; border: 0; border-radius: 4px; background: var(--border); }
+  progress::-webkit-progress-bar { background: var(--border); }
+  progress::-webkit-progress-value { border-radius: 4px; }
+
+  /* --- Narrow windows --- */
+
+  /* Three columns in little room */
+  @media (min-width: 1024px) and (max-width: 1199px) {
+    .sidebar { flex-basis: 212px; padding-inline: 12px; }
+    .main { padding-inline: 20px; }
+    .inspector { flex-basis: 290px; padding-inline: 16px; }
+  }
+  @media (max-width: 1023px) {
+    .inspector { padding-inline: clamp(16px, 2.2vw, 36px); }
+  }
+  @media (max-width: 760px) {
+    .sidebar { gap: var(--medium); padding: var(--medium) 16px; }
+    .sidebar__logo { margin-bottom: 0; font-size: 1.25rem; }
+    .sidebar__logo img { height: 32px; }
+    .main { padding-top: 24px; }
+  }
+  @media (max-width: 480px) {
+    /* The bar has one row, also with History in it */
+    .sidebar { padding-inline: 12px; }
+    .sidebar .button { padding-inline: 10px; }
+    .sidebar__logo::after { content: none; }
+    .answer__card { padding: 18px; }
+    .answer__card > .answer__actions { margin-left: 0; }
+  }
+
+  /* --- What moves: only what has just come --- */
+
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.answer__card, dialog[open]) { animation: arrive 200ms var(--ease-out); }
+    dialog[open]::backdrop { animation: appear 200ms ease; }
+    .toast { transition: translate 250ms var(--ease-out); }
+    @starting-style { .toast { translate: 0 calc(100% + var(--grid)); } }
+  }
+}
+
+@keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
+@keyframes appear { from { opacity: 0; } }
+
+/* --- The hoist, in the flags' own colours, so only where the palette is theirs --- */
+
+:root:is(:not([data-theme]), [data-theme="light"], [data-theme="dark"]) {
+  .view--new::before { content: ""; background: url("./default/hoist-row.svg") left / contain no-repeat; aspect-ratio: 424 / 73; width: min(100%, 300px); }
+  /* Whoever has been here before gets to the box sooner */
+  &.has-history .view--new::before { content: none; }
+  /* Beside the box, where there's room */
+  @media (min-width: 1240px) {
+    .view--new::before, &.has-history .view--new::before { content: ""; position: absolute; top: 8px; left: -108px; width: 68px; aspect-ratio: 73 / 424; background-image: url("./default/hoist.svg"); }
+  }
+  /* It is hoisted once, on a first visit */
+  @media (prefers-reduced-motion: no-preference) {
+    &:not(.has-history) .view--new::before { animation: hoist 700ms var(--ease-out); }
+  }
+}
+
+@keyframes hoist { from { opacity: 0; transform: translateY(56px); } }
+
+/* The reader's own colours: the logo in the text's, and the filled parts keep an edge */
+@media (forced-colors: active) {
+  :root:is(:not([data-theme]), [data-theme="light"], [data-theme="dark"], [data-theme="capptucin"], [data-theme="darcula"], [data-theme="girly"]) {
+    :is(.sidebar__logo img, .brand__mark) { background: CanvasText; }
+    .sidebar { border-right: 1px solid; }
+    .inspector { border-left: 1px solid; }
+    [data-tip]::after { border: 1px solid; }
+    input.switch::after { background: ButtonText; }
+    progress { border: 1px solid; }
+    @media (max-width: 1023px) { .inspector { border-left: 0; border-top: 1px solid; } }
+    @media (max-width: 760px) { .sidebar { border-right: 0; border-bottom: 1px solid; } }
+  }
+}

@@ -1,5 +1,5 @@
-/* The controls every page shares, drawn like Breeze: flat surfaces, one-pixel frames, a
-   five-pixel corner radius, and one highlight colour for what is hovered, selected or focused. */
+/* The controls every page shares, in the plain form each theme starts from: flat surfaces,
+   one-pixel frames, and one highlight colour for what is hovered, selected or focused. */
 
 /* --- Shell: the toolbar, page layout and footer of Identify and Is it language? --- */
 
