@@ -221,6 +221,20 @@ const CRYPT_FORMATS: &[(&str, &str)] = &[
     (r"^\{SHA\}[A-Za-z0-9+/]{27}=$", "LDAP SHA-1"),
 ];
 
+/// The name of the password hash format whose prefix and layout `text` has, if there is one.
+pub(super) fn crypt_format(text: &str) -> Option<&'static str> {
+    static CRYPT: Lazy<Vec<(Regex, &str)>> = Lazy::new(|| {
+        CRYPT_FORMATS
+            .iter()
+            .map(|(pattern, name)| (Regex::new(pattern).expect("a valid pattern"), *name))
+            .collect()
+    });
+    CRYPT
+        .iter()
+        .find(|(pattern, _)| pattern.is_match(text))
+        .map(|(_, name)| *name)
+}
+
 /// Hash types that fit `text`: the crypt format its prefix and layout name, or for hex
 /// digits the types [`identify_hash`] lists, at most [`MAX_HASH_GUESSES`].
 fn hashes(text: &str) -> Vec<Guess> {
@@ -228,22 +242,13 @@ fn hashes(text: &str) -> Vec<Guess> {
     let mut add = |name: &str, confidence: f64, evidence: Vec<String>| {
         guesses.push(Guess::new("hash", name, confidence, evidence));
     };
-    // Modular crypt formats say what they are
-    static CRYPT: Lazy<Vec<(Regex, &str)>> = Lazy::new(|| {
-        CRYPT_FORMATS
-            .iter()
-            .map(|(pattern, name)| (Regex::new(pattern).expect("a valid pattern"), *name))
-            .collect()
-    });
-    for (pattern, name) in CRYPT.iter() {
-        if pattern.is_match(text) {
-            add(
-                name,
-                0.97,
-                vec!["its prefix and layout are that format's".into()],
-            );
-            return guesses;
-        }
+    if let Some(name) = crypt_format(text) {
+        add(
+            name,
+            0.97,
+            vec!["its prefix and layout are that format's".into()],
+        );
+        return guesses;
     }
     // Only hex digits are looked up: Name That Hash's first lookup takes up to 0.3 s, and
     // the crypt formats above cover the common hashes that aren't hex

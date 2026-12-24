@@ -235,6 +235,7 @@ mod tests {
             key: None,
             is_plaintext: false,
             detection: None,
+            flags: Vec::new(),
         }
     }
 

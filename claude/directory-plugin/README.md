@@ -27,6 +27,7 @@ They only read the text they are given.
 - `detect_plaintext` says whether a text already is plaintext, and what it is.
 - `identify` says what a string is (an encoding, a hash type, a format, a cipher) without decoding it.
 - `extract` finds the encoded parts of a longer text, such as a log or an email, and decodes each one.
+- `guard` checks a message you don't trust: it decodes what is hidden in it and flags instructions to an AI, secrets, commands, URLs and IP addresses.
 - `explain` takes a JWT, a URL, a UUID, a Unix timestamp or an IP address apart.
 - `encode` is the reverse of `decode_with`.
 - `verify` replays a decoding, step by step, and says whether it gives the claimed plaintext.
