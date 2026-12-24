@@ -224,8 +224,9 @@ alternatives. It is reported as `Short word`, and `decode` gives it a confidence
 crib the search doesn't keep any.
 
 Of 52 short words and phrases (`cat`, `OK`, `go on`) in 17 encodings, 870 inputs in all, none
-was found before this and SHORT_RIGHT are now. SHORT_WRONG got the same kind of wrong answer as
-before, from a cipher (`LACE` through ROT47 and the periodic table). Of 1,410 inputs without a
+was found before this and 815 are now. 26 get a wrong answer from a cipher, as 27 did
+before (`LACE` through ROT47 and the periodic table), and two are read as octal instead of
+decimal, with the right word as the alternative. Of 1,410 inputs without a
 plaintext, 1,020 of them short, 12 get a short word, most of them from Morse code and small
 numbers, where a word is often there: `.-- .` is `WE`.
 

@@ -308,7 +308,7 @@ enum Phase {
     /// The input hasn't been checked yet.
     Start,
     /// The A* search is running.
-    Searching(AStar),
+    Searching(Box<AStar>),
     /// The search is over.
     Done,
 }
@@ -502,7 +502,7 @@ impl Search {
             if self.check_input(&input) {
                 return;
             }
-            self.phase = Phase::Searching(AStar::new(input, self.sensitivity));
+            self.phase = Phase::Searching(Box::new(AStar::new(input, self.sensitivity)));
         }
         let Phase::Searching(astar) = &mut self.phase else {
             return;

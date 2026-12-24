@@ -351,8 +351,8 @@ pub(crate) fn is_strict_english(text: &str) -> bool {
 /// characters, acrostics, xxencode and UTF-7 all read as English as they are.
 ///
 /// A word too short for the English checker (`dog`), which the search only offers behind
-/// encodings and if it finds nothing else, gets 0.6. All 740 of them were right on 870 encodings
-/// of short words, but 12 of 1,410 short or random inputs without a plaintext get one too.
+/// encodings and if it finds nothing else, gets 0.6. On 870 encodings of short words 799 of 801
+/// were right, but 12 of 1,410 short or random inputs without a plaintext get one too.
 pub fn confidence(result: &DecoderResult) -> f64 {
     let Some(text) = result.text.first() else {
         return 0.0;
