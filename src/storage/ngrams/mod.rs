@@ -90,12 +90,13 @@ static SHORT_WORD_LIST: Lazy<Vec<&'static str>> = Lazy::new(|| {
 
 /// Short words of modern English that the 19th-century books the list is built from
 /// hardly use, or write with a capital (`God`). They occur 15 times or more per million words
-/// today, like the words of the list in those books. Names and most abbreviations are left out.
-const MODERN_SHORT_WORDS: [&str; 49] = [
+/// today, like the words of the list in those books. Names and most abbreviations are left out,
+/// and so is `pop`: ROT47 and a second step turn random bits into `POOPPOP`.
+const MODERN_SHORT_WORDS: [&str; 48] = [
     "app", "ban", "bat", "bug", "bus", "cop", "dad", "egg", "era", "fan", "fee", "fox", "gap",
     "god", "guy", "gym", "hey", "hi", "hip", "id", "jet", "kid", "kit", "lab", "lol", "map", "mix",
-    "mom", "mum", "net", "ok", "pan", "pc", "pet", "pie", "pin", "pop", "pub", "spy", "sub", "tag",
-    "tap", "tip", "toy", "tv", "van", "web", "wow", "yep",
+    "mom", "mum", "net", "ok", "pan", "pc", "pet", "pie", "pin", "pub", "spy", "sub", "tag", "tap",
+    "tip", "toy", "tv", "van", "web", "wow", "yep",
 ];
 
 /// `english_bigrams.txt` as log10 probabilities, indexed `[first][second]`.
