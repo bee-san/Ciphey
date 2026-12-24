@@ -15,9 +15,10 @@ use wasm_bindgen_test::wasm_bindgen_test as test;
 use std::collections::HashSet;
 use std::time::Duration;
 
+use ciphey::agent::{DecodeOutput, DecodeStatus};
 use ciphey::detection::{CheckerKind, Sensitivity};
 use ciphey::search::{Progress, Search, SearchNode, SearchOptions, SearchResult, SearchState};
-use ciphey::{perform_cracking, CipheyError, DecodeOptions};
+use ciphey::{perform_cracking, perform_cracking_with_alternatives, CipheyError, DecodeOptions};
 
 /// Runs a search on `input` to its end, a step of `budget` at a time, and returns it with
 /// its progress reports.
@@ -46,6 +47,7 @@ fn search_api() {
     plaintext_input_is_found_in_the_first_step();
     a_format_is_found_despite_the_whitespace_around_it();
     nothing_to_search_is_exhausted();
+    text_without_a_plaintext_gets_no_answer();
     a_timeout_is_timed_out();
     each_search_has_its_own_options();
     interleaved_searches_keep_their_own_options();
@@ -58,6 +60,7 @@ fn search_api() {
     a_repeated_search_explores_the_same_tree();
     nodes_count_characters_and_their_own_children();
     perform_cracking_after_a_search_uses_its_own_config();
+    the_answer_is_what_the_command_prints();
 }
 
 fn layered_plaintext_is_found_and_the_tree_reported() {
@@ -179,6 +182,23 @@ fn nothing_to_search_is_exhausted() {
     assert_eq!(search.state(), SearchState::Exhausted);
     assert!(search.results().is_empty());
     assert!(Search::new("", options()).unwrap().run().unwrap().is_none());
+}
+
+fn text_without_a_plaintext_gets_no_answer() {
+    // #1256: each was read as English by one key-fitting decoder, or by Baconian behind ROT47
+    for (input, junk) in [
+        ("DONKESRPQONFYCDHCFHK", "WRONSOTOWEHAWGHETHEF"),
+        ("trand t cte was leaitst versulloums gre", "FLUB"),
+        (
+            "relomerorl ilorntid uine on rleryourrsatw sthealencliou wied",
+            "LONEHEEYER",
+        ),
+        ("4961120871966029", "496 a us won by"),
+    ] {
+        let (search, _) = steps(input, options(), Duration::from_secs(1));
+        let answer = search.result().map(|found| found.plaintext.clone());
+        assert_eq!(answer, None, "{input} used to be {junk}");
+    }
 }
 
 fn a_timeout_is_timed_out() {
@@ -386,58 +406,46 @@ fn the_substitution_crackers_cache_follows_the_options() {
 fn a_repeated_search_explores_the_same_tree() {
     // Like a new `ciphey` process each time: nothing learnt in the first search (decoder
     // statistics, the substitution cracker's cache, Athena's rejections) changes the
-    // second. The searches run on one thread: with several, rayon's timing can reorder a
-    // step's work natively (#1139). The nodes are compared as sets, because some decoders
-    // list candidates in HashMap order, which differs between runs
-    let tree = || {
-        let options = SearchOptions::default().timeout(Duration::from_secs(60));
-        let mut search = Search::new("VGhlIHF1aWNrIGJyb3duIGZveA==X", options).unwrap();
+    // second. Nor does the number of threads (#1139): the nodes, their numbers and their
+    // order are those of a search on one thread, whichever decoder is done first
+    let tree = |input: &str| {
+        let mut search = Search::new(input, options().timeout(Duration::from_secs(60))).unwrap();
         let mut nodes = Vec::new();
         for _ in 0..60 {
             if search.state() != SearchState::Running {
                 break;
             }
-            nodes.extend(
-                search
-                    .step(Duration::ZERO)
-                    .expanded
-                    .into_iter()
-                    .map(|node| (node.depth, node.decoder, node.text)),
-            );
+            nodes.extend(search.step(Duration::ZERO).expanded);
         }
-        nodes.sort();
         nodes
     };
-    let one_thread = || {
-        let pool = rayon_pool();
-        pool.map_or_else(tree, |pool| pool.install(tree))
-    };
-    let first = one_thread();
-    assert!(first.len() > 100, "{} nodes", first.len());
-    assert_eq!(first, one_thread());
-}
-
-/// A pool of one thread, natively; WebAssembly has only one anyway.
-#[cfg(not(target_family = "wasm"))]
-fn rayon_pool() -> Option<rayon::ThreadPool> {
-    rayon::ThreadPoolBuilder::new().num_threads(1).build().ok()
-}
-
-/// WebAssembly has only one thread.
-#[cfg(target_family = "wasm")]
-fn rayon_pool() -> Option<NoPool> {
-    None
-}
-
-/// Stands in for rayon's pool on WebAssembly.
-#[cfg(target_family = "wasm")]
-struct NoPool;
-
-#[cfg(target_family = "wasm")]
-impl NoPool {
-    fn install<T>(&self, f: impl FnOnce() -> T) -> T {
-        f()
+    for input in [
+        "VGhlIHF1aWNrIGJyb3duIGZveA==X",
+        // The benchmark's input whose search ended in a different way from run to run
+        "éèêëàâäôöûüçéèêëàâäôöûüçéèêëàâäôöûüçéèêëàâäôöûüç",
+    ] {
+        let first = with_threads(1, || tree(input));
+        assert!(first.len() > 50, "{input}: {} nodes", first.len());
+        for threads in [1, 2, 4, 4, 8] {
+            let again = with_threads(threads, || tree(input));
+            let differs = std::iter::zip(&first, &again).find(|(a, b)| a != b);
+            assert_eq!(differs, None, "{input}, {threads} threads");
+            assert_eq!(first.len(), again.len(), "{input}, {threads} threads");
+        }
     }
+}
+
+/// Runs `f` with `threads` threads for the search, natively.
+#[cfg(not(target_family = "wasm"))]
+fn with_threads<T: Send>(threads: usize, f: impl FnOnce() -> T + Send) -> T {
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build();
+    pool.unwrap().install(f)
+}
+
+/// Runs `f`: WebAssembly has only one thread.
+#[cfg(target_family = "wasm")]
+fn with_threads<T>(_: usize, f: impl FnOnce() -> T) -> T {
+    f()
 }
 
 fn nodes_count_characters_and_their_own_children() {
@@ -488,4 +496,56 @@ fn perform_cracking_after_a_search_uses_its_own_config() {
     };
     let found = perform_cracking(input, config).unwrap().unwrap();
     assert_eq!(found.text[0], "hello there general");
+}
+
+/// `Search::into_answer` gives what `ciphey --json` prints: the same search, step outputs,
+/// confidence, alternatives and hash types.
+fn the_answer_is_what_the_command_prints() {
+    // The config that perform_cracking uses from here on is the one the test before this set
+    let printed = |input: &str, timeout: u32| {
+        let config = ciphey::config::Config {
+            timeout,
+            ..ciphey::config::Config::default()
+        };
+        let found = perform_cracking_with_alternatives(input, config);
+        DecodeOutput::from_crack(found, timeout)
+            .unwrap()
+            .or_hash_types(input)
+    };
+    for (input, status) in [
+        (
+            "NTA3NjYzNzU3MjZjMjA3NjY2MjA2OTcyNjU2YzIwNzM2ZTY2Njc=",
+            DecodeStatus::Decoded,
+        ),
+        // Already plaintext: no steps
+        ("192.168.0.1", DecodeStatus::Decoded),
+        ("", DecodeStatus::NotFound),
+    ] {
+        let search = Search::new(input, options()).unwrap();
+        let answer = search.into_answer();
+        assert_eq!(answer.status, status, "{input:?}");
+        assert_eq!(answer, printed(input, 30), "{input:?}");
+    }
+
+    // A search that has been stepped to its end answers the same, and with its own crib
+    let crib = || options().regex("^aGVs").unwrap();
+    let (search, _) = steps("YUdWc2JHOD0=", crib(), Duration::ZERO);
+    let answer = search.into_answer();
+    assert_eq!(answer.plaintext.as_deref(), Some("aGVsbG8="));
+    assert_eq!(answer.checker.as_deref(), Some("Regex Checker"));
+    assert_eq!(
+        answer.identified_as.as_deref(),
+        Some("Regex matched: ^aGVs")
+    );
+
+    // Nothing found: the hash types the input can be
+    let options = SearchOptions::new()
+        .timeout(Duration::ZERO)
+        .regex("no such plaintext")
+        .unwrap();
+    let answer = Search::new("5f4dcc3b5aa765d61d8327deb882cf99", options)
+        .unwrap()
+        .into_answer();
+    assert_eq!(answer.status, DecodeStatus::TimedOut);
+    assert!(answer.hash_candidates.iter().any(|hash| hash.name == "MD5"));
 }

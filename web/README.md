@@ -2,24 +2,25 @@
 
 The site at <https://bee-san.github.io/Ciphey/>: Ciphey, pyWhat and gibberish-or-not in the
 browser. The home page tells you what a text is and decodes it if it's encoded; two more pages
-go deeper into one tool each, and on a fourth a language model does the decoding:
+go deeper into one tool each, and on two others a language model does the decoding:
 
 | Page | Path | Runs |
 | --- | --- | --- |
 | Home | `/Ciphey/` | Ciphey's search, through its browser API (`wasm/`, [docs/wasm.md](../docs/wasm.md)), and pyWhat |
+| Chat | `/Ciphey/chat/` | Ciphey's decoders, one at a time, as a model at a service of the reader's choice says. The reader says what the text is, and replies with hints |
 | Identify | `/Ciphey/identify/` | [pyWhat](https://github.com/bee-san/pyWhat)'s `wasm` feature |
 | Is it language? | `/Ciphey/language/` | [gibberish-or-not](https://github.com/bee-san/gibberish-or-not)'s `wasm` feature |
-| Decode with an AI | `/Ciphey/ai/` | Ciphey's decoders, one at a time, as a model at a service of the reader's choice says. It's a trial: no page links to it, and it's `noindex` |
+| Decode with an AI | `/Ciphey/ai/` | The same engine as the chat's, with its steps drawn as a tree. It's a trial: no page links to it, and it's `noindex` |
 
 The privacy policy, `/Ciphey/privacy.html`, is a page of text. It covers the site, the MCP server
 and the command-line program, and the listings of Ciphey's Claude plugin link to it
 ([claude/](../claude/README.md)): keep its address, and change it when what they store or send
 changes.
 
-Everything runs in the browser. The site has no analytics and no cookies: fonts are the
-system's (the Tron, Evangelion, Hatsune Miku, Barbie and Lumon themes' seven are files of the site), icons are inline SVG, and the pages'
-Content Security Policy only allows the site's own files, and word lists from GitHub. The AI page
-is the exception: it's there to send texts to an AI service, and says so. Elsewhere there are three
+Everything runs in the browser. The site has no analytics and no cookies: fonts are
+files of the site (two for the default theme, seven for the others), icons are inline SVG, and the pages'
+Content Security Policy only allows the site's own files, and word lists from GitHub. The chat and
+the AI page are the exception: they're there to send texts to an AI service, and say so. Elsewhere there are three
 ways out, and all have to be pressed. Importing a word list in Settings asks GitHub for
 that file, and sends it nothing else. Some of pyWhat's formats come with a lookup link
 (Shodan for an IP address, a block explorer for a wallet), which sends that match to the site it
@@ -81,8 +82,20 @@ nothing to draw, so the buttons are off, and their tooltip says why.
 
 Settings has the themes (light and dark, the command line's Capptucin, Darcula and Girly Pop,
 [tron-ui](https://github.com/bee-san/tron-ui)'s Tron Legacy, CLU and ENCOM, two after Neon
-Genesis Evangelion, Evangelion and NERV, Hatsune Miku, Barbie, and Lumon, after Severance), word
-lists, the search's options, and what pyWhat should leave out.
+Genesis Evangelion, Evangelion and NERV, Hatsune Miku, Barbie, and Lumon, after Severance), the
+sound of typing, word lists, the search's options, and what pyWhat should leave out.
+
+### The sound of typing
+
+Each key typed in a text box makes a soft, deep “thock”, like a keyboard with foam in it. It's on
+until it's switched off in Settings, and that counts for every page and theme.
+`src/shell/key-sounds.ts` computes the sound with the Web Audio API, so there's no file to
+download: a thump that falls from 300 to 170 Hz and a tap of noise under 600 Hz, 60 ms in all.
+Pitch and level vary a little from key to key, and the wide keys are deeper.
+
+Shortcuts (a paste is one), modifiers, Escape, the arrow keys and a key held down are silent, and
+keys less than 30 ms apart make one sound. The browser's audio is first asked for at the first key,
+since browsers don't allow it sooner, and let go after half a minute without one.
 
 ### Word lists
 
@@ -107,8 +120,8 @@ it.
 ## Decoding with an AI
 
 `src/ai/` lets a language model steer Ciphey instead of the search: it sees every text made so
-far, chooses which decoder runs on which of them, and says which text is the plaintext. The page
-at `/Ciphey/ai/` shows it at work. The engine has no DOM code:
+far, chooses which decoder runs on which of them, and says which text is the plaintext. The
+[chat](#the-chat) and the page at `/Ciphey/ai/` show it at work. The engine has no DOM code:
 
 ```ts
 const search = new AiSearch(input, new CipheyBench());
@@ -159,7 +172,9 @@ const outcome = await decodeWithAi({ search, settings: loadAiSettings(), signal,
   step each went on from, what came of it in words, and the lane of its branch. The step that made
   a text first is the one it's from, as in the tree, so the list, the verdict and the SVG agree.
 - `steps-view.ts` draws the list, its rail and the panel. A row that says the same as before
-  isn't touched, so the focus and what is being read stay while the AI goes on.
+  isn't touched, so the focus and what is being read stay while the AI goes on. `step-row.ts` has
+  the rows themselves, and `progress.ts` the sentence about where a run is, both for the chat too.
+- The HTML of the form under Connection is in `scripts/connection.ts`, once for both pages.
 - `main.ts` has the run, its status and the verdict; `words.ts` what they say; `services.ts` the
   services in the list. To add one, measure first what a browser may do with it.
 
@@ -168,15 +183,39 @@ It says so beside Start and in a footer of its own, and the privacy policy does 
 `connect-src` allows `https:`, `http://localhost:*` and `http://127.0.0.1:*`, since that address
 can be any. A run isn't kept: it's gone when the page is closed.
 
+### The chat
+
+At `/Ciphey/chat/` the reader says what they have ("it's a flag, I think it starts with HTCE: ...")
+and gets a card with the plaintext, the decoders on the way to it and other texts it could be. A
+reply is a hint: the search runs again on the same text, and its answer is another card. In
+`src/chat/`:
+
+- `message.ts` finds the text to decode in a message, by rules and without asking the model, so
+  that the message shows what was taken for it at once. It's what is between backticks, what has
+  the look of a code, what comes after "decode this:", or a line or the rest of a sentence without
+  the words people talk about a text with. If only that last rule finds something, the language
+  worker looks at it: what reads as language is talk. After the first text, a message is a hint
+  unless it clearly brings another one. A pattern comes from the message too: "it starts with
+  HTCE" makes `(?i)^HTCE` the checker's crib and is told to the model. "It's a flag" makes none,
+  since every shift of a Caesar cipher keeps the braces.
+- `conversation.ts` is the conversation as plain data: what each run is told (all that was said of
+  the text, and what earlier runs answered), how its outcome is kept, and what is read back after a
+  reload. It's in `sessionStorage`, without the key, until New Chat or the end of the tab.
+- `turn-view.ts` draws the turns, and `main.ts` has the runs. A run that was stopped, or ended with
+  an error, goes on from its steps; after a reload it starts again.
+- Open on Home Page leaves the tree of the run for the home page (`src/shell/handoff.ts`), which
+  shows it as one of its own and keeps it in the history once.
+- The conversation is a `role="log"` whose turns are `aria-live="off"`: what is said is one line for
+  each step and each answer, by the live region inside it. The focus goes to the card of an answer,
+  unless something is being written.
+
 ## Design
 
-The pages follow the [KDE Human Interface Guidelines](https://develop.kde.org/hig/), so they
-look and read like one application rather than a web page of its own invention:
+The pages behave as the [KDE Human Interface Guidelines](https://develop.kde.org/hig/) say, and
+look like themselves:
 
-- **Looks.** Breeze Light and Breeze Dark colours (moved only as far as contrast needs),
-  Kirigami's units (spacing of 4, 6 and 8 px, an 18 px grid, 5 px corners, 36 px controls and
-  44 px on touch screens), flat surfaces with one-pixel frames, one highlight colour, and
-  one-pixel line icons on a 16-unit grid. Headings are larger, not bold.
+- **Looks.** [The default theme](#the-default-theme)'s are its own, and so are the other themes'.
+  Line icons are on a 16-unit grid, and controls are 44 px tall on touch screens in every theme.
 - **Layout.** History in a sidebar at the left, the content in the middle, and the panel of
   the selected box at the right; on a narrow window the sidebar becomes a toolbar. Settings
   is a form with each label in front of its control.
@@ -195,6 +234,45 @@ look and read like one application rather than a web page of its own invention:
 - **Progress.** A bar while searching, since the time limit is known; a spinner only while
   Ciphey downloads.
 
+### The default theme
+
+Its idea is the signal: a cipher that is read by looking. By day the colours are
+[the signal flags'](https://en.wikipedia.org/wiki/International_maritime_signal_flags) (marine blue
+on cool white), by night a signal lamp's (yellow on navy).
+
+- **Type.** [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/) Next, and Mono for
+  what is encoded. They were drawn so that I, l and 1, or O and 0, can't be taken for each other,
+  which is what reading Base64, hashes and keys comes down to. Titles are heavy and close, and
+  every size in rem is 6.25% larger than the browser's.
+- **Colour.** The accent has three jobs: a view's main action, the way to the plaintext, and the
+  plaintext, which is filled with it and set large. Everything else is one of the navy's own greys.
+- **Surfaces.** Tone separates the page's areas. A frame is on what can be typed in, or lies over
+  the page. Controls have corners of 10 px, and what holds other things 18 px.
+- **Motion.** What has just come moves for 200 ms: an answer, a dialog, a notification. Nothing
+  moves with `prefers-reduced-motion`.
+
+The colours are in `base.css` and the shapes in `src/styles/default.css`, which is for Light, Dark
+and Match Device, and for Capptucin, Darcula and Girly Pop: those are other palettes of it. The
+other themes start from the plain shapes in `components.css`, `app.css`, `identify.css`,
+`language.css` and `ai.css`, and no rule of `default.css` reaches them, so a change to the default
+theme goes there. Its rules weigh more than the plain ones: one for all `h2` also beats
+`.history__list h2`.
+
+To make the fonts again (25 KB and 15 KB, for every weight), from
+[Next](https://github.com/google/fonts/tree/main/ofl/atkinsonhyperlegiblenext) and
+[Mono](https://github.com/google/fonts/tree/main/ofl/atkinsonhyperlegiblemono), both SIL Open Font
+License:
+
+```sh
+latin=U+0020-007E,U+00A0-00FF,U+0131,U+0152-0153,U+2013-2014,U+2018-201A,U+201C-201E,U+2026,U+2190-2193,U+2212
+fonttools varLib.instancer "AtkinsonHyperlegibleNext[wght].ttf" wght=400:800 -o next.ttf
+pyftsubset next.ttf --flavor=woff2 --layout-features=kern,liga,mark,mkmk,ccmp,locl,lnum,tnum \
+  --unicodes=$latin --output-file=atkinson-hyperlegible-next-latin-400-800-normal.woff2
+fonttools varLib.instancer "AtkinsonHyperlegibleMono[wght].ttf" wght=400:700 -o mono.ttf
+pyftsubset mono.ttf --flavor=woff2 --layout-features=kern,mark,mkmk,ccmp,locl \
+  --unicodes=$latin --output-file=atkinson-hyperlegible-mono-latin-400-700-normal.woff2
+```
+
 ### Link previews
 
 A link to any page shows the page's title, a line about it and the social card in chat apps and
@@ -204,7 +282,8 @@ entry in `SOCIAL`. Their addresses are whole ones on `https://bee-san.github.io/
 the apps don't resolve relative ones.
 
 The card is `public/og.png`, drawn from `design/social-card.html` by `npm run social-card`. It
-uses the dark theme's colours and shows what the page's “Hidden CTF flag” example goes through.
+has the Dark theme's colours, copied by hand from `base.css`, and shows what the page's “Hidden
+CTF flag” example goes through.
 Chat apps draw it about 400 px wide, so what has to be read there must be large.
 
 #### Previews of shared texts
@@ -241,7 +320,7 @@ grid, in tron-ui's look. The markup is the same for every theme.
 - `src/styles/tron.css` has what only this site needs, such as the grid and the logo's colour,
   and `base.css` fills the site's tokens from tron-ui's.
 
-The browser only downloads the fonts in a theme that uses them (Evangelion, NERV, Hatsune Miku
+The browser only downloads a font in a theme that uses it (Evangelion, NERV, Hatsune Miku
 and Lumon have Share Tech Mono too).
 
 ### The Evangelion themes
@@ -400,7 +479,7 @@ npm run preview        # serves dist/ as GitHub Pages does, at http://127.0.0.1:
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Unit tests (Vitest): the pages' logic in `src/lib/`, `src/decode/` and `src/ai/` |
+| `npm test` | Unit tests (Vitest): the pages' logic in `src/lib/`, `src/decode/`, `src/ai/` and `src/chat/` |
 | `npm run e2e` | End-to-end test in headless Chrome (see below). Needs `CHROME` and a build |
 | `npm run measure` | Transfer sizes and load times on a cold cache, throttled. Needs `CHROME` and a build |
 | `npm run screenshots` | The screenshots in `screenshots/`. Needs `CHROME` and a build |
@@ -420,12 +499,14 @@ src/workers/*.worker.ts                                  one Web Worker per tool
                                                         WebAssembly module and does the work
 src/lib/                                                 logic without the DOM (unit-tested)
 src/ai/                                                  the search steered by a language model
+src/chat/                                                the chat: messages, the conversation, its turns
                                                         (unit-tested), and its page (main.ts)
 src/shell/                                               what every page shares: theme, DOM
                                                         helpers, the worker client
 src/styles/                                              the pages' stylesheet, the home page's
                                                         (app.css, which the AI page has too) and
                                                         the AI page's; tokens in base.css
+src/styles/default.css, src/styles/default/              the default theme's shapes, fonts and flags
 src/styles/tron-ui/, scripts/tron.ts                     the Tron themes' stylesheet and fonts,
                                                         and what fits them to the site
 src/styles/evangelion.css, src/styles/evangelion/        the Evangelion themes' shapes, their
@@ -519,11 +600,11 @@ design/                                                  the social card, and th
   headers):
   `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'`.
   On the home page, `connect-src` also has `https://raw.githubusercontent.com`, for importing
-  word lists, and on the AI page `https: http://localhost:* http://127.0.0.1:*`, for the service
-  the reader names. There are no inline scripts or styles (`public/theme.js`, which applies the saved
+  word lists, and in the chat and on the AI page `https: http://localhost:* http://127.0.0.1:*`,
+  for the service the reader names. There are no inline scripts or styles (`public/theme.js`, which applies the saved
   theme before the first paint, is a file for this reason), and the pages can't send anything
   anywhere but the site itself, which only serves static files, and that one host, which gets
-  the address of the file asked for, without cookies or a referrer. (The AI page can, and does:
+  the address of the file asked for, without cookies or a referrer. (The chat and the AI page can, and do:
   see [Its page](#its-page).) A `<meta>` policy doesn't
   reach into the workers, which do the WebAssembly work: their own code is what keeps them on
   the site (they fetch only their `.wasm` file), and the end-to-end test checks it.
@@ -532,12 +613,12 @@ design/                                                  the social card, and th
   where only `http(s)` links become links. The links in pyWhat's results open in a new tab
   with `rel="noopener noreferrer"`, and every page sets `referrer: no-referrer`.
 - What the site stores, all of it in this browser: in `localStorage`, `ciphey-theme`,
-  `ciphey-settings`, `ciphey-word-lists` and `ciphey-history`, and from the AI page `ciphey-ai`,
-  its connection, with the key only if it's to be remembered; in `sessionStorage`, the hand-off
-  between tools. The history holds the texts checked, their plaintexts and the start
+  `ciphey-key-sounds`, `ciphey-settings`, `ciphey-word-lists` and `ciphey-history`, and from the chat and the AI page `ciphey-ai`,
+  their connection, with the key only if it's to be remembered; in `sessionStorage`, which is gone
+  when the tab is closed, the hand-off between tools and `ciphey-chat`, the conversation. The history holds the texts checked, their plaintexts and the start
   of the other texts tried, for the newest 100 texts or 2 million characters. Each can be
   removed on its own, Settings clears them all, and "Keep a history in this browser" turns it
-  off. A word list from GitHub is kept with the repository and path it came from. Whatever is read back is checked field by field (`parseHistory`, `parseSettings`).
+  off. A word list from GitHub is kept with the repository and path it came from. Whatever is read back is checked field by field (`parseHistory`, `parseSettings`, `parseTurns`).
 - Identify's lookup links say which site they open and that the match goes there, and
   formats tagged as credentials, tokens or keys get none. The home page's details show the same
   links as text only, since that page promises that a text only leaves it through Share.
@@ -551,8 +632,8 @@ design/                                                  the social card, and th
   [data sources](https://github.com/bee-san/pyWhat/blob/main/docs/data-sources.md) and
   gibberish-or-not's NOTICE have the rest.
 - The end-to-end test fails if any request (WebSockets included, from the pages or the
-  workers) leaves the site's origin, but for the word lists it imports and the AI page's
-  service (it answers those itself, so it never asks either), if a built page's policy isn't exactly this one and its
+  workers) leaves the site's origin, but for the word lists it imports and the chat's and the AI
+  page's service (it answers those itself, so it never asks either), if a built page's policy isn't exactly this one and its
   first element, if the policy blocks anything, if hostile input becomes markup, or if the
   console shows an error.
 
@@ -574,22 +655,23 @@ The target is WCAG 2.2 AA.
   behind a dialog can't be heard. A press anywhere on the answer's card opens its details, but
   the keyboard has one stop for it, the Details button, and the card has a focus ring with it.
 - Colour: the tokens are in `src/styles/base.css`. Text is at least 4.5:1 on every surface
-  it's used on, and the frames of controls and focus rings at least 3:1, in every theme.
+  it's used on, and the frames of fields and focus rings at least 3:1, in every theme (the default
+  theme's buttons are filled, without a frame).
   Colour is never the only sign: a plaintext has a tick, what removes something a red ×:
 
   | Pair | Light | Dark | Capptucin | Darcula | Girly Pop | Tron Legacy | Tron CLU | Tron ENCOM | Evangelion | NERV | Hatsune Miku | Barbie | Lumon | Its screens | Its sidebar |
   | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-  | text on window, view, button | 13.3, 15.2, 14.8 | 15.3, 17.6, 13.6 | 10.8, 9.9, 7.5 | 14.8, 13.3, 11.0 | 13.5, 12.7, 11.1 | 19.0, 18.2, 16.7 | 18.6, 17.9, 16.8 | 17.8, 17.1, 15.2 | 16.6, 14.6, 12.6 | 8.6, 8.2, 7.9 | 16.6, 14.8, 12.5 | 16.4, 18.0, 18.0 | 12.7, 14.0, 13.5 | 14.6, 14.6, 12.5 | 7.3, 8.6, 8.6 |
-  | muted text on window, view, button | 5.2, 6.0, 5.8 | 7.8, 9.0, 6.9 | 7.8, 7.1, 5.4 | 8.0, 7.2, 6.0 | 8.7, 8.1, 7.1 | 8.5, 8.1, 7.4 | 8.0, 7.7, 7.3 | 7.9, 7.5, 6.7 | 8.8, 7.7, 6.7 | 6.6, 6.2, 6.0 | 9.2, 8.2, 6.9 | 7.1, 7.8, 7.8 | 5.9, 6.5, 6.3 | 9.1, 9.1, 7.8 | 5.5, 6.4, 6.4 |
-  | links on window, view | 4.7, 5.4 | 5.1, 5.9 | 12.2, 11.1 | 11.4, 10.2 | 9.0, 8.5 | 15.7, 15.0 | 9.5, 9.2 | 14.8, 14.2 | 8.5, 7.5 | 12.4, 11.8 | 8.3, 7.4 | 5.8, 6.4 | 5.0, 5.5 | 10.0, 10.0 | 5.8, 6.8 |
-  | text on highlights (lowest of six) | 10.8 | 8.4 | 5.8 | 8.0 | 6.4 | 8.8 | 8.6 | 5.7 | 6.3 | 4.8 | 6.1 | 12.0 | 9.3 | – | – |
-  | text on a selected item, the plaintext | 11.4, 12.6 | 8.8, 13.6 | 6.5, 7.3 | 8.8, 10.2 | 8.8, 9.6 | 14.3, 15.7 | 9.2, 15.5 | 13.5, 14.9 | 9.5, 10.8 | 6.8, 6.7 | 9.5, 11.9 | 13.3, 15.7 | 11.1, 11.9 | 8.1, 10.0 | 12.7, 12.7 |
-  | muted text on a hovered item, the plaintext | 5.0, 5.0 | 5.7, 6.9 | 5.0, 5.3 | 4.8, 5.5 | 6.0, 6.1 | 6.8, 7.0 | 6.8, 6.7 | 6.3, 6.6 | 5.9, 5.7 | 5.7, 5.1 | 5.5, 6.6 | 6.5, 6.8 | 5.4, 5.5 | 6.2, 6.3 | 8.4, 9.5 |
-  | red and green text and icons on view | 5.8 | 7.0 | 5.9 | 7.0 | 12.4 | 8.1 | 6.9 | 19.1 | 4.6 | 5.1 | 5.6 | 6.1 | 5.2 | 8.1 | 5.7 |
-  | green text on view, the plaintext | 5.5, 4.5 | 6.3, 4.8 | 9.1, 6.8 | 10.3, 7.9 | 12.7, 9.6 | 16.2, 14.0 | 15.6, 13.4 | 14.2, 12.4 | 13.9, 10.3 | 11.1, 9.1 | 7.3, 5.9 | 5.4, 4.7 | 5.8, 4.9 | 10.0, 6.8 | 5.7, 8.4 |
-  | control frames on window, view | 3.0, 3.4 | 3.4, 3.9 | 5.2, 4.8 | 5.2, 4.7 | 5.1, 4.8 | 4.4, 4.3 | 3.8, 3.7 | 4.6, 4.4 | 5.0, 4.4 | 4.0, 3.8 | 5.3, 4.7 | 3.7, 4.1 | 3.4, 3.7 | 4.9, 4.9 | 3.7, 4.3 |
-  | highlight frames on window, view, button | 3.0, 3.4, 3.3 | 6.3, 7.2, 5.6 | 11.1, 10.2, 7.7 | 14.1, 12.7, 10.5 | 7.7, 7.2, 6.3 | 15.7, 15.0, 13.8 | 9.5, 9.2, 8.6 | 14.8, 14.2, 12.6 | 15.8, 13.9, 12.0 | 6.8, 6.5, 6.2 | 8.2, 7.3, 6.1 | 4.0, 4.4, 4.4 | 5.0, 5.5, 5.3 | 10.0, 10.0, 8.5 | 4.8, 5.7, 5.7 |
-  | focus ring on window, view, button | 3.5, 4.0, 3.9 | 6.3, 7.2, 5.6 | 10.8, 9.9, 7.5 | 11.4, 10.2, 8.5 | 13.2, 12.4, 10.8 | 19.0, 18.2, 16.7 | 18.6, 17.9, 16.8 | 17.8, 17.1, 15.2 | 16.6, 14.6, 12.6 | 16.7, 15.9, 15.3 | 16.6, 14.8, 12.5 | 16.4, 18.0, 18.0 | 5.0, 5.5, 5.3 | 15.1, 15.1, 12.9 | 7.3, 8.6, 8.6 |
+  | text on window, view, button | 15.7, 17.0, 13.8 | 16.1, 14.3, 10.6 | 10.8, 9.9, 7.5 | 14.8, 13.3, 11.0 | 13.5, 12.7, 11.1 | 19.0, 18.2, 16.7 | 18.6, 17.9, 16.8 | 17.8, 17.1, 15.2 | 16.6, 14.6, 12.6 | 8.6, 8.2, 7.9 | 16.6, 14.8, 12.5 | 16.4, 18.0, 18.0 | 12.7, 14.0, 13.5 | 14.6, 14.6, 12.5 | 7.3, 8.6, 8.6 |
+  | muted text on window, view, button | 6.7, 7.3, 5.9 | 9.7, 8.6, 6.3 | 7.8, 7.1, 5.4 | 8.0, 7.2, 6.0 | 8.7, 8.1, 7.1 | 8.5, 8.1, 7.4 | 8.0, 7.7, 7.3 | 7.9, 7.5, 6.7 | 8.8, 7.7, 6.7 | 6.6, 6.2, 6.0 | 9.2, 8.2, 6.9 | 7.1, 7.8, 7.8 | 5.9, 6.5, 6.3 | 9.1, 9.1, 7.8 | 5.5, 6.4, 6.4 |
+  | links on window, view | 9.3, 10.1 | 10.1, 9.0 | 12.2, 11.1 | 11.4, 10.2 | 9.0, 8.5 | 15.7, 15.0 | 9.5, 9.2 | 14.8, 14.2 | 8.5, 7.5 | 12.4, 11.8 | 8.3, 7.4 | 5.8, 6.4 | 5.0, 5.5 | 10.0, 10.0 | 5.8, 6.8 |
+  | text on highlights (lowest of six) | 12.1 | 7.6 | 5.8 | 8.0 | 6.4 | 8.8 | 8.6 | 5.7 | 6.3 | 4.8 | 6.1 | 12.0 | 9.3 | – | – |
+  | text on a selected item, the plaintext | 11.7, 10.1 | 8.2, 11.8 | 6.5, 7.3 | 8.8, 10.2 | 8.8, 9.6 | 14.3, 15.7 | 9.2, 15.5 | 13.5, 14.9 | 9.5, 10.8 | 6.8, 6.7 | 9.5, 11.9 | 13.3, 15.7 | 11.1, 11.9 | 8.1, 10.0 | 12.7, 12.7 |
+  | muted text on a hovered item, the plaintext | 5.3, 10.1 | 5.2, 11.8 | 5.0, 5.3 | 4.8, 5.5 | 6.0, 6.1 | 6.8, 7.0 | 6.8, 6.7 | 6.3, 6.6 | 5.9, 5.7 | 5.7, 5.1 | 5.5, 6.6 | 6.5, 6.8 | 5.4, 5.5 | 6.2, 6.3 | 8.4, 9.5 |
+  | red and green text and icons on view | 6.5 | 7.5 | 5.9 | 7.0 | 12.4 | 8.1 | 6.9 | 19.1 | 4.6 | 5.1 | 5.6 | 6.1 | 5.2 | 8.1 | 5.7 |
+  | green text on view, the plaintext | 6.7, 5.7 | 8.9, 6.8 | 9.1, 6.8 | 10.3, 7.9 | 12.7, 9.6 | 16.2, 14.0 | 15.6, 13.4 | 14.2, 12.4 | 13.9, 10.3 | 11.1, 9.1 | 7.3, 5.9 | 5.4, 4.7 | 5.8, 4.9 | 10.0, 6.8 | 5.7, 8.4 |
+  | control frames on window, view | 3.6, 3.9 | 5.4, 4.8 | 5.2, 4.8 | 5.2, 4.7 | 5.1, 4.8 | 4.4, 4.3 | 3.8, 3.7 | 4.6, 4.4 | 5.0, 4.4 | 4.0, 3.8 | 5.3, 4.7 | 3.7, 4.1 | 3.4, 3.7 | 4.9, 4.9 | 3.7, 4.3 |
+  | highlight frames on window, view, button | 9.3, 10.1, 8.2 | 11.8, 10.5, 7.8 | 11.1, 10.2, 7.7 | 14.1, 12.7, 10.5 | 7.7, 7.2, 6.3 | 15.7, 15.0, 13.8 | 9.5, 9.2, 8.6 | 14.8, 14.2, 12.6 | 15.8, 13.9, 12.0 | 6.8, 6.5, 6.2 | 8.2, 7.3, 6.1 | 4.0, 4.4, 4.4 | 5.0, 5.5, 5.3 | 10.0, 10.0, 8.5 | 4.8, 5.7, 5.7 |
+  | focus ring on window, view, button | 9.3, 10.1, 8.2 | 16.1, 14.3, 10.6 | 10.8, 9.9, 7.5 | 11.4, 10.2, 8.5 | 13.2, 12.4, 10.8 | 19.0, 18.2, 16.7 | 18.6, 17.9, 16.8 | 17.8, 17.1, 15.2 | 16.6, 14.6, 12.6 | 16.7, 15.9, 15.3 | 16.6, 14.8, 12.5 | 16.4, 18.0, 18.0 | 5.0, 5.5, 5.3 | 15.1, 15.1, 12.9 | 7.3, 8.6, 8.6 |
 
 - `prefers-reduced-motion` turns animation off, and the layout works from 320 px wide.
 - The end-to-end test runs axe-core with the WCAG 2.0 to 2.2 A and AA rules and the best
@@ -616,6 +698,11 @@ The target is WCAG 2.2 AA.
   text leaves nothing of the last one on the page, and a long text it kept in part is whole
   again when opened; word lists, themes and settings are kept,
   and a crib that isn't a valid regex is explained and not used;
+- a key typed in a text box of any page makes one sound, and shortcuts, modifiers, a key held down
+  and buttons none; no audio is asked for before the first key; and the switch in Settings turns it
+  off for every page and after a reload;
+- the default theme's two fonts are on the page and the name in flags is on the home page, not in the
+  command line's themes, which have only its shapes, and none of it in a theme with its own;
 - a Tron theme picked in Settings is on all three pages and after a reload, and its fonts,
   grid and scanlines aren't there in the other themes; the same for Evangelion and NERV, with
   their titles' font, stripes and honeycomb, and for Hatsune Miku, with its font, twin tails
@@ -645,6 +732,12 @@ The target is WCAG 2.2 AA.
   at the limit, and brought back after New; a refused key, a busy service and a model that can't be
   reached are explained where they can be put right; the key is only in one header, goes to one
   service, and isn't stored unless it's to be remembered; and no other page links to it;
+- in the chat, the same model finds a plaintext from a message with words around the text, the
+  answer has each decoder on the way, and its link opens the steps on the home page; a reply runs
+  the search again with the hint; Escape stops a run and it goes on from there; the conversation
+  survives a reload and New Chat, with Undo; every error of a service is explained in the
+  conversation; the box grows, sends with Enter and stays at the bottom of the window; and an
+  answer is said and gets the focus;
 - every page has its tags for link previews, and the picture they name is on the site;
 - and the accessibility and privacy checks above pass.
 

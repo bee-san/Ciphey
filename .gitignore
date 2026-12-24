@@ -27,3 +27,8 @@ doc/
 # Python bytecode, and the tools benches/e2e/setup.sh installs
 __pycache__/
 /.tools/
+
+# Where docs/python.md puts wheels and a virtual environment. maturin would pack its own output
+# into the sdist otherwise
+/dist/
+/venv/

@@ -10,13 +10,13 @@
 // made and can be decoded further; the answer's card opens everything known about it, to copy
 // or share; the steps can be saved as an SVG; the history, the word lists and the themes are kept; a bad
 // crib is reported at the crib; Share makes a link with a preview, and the link that one leads
-// to opens and runs its search. Identify: a few strings are
-// identified and highlighted, and the filters and sorting work. Is it language?: a sentence
-// is language, a keyboard mash isn't. The AI page: a scripted model steers the real decoders to
-// a plaintext, and what can go wrong with a service is explained. On every page: axe-core finds no WCAG 2.2 A/AA or
+// to opens and runs its search; a key typed in a text box makes a sound, unless that is switched off.
+// Identify: a few strings are identified and highlighted, and the filters and sorting work. Is it language?: a sentence
+// is language, a keyboard mash isn't. The AI page and the chat: a scripted model steers the real decoders to
+// a plaintext, a reply in the chat is a hint for another run, and what can go wrong with a service is explained. On every page: axe-core finds no WCAG 2.2 A/AA or
 // best-practice violations, in every theme, at desktop and phone widths; keyboard focus is
 // visible; nothing is requested from another origin, but for the word lists a test imports from
-// GitHub and the AI page's service (which this test answers itself); no CSP violations or
+// GitHub and the service of the chat and the AI page (which this test answers itself); no CSP violations or
 // console errors.
 // Prints PASS/FAIL per check; exits 1 if any failed.
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -29,8 +29,8 @@ import { COMMON_LISTS } from "../../src/decode/common-lists.ts";
 import { EXAMPLES } from "../../src/decode/examples.ts";
 import { serve } from "../../scripts/serve.mjs";
 // The policy, written out: a test that imported it from scripts/shell.ts would follow a
-// weakened one. Only the home page, for word lists from GitHub, and the AI page may fetch from
-// another site
+// weakened one. Only the home page, for word lists from GitHub, the chat and the AI page may fetch
+// from another site
 const RAW_GITHUB = "https://raw.githubusercontent.com";
 const policy = (connect) =>
   `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src ${connect}; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'`;
@@ -38,7 +38,8 @@ const CSP = {
   "": policy(`'self' ${RAW_GITHUB}`),
   "identify/": policy("'self'"),
   "language/": policy("'self'"),
-  // It asks the service the reader names, or a model on this device
+  // These ask the service the reader names, or a model on this device
+  "chat/": policy("'self' https: http://localhost:* http://127.0.0.1:*"),
   "ai/": policy("'self' https: http://localhost:* http://127.0.0.1:*"),
   "privacy.html": policy("'self'"),
 };
@@ -287,6 +288,8 @@ const tried = (page, timeout = 30_000) => page.waitForFunction(() => / tried/.te
 
 async function axe(page, label) {
   await page.evaluate(AXE);
+  // Contrast is that of what has arrived, not of what is still fading in
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {}))));
   const found = await page.evaluate(async (tags) => {
     const r = await window.axe.run(document, { runOnly: { type: "tag", values: tags }, resultTypes: ["violations"] });
     return r.violations.map((v) => `${v.id} [${v.impact}] ${v.nodes.map((n) => n.target.join(" ")).slice(0, 4).join(" | ")}`);
@@ -1339,8 +1342,8 @@ async function keyboardPass(path, tabs, saved) {
           const ring = focused.outlineStyle !== "none" && parseFloat(focused.outlineWidth) >= 2;
           const label = el.id || el.dataset.example || el.textContent.trim().slice(0, 20) || el.tagName;
           const on = look(focused);
-          // A segmented radio shows its ring on its label, and the home page's text on its box
-          const holder = el.matches(".segmented input") ? el.nextElementSibling : el.matches(".composer textarea") ? el.closest(".composer") : null;
+          // A segmented radio shows its ring on its label, and the text to decode on its box
+          const holder = el.matches(".segmented input") ? el.nextElementSibling : el.matches("textarea") ? el.closest(".composer, .ai__composer") : null;
           const shown = holder && getComputedStyle(holder);
           const labelRing = shown ? shown.outlineStyle !== "none" && parseFloat(shown.outlineWidth) >= 2 : false;
           el.blur();
@@ -1470,6 +1473,12 @@ await check("ai: keyboard focus is visible on every stop", async () => {
   return stops.join(" > ");
 });
 
+await check("chat: keyboard focus is visible on every stop", async () => {
+  const stops = await keyboardPass("chat/", 9);
+  for (const id of ["base64", "unknown", "message", "send"]) assert(stops.includes(id), `${id} isn’t reachable: ${stops.join(" > ")}`);
+  return stops.join(" > ");
+});
+
 const EVANGELION = ["evangelion", "nerv"];
 for (const theme of ["tron-legacy", ...EVANGELION, "miku", "barbie", "lumon"]) {
   await check(`${theme}: keyboard focus is visible on every stop`, async () => {
@@ -1478,6 +1487,41 @@ for (const theme of ["tron-legacy", ...EVANGELION, "miku", "barbie", "lumon"]) {
     return `${stops.length} stops`;
   });
 }
+
+await check("default: its fonts are on every page, no flags on the identify page, and only the shapes in the command line’s themes", async () => {
+  const seen = [];
+  for (const [saved, ours] of [[undefined, true], ["dark", true], ["darcula", false], ["miku", null]]) {
+    const page = await open("", { saved });
+    try {
+      await engineReady(page);
+      const look = () =>
+        page.evaluate(async () => {
+          await document.fonts.ready;
+          const before = getComputedStyle(document.getElementById("view-new"), "::before");
+          return {
+            fonts: performance.getEntriesByType("resource").filter((r) => r.name.includes("atkinson")).length,
+            text: getComputedStyle(document.body).fontFamily.includes("Atkinson Hyperlegible Next") && getComputedStyle(document.getElementById("input")).fontFamily.includes("Atkinson Hyperlegible Mono"),
+            flags: before.content !== "none",
+          };
+        });
+      const home = await look();
+      const themed = ours !== null;
+      assert(home.text === themed && home.fonts === (themed ? 2 : 0) && (ours === null || !home.flags), `${saved ?? "match device"}: ${JSON.stringify(home)}`);
+      seen.push(`${saved ?? "match device"}`);
+      if (ours !== true) continue;
+      // Not on a phone either, before or after a first visit
+      await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
+      assert(!(await look()).flags, "flags on a phone");
+      await submit(page, EXAMPLES.find((x) => x.id === "morse").input);
+      await decodeResult(page, 30_000);
+      await page.click("#new");
+      assert(!(await look()).flags, "the flags are back after the first visit");
+    } finally {
+      await page.closeAll();
+    }
+  }
+  return seen.join(", ");
+});
 
 await check("tron: picked in the settings, it’s on every page and after a reload, and its fonts load only then", async () => {
   const page = await open("");
@@ -1489,7 +1533,7 @@ await check("tron: picked in the settings, it’s on every page and after a relo
         font: getComputedStyle(document.body).fontFamily.includes("Chakra Petch"),
         scanlines: getComputedStyle(document.body, "::after").content !== "none",
         grid: getComputedStyle(document.body, "::before").content !== "none",
-        files: performance.getEntriesByType("resource").filter((r) => r.name.endsWith(".woff2")).length,
+        files: performance.getEntriesByType("resource").filter((r) => /chakra-petch|share-tech-mono/.test(r.name)).length,
       };
     });
   const isTron = (s) => s.theme === "tron-legacy" && s.font && s.scanlines && s.grid && s.files > 0;
@@ -1581,7 +1625,7 @@ await check("miku: picked in the settings, it’s on every page and after a relo
     await page.click('#themes input[value="miku"]');
     const picked = await look();
     assert(is(picked), `picked: ${JSON.stringify(picked)}`);
-    for (const path of ["", "identify/", "language/", "ai/", "privacy.html"]) {
+    for (const path of ["", "chat/", "identify/", "language/", "ai/", "privacy.html"]) {
       await page.goto(base + path, { waitUntil: "load" });
       const s = await look();
       assert(is(s), `${path || "home"}: ${JSON.stringify(s)}`);
@@ -1640,7 +1684,7 @@ await check("barbie: picked in the settings, it’s on every page and after a re
     await page.click('#themes input[value="barbie"]');
     const picked = await look();
     assert(is(picked), `picked: ${JSON.stringify(picked)}`);
-    for (const path of ["", "identify/", "language/", "ai/", "privacy.html"]) {
+    for (const path of ["", "chat/", "identify/", "language/", "ai/", "privacy.html"]) {
       await page.goto(base + path, { waitUntil: "load" });
       const s = await look();
       assert(is(s), `${path || "home"}: ${JSON.stringify(s)}`);
@@ -1661,7 +1705,7 @@ await check("barbie: picked in the settings, it’s on every page and after a re
     const dark = () => page.$eval("#theme-toggle", (el) => el.getAttribute("aria-pressed"));
     assert((await dark()) === "false", "the button says the theme is dark");
     await page.click("#theme-toggle");
-    assert((await dark()) === "true" && (await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)) === "rgb(32, 35, 38)", "the button doesn’t switch to dark");
+    assert((await dark()) === "true" && (await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)) === "rgb(12, 19, 48)", "the button doesn’t switch to dark");
     return `${picked.files} font files`;
   } finally {
     await page.closeAll();
@@ -1696,7 +1740,7 @@ await check("lumon: picked in the settings, it’s on every page and after a rel
     await page.click('#themes input[value="lumon"]');
     const picked = await look();
     assert(is(picked), `picked: ${JSON.stringify(picked)}`);
-    for (const path of ["", "identify/", "language/", "ai/", "privacy.html"]) {
+    for (const path of ["", "chat/", "identify/", "language/", "ai/", "privacy.html"]) {
       await page.goto(base + path, { waitUntil: "load" });
       const s = await look();
       assert(is(s), `${path || "home"}: ${JSON.stringify(s)}`);
@@ -1731,6 +1775,115 @@ await check("theme: the button switches theme and the choice is remembered", asy
     const kept = await page.evaluate(() => [document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor]);
     assert(kept[0] === "dark", `after reload ${kept}`);
     return kept[1];
+  } finally {
+    await page.closeAll();
+  }
+});
+
+// --- The sound of typing --------------------------------------------------------------------
+
+/** Counts what the page asks of the browser's audio from now on. */
+const countSounds = (page) =>
+  page.evaluate(() => {
+    window.__sounds = 0;
+    window.__audio = [];
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...rest) {
+      window.__sounds++;
+      return start.apply(this, rest);
+    };
+    window.AudioContext = class extends AudioContext {
+      constructor(...rest) {
+        super(...rest);
+        window.__audio.push(this);
+      }
+    };
+  });
+
+/** How many sounds `act` made. Keys less than 30 ms apart make one, so it waits before. */
+async function sounds(page, act) {
+  await new Promise((r) => setTimeout(r, 60));
+  const before = await page.evaluate(() => window.__sounds);
+  await act(page.keyboard);
+  return (await page.evaluate(() => window.__sounds)) - before;
+}
+
+/** What makes no sound in a text box. */
+const QUIET = {
+  "Shift, Control, Alt and Meta": async (k) => {
+    for (const key of ["Shift", "Control", "Alt", "Meta"]) await k.press(key);
+  },
+  Escape: (k) => k.press("Escape"),
+  "an arrow key": (k) => k.press("ArrowLeft"),
+  "a paste": async (k) => {
+    await k.down("Control");
+    await k.press("v");
+    await k.up("Control");
+  },
+};
+
+for (const [path, box] of [["", "#input"], ["identify/", "#text"], ["language/", "#text"], ["chat/", "#message"], ["ai/", "#input"]]) {
+  await check(`sound: each key typed on ${path || "home"} makes one, and nothing else does`, async () => {
+    const page = await open(path);
+    try {
+      await countSounds(page);
+      await page.click(box);
+      for (const [what, act] of Object.entries(QUIET)) assert((await sounds(page, act)) === 0, `${what} made a sound`);
+      assert((await page.evaluate(() => window.__audio.length)) === 0, "the browser’s audio was asked for before a key was typed");
+      const first = await sounds(page, (k) => k.press("a"));
+      assert(first === 1, `the first key made ${first} sounds`);
+      await page.waitForFunction(() => window.__audio[0].state === "running", { timeout: 10_000 });
+      for (const key of ["b", "Space", "Backspace"]) {
+        const made = await sounds(page, (k) => k.press(key));
+        assert(made === 1, `${key} made ${made} sounds`);
+      }
+      const held = await sounds(page, async (k) => {
+        for (let i = 0; i < 4; i++) {
+          await k.down("c");
+          await new Promise((r) => setTimeout(r, 40));
+        }
+        await k.up("c");
+      });
+      assert(held === 1, `a key held down made ${held} sounds`);
+      for (const [what, act] of Object.entries(QUIET)) assert((await sounds(page, act)) === 0, `${what} made a sound, after the first key`);
+      await page.$eval("button", (el) => el.focus());
+      assert((await sounds(page, (k) => k.press("x"))) === 0, "a key on a button made a sound");
+      assert((await page.evaluate(() => window.__audio.length)) === 1, "more than one AudioContext");
+      return "one a key";
+    } finally {
+      await page.closeAll();
+    }
+  });
+}
+
+await check("sound: on at first, off at one press in the settings, for every page and after a reload", async () => {
+  const page = await open("");
+  try {
+    const typed = async (box) => {
+      await countSounds(page);
+      await page.focus(box);
+      return sounds(page, (k) => k.press("a"));
+    };
+    const on = () => page.$eval("#key-sounds", (el) => el.checked);
+    await page.click("#open-settings");
+    assert(await on(), "off at first");
+    await page.click("#key-sounds");
+    assert((await typed("#words")) === 0, "a sound right after it was switched off");
+    await page.reload({ waitUntil: "load" });
+    assert((await typed("#input")) === 0, "a sound after a reload");
+    await page.click("#open-settings");
+    assert(!(await on()), "on again after a reload");
+    await page.goto(`${base}language/`, { waitUntil: "load" });
+    assert((await typed("#text")) === 0, "a sound on another page");
+    await page.goto(base, { waitUntil: "load" });
+    await page.click("#open-settings");
+    await page.click('label[for="key-sounds"]');
+    await page.click("#new");
+    assert((await typed("#input")) === 1, "no sound after it was switched on again");
+    await page.reload({ waitUntil: "load" });
+    await page.click("#open-settings");
+    assert(await on(), "off after a reload, though it was switched on");
+    return "kept";
   } finally {
     await page.closeAll();
   }
@@ -2036,7 +2189,7 @@ const LIGHTHOUSE = [
   { calls: [declares("T0", "Meet me at")] },
 ];
 
-/** The AI page with a model that follows `script`. `page.asked` has every request to it. */
+/** The AI page, or the one at `options.path`, with a model that follows `script`. `page.asked` has every request to it. */
 async function openAi(script, options = {}, connection = CONNECTED) {
   const asked = [];
   const chunk = (delta, finish_reason = null) => `data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
@@ -2056,7 +2209,7 @@ async function openAi(script, options = {}, connection = CONNECTED) {
     listed++;
     return { type: "application/json", body: JSON.stringify({ data: [{ id: "some/model", supported_parameters: ["tools"] }, { id: "no/tools", supported_parameters: [] }] }) };
   };
-  const page = await open("ai/", { ...options, github: { [`${SERVICE}/chat/completions`]: reply, [`${SERVICE}/models`]: list, ...options.github }, stored: connection && { "ciphey-ai": connection } });
+  const page = await open(options.path ?? "ai/", { ...options, github: { [`${SERVICE}/chat/completions`]: reply, [`${SERVICE}/models`]: list, ...options.github }, stored: connection && { "ciphey-ai": connection } });
   page.asked = asked;
   page.listed = () => listed;
   await engineReady(page);
@@ -2085,7 +2238,7 @@ async function onAi(script, options, connection, fn) {
 }
 
 await check("ai: no page links to it, and it asks not to be listed", async () => {
-  for (const path of ["", "identify/", "language/", "privacy.html"]) {
+  for (const path of ["", "chat/", "identify/", "language/", "privacy.html"]) {
     const page = await open(path);
     try {
       const links = await page.$$eval("[href]", (els) => els.map((el) => new URL(el.getAttribute("href"), location.href).href));
@@ -2095,7 +2248,7 @@ await check("ai: no page links to it, and it asks not to be listed", async () =>
     }
   }
   assert(/<meta name="robots" content="noindex">/.test(await sourceHtml("ai/")), "no noindex");
-  return "4 pages";
+  return "5 pages";
 });
 
 await check("ai: a first visit asks for a service, and Start names the first field that’s missing", () =>
@@ -2281,6 +2434,227 @@ await check("ai: hostile text, from the decoders or the model, stays text", () =
     await steered(page);
     const state = await page.evaluate(() => [typeof window.__xss, document.querySelectorAll("#run img, #run script").length, document.getElementById("plaintext").textContent]);
     assert(state[0] === "undefined" && state[1] === 0 && state[2] === evil, JSON.stringify(state));
+    return "no markup, no script";
+  });
+});
+
+// --- The chat ---------------------------------------------------------------------------------
+
+/** The chat with a model that follows `script`, as openAi() has it. */
+async function onChat(script, options, connection, fn) {
+  const page = await openAi(script, { path: "chat/", ...options }, connection);
+  try {
+    return await fn(page);
+  } finally {
+    await page.closeAll();
+  }
+}
+/** Writes a message and sends it with Enter. */
+async function say(page, message) {
+  await setValue(page, "#message", message);
+  await page.focus("#message");
+  await page.keyboard.press("Enter");
+}
+/** Waits for the end of the last run, and returns the title of its card. */
+async function answered(page, turns = 1) {
+  await page.waitForFunction((n) => document.getElementById("stop").hidden && document.querySelectorAll(".turn--ciphey").length === n && document.querySelector(".turn--ciphey:last-child .turn__end h2"), { timeout: 60_000 }, turns);
+  return text(page, ".turn--ciphey:last-child .turn__end h2");
+}
+const pressButton = (page, selector, label) => page.evaluate((s, l) => [...document.querySelectorAll(`${s} :is(button, a)`)].find((b) => b.textContent === l).click(), selector, label);
+const chatRows = (page) => page.$$eval(".turn--ciphey:last-child .step", (rows) => rows.map((r) => r.querySelector(".step__name").textContent));
+
+await check("chat: every page links to it, and it can be listed", async () => {
+  for (const path of ["", "chat/", "identify/", "language/", "ai/", "privacy.html"]) {
+    const page = await open(path);
+    try {
+      const links = await page.$$eval("header a[href]", (els) => els.map((el) => [el.href, el.textContent.trim(), el.getAttribute("aria-current")]));
+      const link = links.find(([href]) => href === `${base}chat/`);
+      assert(link?.[1] === "Chat" && link[2] === (path === "chat/" ? "page" : null), `${path || "home"}: ${JSON.stringify(links)}`);
+      await Promise.all([page.waitForNavigation({ waitUntil: "load" }), page.evaluate((href) => [...document.querySelectorAll("header a")].find((a) => a.href === href).click(), link[0])]);
+      assert((await page.title()) === "Chat — Ciphey", `${path || "home"} leads to ${page.url()}`);
+    } finally {
+      await page.closeAll();
+    }
+  }
+  assert(!/noindex/.test(await sourceHtml("chat/")), "it’s noindex");
+  return "6 pages";
+});
+
+await check("chat: an example fills the box, and without a connection the answer says what is missing and where", () =>
+  onChat(LIGHTHOUSE, {}, null, async (page) => {
+    const first = await page.evaluate(() => [document.getElementById("connection").open, document.getElementById("examples").hidden, document.getElementById("new").hidden]);
+    assert(first.join() === "false,false,true", `first view: ${first}`);
+    await page.click('[data-example="flag"]');
+    const filled = await page.$eval("#message", (el) => [el.value, document.activeElement === el]);
+    assert(/starts with HTCE/.test(filled[0]) && filled[1], `the box has ${filled}`);
+    await say(page, `Decode this: ${LAYERS}`);
+    assert((await answered(page)) === "The Connection Isn’t Set Up", await text(page, "#turns"));
+    assert(/Enter an API key from OpenRouter\./.test(await text(page, ".notice")) && page.asked.length === 0, await text(page, ".notice"));
+    await pressButton(page, ".turn", "Set Up Connection");
+    assert((await page.evaluate(() => document.activeElement.id)) === "key", "the focus isn’t on the key");
+    await page.type("#key", AI_KEY);
+    await page.type("#model", "some/model");
+    await pressButton(page, ".turn", "Try Again");
+    assert((await answered(page)) === "Plaintext Found", await text(page, "#turns"));
+    const stored = await page.evaluate(() => Object.values(localStorage).concat(Object.values(sessionStorage)).join());
+    assert(stored.includes(LIGHTHOUSE_TEXT) && !stored.includes(AI_KEY), "the conversation isn’t kept, or the key is");
+    return `${page.asked.length} requests`;
+  }),
+);
+
+await check("chat: an answer has the plaintext, the decoders on the way, and a link that opens them on the home page", () =>
+  onChat(LIGHTHOUSE, {}, CONNECTED, async (page) => {
+    await say(page, `This came out of a novel: ${LAYERS}`);
+    assert((await answered(page)) === "Plaintext Found", await text(page, "#turns"));
+    assert((await text(page, ".turn__message code")) === LAYERS, "the text isn’t set apart in the message");
+    assert((await text(page, ".turn .answer__text")) === LIGHTHOUSE_TEXT, await text(page, ".turn .answer__text"));
+    const facts = (await texts(page, ".evidence dd")).join("; ");
+    assert(/^English words; English, with a score of \d\.\d\d out of 1; High confidence\. “A sentence\.”$/.test(facts), facts);
+    const way = await page.$$eval(".way-list li", (els) => els.map((el) => [...el.children].map((c) => c.textContent)));
+    assert(way.map(([name]) => name).join() === "Base64,Hexadecimal,Reverse,Caesar, key 19" && way.every((s) => s.length === 3 && s.every(Boolean)) && way[3][2] === LIGHTHOUSE_TEXT, JSON.stringify(way));
+    assert((await chatRows(page)).length === 6 && !(await page.$eval(".turn__steps", (el) => el.open)), "the steps");
+    const { messages } = page.asked[0].body;
+    assert(messages[1].content.includes("This came out of a novel") && messages[1].content.includes(LAYERS), messages[1].content);
+    await page.evaluate(() => {
+      window.__copied = [];
+      navigator.clipboard.writeText = async (t) => void window.__copied.push(t);
+    });
+    await pressButton(page, ".turn", "Copy");
+    assert((await page.evaluate(() => window.__copied.join())) === LIGHTHOUSE_TEXT, "Copy");
+    // Twice: the history has it once
+    for (const visit of [1, 2]) {
+      await Promise.all([page.waitForNavigation({ waitUntil: "load" }), pressButton(page, ".turn", "Open on Home Page")]);
+      const r = await decodeResult(page);
+      assert(page.url() === base && r.plaintext === LIGHTHOUSE_TEXT && r.path === "Input > Base64 > Hexadecimal > Reverse > Caesar", JSON.stringify(r));
+      assert((await page.$$eval(".history__item", (els) => els.length)) === 1, `visit ${visit}: the history`);
+      await page.goBack({ waitUntil: "load" });
+      assert((await text(page, ".turn .answer__text")) === LIGHTHOUSE_TEXT, "the conversation is gone after going back");
+    }
+    return way.map(([name]) => name).join(" > ");
+  }),
+);
+
+await check("chat: a reply is a hint for another run on the same text, and its answer is another card", () => {
+  const found = { calls: [runs("T0", "Base64"), declares("T1", "guvf", { confidence: 0.6 })] };
+  const better = { calls: [runs("T0", "Base64"), runs("T1", "caesar"), declares("T2", "this", { confidence: 0.9 })] };
+  // Base64 of "guvf vf abg n synt", ROT13 of "this is not a flag"
+  return onChat([found, better, { calls: [["give_up", { why: "It isn’t one." }]] }], {}, CONNECTED, async (page) => {
+    await say(page, `what is this? ${b64("guvf vf abg n synt")}`);
+    assert((await answered(page)) === "Probable Plaintext", await text(page, "#turns"));
+    await say(page, "try a Caesar cipher, it starts with THIS");
+    assert((await answered(page, 2)) === "Plaintext Found", await text(page, "#turns"));
+    assert((await texts(page, ".answer__text")).join("; ") === "guvf vf abg n synt; this is not a flag", (await texts(page, ".answer__text")).join("; "));
+    // What was asked for is what the checker goes by
+    assert((await texts(page, ".turn--ciphey:last-child .evidence dd"))[0] === "matches the required text", (await texts(page, ".turn--ciphey:last-child .evidence dd")).join("; "));
+    const told = page.asked[1].body.messages[1].content;
+    assert(told.includes(b64("guvf vf abg n synt")) && /what is this\?/.test(told) && /took "guvf vf abg n synt" for the plaintext, by Base64/.test(told) && /try a Caesar cipher/.test(told) && told.includes("(?i)^THIS"), told);
+    // No text in it, and none before
+    await page.click("#new");
+    await say(page, "it’s a flag");
+    assert((await answered(page)) === "No Text to Decode" && page.asked.length === 2, await text(page, "#turns"));
+    await say(page, b64("guvf vf abg n synt"));
+    await answered(page, 2);
+    assert(/it’s a flag/.test(page.asked[2].body.messages[1].content), "what was said before the text is lost");
+    return "2 cards";
+  });
+});
+
+await check("chat: Escape stops a run and keeps its steps, it can go on, a reload keeps it all, and New Chat can be undone", () => {
+  let hang = true;
+  const later = () => (hang ? { silent: true } : { calls: [["give_up", { why: "Enough." }]] });
+  return onChat([LIGHTHOUSE[0], later, later], {}, CONNECTED, async (page) => {
+    await say(page, LAYERS);
+    await page.waitForFunction(() => /^Request 2 of up to 20\. Waiting for some\/model/.test(document.querySelector(".turn__status p")?.textContent ?? ""));
+    // Enter doesn't send while it's at work, and what is written stays
+    await page.type("#message", "wait");
+    await page.keyboard.press("Enter");
+    assert((await page.$$(".turn")).length === 2 && (await page.$eval("#message", (el) => el.value)) === "wait", "a message was sent during a run");
+    await page.keyboard.press("Escape");
+    assert((await answered(page)) === "Stopped" && (await chatRows(page)).join() === "1. Base64", await text(page, "#turns"));
+    assert((await page.evaluate(() => document.activeElement.id)) === "message", "the focus was taken from what is being written");
+    await page.reload({ waitUntil: "load" });
+    await engineReady(page);
+    assert((await answered(page)) === "Stopped" && (await chatRows(page)).join() === "1. Base64", "after a reload");
+    hang = false;
+    await pressButton(page, ".turn", "Continue");
+    assert((await answered(page)) === "No Plaintext Found", await text(page, "#turns"));
+    await page.click("#new");
+    assert(await page.evaluate(() => !document.querySelector(".turn") && !document.getElementById("examples").hidden && document.activeElement.id === "message" && sessionStorage.getItem("ciphey-chat") === null), "New Chat didn’t clear the page");
+    await page.click("#undo");
+    assert((await answered(page)) === "No Plaintext Found", "Undo");
+    return `${page.asked.length} requests`;
+  });
+});
+
+await check("chat: what can go wrong with a service is explained in the conversation", async () => {
+  const seen = [];
+  for (const [error, title, says, action] of [
+    [[401, `No such key: ${AI_KEY}`], "openrouter.ai Refused the Key", /Check that it’s whole.*openrouter\.ai says: “No such key: …”/, "Change Connection"],
+    [[402, "Pay first"], "No Credit Left at openrouter.ai", /has no credit left/, "Change Connection"],
+    [[404, "No such model"], "openrouter.ai Doesn’t Know This Model", /no model called some\/model/, "Change Connection"],
+    [[400, "This model does not support tools"], "This Model Can’t Use Tools", /Choose a model that can/, "Change Connection"],
+    [[400, "maximum context length is 10"], "Too Long for This Model", /Choose a model that takes more/, "Change Connection"],
+    [[400, "Nope"], "openrouter.ai Refused the Request", /says: “Nope”/, "Try Again"],
+  ]) {
+    await onChat([{ error }], {}, CONNECTED, async (page) => {
+      await say(page, LAYERS);
+      assert((await answered(page)) === title, `${error}: ${await text(page, "#turns")}`);
+      const notice = await page.$eval(".turn .notice", (el) => [el.getAttribute("role"), el.textContent, [...el.querySelectorAll("button")].map((b) => b.textContent).join()]);
+      assert(notice[0] === "alert" && says.test(notice[1]) && notice[2].startsWith(action) && notice[2].endsWith("Try Again"), notice.join(" | "));
+      seen.push(title);
+    });
+  }
+  await onChat([{ error: [429, "Slow down"] }, { calls: [["give_up", { why: "Enough." }]] }], {}, CONNECTED, async (page) => {
+    await say(page, LAYERS);
+    await page.waitForFunction(() => /^openrouter\.ai is limiting requests\. Trying again in \d+ seconds?\.$/.test(document.querySelector(".turn__status p")?.textContent ?? ""));
+    await pressButton(page, ".turn", "Try Now");
+    assert((await answered(page)) === "No Plaintext Found", "Try Now");
+  });
+  return `${seen.length + 1} errors`;
+});
+
+await check("chat: Shift+Enter makes a line, the box grows up to a limit and stays at the bottom, and an answer is said and focused", () =>
+  onChat(LIGHTHOUSE, { width: 375, height: 700 }, CONNECTED, async (page) => {
+    const box = () => page.$eval("#message", (el) => ({ height: el.offsetHeight, scrolls: el.scrollHeight > el.clientHeight + 1, bottom: document.getElementById("dock").getBoundingClientRect().bottom, value: el.value }));
+    await page.focus("#message");
+    const one = await box();
+    assert(one.bottom <= 701, `the box ends at ${one.bottom}`);
+    await page.keyboard.type("Decode this:");
+    await page.keyboard.down("Shift");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await page.keyboard.up("Shift");
+    const three = await box();
+    assert(three.value === "Decode this:\n\n" && three.height > one.height && !three.scrolls, JSON.stringify([one, three]));
+    await setValue(page, "#message", "line\n".repeat(60));
+    const many = await box();
+    assert(many.scrolls && many.height < 300 && many.bottom <= 701, JSON.stringify(many));
+    await say(page, `Decode this:\n${LAYERS}`);
+    await page.evaluate(() => {
+      window.__said = [];
+      new MutationObserver(() => window.__said.push(document.getElementById("announcer").textContent)).observe(document.getElementById("announcer"), { childList: true });
+    });
+    assert((await answered(page)) === "Plaintext Found", await text(page, "#turns"));
+    await page.waitForFunction((t) => window.__said.some((s) => s === `Plaintext found: ${t}`), { timeout: 5_000 }, LIGHTHOUSE_TEXT);
+    const now = await page.evaluate(() => {
+      const title = document.querySelector(".turn--ciphey h2");
+      const { top, bottom } = title.getBoundingClientRect();
+      return { focused: document.activeElement === title, seen: top >= 0 && bottom < document.getElementById("dock").getBoundingClientRect().top, live: [document.getElementById("log").getAttribute("role"), document.getElementById("turns").getAttribute("aria-live")].join() };
+    });
+    assert(now.focused && now.seen && now.live === "log,off", JSON.stringify(now));
+    assert((await box()).height === one.height, "the box didn’t shrink again");
+    return `${one.height}, ${three.height} and ${many.height} px`;
+  }),
+);
+
+await check("chat: hostile text, from the reader, the decoders or the model, stays text", () => {
+  const evil = '<img src=x onerror="window.__xss=1"><script>window.__xss=2</script>';
+  return onChat([{ think: evil, calls: [runs("T0", "Base64", { why: evil }), declares("T1", evil, { reading: evil, why: evil })] }], {}, CONNECTED, async (page) => {
+    await say(page, `${evil} is what it says, I think: \`${b64(evil)}\``);
+    await answered(page);
+    await page.reload({ waitUntil: "load" });
+    const state = await page.evaluate(() => [typeof window.__xss, document.querySelectorAll("#turns img, #turns script").length, document.querySelector(".turn__message").textContent.includes("<img"), document.querySelector(".turn .answer__text")?.textContent]);
+    assert(state[0] === "undefined" && state[1] === 0 && state[2] && state[3] === evil, JSON.stringify(state));
     return "no markup, no script";
   });
 });
@@ -2480,6 +2854,39 @@ for (const [theme, width] of [["light", 1280], ["dark", 390], ["tron-legacy", 32
     return "0 violations";
   });
 }
+await axeEverywhere("chat (first visit)", "chat/", engineReady);
+for (const [theme, width] of [["light", 1280], ["dark", 1280], ["light", 375], ["dark", 375], ["girly", 1280], ["tron-legacy", 320], ["tron-clu", 1280], ["evangelion", 1280], ["nerv", 320], ["miku", 390], ["barbie", 1280], ["barbie", 320], ["lumon", 1280], ["lumon", 320]]) {
+  await check(`axe chat ${theme} ${width}px: running, an answer, a follow-up without one, and an error`, async () => {
+    const at = { width, path: "chat/", ...(["light", "dark"].includes(theme) ? { theme } : { saved: theme }) };
+    const script = [LIGHTHOUSE[0], { silent: true }, LIGHTHOUSE[0], { calls: [declares("T1", "616f6e", { reading: "a hex string" })] }, { calls: [["try_every_decoder", { text_name: "T0", why: "All." }], ["give_up", { why: "Enough." }]] }, { error: [401, "Invalid key"] }];
+    const page = await openAi(script, at);
+    const look = async (state) => {
+      await axe(page, `chat ${theme} ${width} ${state}`);
+      axeRuns++;
+      const { overflow, out } = await sideways(page);
+      assert(overflow <= 0, `${state}: the page scrolls sideways by ${overflow} px (${out})`);
+    };
+    try {
+      await say(page, LAYERS);
+      await page.waitForFunction(() => /^Request 2/.test(document.querySelector(".turn__status p")?.textContent ?? ""));
+      await look("running");
+      await page.click("#stop");
+      await answered(page);
+      await pressButton(page, ".turn", "Continue");
+      await answered(page);
+      await page.click(".turn__steps summary");
+      await look("answer");
+      await say(page, "it’s a flag");
+      await answered(page, 2);
+      await say(page, "look again");
+      await answered(page, 3);
+      await look("error");
+    } finally {
+      await page.closeAll();
+    }
+    return "0 violations";
+  });
+}
 await axeEverywhere("privacy policy", "privacy.html", async (page) => {
   await page.waitForFunction(() => /^Privacy Policy$/.test(document.querySelector("h1").textContent));
 });
@@ -2506,6 +2913,11 @@ await check("narrow screens: no page scrolls sideways at 320 px", async () => {
       await p.click("#examples .chip");
       await p.waitForSelector("#matches:not([hidden]) .match");
     }],
+    ["chat/", async (p) => {
+      await say(p, `Decode this: ${LAYERS}`);
+      await answered(p);
+      await p.click("#connection summary");
+    }],
     ["language/", async (p) => {
       await p.click("#examples .chip");
       await p.waitForFunction(() => document.getElementById("verdict-title").textContent !== "Type some text");
@@ -2527,7 +2939,7 @@ await check("narrow screens: no page scrolls sideways at 320 px", async () => {
 
 // --- Link previews --------------------------------------------------------------------------
 
-for (const path of ["", "identify/", "language/", "ai/", "privacy.html"]) {
+for (const path of ["", "chat/", "identify/", "language/", "ai/", "privacy.html"]) {
   await check(`preview: a link to ${path || "home"} has its title, a description and the card`, async () => {
     const html = await sourceHtml(path);
     const head = html.slice(0, html.indexOf("</head>"));
@@ -2545,7 +2957,7 @@ for (const path of ["", "identify/", "language/", "ai/", "privacy.html"]) {
       "twitter:title": tags.get("og:title"),
       "twitter:description": tags.get("og:description"),
       "twitter:image": `${site}og.png`,
-      "theme-color": "#3daee9",
+      "theme-color": "#17389b",
     };
     for (const [name, content] of Object.entries(expected)) assert(tags.get(name) === content, `${name} is ${tags.get(name)}, not ${content}`);
     assert(tags.get("og:description") && tags.get("og:image:alt"), "no description, or none of the picture");
@@ -2576,8 +2988,8 @@ await check("every page’s footer states the privacy promise and its one except
   for (const path of Object.keys(CSP)) {
     const html = await sourceHtml(path);
     assert(html.includes(`href="${new URL(base).pathname}privacy.html"`), `${path || "home"}: no link to the privacy policy`);
-    // The AI page sends its texts away, so it must not say that they stay
-    if (path === "ai/") assert(/texts are sent to the AI service set under Connection, and nowhere else/.test(html) && !promise.test(html), "ai/: footer");
+    // These pages send their texts away, so they must not say that they stay
+    if (["chat/", "ai/"].includes(path)) assert(/texts are sent to the AI service set under Connection, and nowhere else/.test(html) && !promise.test(html), `${path}: footer`);
     else assert(!path || promise.test(html), `${path || "home"}: footer`);
     assert(/Tatoeba/.test(html) && /CC BY-SA 4\.0/.test(html), `${path || "home"}: data credits`);
   }
@@ -2585,7 +2997,7 @@ await check("every page’s footer states the privacy promise and its one except
 });
 
 if (!only) {
-  report("privacy: no request left the site’s origin, but for the word lists imported and the AI page’s service", problems.foreign.size === 0, [...problems.foreign].slice(0, 5).join(", "));
+  report("privacy: no request left the site’s origin, but for the word lists imported and the chat’s and the AI page’s service", problems.foreign.size === 0, [...problems.foreign].slice(0, 5).join(", "));
   report("no CSP violations", problems.csp.length === 0, problems.csp.slice(0, 5).join("; "));
   report("no console errors", problems.console.length === 0, problems.console.slice(0, 5).join("; "));
 }

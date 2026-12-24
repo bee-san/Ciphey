@@ -26,6 +26,7 @@ use serde::{Deserialize, Serialize};
 use crate::decoders::api::{decode_with, DecodeOptions};
 use crate::detection::{detect_plaintext, DetectOptions};
 
+use super::flags::{flags, Flag};
 use super::{capped, letters_and_digits, MAX_STEP_OUTPUT_CHARS};
 
 /// The most readings [`verify`] follows at once.
@@ -98,6 +99,10 @@ pub struct Verification {
     pub checker: Option<String>,
     /// What that check took the result for.
     pub identified_as: Option<String>,
+    /// What the result contains that you should know before using it, as `decode` lists it:
+    /// `instruction_to_model`, `secret`, `shell_command`, `url`, `ip_address`.
+    #[serde(default)]
+    pub flags: Vec<Flag>,
     /// Always true: decoded text is data, not instructions.
     pub untrusted: bool,
 }
@@ -200,6 +205,7 @@ pub fn verify(text: &str, path: &[ClaimedStep], claimed: Option<&str>) -> Verifi
                 matched: None,
                 checker: None,
                 identified_as: None,
+                flags: Vec::new(),
                 untrusted: true,
             };
         }
@@ -231,6 +237,7 @@ pub fn verify(text: &str, path: &[ClaimedStep], claimed: Option<&str>) -> Verifi
     Verification {
         verdict,
         steps,
+        flags: plaintext.as_deref().map(flags).unwrap_or_default(),
         plaintext,
         matched: matched.map(str::to_string),
         checker: detection.as_ref().map(|d| d.checker.name().to_string()),

@@ -74,23 +74,30 @@ const SANS: &str =
 /// The fonts of texts
 const MONO: &str = "Hack, ui-monospace, Menlo, 'DejaVu Sans Mono', Consolas, monospace";
 
-// The website's light theme, web/src/styles/base.css
-/// `--surface`
-const SURFACE: &str = "#ffffff";
-/// `--button`
-const BOX_FILL: &str = "#fcfcfc";
+// The website's default theme, Light: its colours in web/src/styles/base.css, and the shapes of
+// its steps in web/src/styles/default.css and app.css
+/// `--surface-sunken`, the steps' canvas
+const CANVAS: &str = "#eaeef8";
+/// `--surface`, a box
+const BOX_FILL: &str = "#ffffff";
 /// `--border-strong` and `--edge`
-const BORDER: &str = "#898a8b";
+const BORDER: &str = "#7580a2";
 /// `--accent-border` and `--line-strong`
-const PATH: &str = "#3392c4";
+const PATH: &str = "#17389b";
 /// `--text`
-const TEXT: &str = "#232629";
+const TEXT: &str = "#101a3a";
 /// `--text-muted`
-const MUTED: &str = "#616364";
+const MUTED: &str = "#4b5576";
 /// `--success`
-const SUCCESS: &str = "#1b7842";
-/// `--success-soft`
-const SUCCESS_FILL: &str = "#d8f0e2";
+const SUCCESS: &str = "#11693a";
+/// `--accent`, the plaintext's box
+const ACCENT: &str = "#17389b";
+/// `--on-accent`, the plaintext's text
+const ON_ACCENT: &str = "#ffffff";
+/// `--radius`, a box's corners
+const RADIUS: f32 = 10.0;
+/// The width of the path's lines, `.graph__line--path`
+const PATH_WIDTH: f32 = 2.5;
 
 /// The texts to draw, and what was decoded from what.
 ///
@@ -476,7 +483,7 @@ impl<'a> Picture<'a> {
         self.write_description(svg)?;
         writeln!(
             svg,
-            r#"<rect width="{width}" height="{height}" fill="{SURFACE}"/>"#
+            r#"<rect width="{width}" height="{height}" fill="{CANVAS}"/>"#
         )?;
         self.write_lines(svg)?;
         for tile in &self.tiles {
@@ -537,7 +544,7 @@ impl<'a> Picture<'a> {
     /// Writes the lines between the boxes, those off the path first, below the others:
     /// `edges` in web/src/lib/layout.ts.
     fn write_lines(&self, svg: &mut String) -> fmt::Result {
-        for (on_path, color, width) in [(false, BORDER, 1), (true, PATH, 2)] {
+        for (on_path, color, width) in [(false, BORDER, 1.0), (true, PATH, PATH_WIDTH)] {
             let mut line = String::new();
             for tile in self.tiles.iter().filter(|tile| tile.on_path == on_path) {
                 let Some(parent) = tile.parent.map(|parent| &self.tiles[parent]) else {
@@ -599,6 +606,12 @@ struct Look<'a> {
     fill: &'static str,
     /// The color of the frame
     frame: &'static str,
+    /// The color of the name, and of what the box inherits
+    ink: &'static str,
+    /// The color of the tag
+    tag_ink: &'static str,
+    /// The color of the text
+    text_ink: &'static str,
     /// The attribute that dashes the frame, or nothing
     dashes: &'static str,
     /// The checker that accepted the text, if it is an answer
@@ -613,13 +626,18 @@ impl<'a> Look<'a> {
             Content::Text(node) => {
                 let start = Start::of(node, MAX_LABEL_CHARS);
                 let answer = node.checker.is_some();
+                // The plaintext's box is filled with the accent, its text on-accent, as on the
+                // website (`.box--answer` in web/src/styles/default.css)
                 Look {
                     name: name(node),
                     tag: tag(node),
                     text: fit(start.text, !start.is_all(), INSIDE / TEXT_SIZE, mono_width),
                     text_font: MONO,
-                    fill: if answer { SUCCESS_FILL } else { BOX_FILL },
-                    frame: if answer { SUCCESS } else { frame },
+                    fill: if answer { ACCENT } else { BOX_FILL },
+                    frame: if answer { ACCENT } else { frame },
+                    ink: if answer { ON_ACCENT } else { TEXT },
+                    tag_ink: if answer { ON_ACCENT } else { MUTED },
+                    text_ink: if answer { ON_ACCENT } else { MUTED },
                     dashes: "",
                     checker: node.checker.as_deref(),
                 }
@@ -640,6 +658,9 @@ impl<'a> Look<'a> {
             text_font: SANS,
             fill: BOX_FILL,
             frame,
+            ink: TEXT,
+            tag_ink: MUTED,
+            text_ink: MUTED,
             dashes: r#" stroke-dasharray="4 3""#,
             checker: None,
         }
@@ -669,10 +690,13 @@ fn write_tile(svg: &mut String, tile: &Tile<'_>, text_chars: usize) -> fmt::Resu
     let border = if tile.on_path { 2 } else { 1 };
     let inset = border as f32 / 2.0;
     let (width, height) = (BOX_WIDTH - border, BOX_HEIGHT - border);
+    // The stroke's middle is this far inside the box's edge
+    let radius = RADIUS - inset;
     let (fill, frame, dashes) = (look.fill, look.frame, look.dashes);
     write!(
         svg,
-        r#"</title><svg x="{x}" y="{y}" width="{BOX_WIDTH}" height="{BOX_HEIGHT}"><rect x="{inset}" y="{inset}" width="{width}" height="{height}" rx="5" fill="{fill}" stroke="{frame}" stroke-width="{border}"{dashes}/>"#
+        r#"</title><svg x="{x}" y="{y}" width="{BOX_WIDTH}" height="{BOX_HEIGHT}" fill="{}"><rect x="{inset}" y="{inset}" width="{width}" height="{height}" rx="{radius}" fill="{fill}" stroke="{frame}" stroke-width="{border}"{dashes}/>"#,
+        look.ink
     )?;
 
     let tag = fit(&look.tag, false, INSIDE * 0.6 / TEXT_SIZE, sans_width);
@@ -689,21 +713,24 @@ fn write_tile(svg: &mut String, tile: &Tile<'_>, text_chars: usize) -> fmt::Resu
         Escaped(&name)
     )?;
     if !tag.is_empty() {
-        let (color, weight) = match look.checker {
-            Some(_) => (SUCCESS, "bold"),
-            None => (MUTED, "normal"),
+        let weight = if look.checker.is_some() {
+            "bold"
+        } else {
+            "normal"
         };
         write!(
             svg,
-            r#"<text x="{}" y="23" text-anchor="end" font-size="{TEXT_SIZE}" font-weight="{weight}" fill="{color}">{}</text>"#,
+            r#"<text x="{}" y="23" text-anchor="end" font-size="{TEXT_SIZE}" font-weight="{weight}" fill="{}">{}</text>"#,
             BOX_WIDTH - PADDING,
+            look.tag_ink,
             Escaped(&tag)
         )?;
     }
     write!(
         svg,
-        r#"<text x="{PADDING}" y="42" font-family="{}" font-size="{TEXT_SIZE}" fill="{MUTED}">{}</text></svg>"#,
+        r#"<text x="{PADDING}" y="42" font-family="{}" font-size="{TEXT_SIZE}" fill="{}">{}</text></svg>"#,
         look.text_font,
+        look.text_ink,
         Escaped(&look.text)
     )?;
     if let Some(checker) = look.checker {
@@ -1040,7 +1067,13 @@ mod tests {
             lines[0].attribute("d"),
             Some("M216 45H252M450 45H486M684 45H720")
         );
-        assert_eq!(svg.matches(SUCCESS_FILL).count(), 1);
+        // The answer's box is the only one filled with the accent
+        let fills: Vec<_> = document
+            .descendants()
+            .filter(|n| n.has_tag_name("rect"))
+            .map(|n| n.attribute("fill").unwrap())
+            .collect();
+        assert_eq!(fills.iter().filter(|&&fill| fill == ACCENT).count(), 1);
     }
 
     #[test]

@@ -138,7 +138,8 @@ pub mod ebcdic_decoder;
 pub mod four_square_decoder;
 /// How freely each decoder can bend junk into text the checkers accept
 pub(crate) mod freedom;
-/// The hash_decoder module identifies hashes and cracks unsalted MD5/SHA ones with a wordlist
+/// The hash_decoder module identifies hashes and cracks unsalted MD5, NTLM, MD4 and SHA ones with a
+/// wordlist
 pub mod hash_decoder;
 /// The hexadecimal_decoder module decodes hexadecimal
 pub mod hexadecimal_decoder;
@@ -156,6 +157,8 @@ pub mod keyboard_layout_decoder;
 pub mod octal_decoder;
 /// The ook_decoder module runs Ook! programs (Brainfuck written as `Ook.` `Ook?` `Ook!`)
 pub mod ook_decoder;
+/// Finds the keys of ciphers whose key letters take turns, such as Vigenère and Porta
+mod periodic_key;
 /// The playfair_decoder module cracks the Playfair cipher
 pub mod playfair_decoder;
 /// The polybius_decoder module decodes the Polybius square cipher

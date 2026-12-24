@@ -172,7 +172,7 @@ export class Steps {
   }
 }
 
-const withKey = (decoder: string, key: string | null): string => `${decoderName(decoder)}${key ? `, key ${preview(key, 60)}` : ""}`;
+export const withKey = (decoder: string, key: string | null): string => `${decoderName(decoder)}${key ? `, key ${preview(key, 60)}` : ""}`;
 
 /**
  * The lane of each step in the rail beside the list: 0 for the ones on `path`, and for every

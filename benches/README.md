@@ -108,11 +108,12 @@ update the fixture. Search results are only checked in optimised builds: under
   uses them in its edge costs. The search benchmarks clear them before every
   iteration (`ciphey::reset_decoder_stats`), so each search explores in the same order
   as in a fresh `ciphey` process instead of depending on how many searches ran before.
-* The no-solution searches end when the decoders run out of candidates, when the
-  search settles on a false positive, or at the timeout. Which one happens can depend on
-  machine speed, so only the "exhausted" and "timeout" outcomes are checked. Before
-  [#1031](https://github.com/bee-san/Ciphey/issues/1031) both gibberish inputs ended
-  early on a false positive (rot47 → Vigenere); now they run until the timeout.
+* The no-solution searches end when nothing is left to try, which all four do since
+  [#1163](https://github.com/bee-san/Ciphey/pull/1163), or else on a false positive or at
+  the timeout. The search tries candidates in the same order on any number of threads
+  ([#1139](https://github.com/bee-san/Ciphey/issues/1139)), and the check before the
+  measurement has 60 seconds, so how a search ends doesn't depend on the machine. The
+  measured searches still stop after 1 second.
 * The search runs on rayon's thread pool, so its numbers depend on core count and on
   whatever else the machine is doing. Close other heavy work before comparing runs.
 

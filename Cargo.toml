@@ -7,8 +7,9 @@ description = "Automated decoding tool, Ciphey but in Rust"
 license = "MIT"
 # Not in the crate: the end-to-end benchmark (its scripts, corpus and baseline) and the fuzz
 # targets are for this repository, and so are the website (web/, https://bee-san.github.io/Ciphey/),
-# the plugins for Claude (claude/) and the MCP registry's listing (server.json)
-exclude = ["benches/e2e/", "benches/data/e2e/", "fuzz/", "/web/", "/claude/", "/.claude-plugin/", "/server.json", "/tests/claude_plugin.rs"]
+# the plugins for Claude (claude/), the MCP registry's listing (server.json) and the Python
+# package (python/)
+exclude = ["benches/e2e/", "benches/data/e2e/", "fuzz/", "/web/", "/claude/", "/.claude-plugin/", "/server.json", "/tests/claude_plugin.rs", "/python/", "/pyproject.toml"]
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -96,6 +97,8 @@ idna = "1.0.3"
 lzma-rust2 = { version = "0.26.1", default-features = false, features = ["std", "xz"] }
 # Pure-Rust hash implementations (RustCrypto) for the wordlist hash cracker. no_std-capable
 # so they build on WebAssembly too; only the one-shot digest is used, no C toolchain.
+# md4 is for NTLM hashes too: they are the MD4 of a password in UTF-16LE
+md4 = "0.10.2"
 md-5 = "0.10.6"
 sha1 = "0.10.6"
 sha2 = "0.10.9"
@@ -161,6 +164,12 @@ inherits = "release"
 opt-level = "z"
 strip = "none"
 
+# The Python package (python/, docs/python.md): release, but a panic in a decoder has to be a
+# Python exception, not the end of the Python process.
+[profile.python]
+inherits = "release"
+panic = "unwind"
+
 [[test]]
 name = "mcp_stdio"
 path = "tests/mcp_stdio.rs"
@@ -194,5 +203,6 @@ name = "plaintext"
 harness = false
 
 [workspace]
-# The browser API: JavaScript bindings for WebAssembly (docs/wasm.md)
-members = ["wasm"]
+# The browser API: JavaScript bindings for WebAssembly (docs/wasm.md); and the Python package's
+# extension module (docs/python.md)
+members = ["wasm", "python"]

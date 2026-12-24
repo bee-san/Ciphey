@@ -10,14 +10,14 @@
 <style>
   :root {
     color-scheme: light dark;
-    color: var(--color-text-primary, light-dark(#232629, #fcfcfc));
+    color: var(--color-text-primary, light-dark(#101a3a, #eef1fc));
     font: 14px/1.4 var(--font-sans, system-ui, sans-serif);
   }
   body { margin: 0; }
   #view {
     overflow: hidden;
     border-radius: 5px;
-    background: light-dark(#ffffff, #141618);
+    background: light-dark(#eaeef8, #111939);
     cursor: grab;
     user-select: none;
     -webkit-user-select: none;
@@ -34,15 +34,15 @@
   button {
     min-height: 32px;
     padding: 0 12px;
-    border: 1px solid light-dark(#898a8b, #737577);
+    border: 1px solid light-dark(#7580a2, #7d8ac2);
     border-radius: 5px;
-    background: light-dark(#fcfcfc, #292c30);
-    color: light-dark(#232629, #fcfcfc);
+    background: light-dark(#e2e8f6, #26326a);
+    color: light-dark(#101a3a, #eef1fc);
     font: inherit;
     cursor: pointer;
   }
-  button:hover { background: light-dark(#d8effb, #1e3c4c); }
-  button:focus-visible { outline: 2px solid light-dark(#2f86b3, #3daee9); outline-offset: 1px; }
+  button:hover { background: light-dark(#d3dcf4, #303e7d); }
+  button:focus-visible { outline: 2px solid light-dark(#17389b, #eef1fc); outline-offset: 1px; }
   @media (pointer: coarse) { button { min-height: 44px; } }
 </style>
 </head>
@@ -69,16 +69,17 @@ const picture = byId("picture");
 
 const HEIGHT = { min: 150, max: 480 };
 const MAX_SCALE = 16;
-/** The SVG has the light colors of Ciphey's website. These are the dark ones. */
+/** The SVG has the light colors of Ciphey's default theme. These are the dark ones. The
+    plaintext's text is #ffffff as a box's fill is, and in the dark theme it is #0c1330 where a
+    box is #151e42: it gets the box's, which is 10.5:1 on the accent. */
 const DARK = new Map([
-  ["#ffffff", "#141618"],
-  ["#fcfcfc", "#292c30"],
-  ["#d8f0e2", "#173125"],
-  ["#232629", "#fcfcfc"],
-  ["#616364", "#b6b7b8"],
-  ["#1b7842", "#27ae60"],
-  ["#898a8b", "#737577"],
-  ["#3392c4", "#3daee9"],
+  ["#eaeef8", "#111939"],
+  ["#ffffff", "#151e42"],
+  ["#101a3a", "#eef1fc"],
+  ["#4b5576", "#b3bcdf"],
+  ["#11693a", "#63d694"],
+  ["#7580a2", "#7d8ac2"],
+  ["#17389b", "#ffc933"],
 ]);
 /** The characters that are escaped in the SVG's texts. */
 const ESCAPED = new Map([

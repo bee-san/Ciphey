@@ -1,0 +1,47 @@
+/* The chat: the conversation on the page itself, and the box for the next message pinned to the
+   bottom of the window. The cards, the steps and Connection are the AI page's (ai.css, app.css).
+   Only the themes' tokens are used. */
+
+.chat { display: flex; flex-direction: column; padding-bottom: 0; }
+.chat, body:has(> .chat) .site-footer__inner { max-width: calc(46 * var(--grid) + 2 * var(--gutter)); }
+.chat h2:focus { outline: none; }
+/* What gets the focus stays clear of the box */
+html:has(.chat) { scroll-padding-bottom: calc(var(--dock, 0px) + var(--grid)); }
+body:has(> .chat) .toast { bottom: calc(var(--dock, 0px) + var(--large)); }
+
+/* --- The conversation --- */
+
+.chat__log { flex: 1; }
+.chat__turns { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(2 * var(--grid)); padding-bottom: var(--grid); }
+.chat__turns:empty { display: none; }
+.turn { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--large); min-width: 0; }
+
+/* A message is at the trailing side, and the text in it is set apart from what is said about it */
+.turn--reader { justify-items: end; }
+.turn__message { min-width: 0; max-width: min(100%, calc(34 * var(--grid))); max-height: 40vh; overflow: auto; padding: var(--large) calc(2 * var(--large)); border-radius: calc(2 * var(--radius)) calc(2 * var(--radius)) var(--radius-s) calc(2 * var(--radius)); background: var(--accent-soft); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: plaintext; }
+.turn__message code { padding: 1px var(--small); border-radius: var(--radius-s); background: var(--surface); box-decoration-break: clone; -webkit-box-decoration-break: clone; unicode-bidi: isolate; }
+
+.turn__end:empty { display: none; }
+.turn__end .actions { margin-top: var(--small); }
+.turn__thoughts { padding-left: calc(var(--grid) + var(--large)); }
+.turn__steps .steps { --rail: var(--large); border-width: 1px 0 0; border-radius: 0 0 var(--radius) var(--radius); }
+
+/* The plaintext, and how it was made, one decoder after another */
+.turn__part { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--medium); margin-top: var(--small); padding-top: var(--large); border-top: 1px solid var(--border-strong); }
+.turn__part h3 { font-size: 0.9375rem; font-weight: 700; }
+.way-list { display: grid; gap: var(--large); margin: 0; padding: 0; list-style: none; }
+.way-list li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.way-list span { color: var(--text-muted); font-size: 0.875rem; max-width: 75ch; }
+.way-list code { font-size: 0.8125rem; line-height: 1.5; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere; unicode-bidi: isolate; }
+
+/* --- The box --- */
+
+.chat__dock { position: sticky; bottom: 0; z-index: 6; padding-block: var(--medium) var(--large); background: var(--bg); }
+.chat__composer { gap: var(--medium); }
+.chat__composer textarea { min-height: var(--control); max-height: 36vh; resize: none; font: 1rem/1.5 var(--font-sans); }
+.chat .examples { margin-top: 0; }
+
+@media (max-width: 600px) {
+  .turn__message { max-width: 92%; }
+  .chat__composer .composer__note { order: 0; flex: 1 1 0; }
+}

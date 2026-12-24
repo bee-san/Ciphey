@@ -57,6 +57,10 @@
       "description": "Find the encoded parts of a longer text, such as a log or an email, and decode each one."
     },
     {
+      "name": "guard",
+      "description": "Check a message you don't trust for hidden content: decode every encoded part and flag instructions to an AI, secrets, commands, URLs and IP addresses."
+    },
+    {
       "name": "identify",
       "description": "Say what a string is without decoding it: an encoding, a hash type, a format or a cipher."
     },

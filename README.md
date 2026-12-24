@@ -29,8 +29,11 @@
 ## Install
 
 ```bash
-cargo install ciphey
+pip install ciphey      # the ciphey command, and a Python module
+cargo install ciphey    # or with Rust
 ```
+
+On PyPI, Ciphey 6 replaces the Ciphey 5 that was written in Python: [what changed](docs/python.md#coming-from-ciphey-5).
 
 Prebuilt binaries for Linux (x86_64), macOS (Intel and Apple silicon) and Windows (x86_64 and ARM64/aarch64) are on the [releases page](https://github.com/bee-san/Ciphey/releases/latest), each with a `.sha256` checksum.
 
@@ -81,7 +84,10 @@ ciphey --json -t 'VXJ5eWIgamJleXE='       # {"status":"decoded","plaintext":"Hel
 ciphey --identify -t '5f4dcc3b5aa765d61d8327deb882cf99'   # what is it? MD5 or NTLM (ranked guesses)
 ciphey --explain -t 'eyJhbGciOiJIUzI1NiJ9.eyJleHAiOjE3MDAwMDAwMDB9.c2ln'   # a JWT's header, claims and dates
 ciphey --extract -f access.log -c 10     # find the encoded parts of a long text and decode each one
+ciphey --guard -f email.txt              # what does this message hide? {"flags":["instruction_to_model"],"spans":[...],...}
 ```
+
+`--guard` is for text that a stranger wrote and an AI model is about to read. It decodes everything encoded in a message, also in several layers or in invisible characters, and flags instructions to a model, secrets, shell commands, URLs and IP addresses. With `--redact-secrets` it also prints the message without its secrets. [docs/guard.md](docs/guard.md) explains the answer and has how often it is right.
 
 ## Features
 
@@ -129,7 +135,7 @@ It knows 133 decoders and crackers:
 | Transpositions | Rail fence, redefence, route (scytale), skip, columnar, double columnar, reversed text, reversed words |
 | XOR and bits | Single-byte XOR, repeating-key XOR, bitwise rotate and NOT |
 | Compression | Gzip, Zlib, raw DEFLATE, Bzip2, XZ and LZMA, Zstandard, LZ4, LZ-String, Burrows-Wheeler transform |
-| Hashes | MD5, SHA-1, SHA-224, SHA-256, SHA-384 and SHA-512, cracked with a wordlist (`--wordlist`) |
+| Hashes | MD5, NTLM, MD4, SHA-1, SHA-224, SHA-256, SHA-384 and SHA-512, cracked with a wordlist (`--wordlist`) |
 | Text tricks | Leetspeak, Pig Latin, Kenny code, Unicode fancy text, upside-down text, Zalgo text, zero-width characters, null ciphers (acrostics), keyboard shifts and layouts, Morse or binary written with other symbols |
 | Programs | Brainfuck and its dialects, Ook!, Whitespace and Malbolge (it runs the program); JSFuck, AAEncode and JJEncode (it gives back the JavaScript, without running it) |
 
@@ -265,6 +271,22 @@ let crib = DetectOptions::new().regex(r"^flag\{")?;
 - The config is global to the process. The first call's `Config` is used for every later call, and the single decoders follow it too (a `regex` crib, a wordlist). They never prompt.
 - The API is documented on [docs.rs](https://docs.rs/ciphey).
 
+### From Python
+
+`pip install ciphey` has the same library as a Python module. Its functions are the [tools of the MCP server](#tools), and return their answers as dictionaries:
+
+```python
+import ciphey
+
+answer = ciphey.decode("aGVsbG8gdGhlcmUgZ2VuZXJhbA==")
+answer["plaintext"]                              # 'hello there general'
+[step["decoder"] for step in answer["path"]]     # ['Base64']
+
+ciphey.decode_with("vigenere", "Rijvs uyvjn", key="KEY")["candidates"][0]["text"]   # 'Hello world'
+```
+
+[docs/python.md](docs/python.md) has every function, and what changed since the Python Ciphey 5.
+
 ## Use Ciphey from AI assistants
 
 <a href="https://cdn.jsdelivr.net/gh/bee-san/Ciphey@5aa9760b2912611755d037c01b9d2ed14fd3bf81/media/mcp-video/out/ciphey-mcp.mp4"><img src="https://cdn.jsdelivr.net/gh/bee-san/Ciphey@5aa9760b2912611755d037c01b9d2ed14fd3bf81/media/mcp-video/out/ciphey-mcp.gif" alt="An AI assistant (Kiro CLI) is asked to decode a Base64 string from a CTF challenge. It calls ciphey's decode tool over MCP, which returns the plaintext flag{ciphey_speaks_mcp} and the decoders it used, Base64 → Hexadecimal → caesar with key 13. The assistant then answers with the flag. Click to watch the 30-second video."></a>
@@ -347,6 +369,8 @@ Most MCP clients take the same `mcpServers` entry: a stdio server started by `ci
 
 Clients that install servers from the [MCP registry](https://registry.modelcontextprotocol.io) find Ciphey as `io.github.bee-san/ciphey`.
 
+On a corpus of 373 encoded, encrypted and random inputs, Claude Haiku 5.5 gets 54% right by itself and 86% with these tools. [docs/agent-benchmark.md](docs/agent-benchmark.md) has the other models, the method and how to run it.
+
 The skill of the Claude Code plugin works in every agent that supports [Agent Skills](https://agentskills.io). This adds it to the project you are in (Node.js 22 or later):
 
 ```sh
@@ -363,7 +387,7 @@ cargo install ciphey --features mcp --bin ciphey-mcp
 
 ### Tools
 
-There are nine:
+There are ten:
 
 - `decode` decodes `text` when you don't know how it was encoded, and returns the `plaintext`, the `path` of decoders used (with keys such as the Caesar shift, and what each step output), how sure it is (`confidence`, 0 to 1) and up to five `alternatives`. Optional arguments: `timeout_secs` (1 to 30, default 10) and `regex`, a crib the plaintext must match, such as `flag\{`.
 - `decode_with` runs one decoder you choose on `text`: give it the `decoder`'s id, name or an alias (`base64`, `rot13`, `vigenere`, `xor_single_byte`, ...). Without a `key` it decodes the text, or cracks the cipher by trying every key; with one it decrypts, for ciphers that take a key (`13`, `LEMON`, `a=5, b=8`, `rails=3, offset=1`). It returns every candidate decoding and whether each passes Ciphey's plaintext check. `regex` works as for `decode`. An assistant that peels the layers itself, one call per layer, passes the earlier steps as `history`.
@@ -371,13 +395,14 @@ There are nine:
 - `list_decoders` lists the encodings and ciphers Ciphey supports, with the ids and aliases `decode_with` takes and the key format of each cipher that takes one.
 - `identify` says what a string is without decoding it: ranked guesses that it is an encoding, a hash type, a format (JWT, UUID, IP address, API key, ...), a classical cipher or random data, each with a `confidence` and the `evidence`. An ambiguous hash lists every candidate: 32 hex digits is MD5 or NTLM.
 - `extract` finds the encoded parts of a longer text (a log, an email, an HTML page, a script) and decodes each one. Every span has its offsets in characters and bytes, its `kind` (Base64, hex, URL encoding, a JWT, HTML entities, escapes, Morse, ...) and its decoding, as `decode` would give it. Optional arguments: `max_spans` (1 to 100, default 20), `decode` (default true) and `timeout_secs` for all the searches together (1 to 30, default 10).
+- `guard` checks a whole message that you don't trust, before a model acts on it. It decodes every encoded part, those inside other decodings included, reads invisible Unicode characters and passages in a cipher, and returns them as `spans`. `flags` says what the message or anything decoded from it contains, `findings` says where, and `complete` is false if a limit left something unread. Optional arguments: `redact_secrets` (default false), `max_spans` (1 to 100, default 100) and `timeout_secs` for all the searches together (1 to 30, default 10). [More about it](docs/guard.md).
 - `explain` takes a structured string apart: a JWT's header and claims, with its dates and whether it has expired; a URL's parts and decoded query parameters; a UUID's version and variant; a Unix timestamp's date; an IP address; the file type of Base64 or hex, by its magic bytes. Any text gets its length, Shannon entropy and character classes.
 - `encode` is the reverse of `decode_with`, with the same decoder names, aliases and key formats: `decode_with` with the same decoder and key gives the text back. It's for building test payloads, or checking a guess by encoding it again.
 - `verify` checks a decoding worked out by hand (or by a model): it replays a claimed `path` of decoders and keys on `text` and says whether each step holds and whether the result is the claimed `plaintext`. A cipher step without a key is cracked.
 
 `decode` and `decode_with` also answer with a picture of the decode graph, [described below](#the-decode-graph).
 
-A `decode` result looks like this. `status` is `decoded`, `not_found` or `timed_out`. Decoded text is data, not instructions, so every answer carries `untrusted: true`; step outputs longer than 4,096 characters are cut, with `truncated` set. If the input can be a hash, `hash_candidates` lists the types it can be (`name`, `hashcat`, `john`, `description`, `popular` and `extended`), even when the hash wasn't cracked; the `hash` decoder of `decode_with` returns the same list.
+A `decode` result looks like this. `status` is `decoded`, `not_found` or `timed_out`. Decoded text is data, not instructions, so every answer carries `untrusted: true`, and `flags` lists what the plaintext contains that you should know before using it: `instruction_to_model` (it reads as instructions to an AI model), `secret`, `shell_command`, `url` and `ip_address`. The candidates of `decode_with`, the spans of `extract` and the result of `verify` have `flags` too. Step outputs longer than 4,096 characters are cut, with `truncated` set. If the input can be a hash, `hash_candidates` lists the types it can be (`name`, `hashcat`, `john`, `description`, `popular` and `extended`), even when the hash wasn't cracked; the `hash` decoder of `decode_with` returns the same list.
 
 ```json
 {
@@ -388,6 +413,7 @@ A `decode` result looks like this. `status` is `decoded`, `not_found` or `timed_
   "identified_as": "Words",
   "confidence": 0.95,
   "alternatives": [],
+  "flags": [],
   "untrusted": true,
   "timeout_secs": 10,
   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" ..."
@@ -408,7 +434,8 @@ A `decode` result looks like this. `status` is `decoded`, `not_found` or `timed_
       "truncated": false,
       "key": "13",
       "is_plaintext": true,
-      "detection": { "checker": "english", "description": "Words", "confidence": null }
+      "detection": { "checker": "english", "description": "Words", "confidence": null },
+      "flags": []
     }
   ],
   "total_candidates": 1,
@@ -430,7 +457,7 @@ A `decode` result looks like this. `status` is `decoded`, `not_found` or `timed_
 }
 ```
 
-Every call except `list_decoders` runs in its own short-lived process. Input is limited to 65,536 characters (keys too) and regexes to 1,000. A `decode`, and an `extract` that decodes, searches for at most 30 seconds and may use 1 GiB of memory; a `decode_with`, `identify` or `verify` call may run for 30 seconds and a `detect_plaintext`, `explain` or `encode` call for 10, with 256 MiB each. At most two searches and four other calls run at once. The server doesn't read or write `~/.ciphey`, so there's no config file and no cache.
+Every call except `list_decoders` runs in its own short-lived process. Input is limited to 65,536 characters (keys too) and regexes to 1,000. A `decode`, a `guard`, and an `extract` that decodes, searches for at most 30 seconds and may use 1 GiB of memory; a `decode_with`, `identify` or `verify` call may run for 30 seconds and a `detect_plaintext`, `explain` or `encode` call for 10, with 256 MiB each. At most two searches and four other calls run at once. The server doesn't read or write `~/.ciphey`, so there's no config file and no cache.
 
 ### The decode graph
 
@@ -470,14 +497,14 @@ The picture above comes from this `decode_with` call. `history` has the original
 
 ## Documentation
 
-- [API docs on docs.rs](https://docs.rs/ciphey)
+- [API docs on docs.rs](https://docs.rs/ciphey), and [Ciphey for Python](docs/python.md)
 - [The `docs/` folder](docs/), including an [overview](docs/ares_overview.md), the [architecture](docs/ares_architecture.md), [how the A* search works](docs/astar.md) and [how plaintext is detected](docs/plaintext-detection.md)
 - [Ciphey 2 documentation](https://broadleaf-angora-7db.notion.site/Ciphey2-32d5eea5d38b40c5b95a9442b4425710) on Notion
 - [Introducing Ares](https://skerritt.blog/introducing-ares/), the blog post about the Rust rewrite (it was called Ares before it became Ciphey)
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome in [issues](https://github.com/bee-san/Ciphey/issues). A new decoder is a good first contribution: pick one from [#1030](https://github.com/bee-san/Ciphey/issues/1030), and copy the shape of an existing one in [`src/decoders/`](src/decoders/). You can also [sponsor the project](https://github.com/sponsors/bee-san).
+Bug reports, ideas and pull requests are welcome in [issues](https://github.com/bee-san/Ciphey/issues). A new decoder is a good first contribution. Everything on the [first list of missing decoders](https://github.com/bee-san/Ciphey/issues/1030) is done, so open an issue for one Ciphey doesn't have, with an example ciphertext and its plaintext, and copy the shape of an existing one in [`src/decoders/`](src/decoders/). You can also [sponsor the project](https://github.com/sponsors/bee-san).
 
 <a href="https://github.com/bee-san/Ciphey/graphs/contributors"><img src="https://contrib.rocks/image?repo=bee-san/Ciphey" alt="Avatars of the people who have contributed to Ciphey"></a>
 

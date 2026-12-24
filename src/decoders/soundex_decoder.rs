@@ -80,6 +80,9 @@ const SENTENCE_ENDS: [char; 5] = ['.', '!', '?', ':', ';'];
 /// of a sentence. In a sentence, it is a code that no word has.
 const NO_WORD: usize = 0;
 
+/// The longest words that [`split_score`] looks for. Longer ones are rare.
+const LONGEST_SPLIT_WORD: usize = 16;
+
 /// Words and the words that often follow them. `gen_word_pairs.py` writes it.
 const WORDS_FILE: &str = include_str!("../storage/ngrams/english_word_pairs.txt");
 
@@ -341,6 +344,27 @@ pub(super) fn word_order_score(text: &str) -> f64 {
     score
 }
 
+/// log10 of the probability of the likeliest way to split `letters` (lower case) into frequent
+/// words and letters that aren't in one, each of which has `stray` of its own, for decoders whose
+/// output has no spaces. Which words follow each other doesn't count.
+pub(super) fn split_score(letters: &str, stray: impl Fn(u8) -> f64) -> f64 {
+    // best[i]: the score of the likeliest split of letters[..i]
+    let mut best = vec![f64::NEG_INFINITY; letters.len() + 1];
+    best[0] = 0.0;
+    for (start, letter) in letters.bytes().enumerate() {
+        best[start + 1] = best[start + 1].max(best[start] + stray(letter));
+        for end in start + 1..=letters.len().min(start + LONGEST_SPLIT_WORD) {
+            let word = letters
+                .get(start..end)
+                .and_then(|word| MODEL.index.get(word));
+            if let Some(&word) = word.filter(|&&word| word != NO_WORD) {
+                best[end] = best[end].max(best[start] + probability(word).log10());
+            }
+        }
+    }
+    best[letters.len()]
+}
+
 /// How frequent the word with this index is, by Zipf's law. One in ten words starts a sentence.
 fn probability(word: usize) -> f64 {
     match word {
@@ -383,7 +407,9 @@ fn write_sentence(
 
 #[cfg(test)]
 mod tests {
-    use super::{likeliest_sentences, soundex, SoundexDecoder, MODEL, WORDS_FILE};
+    use super::{
+        likeliest_sentences, probability, soundex, split_score, SoundexDecoder, MODEL, WORDS_FILE,
+    };
     use crate::checkers::athena::Athena;
     use crate::checkers::checker_type::{Check, Checker};
     use crate::checkers::CheckerTypes;
@@ -519,6 +545,22 @@ mod tests {
             assert_eq!(result.unencrypted_text, None, "{text:?}");
             assert!(!result.success, "{text:?}");
         }
+    }
+
+    #[test]
+    fn splits_letters_into_frequent_words() {
+        let score = |letters: &str| split_score(letters, |_| -3.0);
+        let meet_at_dawn: f64 = ["meet", "at", "dawn"]
+            .map(|word| probability(MODEL.index[word]).log10())
+            .iter()
+            .sum();
+        assert_eq!(score(""), 0.0);
+        assert_eq!(score("qxz"), -9.0);
+        assert!((score("meetatdawn") - meet_at_dawn).abs() < 1e-9);
+        assert!((score("meetatdawnq") - meet_at_dawn + 3.0).abs() < 1e-9);
+        // `.` is the first entry of the file, not a word
+        assert_eq!(score("."), -3.0);
+        assert_eq!(score("é"), -6.0);
     }
 
     #[test]
