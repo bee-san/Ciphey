@@ -1481,34 +1481,34 @@ for (const theme of ["tron-legacy", ...EVANGELION, "miku", "barbie", "lumon"]) {
   });
 }
 
-await check("default: its fonts are on every page, the name in flags on the home page, and only the shapes in the command line’s themes", async () => {
+await check("default: its fonts are on every page, no flags on the identify page, and only the shapes in the command line’s themes", async () => {
   const seen = [];
-  for (const [saved, flags] of [[undefined, true], ["dark", true], ["darcula", false], ["miku", null]]) {
+  for (const [saved, ours] of [[undefined, true], ["dark", true], ["darcula", false], ["miku", null]]) {
     const page = await open("", { saved });
     try {
       await engineReady(page);
       const look = () =>
         page.evaluate(async () => {
           await document.fonts.ready;
-          const hoist = getComputedStyle(document.getElementById("view-new"), "::before");
+          const before = getComputedStyle(document.getElementById("view-new"), "::before");
           return {
             fonts: performance.getEntriesByType("resource").filter((r) => r.name.includes("atkinson")).length,
             text: getComputedStyle(document.body).fontFamily.includes("Atkinson Hyperlegible Next") && getComputedStyle(document.getElementById("input")).fontFamily.includes("Atkinson Hyperlegible Mono"),
-            flags: hoist.content !== "none" && hoist.backgroundImage.includes("hoist"),
+            flags: before.content !== "none",
           };
         });
       const home = await look();
-      const ours = flags !== null;
-      assert(home.text === ours && home.fonts === (ours ? 2 : 0) && home.flags === (flags === true), `${saved ?? "match device"}: ${JSON.stringify(home)}`);
-      seen.push(`${saved ?? "match device"}${home.flags ? " with flags" : ""}`);
-      if (flags !== true) continue;
-      // On a phone they are above the title, and make room for the box after a first visit
+      const themed = ours !== null;
+      assert(home.text === themed && home.fonts === (themed ? 2 : 0) && (ours === null || !home.flags), `${saved ?? "match device"}: ${JSON.stringify(home)}`);
+      seen.push(`${saved ?? "match device"}`);
+      if (ours !== true) continue;
+      // Not on a phone either, before or after a first visit
       await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
-      assert((await look()).flags, "no flags on a phone");
+      assert(!(await look()).flags, "flags on a phone");
       await submit(page, EXAMPLES.find((x) => x.id === "morse").input);
       await decodeResult(page, 30_000);
       await page.click("#new");
-      assert(!(await look()).flags, "the flags are still there after the first visit");
+      assert(!(await look()).flags, "the flags are back after the first visit");
     } finally {
       await page.closeAll();
     }
