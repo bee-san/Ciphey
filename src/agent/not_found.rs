@@ -19,7 +19,6 @@ use serde_json::{json, Value};
 
 use super::round2;
 use crate::checkers::english::known_share;
-use crate::decoders::freedom::too_free;
 use crate::searchers::near_misses::{self, Ending};
 use crate::SearchReport;
 

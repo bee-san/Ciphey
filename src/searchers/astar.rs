@@ -15,7 +15,7 @@
 //! the batch and the decoder list keeps it ([`AStar::keep_unseen`]).
 
 use crate::cli_pretty_printing::decoded_how_many_times;
-use crate::clock::Deadline;
+use crate::clock::{Deadline, Instant};
 use crate::decoders::hash_decoder::crack_listed;
 use crate::decoders::interface::Crack;
 use crate::decoders::modhex_decoder::is_modhex;
@@ -29,6 +29,7 @@ use std::cmp::Ordering;
 use std::collections::{BTreeSet, BinaryHeap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use crate::parallel::*;
 
@@ -951,14 +952,14 @@ impl AStar {
         self.seen_strings.len().max(self.seen_at_end)
     }
 
-    /// What the search did, once it has ended without a result.
-    pub(crate) fn report(self) -> SearchReport {
+    /// What the search did, once it has ended without a result after `elapsed`.
+    pub(crate) fn report(self, elapsed: Duration) -> SearchReport {
         let ending = match self.ended {
             Some(StepEnd::Exhausted) => Ending::Finished,
             Some(StepEnd::Stopped) => Ending::TimedOut,
             Some(StepEnd::Found | StepEnd::Running) | None => return SearchReport::default(),
         };
-        SearchReport::new(ending, self.near_misses, &self.first_ciphers)
+        SearchReport::new(ending, elapsed, self.near_misses, &self.first_ciphers)
     }
 
     /// Expands the next batch of up to `PARALLEL_BATCH_SIZE` nodes. Calls `send` with
@@ -1267,10 +1268,11 @@ pub fn astar(
     stop: Arc<AtomicBool>,
     deadline: Deadline,
 ) -> SearchReport {
+    let started = Instant::now();
     let mut search = AStar::new(input, Sensitivity::Medium);
     let mut send = |found: Option<Found>, _: Option<u64>| send(found);
     while search.step(&stop, deadline, &mut send, None) == StepEnd::Running {}
-    search.report()
+    search.report(started.elapsed())
 }
 
 #[cfg(test)]

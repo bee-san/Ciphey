@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 use ciphey::agent::{DecodeOutput, DecodeStatus, DecodeWithOutput, DetectOutput};
 use ciphey::config::Config;
 use ciphey::graph_svg::DecodeGraph;
+use ciphey::SearchReport;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -267,7 +268,8 @@ fn crack(request: CrackRequest) -> WorkerResponse<(DecodeAnswer, Option<DecodeGr
         regex: request.regex,
         ..quiet_config()
     };
-    let (result, report) = ciphey::perform_cracking_with_report(&request.text, config);
+    let mut report = SearchReport::default();
+    let result = ciphey::perform_cracking_with_report(&request.text, config, &mut report);
     let graph = match &result {
         Ok(Some((decoded, _))) if request.include_svg => {
             Some(DecodeGraph::from_result(&request.text, decoded))

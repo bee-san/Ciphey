@@ -192,28 +192,17 @@ pub fn perform_cracking_with_alternatives(
     text: &str,
     config: Config,
 ) -> Result<Option<(DecoderResult, Vec<DecoderResult>)>, CipheyError> {
-    perform_cracking_with_report(text, config).0
+    perform_cracking_with_report(text, config, &mut SearchReport::default())
 }
 
-/// [`perform_cracking_with_alternatives`], with a report of what the search did for when it
+/// [`perform_cracking_with_alternatives`], which also puts in `report` what the search did if it
 /// found nothing: why it stopped, what came near, what it left out.
-/// [`agent::DecodeOutput::or_report`] adds it to an answer.
+/// [`agent::DecodeOutput::or_report`] adds that to an answer.
+///
+/// # Errors
+///
+/// As [`perform_cracking`].
 pub fn perform_cracking_with_report(
-    text: &str,
-    config: Config,
-) -> (
-    Result<Option<(DecoderResult, Vec<DecoderResult>)>, CipheyError>,
-    SearchReport,
-) {
-    let started = clock::Instant::now();
-    let mut report = SearchReport::default();
-    let result = crack(text, config, &mut report);
-    report.elapsed = started.elapsed();
-    (result, report)
-}
-
-/// [`perform_cracking_with_report`], which measures how long this takes.
-fn crack(
     text: &str,
     config: Config,
     report: &mut SearchReport,

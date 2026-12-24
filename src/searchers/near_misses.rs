@@ -16,7 +16,7 @@ use crate::{CrackResult, DecoderResult};
 pub(crate) const MAX_NEAR_MISSES: usize = 5;
 
 /// The least [`Evidence::log10`] of a near miss.
-const MIN_EVIDENCE: f64 = 4.0;
+const MIN_EVIDENCE: f64 = 3.0;
 
 /// The fewest letters a near miss has.
 const MIN_LETTERS: usize = 10;
@@ -24,12 +24,17 @@ const MIN_LETTERS: usize = 10;
 /// How many letters are read. More would only say the same, and cost time on long texts.
 const MAX_LETTERS: usize = 200;
 
-/// Letters after which a text that reads like noise in both directions is given up on...
-const PROBE_LETTERS: usize = 12;
+/// The most that one letter counts against a text. Names and typing errors have letters that
+/// English never has there: without this bound `kiryuschikcen` outweighs the sentence around it.
+/// Of 20,000 strings of 50 random letters none gets more than 0 with it, while sentences of 40 to
+/// 60 letters have 16 to 39.
+const MAX_PENALTY: f64 = 0.7;
 
-/// ...because its evidence is under this. Sentences have more than that from their first
-/// letters on, but names and rare words can start one.
-const MIN_PROBE_EVIDENCE: f64 = -5.0;
+/// Letters after which a text that reads like noise in both directions is given up on...
+const PROBE_LETTERS: usize = 20;
+
+/// ...because its evidence is under this. The first 20 letters of sentences have 5 or more.
+const MIN_PROBE_EVIDENCE: f64 = -4.0;
 
 /// How much of an English text's letters says that it is English, on average, as a power of ten
 /// for each letter: what [`Evidence::score`] is measured against.
@@ -98,8 +103,8 @@ fn letter_evidence<'a>(letters: impl Iterator<Item = &'a u8>) -> f64 {
     let mut run = LetterRun::default();
     let mut evidence = 0.0;
     for (index, &letter) in letters.enumerate() {
-        evidence += run.push(letter) + random;
-        if index == PROBE_LETTERS && evidence < MIN_PROBE_EVIDENCE {
+        evidence += (run.push(letter) + random).max(-MAX_PENALTY);
+        if index + 1 == PROBE_LETTERS && evidence < MIN_PROBE_EVIDENCE {
             return f64::NEG_INFINITY;
         }
     }
@@ -230,17 +235,18 @@ pub struct SearchReport {
 }
 
 impl SearchReport {
-    /// The report of a search that ended with `ending`, whose near misses are `near_misses`, and
-    /// that tried every decoder behind each of `first_ciphers` but those that made the path too
-    /// free.
+    /// The report of a search that ended with `ending` after `elapsed`, whose near misses are
+    /// `near_misses`, and that tried every decoder behind each of `first_ciphers` but those that
+    /// made the path too free.
     pub(crate) fn new(
         ending: Ending,
+        elapsed: Duration,
         near_misses: NearMisses,
         first_ciphers: &BTreeSet<&'static str>,
     ) -> SearchReport {
         SearchReport {
             ending: Some(ending),
-            elapsed: Duration::ZERO,
+            elapsed,
             near_misses: near_misses.best,
             skipped: COMMON_PAIRS
                 .iter()

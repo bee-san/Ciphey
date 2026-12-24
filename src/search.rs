@@ -579,8 +579,7 @@ impl Search {
             SearchState::Found
         };
         if let Phase::Searching(astar) = std::mem::replace(&mut self.phase, Phase::Done) {
-            self.report = astar.report();
-            self.report.elapsed = self.started.elapsed();
+            self.report = astar.report(self.started.elapsed());
         }
         // Nothing is queued any more
         self.counts.1 = 0;
