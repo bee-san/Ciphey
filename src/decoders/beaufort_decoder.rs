@@ -46,6 +46,7 @@ use super::periodic_key::{repetition, Alphabets, KeySearch};
 use super::vigenere_autokey_decoder::QUADGRAMS;
 use super::vigenere_decoder::letter_values;
 use crate::checkers::CheckerTypes;
+use crate::config::get_config;
 use crate::storage::ENGLISH_FREQS;
 use gibberish_or_not::Sensitivity;
 use log::{debug, trace};
@@ -164,6 +165,11 @@ const MAX_CHECKED: usize = 3;
 /// −4.1 to −4.3 on average (−4.9 at worst on 20 to 60 letters), and the best key for
 /// random letters below −5.2 from 84 letters on.
 const MIN_CHECKED_SCORE: f32 = -5.0;
+
+/// The least evidence for the key of a decryption shown to the checker, see
+/// [`Candidate`](super::periodic_key::Candidate). Without it 3 of 43,000 texts that weren't
+/// Beaufort had an answer, with it none, and it rejected none of 651 right keys.
+const MIN_EVIDENCE: f64 = 2.0;
 
 /// The lowest score at which the best decryption is returned for the search to keep
 /// decoding when the checker accepts none.
@@ -329,7 +335,7 @@ fn solve<T>(
 
 /// The keys worth showing the checker for `text`, in capitals, best first, with their
 /// scores: at most [`MAX_CHECKED`] different keys of two letters or more, scoring at
-/// least [`MIN_CHECKED_SCORE`]. Empty if `text` fails [`passes_gates`].
+/// least [`MIN_CHECKED_SCORE`], with [`MIN_EVIDENCE`]. Empty if `text` fails [`passes_gates`].
 ///
 /// A key's score is the mean log10 probability of the quadgrams of its decryption, less
 /// `key length / number of quadgrams`: a long key can be fitted to a short text, so it
@@ -389,9 +395,12 @@ fn search_keys(text: &str) -> Vec<(f32, String)> {
             .map(|(score, key)| (*score, key_string(key)))
             .collect::<Vec<_>>()
     );
+    // With a crib, the crib alone decides
+    let crib = get_config().regex.is_some();
     refined
         .into_iter()
         .filter(|(score, _)| *score >= MIN_CHECKED_SCORE)
+        .filter(|(_, key)| crib || search.periodic(key.clone()).evidence >= MIN_EVIDENCE)
         .take(MAX_CHECKED)
         .map(|(score, key)| (score, key_string(&key)))
         .collect()
