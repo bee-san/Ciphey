@@ -80,11 +80,12 @@ fn names_and_mistakes_are_no_obstacle() {
 #[test]
 #[serial]
 fn a_sentence_isnt_answered_backwards() {
-    // Atbash and Affine by themselves give `noitisopporehrofootnosaerrehtonasawereht`
+    // Atbash and Affine by themselves give `noitisopporehrofootnosaerrehtonasawereht`, which was
+    // the answer. The two steps can be undone in either order
     assert_cracked(
         "mlrgrhlkklivsilullgmlhzviivsglmzhzdvivsg",
         REASON,
-        &["Reverse", "atbash"],
+        &["atbash", "Reverse"],
     );
     // a = 5, b = 8
     assert_cracked(
