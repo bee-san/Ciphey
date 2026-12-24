@@ -180,12 +180,12 @@ export class CipheyTurnView {
     this.el.setAttribute("aria-busy", String(end === null));
     this.status.hidden = end !== null || said !== "";
     if (answer !== drawn.answer) this.card.replaceChildren(...(answer ? [answerCard(answer)] : []));
+    // The steps are the way to what is under them. Without that they're all there is
+    if (answer !== drawn.answer || end !== drawn.end) this.steps.open = !(answer || (end && (said || end.kind === "error")));
     this.write();
     if (end !== drawn.end || last !== drawn.last) {
       this.end.replaceChildren(...(end ? this.ending(end, last) : []));
       this.foot.replaceChildren(...(end ? this.tools(end, last) : []));
-      // The steps are the way to what is under them. Without that they're all there is
-      if (end !== drawn.end) this.steps.open = !end || !(answer || said || end.kind === "error");
     }
     Object.assign(drawn, { answer, end, last });
     if (end || said) this.think("");
@@ -206,9 +206,9 @@ export class CipheyTurnView {
     showBlocks(this.text, drawMarkdown(said), true);
   }
 
-  /** Where the answer begins, after the steps. */
+  /** Where the answer on the page begins, after the steps. */
   start(): HTMLElement | null {
-    return this.turn.answer ? this.card : this.turn.said ? this.text : null;
+    return this.drawn.answer ? this.card : this.drawn.said ? this.text : null;
   }
 
   say(text: string, waits: boolean): void {

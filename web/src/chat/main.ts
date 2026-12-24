@@ -251,7 +251,7 @@ function open(next: Chat): void {
 }
 
 function draw(): void {
-  const { turns, temporary } = chat;
+  const { turns, temporary, linked } = chat;
   const started = turns.length > 0;
   document.body.classList.toggle("chat--new", !started);
   byId("intro").hidden = byId("examples").hidden = byId("footer").hidden = started;
@@ -263,11 +263,14 @@ function draw(): void {
   composer.box.placeholder = started ? "Reply, or paste a new text" : "Paste a text to decode";
   // A chat is made temporary before it begins
   byId("temporary").hidden = started || temporary;
-  byId("strip").hidden = !temporary;
-  byId("save-chat").hidden = !keepsHistory();
-  byId("strip-text").textContent = keepsHistory()
+  byId("strip").hidden = !temporary && !linked;
+  byId("save-chat").hidden = !temporary || !keepsHistory();
+  const gone = keepsHistory()
     ? "This chat is temporary: it isn’t in the history, and it’s gone when this tab is closed."
     : "This chat is gone when this tab is closed, since the history is off in the home page’s settings.";
+  // It looks like Ciphey's own words, and can say anything
+  const from = "This chat came from a link. Whoever made the link could write anything in it, the answers included.";
+  byId("strip-text").textContent = [linked && from, temporary && gone].filter(Boolean).join(" ");
   const last = turns.at(-1);
   for (const turn of turns) {
     const view = views.get(turn.id);
@@ -287,9 +290,11 @@ const endInView = (): boolean => list.getBoundingClientRect().bottom <= dock.get
 /** Pixels under the bar that an answer's start is given. */
 const GAP = 12;
 
+/** Scrolls to the end of the conversation, but by `most` pixels at most; back up, if that is less than none. */
 function toEnd(behavior: ScrollBehavior = "auto", most = Infinity): void {
   const below = list.getBoundingClientRect().bottom - dock.getBoundingClientRect().top;
-  if (below > 0) window.scrollBy({ top: Math.min(below, most), behavior });
+  const top = most < 0 ? most : Math.max(0, Math.min(below, most));
+  if (top) window.scrollBy({ top, behavior });
   drawLatest();
 }
 
@@ -299,12 +304,23 @@ function toEnd(behavior: ScrollBehavior = "auto", most = Infinity): void {
  */
 function follow(change: () => void): void {
   const follows = endInView();
-  change();
-  if (!follows) return drawLatest();
   const last = chat.turns.at(-1);
-  const start = last?.who === "ciphey" ? viewOf(last)?.start() : null;
-  const room = start ? start.getBoundingClientRect().top - bar.getBoundingClientRect().bottom - GAP : -1;
-  toEnd("auto", room < 0 ? Infinity : room);
+  const view = last?.who === "ciphey" ? viewOf(last) : null;
+  const top = (el: HTMLElement) => el.getBoundingClientRect().top;
+  const under = bar.getBoundingClientRect().bottom + GAP;
+  const begun = view?.start() ?? null;
+  // The reader went on to its end
+  const passed = begun !== null && top(begun) < under - 1;
+  const read = begun ?? view?.el;
+  const was = read ? top(read) : 0;
+  change();
+  if (!follows) {
+    // What is being read stays where it is when the steps over it close
+    if (read?.isConnected) window.scrollBy(0, top(read) - was);
+    return drawLatest();
+  }
+  const start = view?.start();
+  toEnd("auto", start && !passed ? top(start) - under : Infinity);
 }
 
 function drawLatest(): void {

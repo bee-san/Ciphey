@@ -15,6 +15,8 @@ export interface Chat {
   pinned: boolean;
   /** Not kept in the history. */
   temporary: boolean;
+  /** Opened from a link: whoever made that wrote what is in it. */
+  linked: boolean;
   turns: Turn[];
 }
 
@@ -27,7 +29,7 @@ export const MAX_CHATS = 100;
 /** Characters of them all, as JSON. localStorage holds about 5 million for the whole origin, and the home page's history may have 2 million. */
 export const MAX_CHATS_CHARS = 1_500_000;
 
-export const newChat = (temporary = false, id: string = crypto.randomUUID(), time = Date.now()): Chat => ({ id, name: null, time, pinned: false, temporary, turns: [] });
+export const newChat = (temporary = false, id: string = crypto.randomUUID(), time = Date.now()): Chat => ({ id, name: null, time, pinned: false, temporary, linked: false, turns: [] });
 
 const MAX_TITLE = 60;
 
@@ -48,7 +50,7 @@ export function parseChat(v: unknown): Chat | null {
   if (!isRecord(v) || typeof v.id !== "string") return null;
   const turns = parseTurns(v.turns);
   if (!turns.length) return null;
-  return { id: v.id, name: typeof v.name === "string" && v.name.trim() ? v.name.trim().slice(0, 200) : null, time: timeIn(v.time), pinned: v.pinned === true, temporary: v.temporary === true, turns };
+  return { id: v.id, name: typeof v.name === "string" && v.name.trim() ? v.name.trim().slice(0, 200) : null, time: timeIn(v.time), pinned: v.pinned === true, temporary: v.temporary === true, linked: v.linked === true, turns };
 }
 
 const parseChats = (raw: unknown): Chat[] => (Array.isArray(raw) ? raw : []).flatMap((v) => parseChat(v) ?? []).map((c) => ({ ...c, temporary: false }));

@@ -52,12 +52,14 @@ export const MAX_LINK_CHARS = 16_000;
 /** What a link may unpack to: one of a few characters can hold gigabytes. */
 const MAX_UNPACKED = 2_000_000;
 
-/** What a link needs of a chat: not the steps, nor the texts that led nowhere. */
+/** What a link needs of a chat: not the steps, nor the texts that led nowhere, nor the address of the sender's service. */
 function slim(chat: Chat): Pick<Chat, "id" | "name" | "turns"> {
   const turns = chat.turns.map((t): Turn => {
-    if (t.who === "reader" || !t.answer) return t.who === "reader" ? t : { ...t, rows: [] };
+    if (t.who === "reader") return t;
+    const less = { ...t, rows: [], host: "", baseUrl: "" };
+    if (!t.answer) return less;
     const { session } = t.answer;
-    return { ...t, rows: [], answer: { ...t.answer, session: { ...session, nodes: session.nodes.filter((n) => n.onPath) } } };
+    return { ...less, answer: { ...t.answer, session: { ...session, nodes: session.nodes.filter((n) => n.onPath) } } };
   });
   return { id: chat.id, name: chat.name, turns };
 }
@@ -88,7 +90,7 @@ export async function fromFragment(fragment: string): Promise<Chat | null> {
       if (json.length > MAX_UNPACKED) return null;
     }
     const chat = parseChat(JSON.parse(json + decoder.decode()));
-    return chat && { ...newChat(true), name: chat.name, turns: chat.turns };
+    return chat && { ...newChat(true), linked: true, name: chat.name, turns: chat.turns };
   } catch {
     return null;
   }

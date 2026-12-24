@@ -5,12 +5,14 @@
 
 .chat-app { --column: calc(42 * var(--grid)); }
 .chat { display: flex; flex-direction: column; gap: var(--grid); padding-block: 0; }
-.chat-app .stage .chat > * { width: 100%; max-width: var(--column); margin-inline: auto; }
+.chat-app .stage .chat > :not(.visually-hidden) { width: 100%; max-width: var(--column); margin-inline: auto; }
 /* What gets the focus stays clear of the bar and the box */
 html:has(.chat) { scroll-padding: calc(var(--control) + 2 * var(--grid)) 0 calc(var(--dock, 0px) + var(--grid)); }
 .chat-app .toast { bottom: calc(var(--dock, 0px) + var(--large)); }
 .chat--new .toast { bottom: var(--grid); }
 .chat .turn:focus { outline: none; }
+/* main.ts keeps what is read in its place */
+.chat__log { overflow-anchor: none; }
 
 /* --- The sidebar --- */
 
@@ -24,7 +26,7 @@ html:has(.chat) { scroll-padding: calc(var(--control) + 2 * var(--grid)) 0 calc(
 
 /* --- The bar over the conversation --- */
 
-.chat-app .stage .chat > .chat__bar { position: sticky; top: 0; z-index: 7; display: flex; align-items: center; gap: var(--small); max-width: none; padding-block: var(--large); background: var(--bg); }
+.chat-app .stage .chat > .chat__bar.chat__bar { position: sticky; top: 0; z-index: 7; display: flex; align-items: center; gap: var(--small); max-width: none; padding-block: var(--large); background: var(--bg); }
 .chat__model { min-width: 0; font-weight: 700; }
 .chat__model span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chat__model .icon { width: var(--icon); height: var(--icon); }
@@ -179,12 +181,16 @@ html:has(.chat) { scroll-padding: calc(var(--control) + 2 * var(--grid)) 0 calc(
   .chat--new .chat .examples { margin-bottom: 0; }
   .chat__bar { gap: 0; }
   .chat__tools { gap: 0; }
+  /* Its arrow says enough, and it covers less of the answer. The label stays its name */
+  .chat__latest { left: auto; right: 0; translate: none; width: var(--control); padding: 0; border-radius: 50%; font-size: 0; }
 }
 @media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
   .chat-app .sidebar.chats { transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s 240ms; }
   .chat-app .sidebar.chats.is-open { transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s; }
 }
 @media (max-width: 480px) {
+  /* The card's title says what its icon does, and the text needs the room */
+  .chat .turn__card :is(.answer__card, .answer__none) > .icon { display: none; }
   /* Its icon says enough beside the others. The label stays its name */
   #temporary { width: var(--control); padding: 0; font-size: 0; }
   .chat__composer .composer__actions .button--primary { margin-left: 0; }
