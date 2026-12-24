@@ -47,6 +47,9 @@ RUNS = os.path.join(ROOT, "target", "e2e-agent")
 PUBLISHED = os.path.join(ROOT, "benches", "data", "e2e")
 ARMS = ["without", "with"]
 SURE = 0.8  # a wrong answer with at least this confidence is confidently wrong
+# Sentences with the letters of each word shuffled. For a decoder they have no plaintext, so the corpus
+# wants no answer, but a model can unscramble them and give the sentence back: neither right nor wrong here.
+LEFT_OUT = "none.shuffled_words."
 MAX_TURNS = 30  # model replies per session
 RETRIES = 4
 
@@ -445,6 +448,10 @@ def latest(rows):
     return list({(r["model"], r["arm"], r["id"], r["repeat"]): r for r in rows}.values())
 
 
+def scored(cases):
+    return [c for c in cases if not c.id.startswith(LEFT_OUT)]
+
+
 def plan(models, cases, arms, repeats, done):
     """The sessions to run: case by case, so that load and usage limits hit every model and arm
     alike, and with the arms in turns."""
@@ -710,6 +717,7 @@ def selftest():
                      "| m | with | 6 | 4 | 1.0 | 1.50 s | 1.50 s | $0.01 |", "| m | with | 1 | 1, 0 | 1 (100.0%) |"):
             checks.append((f"summary has {want}", want in text, True))
         order = [(j[1], j[2].id) for j in plan([model], [hi, junk], ARMS, 1, {("m", "with", "enc.x", 1)})]
+        checks.append(("cases left out", [c.id for c in scored([hi, junk, Case(["none.shuffled_words.1", *["-"] * 9])])], ["enc.x", "none.x"]))
         checks.append(("plan", order, [("without", "enc.x"), ("with", "none.x"), ("without", "none.x")]))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -813,6 +821,7 @@ def main():
     if args.selftest:
         sys.exit(selftest())
     cases, corpus_sha = load_corpus(corpora()[args.corpus])
+    cases = scored(cases)
     saved = saved_runs()
     for name in (args.summarize or []) + ([args.resume] if args.resume else []):
         if name not in saved:
