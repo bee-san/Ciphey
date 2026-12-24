@@ -374,8 +374,9 @@ key chosen to make the output read well). Encodings are *fixed*: their input has
   explains. Behind two transforms, or a reversal and Vigenère, known words will do instead: at least
   60% of them, with six letters or more in those of three letters and up. So will a CTF flag with a
   flag word in its prefix behind two transforms.
-* Other paths are never searched. A final Reverse right after a key-fitting step doesn't count as a
-  step: "repeating-key XOR, then reverse" is a real layering.
+* Other paths are left to [the deep pass](#the-deep-pass), if there is time for it. A final Reverse
+  right after a key-fitting step doesn't count as a step: "repeating-key XOR, then reverse" is a real
+  layering.
 
 **Result** on corpus v1 (2026-12-23, `run.py` with its defaults, both builds in one run on a GitHub
 Actions runner with 4 logical CPUs; "before" is master at `4936513e`):
@@ -464,7 +465,7 @@ letters for each row and column, right / wrong:
 Of all 4,400 inputs of that test, which has other pairs too, 3,735 are solved instead of 2,569, with
 43 wrong answers instead of 248, and none that was right before is lost. Most of the wrong ones left are
 a rail fence read with a letter or two at the wrong end. A substitution under Reverse, and Affine under
-a rail fence, still need a crib.
+a rail fence, are for the deep pass.
 
 | | before | now |
 |---|---:|---:|
@@ -477,7 +478,79 @@ a rail fence, still need a crib.
 
 **Giving up early.** Most of the search space of an input without a plaintext is paths that the rule
 leaves out, so the search runs out of them and answers "not found" instead of running to the timeout:
-0.16 s at the median for the `no_answer` cases above, instead of 5.34 s.
+0.16 s at the median for the `no_answer` cases above, instead of 5.34 s (later 0.28 s, and 0.34 s with the deep pass).
+
+### The deep pass
+
+The search used to end there, a second into a budget of 5, 10 or 30. Now it goes on with the pairs of
+ciphers that people do stack and that the rule above leaves out
+([`src/searchers/deep_pass.rs`](../src/searchers/deep_pass.rs)), in three stages:
+
+1. Reverse and then a transposition or one of the quick crackers; a rail fence and then Affine,
+   Vigenère or Beaufort, and the other way round; Caesar, Atbash or Affine and then a transposition; and
+   most of these under Reverse too.
+2. Reverse and then one of the slow crackers (substitution, Bifid, four-square, ...).
+3. A rail fence and then a substitution, Porta, Autokey, Trithemius, Hill or Bifid.
+
+It starts from the input, from what encodings make of it, and from what encodings make of the output of
+one cipher (`rot47 → Base64 → Vigenère`).
+
+So many readings need more evidence. The letters of an answer have to be 100,000 times likelier in English
+than the number of keys on its path explains (`margin_over_choices` in `freedom.rs`), however good its words
+are. The checkers also accept a sentence with a few letters at the wrong end, so a stage is searched to its
+end and its best reading is the answer, with a preference for the usual keys: a rail fence without an
+offset, a small skip. It doesn't depend on the number of threads.
+
+The Vigenère and Beaufort crackers go by letter pairs, and under a rail fence the letters aren't next to their
+neighbours. [`fenced_key.rs`](../src/decoders/fenced_key.rs) looks for the key and the fence together.
+
+**Result** (2026-12-24, both builds in one run on GitHub Actions runners with 4 logical CPUs, 30 s timeout;
+"before" is master at `7a105428`). 11,800 sentences of 40 to 80 letters from four novels that Ciphey's tables
+weren't made from, behind 59 stacks of two or three ciphers; three sentences each where a substitution is one
+of them. Right / wrong of 100:
+
+| encrypted with | no spaces, before | no spaces, now | as written, before | as written, now |
+|---|---:|---:|---:|---:|
+| rail fence, then Affine | 0 / 0 | 99 / 1 | 0 / 1 | 98 / 1 |
+| rail fence, then Vigenère | 0 / 1 | 94 / 1 | 0 / 0 | 96 / 0 |
+| Vigenère, then rail fence | 0 / 0 | 94 / 1 | 0 / 0 | 98 / 0 |
+| rail fence, Affine, then reversed | 0 / 1 | 99 / 1 | 0 / 0 | 100 / 0 |
+| substitution, then reversed | 0 / 0 | 85 / 14 | 0 / 0 | 92 / 8 |
+| columnar transposition, then reversed | 0 / 16 | 80 / 19 | 4 / 1 | 98 / 2 |
+| columnar transposition, then Caesar | 0 / 0 | 95 / 4 | 0 / 0 | 100 / 0 |
+| Porta, then reversed | 0 / 0 | 99 / 0 | 0 / 0 | 98 / 0 |
+| Bifid, then reversed | 0 / 1 | 95 / 1 | 0 / 1 | 97 / 1 |
+| Vigenère, Base64, then ROT47 | 0 / 0 | 95 / 0 | 0 / 0 | 95 / 0 |
+| rail fence, Vigenère, then Base64 | 0 / 0 | 94 / 0 | 0 / 0 | 92 / 0 |
+| skip cipher, then reversed | 0 / 99 | 1 / 99 | 93 / 6 | 93 / 7 |
+| Playfair, then rail fence | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| columnar transposition, then Vigenère | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 0 |
+
+| | before | now |
+|---|---:|---:|
+| all 11,800: right / wrong / nothing | 1,343 / 237 / 10,220 | 10,115 / 375 / 1,310 |
+| 4,430 texts without a plaintext (random, shuffled, one-time pads, patterns, ...) answered | 255 | 255 |
+| corpus v1: right / wrong of 376 | 329 / 6 | 329 / 6 |
+| `no_answer` answered (false positives) | 0/39 | 0/39 |
+| time for a short text without a plaintext, mean | 0.41 s | 0.65 s |
+| time per case of corpus v1 that both solve, geometric mean | 1 | 1.03 |
+
+Nothing that was right before is lost. The deep pass gave 9,141 of the answers, and 8,992 (98%) are the
+plaintext to the letter. Of the 149 others, 100 have six letters or fewer wrong (`fordan` for `jordan`: a
+substitution of a text with one J) and 32 have a few letters at the wrong end. None is gibberish. In these
+inputs every text has a plaintext, so the `confidence` of such an answer is a more careful 0.8.
+
+Of the texts without a plaintext, the one that came nearest had 4 times the evidence that its number of keys
+explains, not 100,000 times. Of the 1,685 wrong or missing answers, 1,000 are pairs that no stage has: Playfair
+under a rail fence, and Vigenère with a columnar transposition or a scytale, which need a key search of their
+own, as the rail fence did. A skip cipher under Reverse is found by the first pass, which starts reading at
+the wrong letter.
+
+It is on everywhere, without an option: it runs only if there is no answer yet, and it is quick. For a text
+without a plaintext it adds a quarter of a second to a sentence, and 0.3 to 0.9 s on average to 100 to 800
+letters (252 texts, the slowest search took 3.1 s). On one thread, as on the website, a sentence takes 1.0 s
+instead of 0.6 s and 300 letters 2.5 s instead of 1.6 s, natively.
+With `--regex`, `--wordlist` or `--top-results` the first pass leaves nothing out, so there is no deep pass.
 
 **The gate.** Before a release is created, `.github/workflows/release.yml` builds `ciphey` and runs
 

@@ -12,7 +12,7 @@ const match = (name: string, matched: string, rarity: number): IdentifyMatch => 
   id: 0, name, matched, rarity, description: null, tags: [], link: null, exploit: null, fragment: false,
 });
 const result = (part: Partial<DecodeResult>): DecodeResult => ({
-  plaintext: "", nodeId: null, path: [], checker: "english", checkerName: "English Checker", description: "Words", confidence: null, elapsedMs: 1, ...part,
+  plaintext: "", nodeId: null, path: [], checker: "english", checkerName: "English Checker", description: "Words", confidence: null, deepPass: false, elapsedMs: 1, ...part,
 });
 const step = (decoder: string, text: string, key: string | null = null) => ({ decoder, key, text, checker: null, checkerName: null, description: null, confidence: null });
 

@@ -176,14 +176,14 @@ pub(super) fn skipped(report: &SearchReport, input: &str) -> Option<String> {
     let pairs: Vec<String> = report
         .skipped
         .iter()
-        .take(3)
+        .take(2)
         .map(|(first, second)| format!("{first} > {second}"))
         .collect();
     if pairs.is_empty() || !is_letters(input) {
         return None;
     }
     Some(format!(
-        "most pairs of ciphers, such as {}: tried only with a `regex` crib",
+        "pairs of ciphers such as {}: tried only with a `regex` crib",
         pairs.join(", ")
     ))
 }
@@ -229,21 +229,10 @@ pub(super) fn next_steps(
             "without `regex`: nothing matched it, so it may be wrong",
         );
     } else if is_letters(input) && !report.skipped.is_empty() {
-        let skips_reverse = report.skipped.iter().any(|(first, _)| *first == "Reverse");
-        if skips_reverse && best.is_none_or(|miss| !miss.evidence.backwards) {
-            if is_short(input) {
-                let reversed: String = input.chars().rev().collect();
-                let why = "the text turned round: finds ciphers that this search didn't try";
-                add("decode", json!({ "text": reversed }), why);
-            } else {
-                let why = "then `decode` its output: finds ciphers that this search didn't try";
-                add("decode_with", json!({ "decoder": "reverse" }), why);
-            }
-        }
         add(
             "decode",
             json!({ "regex": "(?i)WORD" }),
-            "only with a WORD you know is in it (a name, 5+ letters): also tries pairs of ciphers, \
+            "only with a WORD you know is in it (a name, 5+ letters): also tries more pairs of ciphers, \
              and finds common words like `the` anywhere",
         );
     }
@@ -282,7 +271,10 @@ mod tests {
             ending: Some(Ending::Finished),
             elapsed: Duration::from_millis(1_640),
             near_misses,
-            skipped: vec![("Reverse", "Affine"), ("railfence", "Vigenere")],
+            skipped: vec![
+                ("Vigenere", "Columnar Transposition"),
+                ("railfence", "Playfair"),
+            ],
         }
     }
 
@@ -335,25 +327,11 @@ mod tests {
     #[test]
     fn next_steps_follow_from_what_the_search_did() {
         let crib = ("decode".to_string(), json!({ "regex": "(?i)WORD" }));
-        let turned_round = |tool: &str, arguments| (tool.to_string(), arguments);
-
         let near = report(vec![miss(BACKWARDS, "Affine", "a=25, b=6")]);
         let check = json!({ "decoder": "reverse", "text": BACKWARDS });
-        let expected = [turned_round("decode_with", check), crib.clone()];
+        let expected = [("decode_with".to_string(), check), crib.clone()];
         assert_eq!(steps(&near, INPUT, false), expected);
-
-        let reversed: String = INPUT.chars().rev().collect();
-        let expected = [
-            turned_round("decode", json!({ "text": reversed })),
-            crib.clone(),
-        ];
-        assert_eq!(steps(&report(vec![]), INPUT, false), expected);
-        // A long text isn't repeated
-        let expected = [
-            turned_round("decode_with", json!({ "decoder": "reverse" })),
-            crib,
-        ];
-        assert_eq!(steps(&report(vec![]), &INPUT.repeat(3), false), expected);
+        assert_eq!(steps(&report(vec![]), INPUT, false), [crib]);
 
         let timed_out = SearchReport {
             ending: Some(Ending::TimedOut),

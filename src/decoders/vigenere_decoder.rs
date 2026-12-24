@@ -23,14 +23,14 @@ use log::{debug, trace};
 use once_cell::sync::Lazy;
 
 /// The 26 alphabets.
-static ALPHABETS: Lazy<Alphabets<26>> =
+pub(super) static ALPHABETS: Lazy<Alphabets<26>> =
     Lazy::new(|| Alphabets::new(|letter, shift| (letter + 26 - shift) % 26));
 
 /// Only this many letters at the start are searched, ten for each letter of the longest key.
 const SEARCH_LETTERS: usize = 290;
 
 /// Highest index of coincidence of a long ciphertext, see [`could_be_polyalphabetic`].
-const MAX_COINCIDENCE: f64 = 0.062;
+pub(super) const MAX_COINCIDENCE: f64 = 0.062;
 
 /// Shortest key. One letter is a Caesar shift, which the Caesar decoder cracks.
 const MIN_PERIOD: usize = 2;
@@ -171,7 +171,7 @@ fn is_proven(plaintext: &str, evidence: f64) -> bool {
 }
 
 /// The key with these shifts, in capitals.
-fn key_string(shifts: &[u8]) -> String {
+pub(super) fn key_string(shifts: &[u8]) -> String {
     shifts
         .iter()
         .map(|shift| char::from(b'A' + shift))
