@@ -170,6 +170,8 @@
   :is(.composer, .ai__composer) .dropzone__overlay { border-radius: calc(var(--round) - 1px); }
   .composer__actions { gap: var(--large); padding: 12px; }
   .ai__composer .hint { padding: var(--large) 12px 0; }
+  .chat__composer > textarea { min-height: 0; padding: 14px 18px 6px; }
+  .chat__composer .composer__actions { padding: 4px 8px 8px 18px; }
 
   /* --- The answer --- */
 
@@ -203,6 +205,8 @@
   .answer__card .answer__main { gap: var(--medium); }
   /* What is encoded is in the fixed-width font. What it says is set as text */
   .answer__card .answer__text { font: 700 1.5rem/1.3 var(--font-sans); letter-spacing: -0.01em; }
+  /* In the chat it's one of several, among sentences */
+  .chat .answer__card .answer__text { font: 600 1.125rem/1.45 var(--font-mono); letter-spacing: 0; }
   .answer__card > .icon { width: var(--icon-flat); height: var(--icon-flat); margin-top: 1px; }
   /* The answer has the card's whole width, and the buttons a row under it, in line with it */
   .answer__card > .answer__main { flex-basis: calc(100% - var(--icon-flat) - 16px); }

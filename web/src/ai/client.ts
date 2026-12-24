@@ -182,7 +182,7 @@ export async function ask(question: Question, { signal, onPart, onUsage, timeout
     return await readReply(response, settings, host, heard, { onPart, onUsage });
   } catch (error) {
     signal.throwIfAborted();
-    if (silent) throw new AiError("timeout", `${host} took too long to answer.`);
+    if (silent) throw new AiError("timeout", `${host} took too long to answer. Try again, or choose a faster model.`);
     if (error instanceof AiError) throw error;
     // fetch says no more than "Failed to fetch", whether there's no server or it doesn't allow this page
     const local = url.startsWith("http:") ? " It also has to allow requests from this site: Ollama does when OLLAMA_ORIGINS names it, and LM Studio when CORS is on." : "";

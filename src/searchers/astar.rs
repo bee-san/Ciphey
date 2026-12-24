@@ -1663,8 +1663,15 @@ mod tests {
         assert!(!passes(&stacked, "131.0.4.45", "LemmeKnow Checker"));
         // Unless the user said what the plaintext looks like
         assert!(passes(&stacked, "131.0.4.45", "Regex Checker"));
+        // A reversal and a cracker that asks for evidence for its key: known words too
+        assert!(passes(&["Reverse", "Vigenere"], "hello world", english));
+        assert!(!passes(
+            &["Reverse", "Vigenere"],
+            "NNOONNOONNNOOONNOONOONNOO",
+            english
+        ));
         // Any other two are too free, whatever they give
-        assert!(!passes(&["Reverse", "Vigenere"], "hello world", english));
+        assert!(!passes(&["Reverse", "Beaufort"], "hello world", english));
         assert!(!passes(&["rot47", "Affine"], "hello world", english));
         // One: the checker decides, but two letters and an accent are junk
         assert!(passes(&["rot47", "Base91"], "tend", english));

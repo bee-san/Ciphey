@@ -63,6 +63,9 @@ const ICONS = {
   copy: '<path d="M5.5 5.5h8v8h-8z"/><path d="M10.5 5.5v-3h-8v8h3"/>',
   check: '<path d="m3 8.5 3.5 3.5L13 4.5"/>',
   link: '<path d="M6.5 9.5a2.8 2.8 0 0 0 4 0l2-2a2.8 2.8 0 0 0-4-4l-.7.7"/><path d="M9.5 6.5a2.8 2.8 0 0 0-4 0l-2 2a2.8 2.8 0 0 0 4 4l.7-.7"/>',
+  // A speech bubble, and a paper plane
+  chat: '<path d="M2.5 3.5h11v7h-6l-3 3v-3h-2z"/>',
+  send: '<path d="M2.5 3 14 8 2.5 13l1.5-5zM4 8h5"/>',
   share: '<circle cx="12" cy="3.5" r="1.5"/><circle cx="4" cy="8" r="1.5"/><circle cx="12" cy="12.5" r="1.5"/><path d="m5.3 7.3 5.4-3M5.3 8.7l5.4 3"/>',
   external: '<path d="M9.5 2.5h4v4M13.5 2.5l-6 6M6.5 3.5h-4v10h10v-4"/>',
   x: '<path d="m4 4 8 8M12 4l-8 8"/>',

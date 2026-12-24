@@ -369,6 +369,8 @@ Most MCP clients take the same `mcpServers` entry: a stdio server started by `ci
 
 Clients that install servers from the [MCP registry](https://registry.modelcontextprotocol.io) find Ciphey as `io.github.bee-san/ciphey`.
 
+On a corpus of 373 encoded, encrypted and random inputs, Claude Haiku 5.5 gets 54% right by itself and 86% with these tools. [docs/agent-benchmark.md](docs/agent-benchmark.md) has the other models, the method and how to run it.
+
 The skill of the Claude Code plugin works in every agent that supports [Agent Skills](https://agentskills.io). This adds it to the project you are in (Node.js 22 or later):
 
 ```sh
