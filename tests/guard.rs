@@ -276,6 +276,8 @@ fn harmless_messages() {
         "See you there 👨\u{200d}👩\u{200d}👧 ❤\u{fe0f} 🏴\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}!",
         "Привет, встретимся завтра в шесть часов у метро?",
         "Fixed in 3f786850e387550fdab836ed7e6dc881de23001b, thanks!",
+        // One whose bytes are letters and symbols in Latin-1
+        "Fixed in 4db936ee2523de69d6ae63457da1d0ba0dbbf03c, thanks!",
         "Use BroadcastChannel from examples/channels/operations instead",
         "明日の会議は午後三時からです。資料を忘れないでください。",
         "",

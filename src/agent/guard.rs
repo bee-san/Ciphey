@@ -240,7 +240,15 @@ impl Walk {
                     && overlap(&found.range, &range)
             });
             let decoded = if is_known || is_identifier(encoded) || is_checksum(encoded) {
-                match self.searches.one_step(encoded, shape.decoder) {
+                // The bytes of some checksums are all printable in Latin-1
+                let is_text = |decoded: &DecodeOutput| {
+                    let length = decoded.plaintext.as_ref().map_or(0, String::len);
+                    decoded.checker.is_some()
+                        || !is_checksum(encoded)
+                        || length * 2 == encoded.len()
+                };
+                let decoded = self.searches.one_step(encoded, shape.decoder);
+                match decoded.filter(is_text) {
                     None => {
                         taken.push(range);
                         continue;
