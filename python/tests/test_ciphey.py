@@ -134,6 +134,7 @@ class OtherTools(unittest.TestCase):
                             "description": "Words",
                             "confidence": None,
                         },
+                        "flags": [],
                     }
                 ],
                 "total_candidates": 1,
