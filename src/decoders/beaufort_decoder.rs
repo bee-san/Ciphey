@@ -7,9 +7,8 @@
 //! don't use up a key letter, as in the Vigenère decoder.
 //!
 //! Since K − C = (25 − C) − (25 − K), a Beaufort ciphertext is a Vigenère ciphertext of
-//! the same plaintext once both the text and the key go through Atbash. So the key search
-//! is the Vigenère decoder's, run on the Atbash of the letters, and the key it finds is
-//! turned back with Atbash. "Variant Beaufort" (P = C + K) is Vigenère with a negated key,
+//! the same plaintext once both the text and the key go through Atbash. The key search is
+//! the one the Vigenère decoder uses, with Beaufort's alphabets. "Variant Beaufort" (P = C + K) is Vigenère with a negated key,
 //! which the Vigenère decoder already cracks, so it isn't handled here.
 //!
 //! The search, after cheap checks that turn most text away in microseconds (see
@@ -20,15 +19,16 @@
 //!    the index of coincidence of their columns, and keep the best six. From 100 letters
 //!    on, text whose columns at the best length read as Caesar shifts of English rather
 //!    than reflected ones is Vigenère, and is left to the Vigenère decoder,
-//! 2. find a key of each length with the Vigenère key search on the Atbash of the letters,
+//! 2. find the key of each length that gives the most English letter pairs (see
+//!    [`KeySearch::best_shifts`]),
 //! 3. score each decryption by how often its quadgrams (runs of four letters) occur in
 //!    English, less a penalty for long keys, and refine the best three keys a letter at
 //!    a time,
 //! 4. show the best three distinct keys of two or more letters to the checker. A key of
 //!    one letter is Atbash (Z) or an Affine key with a = 25, which those decoders crack.
 //!
-//! On 810 test texts (9 English paragraphs, prefixes of 30 to 200 letters, 10 keys of 2
-//! to 15 letters) it finds 98% of the keys with 15 or more letters of text per key letter,
+//! With an earlier key search, which found fewer keys, on 810 test texts (9 English paragraphs, prefixes of 30 to 200 letters, 10 keys of 2
+//! to 15 letters) it found 98% of the keys with 15 or more letters of text per key letter,
 //! 89% with 10 to 14 and 59% with 6 to 9. The quadgram counts are in
 //! `src/storage/ngrams/english_quadgrams.txt`, and the table is the Vigenère autokey
 //! cracker's: almost every text that gets as far as the key search here is scored there
@@ -41,7 +41,7 @@
 use super::affine_decoder::BIGRAM_LOG_PROBS;
 use super::crack_results::CrackResult;
 use super::interface::{Crack, Decoder};
-use super::periodic_key::{Alphabets, KeySearch};
+use super::periodic_key::{repetition, Alphabets, KeySearch};
 use super::vigenere_autokey_decoder::QUADGRAMS;
 use super::vigenere_decoder::letter_values;
 use crate::checkers::CheckerTypes;
@@ -118,6 +118,14 @@ const VIGENERE_GATE_LETTERS: usize = 100;
 /// ciphertexts of 100 to 149 letters, 77% of 150 to 199, 97% of 200 to 299 and all longer
 /// ones.
 const VIGENERE_PREFERENCE_SCALE: f64 = 1.1;
+
+/// The most evidence for each letter that the text is a repeated pattern (see [`repetition`]), which
+/// a key of the pattern's length can turn into any words. Patterns of 3 to 24 letters have 0.41 or
+/// more, and 1,600 Beaufort ciphertexts of book sentences at most 0.27.
+const MAX_REPETITION: f64 = 0.33;
+
+/// How many letters are searched for such a pattern.
+const REPETITION_LETTERS: usize = 1000;
 
 /// The shortest key searched. A key of one letter is Atbash or Affine.
 const MIN_KEY_LENGTH: usize = 2;
@@ -335,6 +343,11 @@ fn rank_keys(text: &str) -> Vec<(f32, String)> {
 /// [`rank_keys`] without the gates. `text` has at least [`MIN_LETTERS`] ASCII letters.
 fn search_keys(text: &str) -> Vec<(f32, String)> {
     let cipher: Vec<u8> = letter_values(text).collect();
+    let start = &cipher[..cipher.len().min(REPETITION_LETTERS)];
+    if repetition(start) > MAX_REPETITION * start.len() as f64 {
+        trace!("Beaufort: the text is a pattern that repeats itself");
+        return Vec::new();
+    }
     let letters = cipher_letters(text);
     let lengths = likely_key_lengths(&letters);
     if let Some(&best) = lengths.first() {
@@ -706,8 +719,8 @@ impl Scorer {
 
     /// Improves `key` a letter at a time: for each position, the letter whose decryption
     /// has the best quadgram score, for up to [`REFINE_ROUNDS`] rounds over the key or
-    /// until a round changes nothing. The Vigenère key search picks each letter from the
-    /// pairs of letters next to it, which on short texts gets a few of them wrong;
+    /// until a round changes nothing. The key search only looks at pairs of
+    /// letters, which on short texts gets a few of them wrong;
     /// quadgrams of the whole text tell them apart.
     fn refine(&self, key: &mut [u8]) {
         let length = key.len();
@@ -1193,6 +1206,13 @@ mod tests {
         assert_eq!(primitive_period(b"ABCABD"), b"ABCABD");
         assert_eq!(primitive_period(b"Q"), b"Q");
         assert_eq!(primitive_period(b""), b"");
+    }
+
+    #[test]
+    fn repeated_patterns_are_left_alone() {
+        for (pattern, times) in [("xdkozbikr ", 3), ("SDWQYWRBCWOUSFKO", 2), ("qwerasdf", 4)] {
+            assert!(rank_keys(&pattern.repeat(times)).is_empty(), "{pattern}");
+        }
     }
 
     #[test]
