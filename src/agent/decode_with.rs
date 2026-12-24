@@ -15,12 +15,20 @@
 
 use serde::{Deserialize, Serialize};
 
+use std::cmp::Ordering;
+use std::collections::HashSet;
+
 use super::english::Reading;
 use super::flags::{flags, Flag};
 use super::DetectionOutput;
+use crate::decoders::evidence::evidence;
 use crate::decoders::freedom::log10_keys;
 use crate::decoders::porta_decoder;
+use crate::detection::CheckerKind;
 use crate::{Candidate, CrackResult, Decoded, Decoder, HashCandidate};
+
+/// How much of a text decides its place among candidates with the same `score`.
+const RANKED_CHARS: usize = 100;
 
 /// Result of the `list_decoders` tool.
 #[derive(Debug, Serialize, Deserialize)]
@@ -52,6 +60,8 @@ pub struct DecoderInfo {
     /// The key `decode_with` can decrypt with and how to write it, or null if the decoder
     /// takes no key. Without a key, ciphers are cracked and encodings decoded.
     pub key_format: Option<String>,
+    /// A key written that way, such as `a=5, b=8`.
+    pub key_example: Option<String>,
 }
 
 impl DecoderList {
@@ -76,6 +86,7 @@ impl From<&crate::DecoderInfo> for DecoderInfo {
             link: info.link.to_string(),
             tags: info.tags.iter().map(|tag| tag.to_string()).collect(),
             key_format: info.key_format.map(str::to_string),
+            key_example: info.key_example.map(str::to_string),
         }
     }
 }
@@ -88,10 +99,9 @@ impl From<&crate::DecoderInfo> for DecoderInfo {
 pub enum DecodeWithStatus {
     /// A candidate passed the plaintext check. It comes first.
     PlaintextFound,
-    /// The decoder gave candidates, but the plaintext check rejected them all: see the `score`
-    /// of each.
+    /// There are candidates, but the plaintext check rejected them all: see the `score` of each.
     NoPlaintext,
-    /// The decoder gave nothing, usually because the text isn't in its format. For the
+    /// There are none, usually because the text isn't in the decoder's format. For the
     /// `hash` decoder, no word in its wordlist has this hash: see `hash_candidates`.
     NoCandidates,
 }
@@ -101,27 +111,40 @@ pub enum DecodeWithStatus {
 #[cfg_attr(feature = "mcp", derive(rmcp::schemars::JsonSchema))]
 #[cfg_attr(feature = "mcp", schemars(crate = "rmcp::schemars"))]
 pub struct DecodeWithOutput {
-    /// The decoder that ran, by name, as `list_decoders` and `decode` paths show it.
-    pub decoder: String,
+    /// The decoder that ran, by name, as `list_decoders` and `decode` paths show it. Left out
+    /// if several ran: each candidate has its own then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decoder: Option<String>,
     /// `plaintext_found`, `no_plaintext` or `no_candidates`.
     pub status: DecodeWithStatus,
-    /// The decodings, the one that passed the plaintext check first and the others by their
+    /// The decodings, those that passed the plaintext check first and the others by their
     /// `score`. Without a key, a decoder whose check accepts a decoding returns only that one.
     /// Otherwise it returns every one it has, unfiltered: all 25 Caesar shifts, say, or the best
     /// few keys of crackers with many keys, however bad.
     pub candidates: Vec<CandidateOutput>,
-    /// How many candidates the decoder returned. More than are listed if some were left out
-    /// to keep the result to 100 candidates and 65536 characters of text (as JSON writes it,
-    /// so an escaped control character such as `\u0001` counts as 6).
+    /// How many candidates there were. More than are listed if some were left out.
     pub total_candidates: usize,
+    /// If several decoders ran, those that gave no candidates.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub no_candidates_from: Vec<String>,
+    /// If several decoders ran, those that couldn't, and why.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub failed: Vec<FailedDecoder>,
     /// Every hash type the text can be, the common ones first, whether or not the hash was
     /// cracked. Only from the `hash` decoder; left out if there are none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hash_candidates: Vec<HashCandidate>,
-    /// A picture of the steps in `history` and this one, as an SVG file. Left out if there
-    /// are no candidates or `include_svg` is false.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub svg: Option<String>,
+}
+
+/// A decoder that couldn't run.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "mcp", derive(rmcp::schemars::JsonSchema))]
+#[cfg_attr(feature = "mcp", schemars(crate = "rmcp::schemars"))]
+pub struct FailedDecoder {
+    /// The decoder's name.
+    pub decoder: String,
+    /// Why: the key isn't one of its keys, or the time ran out.
+    pub error: String,
 }
 
 /// One decoding of the text.
@@ -131,8 +154,15 @@ pub struct DecodeWithOutput {
 pub struct CandidateOutput {
     /// The decoded text.
     pub text: String,
-    /// Whether `text` was cut short to keep the result to 65536 characters of text.
+    /// Whether `text` was cut short to keep the result small.
+    #[serde(default)]
     pub truncated: bool,
+    /// The decoder that gave it, if several ran.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decoder: Option<String>,
+    /// True if the input was turned round before it was decoded, a step of its own: `reverse`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub input_reversed: bool,
     /// The key that gave this text, such as the Caesar shift `13`, if the decoder reports
     /// one. A few decoders report other details here: the JWT header, the gzip file name,
     /// the UTF-16 byte order.
@@ -154,7 +184,7 @@ pub struct CandidateOutput {
     /// `text` turned round, cut to 120 characters, if it `reads_backwards`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reversed: Option<String>,
-    /// What the plaintext check found. Null unless `is_plaintext` is true.
+    /// What the plaintext check found, if `is_plaintext` is true.
     pub detection: Option<DetectionOutput>,
     /// What the text contains that you should know before using it, as `decode` lists it:
     /// `instruction_to_model`, `secret`, `shell_command`, `url`, `ip_address`.
@@ -162,47 +192,152 @@ pub struct CandidateOutput {
     pub flags: Vec<Flag>,
 }
 
+/// What a decoder made of a text, for [`DecodeWithOutput::from_runs`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct DecoderRun {
+    /// The decoder's name.
+    pub decoder: String,
+    /// Whether it ran on the text turned round.
+    pub input_reversed: bool,
+    /// What it made of it, or why it couldn't run.
+    pub result: Result<Decoded, String>,
+}
+
 impl DecodeWithOutput {
     /// Converts what [`crate::decode_with`] returned: every candidate, uncut.
     pub fn from_decoded(decoded: Decoded) -> Self {
-        let status = if decoded.plaintext().is_some() {
-            DecodeWithStatus::PlaintextFound
-        } else if decoded.is_empty() {
-            DecodeWithStatus::NoCandidates
-        } else {
-            DecodeWithStatus::NoPlaintext
+        let decoder = decoded.decoder.to_string();
+        let mut output = Self::from_runs(vec![DecoderRun {
+            decoder: decoder.clone(),
+            input_reversed: false,
+            result: Ok(decoded),
+        }]);
+        for candidate in &mut output.candidates {
+            candidate.decoder = None;
+        }
+        output.no_candidates_from.clear();
+        output.decoder = Some(decoder);
+        output
+    }
+
+    /// One answer for several decoders, or one text read in both directions: every candidate of
+    /// all `runs`, uncut, the best first, and each text only once.
+    ///
+    /// ```
+    /// use ciphey::agent::{DecodeWithOutput, DecoderRun};
+    /// use ciphey::{decode_with, DecodeOptions};
+    ///
+    /// let runs = ["atbash", "rot13"].map(|decoder| {
+    ///     let decoded = decode_with(decoder, "Uryyb jbeyq", &DecodeOptions::default());
+    ///     DecoderRun {
+    ///         decoder: decoder.to_string(),
+    ///         input_reversed: false,
+    ///         result: decoded.map_err(|error| error.to_string()),
+    ///     }
+    /// });
+    /// let best = &DecodeWithOutput::from_runs(runs.into()).candidates[0];
+    /// assert_eq!(best.text, "Hello world");
+    /// assert_eq!(best.decoder.as_deref(), Some("caesar"));
+    /// ```
+    pub fn from_runs(runs: Vec<DecoderRun>) -> Self {
+        // Every run is another chance for letters to look like English
+        let log10_runs = (runs.len().max(1) as f64).log10();
+        let (mut candidates, mut hash_candidates) = (Vec::new(), Vec::new());
+        let (mut failed, mut silent) = (Vec::new(), Vec::new());
+        for run in runs {
+            match run.result {
+                Ok(decoded) => {
+                    if decoded.is_empty() {
+                        silent.push(decoded.decoder.to_string());
+                    }
+                    let cracked_by = (!decoded.with_key).then_some(decoded.decoder);
+                    candidates.extend(decoded.candidates.into_iter().map(|candidate| {
+                        CandidateOutput {
+                            decoder: Some(decoded.decoder.to_string()),
+                            input_reversed: run.input_reversed,
+                            ..CandidateOutput::new(candidate, cracked_by, log10_runs)
+                        }
+                    }));
+                    if hash_candidates.is_empty() {
+                        hash_candidates = decoded.hash_candidates;
+                    }
+                }
+                Err(error) => failed.push(FailedDecoder {
+                    decoder: run.decoder,
+                    error,
+                }),
+            }
+        }
+        let candidates = ranked(candidates);
+        let status = match candidates.first() {
+            Some(best) if best.is_plaintext => DecodeWithStatus::PlaintextFound,
+            Some(_) => DecodeWithStatus::NoPlaintext,
+            None => DecodeWithStatus::NoCandidates,
         };
-        let total_candidates = decoded.candidates.len();
-        let from_candidate = |candidate| {
-            CandidateOutput::new(candidate, (!decoded.with_key).then_some(decoded.decoder))
-        };
-        let candidates = decoded.candidates.into_iter().map(from_candidate);
-        let mut candidates: Vec<CandidateOutput> = candidates.collect();
-        // Stable, so equals keep the decoder's order
-        candidates.sort_by(|a, b| b.rank().total_cmp(&a.rank()));
+        // A decoder that ran twice is named once, and not at all if one of the runs gave something
+        let mut named: HashSet<String> = candidates
+            .iter()
+            .filter_map(|candidate| candidate.decoder.clone())
+            .collect();
+        silent.retain(|decoder| named.insert(decoder.clone()));
+        failed.dedup();
         Self {
-            decoder: decoded.decoder.to_string(),
+            decoder: None,
             status,
+            total_candidates: candidates.len(),
             candidates,
-            total_candidates,
-            hash_candidates: decoded.hash_candidates,
-            svg: None,
+            no_candidates_from: silent,
+            failed,
+            hash_candidates,
         }
     }
 }
 
+/// `candidates`, the best first, without those that say what a better one says: the same text, or
+/// a plaintext from right to left.
+fn ranked(candidates: Vec<CandidateOutput>) -> Vec<CandidateOutput> {
+    let mut ranked: Vec<(f64, f64, CandidateOutput)> = candidates
+        .into_iter()
+        .map(|candidate| {
+            let start: String = candidate.text.chars().take(RANKED_CHARS).collect();
+            (candidate.rank(), evidence(&start), candidate)
+        })
+        .collect();
+    // Stable, so equals keep the decoder's order
+    let descending = |a: f64, b: f64| b.total_cmp(&a);
+    ranked.sort_by(|a, b| match descending(a.0, b.0) {
+        Ordering::Equal => descending(a.1, b.1),
+        order => order,
+    });
+    let mut seen = HashSet::new();
+    let mut plaintexts = HashSet::new();
+    let mut candidates: Vec<CandidateOutput> = ranked.into_iter().map(|ranked| ranked.2).collect();
+    candidates.retain(|candidate| {
+        if candidate.is_plaintext {
+            plaintexts.insert(candidate.text.chars().rev().collect::<String>());
+        } else if plaintexts.contains(&candidate.text) {
+            return false;
+        }
+        seen.insert(candidate.text.clone())
+    });
+    candidates
+}
+
 impl CandidateOutput {
-    /// What the candidates are sorted by, the largest first.
+    /// What the candidates are sorted by, the largest first. Those that a check accepted are above
+    /// all others, and among them a format or a crib is above English, which goes by its score.
     fn rank(&self) -> f64 {
-        if self.is_plaintext {
-            2.0
-        } else {
-            self.score.unwrap_or(0.0)
+        let score = self.score.unwrap_or(0.0);
+        match &self.detection {
+            Some(found) if found.checker == CheckerKind::English.id() => 2.0 + score,
+            Some(_) => 4.0,
+            None => score,
         }
     }
 
-    /// `candidate`, which the cracker called `cracked_by` chose the key of, if one did.
-    fn new(candidate: Candidate, cracked_by: Option<&'static str>) -> Self {
+    /// `candidate`, one of the best of `10^log10_runs` runs. If a cracker chose its key, that is
+    /// `cracked_by`.
+    fn new(candidate: Candidate, cracked_by: Option<&'static str>, log10_runs: f64) -> Self {
         let log10_keys = cracked_by.map_or(0.0, |decoder| {
             if let ("Porta", Some(key)) = (decoder, &candidate.key) {
                 return porta_decoder::log10_keys(key);
@@ -212,7 +347,7 @@ impl CandidateOutput {
             step.key.clone_from(&candidate.key);
             log10_keys(&step)
         });
-        let reading = Reading::of(&candidate.text, log10_keys);
+        let reading = Reading::of(&candidate.text, log10_keys + log10_runs);
         Self {
             is_plaintext: candidate.is_plaintext(),
             score: reading.score,
@@ -223,7 +358,104 @@ impl CandidateOutput {
             flags: flags(&candidate.text),
             text: candidate.text,
             truncated: false,
+            decoder: None,
+            input_reversed: false,
             key: candidate.key,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{decode_with, DecodeOptions};
+
+    /// Runs `decoders` on `text`, and on `text` turned round if `reversed`.
+    fn run(
+        decoders: &[&str],
+        text: &str,
+        options: &DecodeOptions,
+        reversed: bool,
+    ) -> DecodeWithOutput {
+        let turned: String = text.chars().rev().collect();
+        let inputs = [(false, text), (true, turned.as_str())];
+        let inputs = &inputs[..if reversed { 2 } else { 1 }];
+        let runs = decoders.iter().flat_map(|decoder| {
+            inputs.iter().map(|&(input_reversed, text)| DecoderRun {
+                decoder: decoder.to_string(),
+                input_reversed,
+                result: decode_with(decoder, text, options).map_err(|error| error.to_string()),
+            })
+        });
+        DecodeWithOutput::from_runs(runs.collect())
+    }
+
+    const PLAINTEXT: &str = "thebrotherswereonthedoorstepofthehouse";
+
+    #[test]
+    fn several_decoders_give_one_ranked_list() {
+        let text = "gsvyilgsvihdvivlmgsvwllihgvklugsvslfhv"; // Atbash
+        let options = DecodeOptions::default();
+        let output = run(
+            &["base64", "caesar", "atbash", "hexadecimal"],
+            text,
+            &options,
+            false,
+        );
+        assert_eq!(output.decoder, None);
+        assert_eq!(output.status, DecodeWithStatus::PlaintextFound);
+        let best = &output.candidates[0];
+        assert_eq!((best.text.as_str(), best.is_plaintext), (PLAINTEXT, true));
+        assert_eq!(best.decoder.as_deref(), Some("atbash"));
+        // Caesar's shifts are still there, below it
+        assert!(output.total_candidates > 20, "{}", output.total_candidates);
+        assert!(output.candidates[1..].iter().all(|c| !c.is_plaintext));
+        assert_eq!(output.no_candidates_from, ["Hexadecimal"]);
+        assert!(output.failed.is_empty());
+    }
+
+    #[test]
+    fn texts_are_read_in_both_directions() {
+        let text: String = PLAINTEXT.chars().rev().collect();
+        let options = DecodeOptions::with_key("0");
+        let output = run(&["caesar"], &text, &options, true);
+        let best = &output.candidates[0];
+        assert_eq!((best.text.as_str(), best.input_reversed), (PLAINTEXT, true));
+        // What it gives as it is says the same from right to left
+        assert_eq!(output.candidates.len(), 1, "{output:?}");
+    }
+
+    #[test]
+    fn a_decoder_that_cannot_run_does_not_stop_the_others() {
+        let options = DecodeOptions::with_key("LEMON");
+        let output = run(&["caesar", "vigenere"], "Lxfopv ef rnhr", &options, false);
+        assert_eq!(output.candidates[0].text, "Attack at dawn");
+        assert_eq!(output.failed.len(), 1);
+        assert_eq!(output.failed[0].decoder, "caesar");
+        assert!(
+            output.failed[0].error.contains("whole number"),
+            "{output:?}"
+        );
+    }
+
+    #[test]
+    fn candidates_too_short_for_a_score_are_ranked_too() {
+        // No check takes a word this short in a list of shifts
+        let output = run(&["caesar"], "gdqfh", &DecodeOptions::default(), false);
+        let place = output.candidates.iter().position(|c| c.text == "dance");
+        assert!(place < Some(3), "{place:?} in {output:?}");
+    }
+
+    #[test]
+    fn one_decoder_is_named_once() {
+        let decoded = decode_with("caesar", "xqzjv kplmw", &DecodeOptions::default()).unwrap();
+        let output = DecodeWithOutput::from_decoded(decoded);
+        assert_eq!(output.decoder.as_deref(), Some("caesar"));
+        assert_eq!(output.candidates.len(), 25);
+        assert!(output.candidates.iter().all(|c| c.decoder.is_none()));
+        let decoded = decode_with("base64", "!!!", &DecodeOptions::default()).unwrap();
+        let output = DecodeWithOutput::from_decoded(decoded);
+        assert_eq!(output.status, DecodeWithStatus::NoCandidates);
+        assert!(output.no_candidates_from.is_empty());
     }
 }
