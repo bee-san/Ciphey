@@ -732,8 +732,10 @@ def mcp_program(which):
     """The path of the ciphey-mcp that --mcp names, or None if it isn't there."""
     if which == "installed":
         return shutil.which("ciphey-mcp")
-    builds = {"release": os.path.join(ROOT, "target", "release", "ciphey-mcp"), "debug": os.path.join(ROOT, "target", "debug", "ciphey-mcp")}
-    return builds[which] if os.access(builds[which], os.X_OK) else None
+    path = os.path.join(ROOT, "target", "release", "ciphey-mcp")
+    if which == "debug":
+        path = os.path.join(ROOT, "target", "debug", "ciphey-mcp")
+    return path if os.access(path, os.X_OK) else None
 
 
 def describe(args, models, corpus_sha, stamp):
