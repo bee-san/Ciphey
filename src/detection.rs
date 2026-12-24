@@ -255,7 +255,8 @@ pub struct Detection {
     /// The checker that accepted the text.
     pub checker: CheckerKind,
     /// What the checker took the text for: `Words` (English; `Words (French)` for another
-    /// language), the name of the format
+    /// language, `Short word` for a word like `dog` that the search found behind encodings
+    /// and nothing else), the name of the format
     /// LemmeKnow matched (`Internet Protocol (IP) Address Version 4`), `Common Password`,
     /// `Regex matched: <pattern>`, `JSON Web Token`, ...
     pub description: String,

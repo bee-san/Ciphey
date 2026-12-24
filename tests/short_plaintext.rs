@@ -60,7 +60,7 @@ fn short_words_behind_encodings_are_found() {
 }
 
 fn a_cipher_makes_no_short_answers() {
-    // `go` in Caesar's cipher. Its other shifts have words too, and only a crib can tell
+    // `go` in Caesar's cipher, or `we` in ROT13: only a crib can tell
     let found = answer("jr");
     assert_ne!(found.status, DecodeStatus::Decoded, "{found:?}");
 }
@@ -80,8 +80,12 @@ fn top_results_lists_short_words() {
         search.step(Duration::from_secs(1));
     }
     assert_eq!(search.state(), SearchState::Found);
-    let found = &search.results()[0];
-    assert_eq!(found.plaintext, "dog");
+    // Every candidate is a result here, so there may be others before it
+    let found = search
+        .results()
+        .iter()
+        .find(|result| result.plaintext == "dog")
+        .unwrap();
     let detection = found.detection.as_ref().unwrap();
     assert_eq!(detection.checker, CheckerKind::English);
     assert_eq!(detection.description, "Short word");

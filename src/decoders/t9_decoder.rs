@@ -274,6 +274,59 @@ pub(crate) fn candidates(text: &str) -> Option<Vec<String>> {
     Some(sentences)
 }
 
+/// What a word that isn't in the dictionary takes off the [`evidence`]: one in 20 words of a
+/// message, and most random runs of 4 digits or more.
+const UNKNOWN_WORD_PENALTY: f64 = 1.3;
+
+/// -log10 of the share of the key strings of each length that have a dictionary word: a quarter of
+/// those of 1 digit and nearly half of those of 3, but one in 23 of 5 and one in 10,000 of 8.
+static RARITY: Lazy<[f64; MAX_WORD_LEN + 1]> = Lazy::new(|| {
+    let mut words = [0u32; MAX_WORD_LEN + 1];
+    for key in KEYS.iter() {
+        // 3 bits a digit after the leading 1
+        words[key.ilog2() as usize / 3] += 1;
+    }
+    std::array::from_fn(|length| {
+        length as f64 * 8f64.log10() - f64::from(words[length].max(1)).log10()
+    })
+});
+
+/// How much likelier the digits of `text` are as the message `sentence`, one of its
+/// [`candidates`], than as random digits, as a power of ten, about.
+///
+/// A dictionary word is worth how rare one is among the key strings of its length. Random digits
+/// have a `0` or `1` in every five places. In a message that has other separators each costs 1,
+/// and every other digit is worth 0.1, since it could have been one. In a message that is only
+/// digits, what costs 1 is anything but a single `0` between two words.
+pub(super) fn evidence(text: &str, sentence: &str) -> f64 {
+    let words: f64 = sentence
+        .split(' ')
+        .map(|word| {
+            if word.starts_with(|c: char| c.is_ascii_digit()) {
+                -UNKNOWN_WORD_PENALTY
+            } else {
+                RARITY[word.len().min(MAX_WORD_LEN)]
+            }
+        })
+        .sum();
+    let text = text.trim();
+    let is_separator_digit = |c: char| matches!(c, '0' | '1');
+    if text.bytes().all(|byte| byte.is_ascii_digit()) {
+        let message = text.trim_start_matches(is_separator_digit);
+        let before = text.len() - message.len();
+        let between = message
+            .trim_end_matches(is_separator_digit)
+            .split(|c: char| !is_separator_digit(c))
+            .filter(|separator| !matches!(*separator, "" | "0"))
+            .count();
+        words - (before + between) as f64
+    } else {
+        let strays = text.matches(is_separator_digit).count();
+        let digits = text.bytes().filter(u8::is_ascii_digit).count();
+        words - strays as f64 - (digits - strays) as f64 * 0.8f64.log10()
+    }
+}
+
 /// A run of the digits 2 to 9, which is one word.
 struct Token {
     /// Where its first digit is in the text.
@@ -641,9 +694,9 @@ fn ngram_index(letters: &[u8]) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::{
-        best_sentences, build_dictionary, candidates, mark_short_words, tokenize, too_many_unknown,
-        word_key, Pick, QuadgramCounts, T9Decoder, Word, EXTRA_WORDS, KEYPAD, KEYS, MAX_WORD_LEN,
-        SCORE_SCALE, SHORT_WORDS, WORDS,
+        best_sentences, build_dictionary, candidates, evidence, mark_short_words, tokenize,
+        too_many_unknown, word_key, Pick, QuadgramCounts, T9Decoder, Word, EXTRA_WORDS, KEYPAD,
+        KEYS, MAX_WORD_LEN, RARITY, SCORE_SCALE, SHORT_WORDS, WORDS,
     };
     use crate::checkers::athena::Athena;
     use crate::checkers::checker_type::{Check, Checker};
@@ -966,6 +1019,30 @@ mod tests {
         assert_eq!(candidates(text).unwrap(), ["is it the", "is it tie"]);
         let result = decimal.crack(text, &get_athena_checker());
         assert_ne!(result.unencrypted_text.unwrap()[0], "is it the");
+    }
+
+    #[test]
+    fn evidence_tells_messages_from_random_digits() {
+        let of_first = |text: &str| evidence(text, &candidates(text).unwrap()[0]);
+        // A card number, `496 a us won by`, and random digits
+        assert!(of_first("4961120871966029") < 0.0);
+        assert!(of_first("2724612790874020") < 1.25);
+        assert!(of_first("0143 6837 8367 4362") < 1.25);
+        for message in [
+            "43556",
+            "43556 96753",
+            "43556096753",
+            "36 668",
+            "8447 47 2 732738 6377243",
+            "93 273 843 242674667",
+        ] {
+            assert!(of_first(message) > 1.25, "{message}: {}", of_first(message));
+        }
+        // `hello, world.` with 0 for the space and 1 for the punctuation: one stray
+        let spaced = of_first("43556096753");
+        assert!((of_first("43556109675310") - (spaced - 1.0)).abs() < 1e-9);
+        // Longer words are rarer
+        assert!(RARITY[5..].windows(2).all(|pair| pair[0] < pair[1]));
     }
 
     #[test]
