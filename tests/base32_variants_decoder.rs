@@ -1,7 +1,7 @@
 //! End-to-end tests for the Base32 Variants decoder
 //! (<https://github.com/bee-san/Ciphey/issues/921>): the whole search, as the CLI runs it,
-//! has to find the plaintext through base32hex, Crockford's Base32 and z-base-32, and leave
-//! standard Base32 to the Base32 decoder.
+//! has to find the plaintext through base32hex, Crockford's Base32, z-base-32 and the Nano
+//! alphabet, and leave standard Base32 to the Base32 decoder.
 
 use ciphey::checkers::athena::Athena;
 use ciphey::checkers::checker_type::{Check, Checker};
@@ -107,4 +107,16 @@ fn other_bench_inputs_get_no_candidate() {
             result.unencrypted_text
         );
     }
+}
+
+#[test]
+fn a_nano_alphabet_text_is_cracked() {
+    // The fox again, base64.b32encode translated onto Nano's 13456789abcdefghijkmnopqrstuwxyz
+    let result = crack("cjn8ca5jgonp8ts1ebs8yxug63m8yy31fbtptw5m63qqesdk63t8isb1fjiqnyb1ejqpg");
+    let found = (
+        result.text[0].as_str(),
+        path(&result),
+        result.path[0].key.as_deref(),
+    );
+    assert_eq!(found, (FOX, vec!["Base32 Variants"], Some("Nano")));
 }
