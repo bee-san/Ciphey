@@ -142,7 +142,7 @@ impl Crack for Decoder<BaconianDecoder> {
         // Nothing was identified as plaintext. Symbol-mode decodings go to the search to
         // try; case-mode ones are almost always junk, so they are dropped.
         if symbol_mode {
-            results.unencrypted_text = Some(candidates.into_iter().map(|c| c.text).collect());
+            results.set_candidates(candidates.into_iter().map(|c| (c.text, c.key)));
         } else {
             debug!("Failed to decode Baconian: no reading was identified as plaintext");
         }

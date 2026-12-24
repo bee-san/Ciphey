@@ -129,6 +129,8 @@ class OtherTools(unittest.TestCase):
                         "truncated": False,
                         "key": "13",
                         "is_plaintext": True,
+                        "score": 0.76,
+                        "known_words": 1.0,
                         "detection": {
                             "checker": "english",
                             "description": "Words",

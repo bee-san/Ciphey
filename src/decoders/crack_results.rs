@@ -89,6 +89,16 @@ impl CrackResult {
         }
     }
 
+    /// Hands on `candidates`, texts and the key that gave each, that no checker accepted.
+    pub(crate) fn set_candidates(
+        &mut self,
+        candidates: impl IntoIterator<Item = (String, String)>,
+    ) {
+        let (texts, keys) = candidates.into_iter().unzip();
+        self.unencrypted_text = Some(texts);
+        self.candidate_keys = CandidateKeys::Listed(keys);
+    }
+
     /// Converts CrackResult into JSON
     ///
     /// # Errors
