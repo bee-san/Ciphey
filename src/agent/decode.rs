@@ -346,7 +346,7 @@ pub(crate) fn is_strict_english(text: &str) -> bool {
 ///
 /// Two transforms (ROT13 and Reverse), or a reversal and a cracker that may follow it, get 0.86:
 /// 186 of the 189 answers with two transforms were right in the test of held-out sentences in
-/// `docs/benchmark-e2e.md`, and all of the answers behind a reversal and Affine or Beaufort.
+/// `docs/benchmark-e2e.md`, and 1,073 of the 1,074 behind a reversal and Affine or Beaufort.
 ///
 /// The input itself is often wrong there because the corpus is of encoded text: zero-width
 /// characters, acrostics, xxencode and UTF-7 all read as English as they are.

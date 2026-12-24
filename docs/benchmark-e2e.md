@@ -440,6 +440,41 @@ whered be s men ttomullyseasththeveve pe of`. The rule loses one Hill plaintext 
 T9 pairs of three-letter words such as `288 968` (`but you`): one in five random pairs of three
 digits from 2 to 9 reads as two words as well.
 
+**Behind a reversal** (2026-12-24, both builds in one run on a GitHub Actions runner; "before" is
+master at `ed7c5a25`). The rule had also stopped the search from finding Affine and Beaufort under
+Reverse, which builds from October to December did, such as
+`zoybkgpeotgfyzeydtgtcewyzeomipywbsocugtczncpgngzk`. And its test for known words turned down
+sentences with a few names or typing mistakes in them. Now the evidence for the whole answer is
+compared with the number of readings (`src/decoders/evidence.rs`). 100 held-out sentences of 40 to 80
+letters for each row and column, right / wrong:
+
+| encrypted with | no spaces, before | no spaces, now | as written, before | as written, now |
+|---|---:|---:|---:|---:|
+| Affine, then reversed | 0 / 20 | 100 / 0 | 0 / 0 | 100 / 0 |
+| reversed, then Affine | 0 / 19 | 100 / 0 | 0 / 0 | 100 / 0 |
+| Atbash, Caesar, then reversed | 0 / 23 | 100 / 0 | 0 / 1 | 100 / 0 |
+| Beaufort, then reversed | 0 / 1 | 99 / 0 | 0 / 1 | 76 / 0 |
+| Vigenère, then reversed | 100 / 0 | 100 / 0 | 99 / 0 | 99 / 0 |
+| Caesar, then reversed | 85 / 15 | 100 / 0 | 100 / 0 | 100 / 0 |
+| Atbash, then reversed | 77 / 23 | 100 / 0 | 99 / 1 | 99 / 1 |
+| ROT47, then reversed | 87 / 13 | 100 / 0 | 100 / 0 | 100 / 0 |
+| rail fence, then reversed | 41 / 59 | 73 / 27 | 100 / 0 | 100 / 0 |
+| Affine, Caesar, Atbash or Beaufort alone | 400 / 0 | 400 / 0 | 376 / 0 | 376 / 0 |
+
+Of all 4,400 inputs of that test, which has other pairs too, 3,735 are solved instead of 2,569, with
+43 wrong answers instead of 248, and none that was right before is lost. Most of the wrong ones left are
+a rail fence read with a letter or two at the wrong end. A substitution under Reverse, and Affine under
+a rail fence, still need a crib.
+
+| | before | now |
+|---|---:|---:|
+| `no_answer` answered (false positives) | 0/39 | 0/39 |
+| all cases correct | 325/376 | 329/376 |
+| wrong answers | 10 | 6 |
+| the 390 inputs without a plaintext answered | 1/390 | 1/390 |
+| 2,700 others without one (patterns, few letters, shuffled letters, one-time pads, ...) answered | 416 | 154 |
+| run time per case, geometric mean | 1 | 1.02 |
+
 **Giving up early.** Most of the search space of an input without a plaintext is paths that the rule
 leaves out, so the search runs out of them and answers "not found" instead of running to the timeout:
 0.16 s at the median for the `no_answer` cases above, instead of 5.34 s.
