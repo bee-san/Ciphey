@@ -95,7 +95,6 @@ cases! {
     // Was returned unchanged as English
     reversed: "yob llud a kcaJ sekam yalp on dna krow llA" => "All work and no play makes Jack a dull boy";
     atbash: "zggzxp zg wzdm" => "attack at dawn";
-    #[ignore = "Vigenere's key search doesn't find LEMON for this text, so nothing (or a near miss) is found"]
     vigenere: "Elq hepeeiep me phcmqr hyhqf gsi azq zew hepi zsnc xts etzqf oj xts ocmpur" => "The treasure is buried under the old oak tree near the river by the bridge";
     // Was `EERVENDSRETEABTHIESTHEDIN` (Reverse -> Vigenere)
     railfence: "WECRLTEERDSOEEFEAOCAIVDEN" => "WEAREDISCOVEREDFLEEATONCE";

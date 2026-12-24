@@ -157,6 +157,8 @@ pub mod keyboard_layout_decoder;
 pub mod octal_decoder;
 /// The ook_decoder module runs Ook! programs (Brainfuck written as `Ook.` `Ook?` `Ook!`)
 pub mod ook_decoder;
+/// Finds the keys of ciphers whose key letters take turns, such as Vigenère and Porta
+mod periodic_key;
 /// The playfair_decoder module cracks the Playfair cipher
 pub mod playfair_decoder;
 /// The polybius_decoder module decodes the Polybius square cipher

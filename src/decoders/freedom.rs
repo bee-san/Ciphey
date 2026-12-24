@@ -11,6 +11,8 @@
 //!   with it alone the answer must also [outweigh chance](outweighs_chance);
 //! * with two, both must be transforms that people stack, such as ROT13 and Reverse, and the
 //!   answer must be convincing by itself: known words, or a CTF flag with a flag word;
+//! * a cracker that asks for evidence for its key ([`Vigenère`](PROVEN)) may also follow a
+//!   Reverse, if the answer is convincing;
 //! * other paths are [`too_free`] and aren't searched. That also ends the search of an input
 //!   without a plaintext in about a second instead of at the timeout.
 //!
@@ -136,9 +138,19 @@ const STACKED: &[&str] = &[
     "railfence",
 ];
 
+/// The [`FITTING`] crackers that only answer if the plaintext is so much more likely in English
+/// than at random that the number of keys is no explanation (see
+/// [`periodic_key`](super::periodic_key)). A [`REVERSALS`] step before one only doubles the
+/// readings: with 43,000 texts that weren't Vigenère, its cracker had no wrong answer.
+const PROVEN: &[&str] = &["Vigenere"];
+
+/// The [`TRANSFORMS`] with a single reading that a [`PROVEN`] cracker can't undo itself, as it
+/// does Caesar's.
+const REVERSALS: &[&str] = &["Reverse", "Reverse each word"];
+
 /// Whether a path of `decoders` (by name) is too free to follow: two or more steps count as
-/// free (see [`counted_free_steps`]), except two [`STACKED`] transforms with the second one
-/// last.
+/// free (see [`counted_free_steps`]), except two [`STACKED`] transforms, or one of the
+/// [`REVERSALS`] and a [`PROVEN`] cracker, with the second one last.
 ///
 /// A path that is too free stays too free, whatever follows, so the search doesn't extend it.
 pub fn too_free(decoders: &[&str]) -> bool {
@@ -146,7 +158,9 @@ pub fn too_free(decoders: &[&str]) -> bool {
     match free.as_slice() {
         [] | [_] => false,
         [first, second] => {
-            !STACKED.contains(first) || !STACKED.contains(second) || decoders.last() != Some(second)
+            let allowed = STACKED.contains(first) && STACKED.contains(second)
+                || REVERSALS.contains(first) && PROVEN.contains(second);
+            !allowed || decoders.last() != Some(second)
         }
         _ => true,
     }
@@ -353,7 +367,7 @@ mod tests {
     #[test]
     fn a_final_reverse_after_a_fitting_step_is_not_counted() {
         assert!(!too_free(&["Vigenere", "Reverse"]));
-        assert!(too_free(&["Reverse", "Vigenere"]));
+        assert!(too_free(&["Reverse", "Beaufort"]));
         assert!(too_free(&["Reverse", "Vigenere", "Reverse"]));
         assert!(too_free(&["Vigenere", "Reverse", "Base64"]));
         let counted: Vec<_> = counted_free_steps(&["Base64", "Vigenere", "Reverse"]).collect();
@@ -369,14 +383,18 @@ mod tests {
             &["atbash", "Reverse each word"],
             &["Reverse", "Base64", "caesar"],
             &["rot47", "railfence"],
+            &["Reverse", "Vigenere"],
+            &["Base64", "Reverse each word", "Vigenere"],
         ] {
             assert!(!too_free(path), "{path:?}");
         }
         assert!(!is_dead_end(&["Base64", "caesar"]));
         assert!(is_dead_end(&["Reverse", "Base64", "caesar"]));
         assert!(is_dead_end(&["Vigenere", "Reverse"]));
+        assert!(is_dead_end(&["Reverse", "Vigenere"]));
         for path in [
             &["atbash", "Vigenere"][..],
+            &["Vigenere", "Vigenere"],
             &["Reverse", "Affine"],
             &["Reverse", "caesar", "Base64"],
             &["Reverse", "caesar", "Reverse"],
