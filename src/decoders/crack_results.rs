@@ -94,10 +94,7 @@ impl CrackResult {
         &mut self,
         candidates: impl IntoIterator<Item = (String, String)>,
     ) {
-        let (texts, keys): (_, Vec<String>) = candidates.into_iter().unzip();
-        if let [key] = keys.as_slice() {
-            self.key = Some(key.clone());
-        }
+        let (texts, keys) = candidates.into_iter().unzip();
         self.unencrypted_text = Some(texts);
         self.candidate_keys = CandidateKeys::Listed(keys);
     }

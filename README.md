@@ -484,7 +484,7 @@ If nothing was found, the answer says what the search did, so that an assistant 
 }
 ```
 
-<a id="rejected-candidates"></a>If no candidate passes the check, the best ones come first, and each says how close it is. This is the first of 285 that `{"decoder": "affine", "text": "zoybkgpeotgfyzeydtgtcewyzeomipywbsocugtczncpgngzk"}` gives, a text that was reversed first:
+<a id="rejected-candidates"></a>If no candidate passes the check, the best ones come first, and each says how close it is. This is the first of the three that `{"decoder": "affine", "text": "zoybkgpeotgfyzeydtgtcewyzeomipywbsocugtczncpgngzk"}` gives, a text that was reversed first:
 
 ```json
 {
@@ -492,8 +492,8 @@ If nothing was found, the answer says what the search did, so that an assistant 
   "truncated": false,
   "key": "a=25, b=6",
   "is_plaintext": false,
-  "score": 0.2,
-  "known_words": 0.73,
+  "score": 0.33,
+  "known_words": 0.71,
   "reads_backwards": true,
   "reversed": "whatarethenamesofkiryuschikcenandichibanscrawfish",
   "detection": null,

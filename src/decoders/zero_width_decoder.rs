@@ -148,6 +148,9 @@ impl Crack for Decoder<ZeroWidthDecoder> {
             }
         }
 
+        if let [reading] = readings.as_slice() {
+            results.key = Some(reading.key.clone());
+        }
         results.set_candidates(
             readings
                 .into_iter()

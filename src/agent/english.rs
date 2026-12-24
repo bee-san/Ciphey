@@ -63,7 +63,8 @@ mod tests {
         assert_eq!(sentence.known_words, Some(1.0));
         assert_eq!(sentence.reversed, None);
         // Made of the letter pairs of English
-        let gibberish = Reading::of("cengerothe cu be owrtin luns venck tyend aclilol", 0.0);
+        let gibberish = "borilearofe s me dan arom sthe and imm mancthan tosens";
+        let gibberish = Reading::of(gibberish, 0.0);
         assert!(gibberish.score > Some(0.2), "{gibberish:?}");
         assert!(gibberish.known_words < Some(0.7), "{gibberish:?}");
         let random = Reading::of("qzxjvkwpfmdhgtlbnrcysa", 0.0);
