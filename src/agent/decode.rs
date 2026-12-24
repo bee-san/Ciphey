@@ -170,27 +170,30 @@ impl DecodeOutput {
         result: Result<Option<(DecoderResult, Vec<DecoderResult>)>, CipheyError>,
         timeout_secs: u32,
     ) -> Result<Self, String> {
-        let (decoded, others) = match result {
-            Ok(Some(found)) => found,
-            Ok(None) => {
-                return Ok(Self::without_plaintext(
-                    DecodeStatus::NotFound,
-                    timeout_secs,
-                ))
-            }
-            Err(CipheyError::Timeout { .. }) => {
-                return Ok(Self::without_plaintext(
-                    DecodeStatus::TimedOut,
-                    timeout_secs,
-                ))
-            }
-            Err(error) => return Err(error.to_string()),
-        };
-        let Some(answer) = Reading::of(&decoded) else {
-            return Ok(Self::without_plaintext(
+        match result {
+            Ok(Some((decoded, others))) => Ok(Self::found(&decoded, &others, timeout_secs)),
+            Ok(None) => Ok(Self::without_plaintext(
                 DecodeStatus::NotFound,
                 timeout_secs,
-            ));
+            )),
+            Err(CipheyError::Timeout { .. }) => Ok(Self::without_plaintext(
+                DecodeStatus::TimedOut,
+                timeout_secs,
+            )),
+            Err(error) => Err(error.to_string()),
+        }
+    }
+
+    /// The answer of a search of `timeout_secs` seconds that found `decoded`, with `others` as
+    /// its alternatives. The config of the search has to be in use still, see
+    /// [`from_crack`](Self::from_crack).
+    pub(crate) fn found(
+        decoded: &DecoderResult,
+        others: &[DecoderResult],
+        timeout_secs: u32,
+    ) -> Self {
+        let Some(answer) = Reading::of(decoded) else {
+            return Self::without_plaintext(DecodeStatus::NotFound, timeout_secs);
         };
         let alternatives = others
             .iter()
@@ -205,7 +208,7 @@ impl DecodeOutput {
                 checker: other.checker,
             })
             .collect();
-        Ok(Self {
+        Self {
             status: DecodeStatus::Decoded,
             identified_as: identified_as(answer.result),
             confidence: Some(round2(confidence(answer.result))),
@@ -221,7 +224,7 @@ impl DecodeOutput {
                 .iter()
                 .flat_map(|step| step.hash_candidates.iter().cloned())
                 .collect(),
-        })
+        }
     }
 }
 
