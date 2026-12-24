@@ -532,7 +532,7 @@ of them. Right / wrong of 100:
 | 4,430 texts without a plaintext (random, shuffled, one-time pads, patterns, ...) answered | 255 | 255 |
 | corpus v1: right / wrong of 376 | 329 / 6 | 329 / 6 |
 | `no_answer` answered (false positives) | 0/39 | 0/39 |
-| time for a text without a plaintext, mean | 0.41 s | 0.65 s |
+| time for a short text without a plaintext, mean | 0.41 s | 0.65 s |
 | time per case of corpus v1 that both solve, geometric mean | 1 | 1.03 |
 
 Nothing that was right before is lost. The deep pass gave 9,141 of the answers, and 8,992 (98%) are the
@@ -546,7 +546,10 @@ under a rail fence, and Vigenère with a columnar transposition or a scytale, wh
 own, as the rail fence did. A skip cipher under Reverse is found by the first pass, which starts reading at
 the wrong letter.
 
-It is on everywhere, without an option: it runs only if there is no answer yet, and costs a quarter of a second.
+It is on everywhere, without an option: it runs only if there is no answer yet, and it is quick. For a text
+without a plaintext it adds a quarter of a second to a sentence, and 0.3 to 0.9 s on average to 100 to 800
+letters (252 texts, the slowest search took 3.1 s). On one thread, as on the website, a sentence takes 1.0 s
+instead of 0.6 s and 300 letters 2.5 s instead of 1.6 s, natively.
 With `--regex`, `--wordlist` or `--top-results` the first pass leaves nothing out, so there is no deep pass.
 
 **The gate.** Before a release is created, `.github/workflows/release.yml` builds `ciphey` and runs
