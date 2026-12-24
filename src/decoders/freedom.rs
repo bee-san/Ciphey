@@ -248,12 +248,6 @@ fn evidence(text: &str, noise: Noise) -> f64 {
     as_letters.max(as_words) - letters.bytes().map(by_chance).sum::<f64>()
 }
 
-/// The [`evidence`] by words alone for `letters`, ASCII in lower case, against random letters.
-pub(crate) fn word_evidence(letters: &str) -> f64 {
-    let random = 26f64.log10();
-    split_score(letters, |_| -random - STRAY_LETTER_PENALTY) + letters.len() as f64 * random
-}
-
 /// About how many keys the decoder of `step` chose from, as a power of ten: what the evidence for
 /// its text has to be more than.
 pub(crate) fn log10_keys(step: &CrackResult) -> f64 {

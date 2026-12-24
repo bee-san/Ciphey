@@ -9,7 +9,7 @@ use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::time::Duration;
 
-use crate::decoders::freedom::{freedom, log10_keys, too_free, word_evidence, Freedom};
+use crate::decoders::freedom::{freedom, log10_keys, too_free, Freedom};
 use crate::storage::ngrams::LetterRun;
 use crate::{CrackResult, DecoderResult};
 
@@ -71,22 +71,11 @@ impl Evidence {
         }
         let forwards = letter_evidence(letters.iter());
         let backwards = letter_evidence(letters.iter().rev());
-        let is_backwards = backwards > forwards;
-        let mut log10 = forwards.max(backwards);
-        if log10 == f64::NEG_INFINITY {
-            return None;
-        }
-        // Words say more about short texts than letters do, but take longer to find
-        if log10 > 0.0 {
-            if is_backwards {
-                letters.reverse();
-            }
-            log10 = log10.max(word_evidence(&String::from_utf8_lossy(&letters)));
-        }
-        Some(Evidence {
+        let log10 = forwards.max(backwards);
+        (log10 > f64::NEG_INFINITY).then_some(Evidence {
             log10,
             letters: letters.len(),
-            backwards: is_backwards,
+            backwards: backwards > forwards,
         })
     }
 
@@ -366,7 +355,7 @@ mod tests {
 
         let sentence = Evidence::of("The names of the brothers were on the door.").unwrap();
         assert!(sentence.score() > 0.8, "{sentence:?}");
-        assert!(Evidence::of("meetatdawn").unwrap().log10 > MIN_EVIDENCE);
+        assert!(Evidence::of("helloworld").unwrap().log10 > MIN_EVIDENCE);
     }
 
     #[test]
