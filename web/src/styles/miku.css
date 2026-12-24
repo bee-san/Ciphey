@@ -73,7 +73,7 @@
   /* --- Her twin tails, where the window is wide enough to have room beside the text --- */
 
   .main, .page { position: relative; }
-  :is(.view--new, .page)::before, :is(.view--new, .page)::after {
+  :is(.view--new, .chat--new .chat, .page)::before, :is(.view--new, .chat--new .chat, .page)::after {
     position: absolute;
     z-index: -1;
     top: 0;
@@ -83,10 +83,14 @@
   }
   .view--new::before { right: calc(50% + 366px + max(0px, (100vw - 1410px) / 6)); transform: scaleX(-1); }
   .view--new::after { left: calc(50% + 366px + max(0px, (100vw - 1410px) / 6)); }
+  /* (the chat’s column is a little wider) */
+  .chat--new .chat::before { right: calc(50% + 384px + max(0px, (100vw - 1440px) / 6)); transform: scaleX(-1); }
+  .chat--new .chat::after { left: calc(50% + 384px + max(0px, (100vw - 1440px) / 6)); }
   .page::before { right: 100%; transform: scaleX(-1); }
   .page::after { left: 100%; }
   @media (min-width: 1250px) {
     .view--new::before, .view--new::after { content: ""; width: min(calc((100vw - 1010px) / 2), 200px); }
+    .chat--new .chat::before, .chat--new .chat::after { content: ""; width: min(calc((100vw - 1046px) / 2), 200px); }
   }
   @media (min-width: 1500px) {
     .page::before, .page::after { content: ""; width: min(calc((100vw - 1240px) / 2), 200px); }
@@ -171,7 +175,7 @@
 /* The reader's own colours: no drawings behind them */
 @media (forced-colors: active) {
   :root[data-theme="miku"] {
-    :is(.view--new, .page)::before, :is(.view--new, .page)::after, .graph__sizer::before { content: none; }
+    :is(.view--new, .chat--new .chat, .page)::before, :is(.view--new, .chat--new .chat, .page)::after, .graph__sizer::before { content: none; }
     .page-intro:has(+ .workbench), .graph { background-image: none; }
     .spinner { --accent: CanvasText; --pink: CanvasText; }
   }

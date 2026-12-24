@@ -1607,7 +1607,7 @@ await check("miku: picked in the settings, it’s on every page and after a relo
   const look = () =>
     page.evaluate(async () => {
       await document.fonts.ready;
-      const tail = document.querySelector("#view-new, .page");
+      const tail = document.querySelector("#view-new, .chat--new .chat, .page");
       return {
         theme: document.documentElement.dataset.theme,
         font: getComputedStyle(document.body).fontFamily.includes("M PLUS Rounded 1c"),
@@ -1665,7 +1665,7 @@ await check("barbie: picked in the settings, it’s on every page and after a re
   const look = () =>
     page.evaluate(async () => {
       await document.fonts.ready;
-      const side = document.querySelector("#view-new, .page");
+      const side = document.querySelector("#view-new, .chat--new .chat, .page");
       return {
         theme: document.documentElement.dataset.theme,
         fonts: getComputedStyle(document.body).fontFamily.includes("Figtree") && getComputedStyle(document.querySelector("h1")).fontFamily.includes("Pacifico"),
