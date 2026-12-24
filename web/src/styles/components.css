@@ -68,7 +68,7 @@
   /* Wraps rather than overflows where the system font is wide (DejaVu Sans at 320 px) */
   .tools-nav ul { flex-wrap: wrap; }
 }
-@media (max-width: 360px) {
+@media (max-width: 480px) {
   .tools-nav ul { gap: 0; }
   .tools-nav a { padding: 0 var(--medium); }
 }

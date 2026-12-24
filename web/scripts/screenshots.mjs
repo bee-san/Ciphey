@@ -67,6 +67,41 @@ const pickTheme = async (page, name) => {
   await page.click("#settings-done");
 };
 
+/** The chat, with a model that says what `calls` has, one request after another. */
+const chat = async (page, ...messages) => {
+  let asked = 0;
+  await page.setRequestInterception(true);
+  page.on("request", (r) => {
+    if (new URL(r.url()).host !== "openrouter.ai") return r.continue();
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization,content-type" };
+    if (r.method() === "OPTIONS") return r.respond({ status: 204, headers });
+    const [name, args] = CALLS[asked++ % CALLS.length];
+    const delta = { tool_calls: [{ index: 0, id: `call-${asked}`, type: "function", function: { name, arguments: JSON.stringify(args) } }] };
+    return r.respond({ contentType: "text/event-stream", headers, body: `data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason: "tool_calls" }] })}\n\ndata: [DONE]\n\n` });
+  });
+  await page.evaluate(() => localStorage.setItem("ciphey-ai", JSON.stringify({ baseUrl: "https://openrouter.ai/api/v1", apiKey: "not-a-key", remember: true, model: "some/model", maxSteps: 20 })));
+  await page.reload({ waitUntil: "load" });
+  for (const message of messages) {
+    await setValue(page, "#message", message);
+    await page.focus("#message");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.getElementById("stop").hidden && document.querySelector(".turn--ciphey:last-child .turn__end h2"), { timeout: 60_000 });
+  }
+};
+// Base64 of ROT13 of "the flag is hidden under the bridge": the first run stops at the ROT13
+const HIDDEN = "Z3VyIHN5bnQgdmYgdXZxcXJhIGhhcXJlIGd1ciBvZXZxdHI=";
+const CALLS = [
+  ["run_decoder", { text_name: "T0", decoder: "Base64", why: "It ends with an equals sign, as Base64 does." }],
+  ["declare_plaintext", { text_name: "T1", begins: "gur synt", confidence: 0.4, why: "It has words, but I can’t read them." }],
+  ["run_decoder", { text_name: "T0", decoder: "Base64", why: "It was Base64 before." }],
+  ["run_decoder", { text_name: "T1", decoder: "caesar", why: "The hint says that a Caesar cipher is under it." }],
+  ["declare_plaintext", { text_name: "T2", begins: "the flag", confidence: 0.98, why: "A sentence in English." }],
+];
+const CHAT = [`What does this say? ${HIDDEN}`, "That’s not it. Try a Caesar cipher on the result"];
+await shot("chat-first-visit", "chat/", DESKTOP, "light", async () => {});
+await shot("chat", "chat/", DESKTOP, "light", (p) => chat(p, CHAT[0]));
+await shot("chat-reply-dark", "chat/", DESKTOP, "dark", (p) => chat(p, ...CHAT));
+await shot("chat-mobile", "chat/", PHONE, "light", (p) => chat(p, ...CHAT));
 await shot("home-first-visit", "", DESKTOP, "light", async () => {});
 await shot("home-first-visit-mobile", "", PHONE, "light", async () => {});
 await shot("home-first-visit-miku", "", DESKTOP, "dark", async () => {}, "miku");

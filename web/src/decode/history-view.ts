@@ -11,13 +11,13 @@ const date = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short"
 export class HistoryView {
   private sessions: Session[] = parseHistory(load(HISTORY_KEY));
   private current: string | null = null;
-  private readonly find = byId<HTMLInputElement>("find");
+  private readonly query = byId<HTMLInputElement>("find");
 
   constructor(
     private readonly onOpen: (s: Session) => void,
     private readonly onRemoved: (id: string) => void,
   ) {
-    this.find.addEventListener("input", () => this.draw());
+    this.query.addEventListener("input", () => this.draw());
     // Another tab changed it. The session shown here stays this tab's own, as it may be growing
     window.addEventListener("storage", (e) => {
       if (e.key !== HISTORY_KEY && e.key !== null) return;
@@ -30,6 +30,10 @@ export class HistoryView {
 
   get size(): number {
     return this.sessions.length;
+  }
+
+  find(id: string): Session | undefined {
+    return this.sessions.find((s) => s.id === id);
   }
 
   add(s: Session): void {
@@ -69,9 +73,9 @@ export class HistoryView {
     // The first visit's introduction goes once there is a history
     document.documentElement.classList.toggle("has-history", this.sessions.length > 0);
     byId("history-find").hidden = this.sessions.length === 0;
-    if (this.sessions.length === 0) this.find.value = "";
+    if (this.sessions.length === 0) this.query.value = "";
     const now = new Date();
-    const groups = groupByDay(this.sessions, now, this.find.value);
+    const groups = groupByDay(this.sessions, now, this.query.value);
     byId("history-list").replaceChildren(
       ...groups.map((g) =>
         h("section", { "aria-label": g.label }, h("h2", {}, g.label), h("ul", {}, ...g.sessions.map((s) => this.row(s, g.label === "Earlier" ? date : time)))),

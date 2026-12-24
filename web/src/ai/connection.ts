@@ -30,7 +30,8 @@ export class Connection {
   /** What the list of models is of. */
   private listed = "";
 
-  constructor() {
+  /** `ask`: whether the form is open on a first visit. */
+  constructor(ask = true) {
     const { address, key, model, limit } = this.fields;
     const saved = loadAiSettings();
     const group = (label: string, local: boolean) => h("optgroup", { label }, ...SERVICES.filter((s) => Boolean(s.local) === local).map((s) => h("option", {}, s.name)));
@@ -43,7 +44,7 @@ export class Connection {
     this.at = hostOf(saved.baseUrl);
     this.showKey(false);
     this.sync();
-    this.box.open = Object.keys(this.wrong()).length > 0;
+    this.box.open = ask && this.missing().length > 0;
 
     this.service.addEventListener("change", () => {
       const chosen = SERVICES.find((s) => s.name === this.service.value);
@@ -87,9 +88,19 @@ export class Connection {
     return !first;
   }
 
+  /** What keeps a run from starting, without showing it in the form. */
+  missing(): string[] {
+    return Object.values(this.wrong());
+  }
+
+  /** Shows what is wrong with a field, for when the form is opened. */
+  note(field: Field, message: string): void {
+    this.say(field, message);
+  }
+
   /** Shows what a service said about a field, and opens the form. */
   blame(field: Field, message: string): void {
-    this.say(field, message);
+    this.note(field, message);
     this.box.open = true;
   }
 
