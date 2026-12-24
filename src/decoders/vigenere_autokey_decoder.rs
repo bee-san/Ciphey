@@ -30,7 +30,7 @@
 //! case inside words. This rules out Base64, hexadecimal and the other encodings.
 
 use super::crack_results::CrackResult;
-use super::interface::{Crack, Decoder};
+use super::interface::{Crack, Decoder, MAX_GUESSES};
 use crate::checkers::CheckerTypes;
 use crate::storage::ENGLISH_FREQS;
 use gibberish_or_not::Sensitivity;
@@ -182,7 +182,7 @@ impl Crack for Decoder<VigenereAutokeyDecoder> {
             return results;
         }
 
-        let candidates = rank_letters(&search_letters(text));
+        let candidates = rank_letters(&search_letters(text), CHECK_FITNESS);
         let Some(best) = candidates.first() else {
             trace!("Vigenère autokey found no primer that gives English");
             return results;
@@ -215,6 +215,18 @@ impl Crack for Decoder<VigenereAutokeyDecoder> {
             results.key = Some(primer);
         }
         results
+    }
+
+    fn best_guesses(&self, text: &str) -> Vec<(String, String)> {
+        if !Census::of(text).worth_searching() {
+            return Vec::new();
+        }
+        let primers = rank_letters(&search_letters(text), f32::NEG_INFINITY).into_iter();
+        let primers = primers.map(|candidate| primer_string(&candidate.primer));
+        primers
+            .take(MAX_GUESSES)
+            .map(|primer| (decrypt(text, &primer), primer))
+            .collect()
     }
 
     /// Gets all tags for this decoder
@@ -325,8 +337,8 @@ fn search_letters(text: &str) -> Vec<u8> {
 }
 
 /// The best primers for `letters`, best first: at most [`MAX_CHECKED`] of them, each with
-/// a [`fitness`] of at least [`CHECK_FITNESS`], and no two with the same decryption.
-fn rank_letters(letters: &[u8]) -> Vec<Candidate> {
+/// a [`fitness`] of at least `least`, and no two with the same decryption.
+fn rank_letters(letters: &[u8], least: f32) -> Vec<Candidate> {
     let n = letters.len();
     let longest = MAX_PRIMER.min(n / LETTERS_PER_PRIMER_LETTER);
     if longest == 0 {
@@ -365,7 +377,7 @@ fn rank_letters(letters: &[u8]) -> Vec<Candidate> {
 
     let mut kept: Vec<Candidate> = Vec::with_capacity(MAX_CHECKED);
     for candidate in candidates {
-        if candidate.fitness < CHECK_FITNESS || kept.len() == MAX_CHECKED {
+        if candidate.fitness < least || kept.len() == MAX_CHECKED {
             break;
         }
         if kept.iter().all(|other| other.plain != candidate.plain) {
@@ -798,7 +810,7 @@ mod tests {
 
     /// The primers the search ranks for `text`, with their fitness, best first.
     fn rank_primers(text: &str) -> Vec<(f32, String)> {
-        rank_letters(&search_letters(text))
+        rank_letters(&search_letters(text), CHECK_FITNESS)
             .into_iter()
             .map(|candidate| (candidate.fitness, primer_string(&candidate.primer)))
             .collect()

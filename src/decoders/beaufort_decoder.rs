@@ -41,7 +41,7 @@
 
 use super::affine_decoder::BIGRAM_LOG_PROBS;
 use super::crack_results::CrackResult;
-use super::interface::{Crack, Decoder};
+use super::interface::{Crack, Decoder, MAX_GUESSES};
 use super::periodic_key::{repetition, Alphabets, KeySearch};
 use super::vigenere_autokey_decoder::QUADGRAMS;
 use super::vigenere_decoder::letter_values;
@@ -261,6 +261,15 @@ impl Crack for Decoder<BeaufortDecoder> {
         results
     }
 
+    fn best_guesses(&self, text: &str) -> Vec<(String, String)> {
+        if !passes_gates(text) {
+            return Vec::new();
+        }
+        let keys = refined_keys(text).into_iter().take(MAX_GUESSES);
+        keys.map(|key| (decrypt(text, &key.name), key.name))
+            .collect()
+    }
+
     /// Gets all tags for this decoder
     fn get_tags(&self) -> &Vec<&str> {
         &self.tags
@@ -349,6 +358,31 @@ fn rank_keys(text: &str) -> Vec<(f32, String)> {
 
 /// [`rank_keys`] without the gates. `text` has at least [`MIN_LETTERS`] ASCII letters.
 fn search_keys(text: &str) -> Vec<(f32, String)> {
+    // With a crib, the crib alone decides
+    let crib = get_config().regex.is_some();
+    refined_keys(text)
+        .into_iter()
+        .filter(|key| key.score >= MIN_CHECKED_SCORE)
+        .filter(|key| crib || key.evidence >= MIN_EVIDENCE)
+        .take(MAX_CHECKED)
+        .map(|key| (key.score, key.name))
+        .collect()
+}
+
+/// A key that the search ended with.
+#[derive(Debug)]
+struct RefinedKey {
+    /// Its score, see [`rank_keys`].
+    score: f32,
+    /// Its evidence, see [`Candidate`](super::periodic_key::Candidate).
+    evidence: f64,
+    /// The key in capitals.
+    name: String,
+}
+
+/// The best keys for `text`, however bad, the best first: at most [`KEYS_REFINED`]. None if it is
+/// a pattern or Vigenère.
+fn refined_keys(text: &str) -> Vec<RefinedKey> {
     let cipher: Vec<u8> = letter_values(text).collect();
     let start = &cipher[..cipher.len().min(REPETITION_LETTERS)];
     if repetition(start) > MAX_REPETITION * start.len() as f64 {
@@ -388,22 +422,14 @@ fn search_keys(text: &str) -> Vec<(f32, String)> {
         refined.push((scorer.score(key), key.to_vec()));
     }
     sort_best_first(&mut refined);
-    trace!(
-        "Beaufort keys: {:?}",
-        refined
-            .iter()
-            .map(|(score, key)| (*score, key_string(key)))
-            .collect::<Vec<_>>()
-    );
-    // With a crib, the crib alone decides
-    let crib = get_config().regex.is_some();
+    let refined = refined.into_iter().map(|(score, key)| RefinedKey {
+        score,
+        name: key_string(&key),
+        evidence: search.periodic(key).evidence,
+    });
+    let refined: Vec<RefinedKey> = refined.collect();
+    trace!("Beaufort keys: {refined:?}");
     refined
-        .into_iter()
-        .filter(|(score, _)| *score >= MIN_CHECKED_SCORE)
-        .filter(|(_, key)| crib || search.periodic(key.clone()).evidence >= MIN_EVIDENCE)
-        .take(MAX_CHECKED)
-        .map(|(score, key)| (score, key_string(&key)))
-        .collect()
 }
 
 /// The cheap checks, in one pass over the text: at least [`MIN_LETTERS`] ASCII letters,

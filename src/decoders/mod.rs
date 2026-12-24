@@ -46,7 +46,9 @@
 //! ([`Decoded::plaintext`](crate::decoders::Decoded::plaintext)). If they accept none,
 //! you get, unmarked, the decodings it would hand on to the search for you to judge: all
 //! 25 Caesar shifts, say, or a Base64 decoding that isn't English. Crackers with many keys
-//! hand on only their best few, or none. Only empty and repeated decodings are dropped.
+//! hand on only their best few, or none (with
+//! [`DecodeOptions::best_guesses`](crate::decoders::DecodeOptions::best_guesses) the best few
+//! even if they are sure that those are wrong). Only empty and repeated decodings are dropped.
 //! Text that isn't in the decoder's format gives no candidates. The hash cracker also
 //! lists the hash types the text can be
 //! ([`Decoded::hash_candidates`](crate::decoders::Decoded::hash_candidates)).

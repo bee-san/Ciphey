@@ -289,7 +289,8 @@ fn crack_cover(
         trace!("Null cipher: no candidate reads as words");
         return results;
     }
-    results.unencrypted_text = Some(best.into_iter().map(|reading| reading.message).collect());
+    let best = best.into_iter();
+    results.set_candidates(best.map(|reading| (reading.message, reading.rule.to_string())));
     results
 }
 

@@ -18,6 +18,7 @@ use serde::Serialize;
 use super::crack_results::CrackResult;
 use super::hash_decoder::HashCandidate;
 use super::interface::{Crack, Decoder};
+use super::DECODER_MAP;
 use crate::checkers::athena::Athena;
 use crate::checkers::checker_type::{Check, Checker};
 use crate::checkers::human_checker::without_prompts;
@@ -34,6 +35,9 @@ pub struct Decoded {
     /// The decodings, the one Ciphey's checks accepted first. See the
     /// [module docs](crate::decoders#what-comes-back) for which decodings these are.
     pub candidates: Vec<Candidate>,
+    /// Whether `candidates` were decrypted with a key from the caller, and not cracked.
+    #[serde(skip)]
+    pub with_key: bool,
     /// The hash types the text can be, whether or not the hash was cracked. Only the
     /// [`hash`](crate::decoders::hash) decoder fills it in. See
     /// [`identify_hash`](crate::decoders::identify_hash).
@@ -85,7 +89,22 @@ impl Decoded {
         Decoded {
             decoder: result.decoder,
             candidates,
+            with_key: false,
             hash_candidates: result.hash_candidates,
+        }
+    }
+
+    /// Adds the decoder's [`best_guesses`](Crack::best_guesses) for `text` to its candidates.
+    fn add_guesses(&mut self, text: &str) {
+        let decoder = DECODER_MAP[self.decoder].get::<()>();
+        for (text, key) in decoder.best_guesses(text) {
+            if self.candidates.iter().all(|known| known.text != text) {
+                self.candidates.push(Candidate {
+                    text,
+                    key: Some(key),
+                    detection: None,
+                });
+            }
         }
     }
 }
@@ -155,6 +174,9 @@ pub struct DecodeOptions {
     /// Decrypt with this key instead of cracking, in the format of
     /// [`DecoderInfo::key_format`]. `None`, the default, cracks.
     pub key: Option<String>,
+    /// Whether a cracker that rejects its own best decryptions returns the best few of them, with
+    /// their keys, instead of nothing. They are candidates that no check accepted. Default false.
+    pub best_guesses: bool,
 }
 
 impl DecodeOptions {
@@ -162,7 +184,14 @@ impl DecodeOptions {
     pub fn with_key(key: impl Into<String>) -> Self {
         DecodeOptions {
             key: Some(key.into()),
+            ..DecodeOptions::default()
         }
+    }
+
+    /// Sets [`DecodeOptions::best_guesses`].
+    pub fn best_guesses(mut self, wanted: bool) -> Self {
+        self.best_guesses = wanted;
+        self
     }
 }
 
@@ -232,7 +261,13 @@ pub fn decode_with(
         name: name.to_string(),
     })?;
     match (&options.key, &entry.key) {
-        (None, _) => Ok((entry.crack)(text)),
+        (None, _) => {
+            let mut decoded = (entry.crack)(text);
+            if options.best_guesses && decoded.plaintext().is_none() {
+                decoded.add_guesses(text);
+            }
+            Ok(decoded)
+        }
         (Some(key), Some(support)) => (support.decrypt)(text, key),
         (Some(_), None) => Err(CipheyError::KeyNotSupported { decoder: info.name }),
     }
@@ -369,6 +404,7 @@ where
     Decoded {
         decoder: name_of::<T>(),
         candidates,
+        with_key: true,
         hash_candidates: Vec::new(),
     }
 }

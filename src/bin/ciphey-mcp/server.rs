@@ -306,10 +306,15 @@ impl CipheyMcp {
             ROT47\"), when you have the key (a Vigenère keyword, a Caesar shift, an XOR key, the \
             number of rails), or to see every decoding a decoder gives. Without `key`, encodings \
             are decoded and ciphers cracked by trying every key; with `key`, the text is \
-            decrypted with it. Returns the candidate decodings, each with `is_plaintext` \
-            (whether ciphey's plaintext checks accept it) and `detection` (what they \
-            recognised). `status` is `plaintext_found`, `no_plaintext` (judge the candidates \
-            yourself) or `no_candidates` (the text isn't in that decoder's format). It decodes \
+            decrypted with it. Returns the candidate decodings, the best first, each with its \
+            `key`, `is_plaintext` (whether ciphey's plaintext checks accept it) and `detection` \
+            (what they recognised). `status` is `plaintext_found`, `no_plaintext` (the checks \
+            rejected them all) or `no_candidates` (the text isn't in that decoder's format). In \
+            a rejected candidate, `score` says how English its letters are, from 0 (chance, or \
+            another layer) to 1, and `known_words` how much of it is English words: about 0.5 \
+            is chance too, and near 1 the key is right or nearly. With `reads_backwards`, read \
+            `reversed`. Rejected candidates are clues, not answers: if you can't read one as a \
+            whole sentence, it is the wrong decoder or there is no plaintext. It decodes \
             one layer: to peel several yourself, call it once per layer, with the text you got \
             as `text` and the steps so far as `history`. The answer then has a picture of the \
             whole chain (an SVG file in `svg` and a PNG; `include_svg: false` leaves it out). To \
@@ -338,6 +343,7 @@ impl CipheyMcp {
             an English checker and a source code checker. Returns `is_plaintext` and the `detection`: which `checker` \
             accepted the text, its `description` (such as `Internet Protocol (IP) Address \
             Version 4` or `Words` for English) and, for LemmeKnow, a `confidence` from 0 to 1. \
+            `reads_backwards` means that it is English from right to left: see `reversed`. \
             Use it to check a decoding, to choose between candidates, or to see whether text \
             needs decoding at all.",
         annotations(
