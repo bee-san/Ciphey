@@ -330,7 +330,8 @@ times don't compare.
   this run, cracks them: 16 of 16.
 * `language`: German, French and Italian pass in every form, Spanish only as hex, the other eight
   languages not at all ([#1161](https://github.com/bee-san/Ciphey/issues/1161)).
-* `short`: the same six cases as in the baseline ([#1255](https://github.com/bee-san/Ciphey/issues/1255)).
+* `short`: the same six cases as in the baseline. [#1270](https://github.com/bee-san/Ciphey/pull/1270),
+  merged after this run, finds five of them: 14 of 15. The sixth is `go` in a Caesar cipher.
 * `flag` and `long`: a flag under Vigenère, and a long text in Base64 inside hex.
 * `chain`: 9, 10, 8 and 3 of the ten chains of 2, 3, 4 and 5 layers are solved.
 * `no_answer`: random capitals (Hill) and English-like letters (Baconian behind ROT47)

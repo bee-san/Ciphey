@@ -1112,13 +1112,12 @@ impl AStar {
 
     /// Ends the search, which ran into `end`, and frees what it leaves behind.
     ///
-    /// If it found nothing but [`AStar::short_answers`], `send` gets the best one, with the
-    /// others as its alternatives, and the search ends with [`StepEnd::Found`].
+    /// Any [`AStar::short_answers`] are sent now, and the search ends with [`StepEnd::Found`]:
+    /// the best one with the others as its alternatives, or in `top_results` mode each by itself,
+    /// after the other results. Otherwise there are no other results, or the search would have
+    /// ended with them.
     fn end(&mut self, mut end: StepEnd, send: Sender<'_>) -> StepEnd {
         let mut short_answers = std::mem::take(&mut self.short_answers);
-        if !self.seen_results.is_empty() {
-            short_answers.clear();
-        }
         // Once the user has agreed to one, the others aren't asked about
         short_answers.retain(|node| human_checker(&short_plaintext(&node.state.text.concat())));
         if short_answers.is_empty() {

@@ -32,7 +32,8 @@ microseconds.
    third punctuation, or a flag without a flag word when the input was flag-shaped. It also
    rejects answers behind too many decoders that can bend any text into words
    (`src/decoders/freedom.rs`; [benchmark-e2e.md](benchmark-e2e.md#inputs-with-no-answer-the-release-gate)
-   has the rule and what it costs).
+   has the rule and what it costs). Short words behind encodings are kept for the end
+   ([Short words](#short-words)).
 5. **The human checker** (`src/checkers/human_checker.rs`) has the last word: Ciphey shows
    the candidate and asks y/N. `-d` (and API mode) turns it off, so the first candidate the
    checkers accept is the answer. A candidate the human rejected is never asked about again.
@@ -202,13 +203,31 @@ Text that rules 2, 3 and 5 to 7 reject is still accepted if gibberish-or-not fin
 [other languages](#languages) Ciphey compiles in, and is then reported as `Words (French)`
 and so on, in the result, the human checker's prompt and `--top-results`.
 
-A **word** (`is_known_word`) is a word of 1 to 3 letters from `english_short_words.txt`
+A **word** (`is_known_word`) is a word of 1 to 3 letters from `english_short_words.txt` or
+`MODERN_SHORT_WORDS`, which has the ones old books lack, such as `ok`, `mom` and `bus`
 (`a`, `is`, `me`, `i'm`: gibberish-or-not's word list has many more short "words", 246 of
 the 676 strings of two letters such as `bk` and `cx`, which wrong keys make all the time),
 a word of 4 or more letters in
 gibberish-or-not's English word list, or a word of 10+ letters it doesn't have that splits
 into words (`understanding`) or scores -4.6 or better with varied letters
 (`decompresses`, not `otstontnottr`).
+
+#### Short words
+
+The checker takes no word of one to three letters by itself, and no phrase of such words
+without one of three letters (`go on`): ciphers with many keys make them of any short text.
+But Base64, hex, decimal and other encodings have one reading of an input. So the search keeps
+words of two or three letters, and phrases of short words, that it reaches through encodings
+alone (`Freedom::Fixed` in `src/decoders/freedom.rs`). If it ends without another answer, or
+runs out of time, the one with the fewest steps is the answer, and the others are its
+alternatives. It is reported as `Short word`, and `decode` gives it a confidence of 0.6. With a
+crib the search doesn't keep any.
+
+Of 52 short words and phrases (`cat`, `OK`, `go on`) in 17 encodings, 870 inputs in all, none
+was found before this and SHORT_RIGHT are now. SHORT_WRONG got the same kind of wrong answer as
+before, from a cipher (`LACE` through ROT47 and the periodic table). Of 1,410 inputs without a
+plaintext, 1,020 of them short, 12 get a short word, most of them from Morse code and small
+numbers, where a word is often there: `.-- .` is `WE`.
 
 #### What the English rules do
 
@@ -588,13 +607,11 @@ Base64 (a crib finds all five), and #1031's Vigenère sentence, see below.
 - **Other languages** are mostly missed: French, German and Spanish sentences pass only
   when gibberish-or-not's English pack takes them (31% of the informational set at Medium),
   until their own packs are measured and compiled in ([Languages](#languages)).
-- **Short plaintext** ([#1255](https://github.com/bee-san/Ciphey/issues/1255)): 6 of corpus v1's
-  15 short cases aren't found. A single word of one to three letters is never accepted, not
-  even behind one encoding (`dog` in Base64, `yes` URL-encoded, `OK` in octal), nor are two
-  words without one of three letters (`go on`), and the short-word list, from old books, lacks
-  `hi`, `ok` and `mom` (`hi mom`). Four-letter words aren't accepted from Caesar, ROT47,
-  railfence or Vigenère, and a Caesar shift of a five-letter word can be another word (`Lorry`
-  and `Fills`).
+- **Short plaintext**: a word of one letter is never accepted, and one of two or three letters
+  only behind encodings ([Short words](#short-words)), not behind a cipher: `jr` can be `go`
+  or `we`, and only a crib can tell. So corpus v1's `short.04` isn't found. Four-letter words
+  aren't accepted from Caesar, ROT47, railfence or Vigenère, and a Caesar shift of a
+  five-letter word can be another word (`Lorry` and `Fills`).
 - **Vigenère** ([#1254](https://github.com/bee-san/Ciphey/issues/1254)): the decoder's key search
   is weaker than Beaufort's. The search used to make up for it with Atbash and then Beaufort,
   which undoes Vigenère too, but the rule in `src/decoders/freedom.rs` rejects that path. Of
