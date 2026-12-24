@@ -311,14 +311,14 @@ impl SearchReport {
     }
 }
 
-/// Two ciphers that people use one after the other, in the order that undoes them, the most
-/// common first.
+/// Two ciphers that people may use one after the other, in the order that undoes them, the most
+/// common first. The deep pass has most of the common ones, these are what it leaves out.
 const COMMON_PAIRS: &[(&str, &str)] = &[
-    ("railfence", "Monoalphabetic Substitution"),
     ("Vigenere", "Columnar Transposition"),
-    ("Columnar Transposition", "Vigenere"),
-    ("Vigenere", "Affine"),
-    ("caesar", "Porta"),
+    ("Affine", "Vigenere"),
+    ("railfence", "Columnar Transposition"),
+    ("railfence", "Playfair"),
+    ("caesar", "Playfair"),
 ];
 
 /// The first cipher in `path`, if there is one.
@@ -441,7 +441,7 @@ mod tests {
             )
         };
         assert!(report(&[]).skipped.is_empty());
-        let skipped = report(&["railfence", "caesar"]).skipped;
+        let skipped = report(&["railfence", "atbash"]).skipped;
         assert!(!skipped.is_empty());
         for (first, second) in skipped {
             assert_eq!(first, "railfence");

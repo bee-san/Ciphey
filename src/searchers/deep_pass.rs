@@ -92,7 +92,6 @@ const UNDER_FENCE: &[&str] = &[
     "Vigenere Autokey",
     "Trithemius",
     "Hill",
-    "Playfair",
     "Bifid",
 ];
 
@@ -382,7 +381,6 @@ mod tests {
             (&[], "Porta"),
             (&["railfence"], "caesar"),
             (&["railfence"], "Porta"),
-            (&["Reverse"], "Affine"),
             (&["Reverse"], "Bifid"),
             (&["railfence", "Affine"], "railfence"),
             (&["caesar"], "Base64"),

@@ -576,8 +576,7 @@ fn a_search_that_found_nothing_reports_what_it_did() {
     assert!(answer.skipped.unwrap().contains("regex"));
     let steps = &answer.next_steps;
     assert!((1..=3).contains(&steps.len()), "{steps:?}");
-    assert_eq!(steps[0].arguments["text"], "asycrnbltghdmfpwkvjxzq");
-    assert!(steps[1].arguments["regex"].is_string(), "{steps:?}");
+    assert!(steps[0].arguments["regex"].is_string(), "{steps:?}");
 
     // With a crib no pair of ciphers is left out
     let crib = options().regex("no such plaintext").unwrap();

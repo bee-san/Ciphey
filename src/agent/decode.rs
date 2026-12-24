@@ -739,8 +739,19 @@ mod tests {
         // One cipher step: 77 of 81
         assert_eq!(with(vec![base64(), caesar()]), 90.0);
         assert_eq!(with(vec![vigenere()]), 90.0);
-        // Any other cipher step after one: only found with a crib or a wordlist
-        assert!(with(vec![caesar(), vigenere()]) < 70.0);
+        // Any other cipher step after one: from the deep pass if there is enough evidence
+        assert_eq!(
+            with(vec![caesar(), vigenere()]),
+            DEEP_PASS_CONFIDENCE * 100.0
+        );
+        // Else only `--top-results` lists it
+        let short = "the lazy dog";
+        let step = |name| CrackResult {
+            decoder: name,
+            ..step(&Decoder::<CaesarDecoder>::new(), short, "English Checker")
+        };
+        let path = vec![step("caesar"), step("Vigenere")];
+        assert!(confidence(&found(short, path)) < 0.7);
         // Reversing after a key-fitting step isn't counted, as in the search
         let reverse = || {
             step(
