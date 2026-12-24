@@ -351,6 +351,8 @@ pub mod soundex_decoder;
 /// The substitution_generic_decoder module handles generic substitution ciphers
 pub mod substitution_generic_decoder;
 
+/// What the Brainfuck decoders share: a check that the brackets are in order
+mod brainfuck;
 /// The brainfuck_dialects_decoder module runs Alphuck, Pikalang, ReverseFuck, Blub!,
 /// Binaryfuck and Spoon programs (Brainfuck with other symbols)
 pub mod brainfuck_dialects_decoder;
