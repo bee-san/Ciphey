@@ -81,13 +81,21 @@ impl LetterRun {
 /// Common words of one to three characters, one per line, sorted.
 static SHORT_WORDS: &str = include_str!("english_short_words.txt");
 
-/// The words in [`SHORT_WORDS`].
-static SHORT_WORD_LIST: Lazy<Vec<&'static str>> = Lazy::new(|| SHORT_WORDS.lines().collect());
+/// The words in [`SHORT_WORDS`] and [`MODERN_SHORT_WORDS`], sorted.
+static SHORT_WORD_LIST: Lazy<Vec<&'static str>> = Lazy::new(|| {
+    let mut words: Vec<&str> = SHORT_WORDS.lines().chain(MODERN_SHORT_WORDS).collect();
+    words.sort_unstable();
+    words
+});
 
 /// Short words of modern English that the 19th-century books the list is built from
-/// hardly use.
-const MODERN_SHORT_WORDS: [&str; 11] = [
-    "app", "hey", "hi", "id", "lol", "mom", "ok", "pc", "tv", "web", "wow",
+/// hardly use, or write with a capital (`God`). They occur 15 times or more per million words
+/// today, like the words of the list in those books. Names and most abbreviations are left out.
+const MODERN_SHORT_WORDS: [&str; 49] = [
+    "app", "ban", "bat", "bug", "bus", "cop", "dad", "egg", "era", "fan", "fee", "fox", "gap",
+    "god", "guy", "gym", "hey", "hi", "hip", "id", "jet", "kid", "kit", "lab", "lol", "map", "mix",
+    "mom", "mum", "net", "ok", "pan", "pc", "pet", "pie", "pin", "pop", "pub", "spy", "sub", "tag",
+    "tap", "tip", "toy", "tv", "van", "web", "wow", "yep",
 ];
 
 /// `english_bigrams.txt` as log10 probabilities, indexed `[first][second]`.
@@ -181,7 +189,7 @@ pub fn bigram_fitness(text: &str) -> Option<f64> {
 /// Whether `word`, in lower case, is a common English word of one to three characters,
 /// such as `a`, `is`, `me` or `i'm`.
 pub fn is_short_word(word: &str) -> bool {
-    SHORT_WORD_LIST.binary_search(&word).is_ok() || MODERN_SHORT_WORDS.contains(&word)
+    SHORT_WORD_LIST.binary_search(&word).is_ok()
 }
 
 #[cfg(test)]
@@ -262,5 +270,11 @@ mod tests {
         assert!(words
             .iter()
             .all(|w| (1..=3).contains(&w.len()) && *w == w.to_lowercase()));
+        // The modern words aren't in it already
+        assert!(SHORT_WORD_LIST.windows(2).all(|pair| pair[0] < pair[1]));
+        assert_eq!(
+            SHORT_WORD_LIST.len(),
+            words.len() + MODERN_SHORT_WORDS.len()
+        );
     }
 }

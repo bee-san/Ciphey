@@ -60,7 +60,7 @@ pub struct DecimalDecoder;
 const MAX_DIGITS: usize = 7;
 
 /// Fewer numbers than this are too likely to be something else, like a score (`3-1`) or a
-/// time (`12:30`).
+/// time (`12:30`), unless they are two letters (`104 105` is `hi`).
 const MIN_CODES: usize = 3;
 
 impl Crack for Decoder<DecimalDecoder> {
@@ -154,10 +154,16 @@ fn decode_decimal(text: &str) -> Option<String> {
             codes
         }
         numbers => {
-            if numbers.len() < MIN_CODES || numbers.iter().any(|n| n.len() > MAX_DIGITS) {
+            if numbers.iter().any(|n| n.len() > MAX_DIGITS) {
                 return None;
             }
-            numbers.iter().map(|number| parse_digits(number)).collect()
+            let codes: Vec<u32> = numbers.iter().map(|number| parse_digits(number)).collect();
+            let is_letter = |&code: &u32| u8::try_from(code).is_ok_and(|b| b.is_ascii_alphabetic());
+            let are_two_letters = codes.len() == 2 && codes.iter().all(is_letter);
+            if codes.len() < MIN_CODES && !are_two_letters {
+                return None;
+            }
+            codes
         }
     };
 
@@ -522,10 +528,14 @@ mod tests {
     }
 
     #[test]
-    fn fails_with_fewer_than_three_numbers() {
+    fn fewer_than_three_numbers_have_to_be_two_letters() {
+        assert_eq!(crack("104 105").as_deref(), Some("hi"));
+        assert_eq!(crack("String.fromCharCode(104,105)").as_deref(), Some("hi"));
         assert_eq!(crack("104"), None);
-        assert_eq!(crack("104 105"), None);
-        assert_eq!(crack("String.fromCharCode(104,105)"), None);
+        // `h!`, `<-`, and é and è in Latin-1
+        assert_eq!(crack("104 33"), None);
+        assert_eq!(crack("60:45"), None);
+        assert_eq!(crack("233 232"), None);
     }
 
     #[test]
