@@ -31,6 +31,7 @@
 
 use super::crack_results::CrackResult;
 use super::interface::{Crack, Decoder, MAX_GUESSES};
+use super::periodic_key::is_pattern;
 use crate::checkers::CheckerTypes;
 use crate::storage::ENGLISH_FREQS;
 use gibberish_or_not::Sensitivity;
@@ -221,7 +222,11 @@ impl Crack for Decoder<VigenereAutokeyDecoder> {
         if !Census::of(text).worth_searching() {
             return Vec::new();
         }
-        let primers = rank_letters(&search_letters(text), f32::NEG_INFINITY).into_iter();
+        let letters = search_letters(text);
+        if is_pattern(&letters) {
+            return Vec::new();
+        }
+        let primers = rank_letters(&letters, f32::NEG_INFINITY).into_iter();
         let primers = primers.map(|candidate| primer_string(&candidate.primer));
         primers
             .take(MAX_GUESSES)

@@ -44,7 +44,7 @@ use super::crack_results::CrackResult;
 use super::interface::{Crack, Decoder};
 use super::periodic_key::{is_pattern, Alphabets, KeySearch};
 use super::vigenere_autokey_decoder::QUADGRAMS;
-use super::vigenere_decoder::{letter_values, SEARCH_LETTERS};
+use super::vigenere_decoder::{guess_keys, letter_values};
 use crate::checkers::CheckerTypes;
 use crate::config::get_config;
 use crate::storage::ENGLISH_FREQS;
@@ -260,13 +260,7 @@ impl Crack for Decoder<BeaufortDecoder> {
         if !passes_gates(text) {
             return Vec::new();
         }
-        let letters: Vec<u8> = letter_values(text).take(SEARCH_LETTERS).collect();
-        let search = KeySearch {
-            alphabets: &*ALPHABETS,
-            letters: &letters,
-        };
-        let keys = search.guesses().into_iter();
-        let keys = keys.map(|key| key_string(&key.shifts));
+        let keys = guess_keys(text, &ALPHABETS).into_iter();
         keys.map(|key| (decrypt(text, &key), key)).collect()
     }
 

@@ -2420,6 +2420,11 @@ fn best_guesses_dont_replace_an_answer_or_a_format() {
         ("vigenere", "XQKZXQKZXQKZXQKZXQKZXQKZXQKZ"),
         ("beaufort", "XQKZXQKZXQKZXQKZXQKZXQKZXQKZ"),
         ("porta", "XQKZXQKZXQKZXQKZXQKZXQKZXQKZ"),
+        // THOSEING would make `wantersithoseingwantersi...` of it
+        (
+            "vigenere_autokey",
+            "phblizfophblizfophblizfophblizfophblizfo",
+        ),
         ("base64", "!!!"),
     ] {
         assert_eq!(

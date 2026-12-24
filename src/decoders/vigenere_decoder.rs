@@ -27,7 +27,7 @@ pub(super) static ALPHABETS: Lazy<Alphabets<26>> =
     Lazy::new(|| Alphabets::new(|letter, shift| (letter + 26 - shift) % 26));
 
 /// Only this many letters at the start are searched, ten for each letter of the longest key.
-pub(super) const SEARCH_LETTERS: usize = 290;
+const SEARCH_LETTERS: usize = 290;
 
 /// Highest index of coincidence of a long ciphertext, see [`could_be_polyalphabetic`].
 pub(super) const MAX_COINCIDENCE: f64 = 0.062;
@@ -119,13 +119,7 @@ impl Crack for Decoder<VigenereDecoder> {
         if !could_be_polyalphabetic(text, MAX_COINCIDENCE) {
             return Vec::new();
         }
-        let letters: Vec<u8> = letter_values(text).take(SEARCH_LETTERS).collect();
-        let search = KeySearch {
-            alphabets: &*ALPHABETS,
-            letters: &letters,
-        };
-        let keys = search.guesses().into_iter();
-        let keys = keys.map(|key| key_string(&key.shifts));
+        let keys = guess_keys(text, &ALPHABETS).into_iter();
         keys.map(|key| (decrypt(text, &key), key)).collect()
     }
 
@@ -150,6 +144,17 @@ impl Crack for Decoder<VigenereDecoder> {
     fn get_link(&self) -> &str {
         self.link
     }
+}
+
+/// The best keys for `text` with these `alphabets`, in capitals, see [`KeySearch::guesses`].
+pub(super) fn guess_keys(text: &str, alphabets: &Alphabets<26>) -> Vec<String> {
+    let letters: Vec<u8> = letter_values(text).take(SEARCH_LETTERS).collect();
+    let search = KeySearch {
+        alphabets,
+        letters: &letters,
+    };
+    let keys = search.guesses().into_iter();
+    keys.map(|key| key_string(&key.shifts)).collect()
 }
 
 /// The ASCII letters of `text` as 0 to 25. Other letters aren't part of the cipher's alphabet, and
