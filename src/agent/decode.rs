@@ -387,7 +387,7 @@ pub(crate) fn is_strict_english(text: &str) -> bool {
 }
 
 /// The [`confidence`] of an answer that the deep pass found.
-const DEEP_PASS_CONFIDENCE: f64 = 0.75;
+const DEEP_PASS_CONFIDENCE: f64 = 0.8;
 
 /// How likely `result` is to be the right plaintext, from 0 to 1.
 ///

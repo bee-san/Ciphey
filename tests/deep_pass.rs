@@ -15,11 +15,11 @@ const LIGHTHOUSE: &str =
 
 #[test]
 #[serial]
-fn a_letter_cipher_over_a_rail_fence_is_cracked() {
+fn a_rail_fence_and_affine_are_cracked() {
     assert_cracked(
         "crhdememuemrfzncahbfrmmggutmasdmzbrdmgtmq",
         "maybeevenifyouhaventbeenthereforalongtime",
-        &["Affine", "railfence"],
+        &["railfence", "Affine"],
     );
 }
 
