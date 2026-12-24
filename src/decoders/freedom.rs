@@ -290,24 +290,16 @@ pub(crate) fn outweighs_readings(path: &[CrackResult], text: &str) -> bool {
     words_will_do && is_convincing(text) && (!is_unspaced_sentence(text) || evidence(text) >= 0.0)
 }
 
-/// About how many keys the decoder of `step` chose from, as a power of ten: what the evidence for
-/// its text has to be more than.
+/// [`log10_readings`], or about how many there are if that doesn't know the decoder of `step`: a
+/// few for a transform, and for a cracker 26!, the number of alphabets. It is for texts that no
+/// checker accepted, where a guess that is too high does no harm.
 pub(crate) fn log10_keys(step: &CrackResult) -> f64 {
-    let key = step.key.as_deref().unwrap_or_default();
-    let letters = key.bytes().filter(u8::is_ascii_alphabetic).count() as f64;
-    match (step.decoder, freedom(step.decoder)) {
-        (_, Freedom::Fixed) => 0.0,
-        // The Caesar shifts, ROT47's 93, Affine's 285, the rail fence's 72
-        ("caesar", _) => 1.4,
-        ("rot47", _) => 2.0,
-        ("Affine", _) => 2.5,
-        ("railfence", _) => 1.9,
-        (_, Freedom::Transform) => 1.2,
-        ("Hill", _) => hill_decoder::log10_keys(key),
-        ("Vigenere" | "Vigenere Autokey" | "Beaufort", _) => letters * 26f64.log10(),
-        ("Porta", _) => letters * 13f64.log10(),
-        // 26!, which is also about how many Playfair squares there are
-        (_, Freedom::Fitting) => 26.0,
+    let known = log10_readings(step);
+    match freedom(step.decoder) {
+        _ if known > 0.0 => known,
+        Freedom::Fixed => 0.0,
+        Freedom::Transform => 1.2,
+        Freedom::Fitting => 26.6,
     }
 }
 

@@ -320,8 +320,6 @@ impl SearchReport {
 /// Two ciphers that people use one after the other, in the order that undoes them, the most
 /// common first.
 const COMMON_PAIRS: &[(&str, &str)] = &[
-    ("Reverse", "Affine"),
-    ("Reverse", "Beaufort"),
     ("Reverse", "Monoalphabetic Substitution"),
     ("atbash", "Vigenere"),
     ("railfence", "Affine"),
