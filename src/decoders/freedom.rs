@@ -32,6 +32,9 @@ use super::{hill_decoder, t9_decoder};
 use crate::storage::ngrams::LetterRun;
 
 /// How a decoder can turn text that says nothing into text that passes the checks.
+///
+/// The search also takes words too short for the checkers (`dog`) behind [`Freedom::Fixed`]
+/// steps alone, if it finds nothing else.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Freedom {
     /// Its output is fixed by its input, and most inputs aren't valid: Base64, hex, and
