@@ -81,8 +81,20 @@ nothing to draw, so the buttons are off, and their tooltip says why.
 
 Settings has the themes (light and dark, the command line's Capptucin, Darcula and Girly Pop,
 [tron-ui](https://github.com/bee-san/tron-ui)'s Tron Legacy, CLU and ENCOM, two after Neon
-Genesis Evangelion, Evangelion and NERV, Hatsune Miku, Barbie, and Lumon, after Severance), word
-lists, the search's options, and what pyWhat should leave out.
+Genesis Evangelion, Evangelion and NERV, Hatsune Miku, Barbie, and Lumon, after Severance), the
+sound of typing, word lists, the search's options, and what pyWhat should leave out.
+
+### The sound of typing
+
+Each key typed in a text box makes a soft, deep “thock”, like a keyboard with foam in it. It's on
+until it's switched off in Settings, and that counts for every page and theme.
+`src/shell/key-sounds.ts` computes the sound with the Web Audio API, so there's no file to
+download: a thump that falls from 300 to 170 Hz and a tap of noise under 600 Hz, 60 ms in all.
+Pitch and level vary a little from key to key, and the wide keys are deeper.
+
+Shortcuts (a paste is one), modifiers, Escape, the arrow keys and a key held down are silent, and
+keys less than 30 ms apart make one sound. The browser's audio is first asked for at the first key,
+since browsers don't allow it sooner, and let go after half a minute without one.
 
 ### Word lists
 
@@ -571,7 +583,7 @@ design/                                                  the social card, and th
   where only `http(s)` links become links. The links in pyWhat's results open in a new tab
   with `rel="noopener noreferrer"`, and every page sets `referrer: no-referrer`.
 - What the site stores, all of it in this browser: in `localStorage`, `ciphey-theme`,
-  `ciphey-settings`, `ciphey-word-lists` and `ciphey-history`, and from the AI page `ciphey-ai`,
+  `ciphey-key-sounds`, `ciphey-settings`, `ciphey-word-lists` and `ciphey-history`, and from the AI page `ciphey-ai`,
   its connection, with the key only if it's to be remembered; in `sessionStorage`, the hand-off
   between tools. The history holds the texts checked, their plaintexts and the start
   of the other texts tried, for the newest 100 texts or 2 million characters. Each can be
@@ -656,6 +668,9 @@ The target is WCAG 2.2 AA.
   text leaves nothing of the last one on the page, and a long text it kept in part is whole
   again when opened; word lists, themes and settings are kept,
   and a crib that isn't a valid regex is explained and not used;
+- a key typed in a text box of any page makes one sound, and shortcuts, modifiers, a key held down
+  and buttons none; no audio is asked for before the first key; and the switch in Settings turns it
+  off for every page and after a reload;
 - the default theme's two fonts are on the page and the name in flags is on the home page, not in the
   command line's themes, which have only its shapes, and none of it in a theme with its own;
 - a Tron theme picked in Settings is on all three pages and after a reload, and its fonts,
