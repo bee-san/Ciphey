@@ -11,7 +11,7 @@ jobs:
     strategy:
       matrix:
         include:
-          - { side: A, ref: b77524e034016570b5d86b00f3fbc92e7d2b3577 }
+          - { side: A, ref: 6aba0079d556af1549f61a051a67675ee5ac0f17 }
           - { side: B, ref: "" }
     steps:
       - run: apk add --no-cache git bash musl-dev openssl-dev openssl-libs-static pkgconf gcc g++ make tar
@@ -31,7 +31,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { side: A, set: good }
           - { side: B, set: good }
+          - { side: A, set: junk }
           - { side: B, set: junk }
     steps:
       - uses: actions/checkout@v4
@@ -60,7 +62,7 @@ jobs:
     strategy:
       matrix:
         include:
-          - { side: A, ref: b77524e034016570b5d86b00f3fbc92e7d2b3577 }
+          - { side: A, ref: 6aba0079d556af1549f61a051a67675ee5ac0f17 }
           - { side: B, ref: "" }
     steps:
       - uses: actions/checkout@v4
