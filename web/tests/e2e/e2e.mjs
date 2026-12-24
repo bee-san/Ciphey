@@ -2460,7 +2460,7 @@ async function answered(page, turns = 1) {
   await page.waitForFunction((n) => document.getElementById("stop").hidden && document.querySelectorAll(".turn--ciphey").length === n && document.querySelector(".turn--ciphey:last-child .turn__end h2"), { timeout: 60_000 }, turns);
   return text(page, ".turn--ciphey:last-child .turn__end h2");
 }
-const pressIn = (page, selector, label) => page.evaluate((s, l) => [...document.querySelectorAll(`${s} :is(button, a)`)].find((b) => b.textContent === l).click(), selector, label);
+const pressButton = (page, selector, label) => page.evaluate((s, l) => [...document.querySelectorAll(`${s} :is(button, a)`)].find((b) => b.textContent === l).click(), selector, label);
 const chatRows = (page) => page.$$eval(".turn--ciphey:last-child .step", (rows) => rows.map((r) => r.querySelector(".step__name").textContent));
 
 await check("chat: every page links to it, and it can be listed", async () => {
@@ -2490,11 +2490,11 @@ await check("chat: an example fills the box, and without a connection the answer
     await say(page, `Decode this: ${LAYERS}`);
     assert((await answered(page)) === "The Connection Isn’t Set Up", await text(page, "#turns"));
     assert(/Enter an API key from OpenRouter\./.test(await text(page, ".notice")) && page.asked.length === 0, await text(page, ".notice"));
-    await pressIn(page, ".turn", "Set Up Connection");
+    await pressButton(page, ".turn", "Set Up Connection");
     assert((await page.evaluate(() => document.activeElement.id)) === "key", "the focus isn’t on the key");
     await page.type("#key", AI_KEY);
     await page.type("#model", "some/model");
-    await pressIn(page, ".turn", "Try Again");
+    await pressButton(page, ".turn", "Try Again");
     assert((await answered(page)) === "Plaintext Found", await text(page, "#turns"));
     const stored = await page.evaluate(() => Object.values(localStorage).concat(Object.values(sessionStorage)).join());
     assert(stored.includes(LIGHTHOUSE_TEXT) && !stored.includes(AI_KEY), "the conversation isn’t kept, or the key is");
@@ -2519,11 +2519,11 @@ await check("chat: an answer has the plaintext, the decoders on the way, and a l
       window.__copied = [];
       navigator.clipboard.writeText = async (t) => void window.__copied.push(t);
     });
-    await pressIn(page, ".turn", "Copy");
+    await pressButton(page, ".turn", "Copy");
     assert((await page.evaluate(() => window.__copied.join())) === LIGHTHOUSE_TEXT, "Copy");
     // Twice: the history has it once
     for (const visit of [1, 2]) {
-      await Promise.all([page.waitForNavigation({ waitUntil: "load" }), pressIn(page, ".turn", "Open on Home Page")]);
+      await Promise.all([page.waitForNavigation({ waitUntil: "load" }), pressButton(page, ".turn", "Open on Home Page")]);
       const r = await decodeResult(page);
       assert(page.url() === base && r.plaintext === LIGHTHOUSE_TEXT && r.path === "Input > Base64 > Hexadecimal > Reverse > Caesar", JSON.stringify(r));
       assert((await page.$$eval(".history__item", (els) => els.length)) === 1, `visit ${visit}: the history`);
@@ -2576,7 +2576,7 @@ await check("chat: Escape stops a run and keeps its steps, it can go on, a reloa
     await engineReady(page);
     assert((await answered(page)) === "Stopped" && (await chatRows(page)).join() === "1. Base64", "after a reload");
     hang = false;
-    await pressIn(page, ".turn", "Continue");
+    await pressButton(page, ".turn", "Continue");
     assert((await answered(page)) === "No Plaintext Found", await text(page, "#turns"));
     await page.click("#new");
     assert(await page.evaluate(() => !document.querySelector(".turn") && !document.getElementById("examples").hidden && document.activeElement.id === "message" && sessionStorage.getItem("ciphey-chat") === null), "New Chat didn’t clear the page");
@@ -2607,7 +2607,7 @@ await check("chat: what can go wrong with a service is explained in the conversa
   await onChat([{ error: [429, "Slow down"] }, { calls: [["give_up", { why: "Enough." }]] }], {}, CONNECTED, async (page) => {
     await say(page, LAYERS);
     await page.waitForFunction(() => /^openrouter\.ai is limiting requests\. Trying again in \d+ seconds?\.$/.test(document.querySelector(".turn__status p")?.textContent ?? ""));
-    await pressIn(page, ".turn", "Try Now");
+    await pressButton(page, ".turn", "Try Now");
     assert((await answered(page)) === "No Plaintext Found", "Try Now");
   });
   return `${seen.length + 1} errors`;
@@ -2872,7 +2872,7 @@ for (const [theme, width] of [["light", 1280], ["dark", 1280], ["light", 375], [
       await look("running");
       await page.click("#stop");
       await answered(page);
-      await pressIn(page, ".turn", "Continue");
+      await pressButton(page, ".turn", "Continue");
       await answered(page);
       await page.click(".turn__steps summary");
       await look("answer");

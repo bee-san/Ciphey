@@ -22,7 +22,7 @@
 .sidebar__logo img { display: block; box-sizing: border-box; width: auto; height: calc(3 * var(--grid)); }
 .sidebar .button { justify-content: flex-start; }
 .sidebar__toggle { display: none; }
-.sidebar__settings { flex: none; }
+:is(.sidebar__chat, .sidebar__settings) { flex: none; }
 .sidebar__settings[aria-current] { background: var(--accent-soft); border-color: var(--accent-border); font-weight: 700; }
 
 .history { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--large); }
