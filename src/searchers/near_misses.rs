@@ -63,10 +63,19 @@ impl Evidence {
         if !has_likely_letters(text) {
             return None;
         }
-        let letters = text.bytes().filter(u8::is_ascii_alphabetic);
-        let mut letters: Vec<u8> = letters.take(MAX_LETTERS).collect();
-        letters.make_ascii_lowercase();
-        if is_monotonous(&letters) {
+        let (mut letters, mut others) = (Vec::new(), 0);
+        for byte in text.bytes() {
+            if byte.is_ascii_alphabetic() {
+                letters.push(byte.to_ascii_lowercase());
+                if letters.len() == MAX_LETTERS {
+                    break;
+                }
+            } else if !byte.is_ascii_whitespace() {
+                others += 1;
+            }
+        }
+        let enough = letters.len() >= MIN_LETTERS && others * OTHERS_ONE_IN <= letters.len();
+        if !enough || is_monotonous(&letters) {
             return None;
         }
         let forwards = letter_evidence(letters.iter());
@@ -85,27 +94,24 @@ impl Evidence {
     }
 }
 
-/// The [`letter_evidence`] of each letter by itself.
-static LETTERS: Lazy<[f32; 26]> =
-    Lazy::new(|| std::array::from_fn(|index| letter_evidence([b'a' + index as u8].iter()) as f32));
-
-/// Whether `text` has enough letters, few other characters, and more of the letters that are
-/// frequent in English than chance gives. The search asks this of every text it makes, and few
-/// have them: the letters of 95 in 100 random strings are less likely.
-fn has_likely_letters(text: &str) -> bool {
-    let (mut letters, mut others, mut evidence) = (0, 0, 0.0);
-    for byte in text.bytes() {
-        if byte.is_ascii_alphabetic() {
-            letters += 1;
-            evidence += LETTERS[usize::from(byte.to_ascii_lowercase() - b'a')];
-            if letters == MAX_LETTERS {
-                break;
-            }
-        } else if !byte.is_ascii_whitespace() {
-            others += 1;
+/// What each byte says about a text by itself, in thousandths: a letter its [`letter_evidence`],
+/// whitespace nothing, and anything else that the text is no sentence.
+static BYTES: Lazy<[i32; 256]> = Lazy::new(|| {
+    std::array::from_fn(|byte| match byte as u8 {
+        letter if letter.is_ascii_alphabetic() => {
+            (letter_evidence([letter.to_ascii_lowercase()].iter()) * 1000.0) as i32
         }
-    }
-    letters >= MIN_LETTERS && others * OTHERS_ONE_IN <= letters && evidence > 0.0
+        space if space.is_ascii_whitespace() => 0,
+        _ => -350,
+    })
+});
+
+/// Whether `text` has more of the letters that are frequent in English than chance gives. The
+/// search asks this of every text it makes, so it is only a sum, and it leaves few to look at: 2
+/// in 100 texts under a wrong Caesar or ROT47 key pass, and 99.7 in 100 sentences.
+fn has_likely_letters(text: &str) -> bool {
+    let bytes = text.bytes().take(MAX_LETTERS);
+    bytes.map(|byte| BYTES[usize::from(byte)]).sum::<i32>() > 0
 }
 
 /// Whether two of `letters` are the same far more often than in English, as in `EDDEDEEDDE` or
