@@ -8,7 +8,7 @@ import { bytes, count, plural } from "../lib/format";
 import { SENSITIVITIES } from "../lib/protocol";
 import { addWords, DEFAULTS, listChars, loadLists, loadSettings, MAX_LIST_CHARS, parseTags, roomFor, saveLists, saveSettings, type Settings, type WordList, wordChars, wordsOf } from "../lib/settings";
 import { announce, byId, h, icon, notify, readTextFile, setError, wireFileInput } from "../shell/dom";
-import { keySoundsOn, setKeySounds } from "../shell/key-sounds";
+import { buttonSoundsOn, setButtonSounds, setTypingSounds, typingSoundsOn } from "../shell/sounds";
 import { chosenTheme, setTheme, systemTheme, THEMES } from "../shell/theme";
 
 const FULL = "The browser has no room to save this list. Remove another one first.";
@@ -24,7 +24,8 @@ export class SettingsView {
   settings: Settings = loadSettings();
   lists: WordList[] = loadLists();
 
-  private readonly keySounds = byId<HTMLInputElement>("key-sounds");
+  private readonly buttonSounds = byId<HTMLInputElement>("button-sounds");
+  private readonly typingSounds = byId<HTMLInputElement>("typing-sounds");
   private readonly timeout = byId<HTMLInputElement>("timeout");
   private readonly topResults = byId<HTMLInputElement>("top-results");
   private readonly regex = byId<HTMLInputElement>("regex");
@@ -45,7 +46,8 @@ export class SettingsView {
   private readonly clear = byId<HTMLButtonElement>("clear-history");
 
   constructor(private readonly host: SettingsHost) {
-    this.keySounds.addEventListener("change", () => setKeySounds(this.keySounds.checked));
+    this.buttonSounds.addEventListener("change", () => setButtonSounds(this.buttonSounds.checked));
+    this.typingSounds.addEventListener("change", () => setTypingSounds(this.typingSounds.checked));
     this.timeout.addEventListener("change", () => {
       const t = checkTimeout(this.timeout.value);
       // A number out of range goes to the nearest one that's allowed
@@ -99,7 +101,8 @@ export class SettingsView {
   /** Puts the saved values in the fields. */
   fill(): void {
     const s = this.settings;
-    this.keySounds.checked = keySoundsOn();
+    this.buttonSounds.checked = buttonSoundsOn();
+    this.typingSounds.checked = typingSoundsOn();
     this.timeout.value = String(s.timeout);
     byId<HTMLInputElement>(`sens-${s.sensitivity}`).checked = true;
     this.topResults.checked = s.topResults;

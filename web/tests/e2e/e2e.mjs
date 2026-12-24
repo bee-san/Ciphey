@@ -10,7 +10,8 @@
 // made and can be decoded further; the answer's card opens everything known about it, to copy
 // or share; the steps can be saved as an SVG; the history, the word lists and the themes are kept; a bad
 // crib is reported at the crib; Share makes a link with a preview, and the link that one leads
-// to opens and runs its search; a key typed in a text box makes a sound, unless that is switched off.
+// to opens and runs its search; every button clicks like a key of a
+// keyboard, unless that is switched off, and typing does if it's switched on.
 // Identify: a few strings are identified and highlighted, and the filters and sorting work. Is it language?: a sentence
 // is language, a keyboard mash isn't. The AI page and the chat: a scripted model steers the real decoders to
 // a plaintext, the chat streams, keeps and edits its conversations, and what can go wrong with a service is explained. On every page: axe-core finds no WCAG 2.2 A/AA or
@@ -114,15 +115,58 @@ function assert(condition, message) {
 }
 
 /**
+ * Runs in the page, before its scripts: writes down each sound it plays in `__heard` (which of the
+ * recording's seven keys, whether it goes down or comes up, and how fast), its AudioContexts in
+ * `__audio`, and in `__decoded` how many recordings are ready. `__peak()` is the loudest sample that
+ * went to the speakers in the last 0.7 seconds.
+ */
+function listen() {
+  window.__heard = [];
+  window.__audio = [];
+  const start = AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start = function (when, offset, duration) {
+    const slot = Math.round(offset / 0.14);
+    window.__heard.push({ key: slot % 7, up: slot >= 7, rate: this.playbackRate.value });
+    return start.call(this, when, offset, duration);
+  };
+  window.AudioContext = class extends AudioContext {
+    constructor(...rest) {
+      super(...rest);
+      window.__audio.push(this);
+    }
+  };
+  const decode = BaseAudioContext.prototype.decodeAudioData;
+  BaseAudioContext.prototype.decodeAudioData = async function (data) {
+    const decoded = await decode.call(this, data);
+    window.__decoded = (window.__decoded ?? 0) + 1;
+    return decoded;
+  };
+  const connect = AudioNode.prototype.connect;
+  AudioNode.prototype.connect = function (to, ...rest) {
+    if (to instanceof AudioDestinationNode) {
+      const tap = new AnalyserNode(to.context, { fftSize: 32768 });
+      connect.call(this, tap);
+      window.__peak = () => {
+        const samples = new Float32Array(tap.fftSize);
+        tap.getFloatTimeDomainData(samples);
+        return samples.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
+      };
+    }
+    return connect.call(this, to, ...rest);
+  };
+}
+
+/**
  * A fresh page (own cache and storage), recording requests, console errors and CSP violations.
  * `github` answers the page's requests to GitHub: raw URLs and what to respond, or a function
  * of the request that returns it. A request to any other URL there counts as one that left the
  * site. The AI page's requests to its service are answered the same way.
  * `theme` is the device's, and `saved` one picked in the settings before. `stored` is what else
  * localStorage has. `budget` replaces the memory budget, in MiB, that the page gives its searches;
- * `window.__budgets` has the page's own.
+ * `window.__budgets` has the page's own. With `audio`, what is played is written down (see listen());
+ * `without` names something this browser doesn't have.
  */
-async function open(path, { width = 1280, height = 900, theme = "light", saved, stored, reducedMotion = false, deviceMemory, budget, userAgent, on = browser, github } = {}) {
+async function open(path, { width = 1280, height = 900, theme = "light", saved, stored, reducedMotion = false, deviceMemory, budget, userAgent, on = browser, github, audio, without } = {}) {
   const context = await on.createBrowserContext();
   const page = await context.newPage();
   if (userAgent) await page.setUserAgent(userAgent);
@@ -141,6 +185,8 @@ async function open(path, { width = 1280, height = 900, theme = "light", saved, 
       };
     }, budget);
   }
+  if (audio) await page.evaluateOnNewDocument(listen);
+  if (without) await page.evaluateOnNewDocument((name) => delete window[name], without);
   if (saved) await page.evaluateOnNewDocument((t) => localStorage.setItem("ciphey-theme", t), saved);
   if (stored) await page.evaluateOnNewDocument((s) => Object.entries(s).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v))), stored);
   await page.setViewport({ width, height, deviceScaleFactor: 1 });
@@ -1781,33 +1827,189 @@ await check("theme: the button switches theme and the choice is remembered", asy
   }
 });
 
-// --- The sound of typing --------------------------------------------------------------------
+// --- The sounds -----------------------------------------------------------------------------
 
-/** Counts what the page asks of the browser's audio from now on. */
-const countSounds = (page) =>
-  page.evaluate(() => {
-    window.__sounds = 0;
-    window.__audio = [];
-    const start = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function (...rest) {
-      window.__sounds++;
-      return start.apply(this, rest);
-    };
-    window.AudioContext = class extends AudioContext {
-      constructor(...rest) {
-        super(...rest);
-        window.__audio.push(this);
-      }
-    };
+/** What the page had the browser play since it was last asked: `["3 down", "3 up"]`. */
+async function heard(page, act) {
+  await page.evaluate(() => void (window.__heard = []));
+  await act();
+  // As long as a sound may take to come, and more than the 60 ms between a key's two
+  await new Promise((r) => setTimeout(r, 300));
+  return page.evaluate(() => window.__heard.map((s) => `${s.key} ${s.up ? "up" : "down"}`));
+}
+
+/** One key that went down and came up again. */
+const pair = (sounds) => sounds.length === 2 && /^\d down$/.test(sounds[0]) && sounds[1] === sounds[0].replace("down", "up");
+const assertPair = (sounds, what) => assert(pair(sounds), `${what} played [${sounds}], not a key going down and up`);
+const assertSilent = (sounds, what) => assert(sounds.length === 0, `${what} played [${sounds}]`);
+const recordingsReady = (page) => page.waitForFunction(() => window.__decoded === 1, { timeout: 30_000 });
+const middle = (page, selector) =>
+  page.$eval(selector, (el) => {
+    el.scrollIntoView({ block: "center" });
+    const r = el.getBoundingClientRect();
+    return [r.x + r.width / 2, r.y + r.height / 2];
   });
 
-/** How many sounds `act` made. Keys less than 30 ms apart make one, so it waits before. */
-async function sounds(page, act) {
-  await new Promise((r) => setTimeout(r, 60));
-  const before = await page.evaluate(() => window.__sounds);
-  await act(page.keyboard);
-  return (await page.evaluate(() => window.__sounds)) - before;
+for (const [path, selector] of [["", "#open-settings"], ["identify/", "#theme-toggle"], ["language/", 'label[for="sens-low"]'], ["chat/", "#theme-toggle"], ["ai/", "#theme-toggle"], ["privacy.html", "#theme-toggle"]]) {
+  await check(`sound: a button on ${path || "home"} clicks, and it reaches the speakers`, async () => {
+    const page = await open(path, { audio: true });
+    try {
+      await recordingsReady(page);
+      assert((await page.evaluate(() => window.__audio.length)) === 0, "the browser’s audio was asked for before a press");
+      assertPair(await heard(page, () => page.click(selector)), "the first press");
+      assertPair(await heard(page, () => page.click(selector)), "the second press");
+      const { rates, contexts, state, peak } = await page.evaluate(() => ({ rates: window.__heard.map((s) => s.rate), contexts: window.__audio.length, state: window.__audio[0].state, peak: window.__peak() }));
+      assert(rates[0] === rates[1] && rates[0] >= 0.97 && rates[0] <= 1.03, `played at ${rates}`);
+      assert(contexts === 1 && state === "running", `${contexts} AudioContexts, ${state}`);
+      // (the recordings peak at 0.25 to 0.57, and are played at 0.315)
+      assert(peak > 0.05 && peak < 0.5, `what is played peaks at ${peak}`);
+      return `peak ${peak.toFixed(2)}`;
+    } finally {
+      await page.closeAll();
+    }
+  });
 }
+
+await check("sound: a press lets go once, over its own control, with the mouse and the keyboard", async () => {
+  const page = await open("", { audio: true });
+  try {
+    await recordingsReady(page);
+    const { mouse, keyboard } = page;
+    const press = (selector) => heard(page, () => page.click(selector));
+    const example = await middle(page, "#examples button");
+
+    const away = await heard(page, async () => {
+      await mouse.move(...example);
+      await mouse.down();
+      await mouse.move(5, 5);
+      await mouse.up();
+    });
+    assert(away.length === 1 && away[0].endsWith("down"), `a press that slid away played [${away}]`);
+    assertSilent(await heard(page, () => mouse.click(...example, { button: "right" })), "the right button");
+    assertSilent(await press("#new-title"), "a heading");
+    assertSilent(await press("#input"), "a text box");
+    assertSilent(await heard(page, () => page.$eval("#open-settings", (el) => el.click())), "a click made by code");
+    assertPair(await press("#settings-done"), "Back");
+    await page.$eval("#open-file", (el) => (el.disabled = true));
+    assertSilent(await press("#open-file"), "a disabled button");
+    await page.$eval("#open-file", (el) => {
+      el.disabled = false;
+      el.setAttribute("aria-disabled", "true");
+      el.addEventListener("click", (e) => e.stopImmediatePropagation(), { capture: true });
+    });
+    assertSilent(await press("#open-file"), "a button that says it’s disabled");
+    await middle(page, ".home-footer summary");
+    assertPair(await press(".home-footer summary"), "a summary");
+    assertSilent(
+      await heard(page, async () => {
+        await page.$eval(".home-footer p a", (el) => el.addEventListener("click", (e) => e.preventDefault()));
+        await page.click(".home-footer p a");
+      }),
+      "a link in a text",
+    );
+
+    for (const key of ["Enter", "Space"]) {
+      await page.focus("#open-settings");
+      assertPair(await heard(page, () => keyboard.press(key)), `${key} on Settings`);
+      assert(await page.$eval("#view-settings", (el) => !el.hidden), `${key} didn’t open the settings`);
+      await page.focus("#settings-done");
+      assertPair(await heard(page, () => keyboard.press(key)), `${key} on Back`);
+    }
+    await page.focus("#open-settings");
+    const held = await heard(page, async () => {
+      await keyboard.down("Space");
+      for (let i = 0; i < 3; i++) await keyboard.down("Space");
+      await keyboard.up("Space");
+    });
+    assertPair(held, "a key held down");
+    assertSilent(await heard(page, () => keyboard.press("Tab")), "Tab");
+
+    // A box and its label are one control, and so are a theme and its picture
+    for (const selector of ['label[for="top-results"]', "#top-results", 'label[for="sens-high"]', "#themes label:nth-child(3)"]) {
+      await middle(page, selector);
+      const before = await page.$eval(selector, (el) => (el.control ?? el).checked);
+      assertPair(await press(selector), selector);
+      assert((await page.$eval(selector, (el) => (el.control ?? el).checked)) !== before, `${selector} didn’t change`);
+    }
+    assertSilent(await press('label[for="regex"]'), "the label of a text box");
+    await page.focus("#top-results");
+    assertPair(await heard(page, () => keyboard.press("Space")), "Space on a switch");
+    assertSilent(await heard(page, () => keyboard.press("Enter")), "Enter on a switch");
+    return "one press, one key";
+  } finally {
+    await page.closeAll();
+  }
+});
+
+await check("sound: a tap clicks, and a scroll that begins on a button is silent", async () => {
+  const page = await open("", { audio: true, width: 390, height: 600 });
+  try {
+    await recordingsReady(page);
+    await page.setViewport({ width: 390, height: 600, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+    const cdp = await page.createCDPSession();
+    const top = () => page.evaluate(() => window.scrollY);
+    /** Waits until the page has stopped: a tap before that only stops it. */
+    const still = () =>
+      page.waitForFunction(
+        () =>
+          new Promise((r) => {
+            const at = window.scrollY;
+            setTimeout(() => r(window.scrollY === at), 200);
+          }),
+      );
+    /** Drags an example up with a finger that first rests on it for `rest` ms. */
+    const scroll = async (rest) => {
+      const [x, y] = await middle(page, "#examples button:nth-child(2)");
+      await still();
+      const before = await top();
+      const touch = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+      const sounds = await heard(page, async () => {
+        await touch("touchStart", [{ x, y }]);
+        await new Promise((r) => setTimeout(r, rest));
+        for (let i = 1; i <= 8; i++) await touch("touchMove", [{ x, y: y - 18 * i }]);
+        await touch("touchEnd", []);
+      });
+      assert((await top()) > before, "the page didn’t scroll");
+      return sounds;
+    };
+    assertSilent(await scroll(0), "a scroll");
+    await still();
+    await middle(page, "#open-settings");
+    await still();
+    assertPair(await heard(page, () => page.tap("#open-settings")), "the first tap");
+    assert(await page.$eval("#view-settings", (el) => !el.hidden), "the tap didn’t open the settings");
+    assertPair(await heard(page, () => page.tap("#settings-done")), "the second tap");
+    assertSilent(await scroll(0), "a scroll, once audio is on");
+    await still();
+    const rested = await scroll(200);
+    assert(rested.length === 1 && rested[0].endsWith("down"), `a press that became a scroll played [${rested}]`);
+    return "a tap is heard, a scroll isn’t";
+  } finally {
+    await page.closeAll();
+  }
+});
+
+await check("sound: a link that looks like a button clicks, and opens its page at once", async () => {
+  const page = await open("identify/", { audio: true });
+  try {
+    await recordingsReady(page);
+    const [x, y] = await middle(page, '.tools-nav a[href$="language/"]');
+    const down = await heard(page, async () => {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+    });
+    assert(down.length === 1 && down[0].endsWith("down"), `played [${down}]`);
+    await Promise.all([page.waitForNavigation({ waitUntil: "load" }), page.mouse.up()]);
+    assert(page.url().endsWith("/language/"), page.url());
+    await page.goto(`${base}identify/`, { waitUntil: "load" });
+    await recordingsReady(page);
+    const chosen = await heard(page, () => page.click("#sort"));
+    assert(chosen.length > 0 && chosen[0].endsWith("down"), `a select played [${chosen}]`);
+    return "down before it leaves";
+  } finally {
+    await page.closeAll();
+  }
+});
 
 /** What makes no sound in a text box. */
 const QUIET = {
@@ -1824,70 +2026,101 @@ const QUIET = {
 };
 
 for (const [path, box] of [["", "#input"], ["identify/", "#text"], ["language/", "#text"], ["chat/", "#message"], ["ai/", "#input"]]) {
-  await check(`sound: each key typed on ${path || "home"} makes one, and nothing else does`, async () => {
-    const page = await open(path);
-    try {
-      await countSounds(page);
-      await page.click(box);
-      for (const [what, act] of Object.entries(QUIET)) assert((await sounds(page, act)) === 0, `${what} made a sound`);
-      assert((await page.evaluate(() => window.__audio.length)) === 0, "the browser’s audio was asked for before a key was typed");
-      const first = await sounds(page, (k) => k.press("a"));
-      assert(first === 1, `the first key made ${first} sounds`);
-      await page.waitForFunction(() => window.__audio[0].state === "running", { timeout: 10_000 });
-      for (const key of ["b", "Space", "Backspace"]) {
-        const made = await sounds(page, (k) => k.press(key));
-        assert(made === 1, `${key} made ${made} sounds`);
-      }
-      const held = await sounds(page, async (k) => {
-        for (let i = 0; i < 4; i++) {
-          await k.down("c");
-          await new Promise((r) => setTimeout(r, 40));
+  await check(`sound: typing on ${path || "home"} is silent, unless it’s switched on`, async () => {
+    for (const on of [false, true]) {
+      const page = await open(path, { audio: true, stored: on ? { "ciphey-typing-sounds": true } : {} });
+      try {
+        await recordingsReady(page);
+        const type = (act) => heard(page, () => act(page.keyboard));
+        await page.click(box);
+        for (const key of ["a", "Space", "Backspace"]) {
+          const sounds = await type((k) => k.press(key));
+          if (on) assertPair(sounds, key);
+          else assertSilent(sounds, key);
         }
-        await k.up("c");
-      });
-      assert(held === 1, `a key held down made ${held} sounds`);
-      for (const [what, act] of Object.entries(QUIET)) assert((await sounds(page, act)) === 0, `${what} made a sound, after the first key`);
-      await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.checkVisibility()).focus());
-      assert((await sounds(page, (k) => k.press("x"))) === 0, "a key on a button made a sound");
-      assert((await page.evaluate(() => window.__audio.length)) === 1, "more than one AudioContext");
-      return "one a key";
-    } finally {
-      await page.closeAll();
+        const held = await type(async (k) => {
+          for (let i = 0; i < 4; i++) await k.down("c");
+          await k.up("c");
+        });
+        if (on) assertPair(held, "a key held down");
+        for (const [what, act] of Object.entries(QUIET)) assertSilent(await type(act), what);
+      } finally {
+        await page.closeAll();
+      }
     }
+    return "one key each";
   });
 }
 
-await check("sound: on at first, off at one press in the settings, for every page and after a reload", async () => {
-  const page = await open("");
+await check("sound: both switches work at once, on every page and after a reload", async () => {
+  const page = await open("", { audio: true });
   try {
-    const typed = async (box) => {
-      await countSounds(page);
+    const { keyboard } = page;
+    const switches = () => page.evaluate(() => ["button-sounds", "typing-sounds"].map((id) => document.getElementById(id).checked).join());
+    const type = async (box) => {
       await page.focus(box);
-      return sounds(page, (k) => k.press("a"));
+      return heard(page, () => keyboard.press("a"));
     };
-    const on = () => page.$eval("#key-sounds", (el) => el.checked);
+    await recordingsReady(page);
     await page.click("#open-settings");
-    assert(await on(), "off at first");
-    await page.click("#key-sounds");
-    assert((await typed("#words")) === 0, "a sound right after it was switched off");
+    assert((await switches()) === "true,false", `at first ${await switches()}`);
+    await page.click("#typing-sounds");
+    assertPair(await type("#words"), "a key, once typing is on");
+    await page.click('label[for="button-sounds"]');
+    assertSilent(await heard(page, () => page.click("#settings-done")), "a button, once buttons are off");
     await page.reload({ waitUntil: "load" });
-    assert((await typed("#input")) === 0, "a sound after a reload");
-    await page.click("#open-settings");
-    assert(!(await on()), "on again after a reload");
+    await recordingsReady(page);
+    assertSilent(await heard(page, () => page.click("#open-settings")), "a button after a reload");
+    assertPair(await type("#words"), "a key after a reload");
+    assert((await switches()) === "false,true", `after a reload ${await switches()}`);
+    await page.click("#typing-sounds");
     await page.goto(`${base}language/`, { waitUntil: "load" });
-    assert((await typed("#text")) === 0, "a sound on another page");
+    assertSilent(await heard(page, () => page.click("#theme-toggle")), "a button on another page");
+    assertSilent(await type("#text"), "a key on another page");
+    // Everything is off, so nothing was fetched
+    await new Promise((r) => setTimeout(r, 3500));
+    assert(await page.evaluate(() => !window.__decoded && !performance.getEntriesByType("resource").some((r) => r.name.endsWith(".flac"))), "the recordings were fetched for nothing");
     await page.goto(base, { waitUntil: "load" });
     await page.click("#open-settings");
-    await page.click('label[for="key-sounds"]');
-    await page.click("#new");
-    assert((await typed("#input")) === 1, "no sound after it was switched on again");
-    await page.reload({ waitUntil: "load" });
-    await page.click("#open-settings");
-    assert(await on(), "off after a reload, though it was switched on");
+    const again = await heard(page, async () => {
+      await page.click("#button-sounds");
+      await recordingsReady(page);
+    });
+    assertPair(again, "the switch, when it’s turned on");
+    assertPair(await heard(page, () => page.click("#settings-done")), "a button, once buttons are on again");
     return "kept";
   } finally {
     await page.closeAll();
   }
+});
+
+await check("sound: someone who switched the old sound off keeps their silence", async () => {
+  const page = await open("", { audio: true, stored: { "ciphey-key-sounds": false } });
+  try {
+    assertSilent(await heard(page, () => page.click("#open-settings")), "a button");
+    assert(await page.evaluate(() => !document.getElementById("button-sounds").checked && !document.getElementById("typing-sounds").checked), "a switch is on");
+    await page.focus("#words");
+    assertSilent(await heard(page, () => page.keyboard.press("a")), "a key");
+    assert((await page.evaluate(() => window.__audio.length)) === 0, "the browser’s audio was asked for");
+    return "silent";
+  } finally {
+    await page.closeAll();
+  }
+});
+
+await check("sound: without audio, or without the recordings, every button still works", async () => {
+  for (const without of ["AudioContext", "OfflineAudioContext"]) {
+    const page = await open("", { without });
+    try {
+      await page.click("#open-settings");
+      assert(await page.$eval("#view-settings", (el) => !el.hidden), `Settings didn’t open without ${without}`);
+      await page.click("#top-results");
+      assert(await page.$eval("#top-results", (el) => el.checked), `a switch didn’t change without ${without}`);
+    } finally {
+      await page.closeAll();
+    }
+  }
+  return "silent";
 });
 
 await check("reduced motion: no animation", async () => {
