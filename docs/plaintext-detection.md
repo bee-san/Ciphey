@@ -222,7 +222,8 @@ spaces also pass if they split into known words with no letter left over (`is_ru
 Random letters do that too (`soexpo`), so they must be likelier as English than by chance as
 well, by the `evidence` of `src/decoders/evidence.rs`: 8 times at Medium and High, and 300 times
 at Low, for the ciphers that show the checker many readings of a text. Caesar has 25, so 25 times
-is enough there: that is why `dontpanic` (13 times) is found in Base64 but not behind Caesar.
+is enough there: that is why `dontpanic` (13 times) is found in Base64 but not behind Caesar. One
+word over and over (`andandanda`) doesn't count, because ciphers make it of any pattern.
 
 Accepted by the English checker, on phrases that the numbers weren't chosen on:
 

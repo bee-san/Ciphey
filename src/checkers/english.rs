@@ -687,7 +687,8 @@ const LOW_MIN_WORD_LETTERS: usize = 5;
 /// gibberish-or-not isn't asked about texts under [`SPACELESS_MIN_LETTERS`] and rejects a few of
 /// the others. Random letters split into words too (`soexpo`), so these must also be likelier as
 /// English than by chance, see [`evidence`], and by more at Low: the ciphers that check with it
-/// show the checker many readings of one text.
+/// show the checker many readings of one text. One short word over and over (`andandanda`) is what
+/// they make of any pattern, so it doesn't count.
 pub(crate) fn is_run_of_words(text: &str, sensitivity: Sensitivity) -> bool {
     if text.len() < RUN_OF_WORDS_MIN_LETTERS || !text.bytes().all(|b| b.is_ascii_alphabetic()) {
         return false;
@@ -698,8 +699,14 @@ pub(crate) fn is_run_of_words(text: &str, sensitivity: Sensitivity) -> bool {
     };
     // Cheapest first
     quadgram_score(text).is_some_and(|score| score >= quadgram_veto(sensitivity))
+        && !is_repetition(text.as_bytes())
         && splits_into_words(&text.to_ascii_lowercase())
         && evidence(text) >= least
+}
+
+/// Whether `text` is its first half or less over and over, the last time maybe cut off.
+fn is_repetition(text: &[u8]) -> bool {
+    (1..=text.len() / 2).any(|period| text[period..] == text[..text.len() - period])
 }
 
 /// See [`is_run_of_words`].
@@ -1261,6 +1268,8 @@ mod tests {
             "ongrog",
             "ourourour",
             "athathathathath",
+            "thethethethe",
+            "andanda",
             // Caesar +9 and backwards
             "pfltirtbvudv",
             "emdekcarcuoy",
