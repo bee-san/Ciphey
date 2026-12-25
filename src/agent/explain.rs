@@ -905,6 +905,23 @@ mod tests {
             explain("::FFFF:8.8.8.8").ip_address.unwrap().scope,
             "public"
         );
+        assert_eq!(
+            explain("::ffff:0.0.0.0").ip_address.unwrap().scope,
+            "unspecified"
+        );
+        // The same addresses in the hex form IPv6 allows
+        assert_eq!(
+            explain("::ffff:7f00:1").ip_address.unwrap().scope,
+            "loopback"
+        );
+        assert_eq!(
+            explain("::ffff:c0a8:101").ip_address.unwrap().scope,
+            "private"
+        );
+        assert_eq!(
+            explain("::ffff:0:0").ip_address.unwrap().scope,
+            "unspecified"
+        );
         // Only the mapped form: `::1` is still IPv6 loopback, not the IPv4 address 0.0.0.1
         assert_eq!(explain("::1").ip_address.unwrap().scope, "loopback");
     }
