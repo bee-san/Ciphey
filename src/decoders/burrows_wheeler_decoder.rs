@@ -36,10 +36,11 @@ use super::interface::{Crack, Decoder};
 use super::redefence_decoder::{ciphertext, is_made_of_words};
 use super::route_transposition_decoder::word_coverage;
 use crate::checkers::checker_result::CheckResult;
+use crate::checkers::english::is_word;
 use crate::checkers::lemmeknow_checker::is_marked_ctf_flag;
 use crate::checkers::CheckerTypes;
 use crate::storage::ngrams::{is_short_word, quadgram_score, quadgram_score_and_letters};
-use gibberish_or_not::{is_word, Sensitivity};
+use gibberish_or_not::Sensitivity;
 use log::{debug, trace};
 use std::iter;
 

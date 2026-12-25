@@ -34,6 +34,7 @@
 //! References: <https://en.wikipedia.org/wiki/Polybius_square>,
 //! <https://www.dcode.fr/polybius-cipher> and pycipher's `PolybiusSquare`.
 
+use crate::checkers::english::is_in_another_language;
 use crate::checkers::CheckerTypes;
 use crate::decoders::interface::check_string_success;
 
@@ -119,7 +120,8 @@ impl Crack for Decoder<PolybiusDecoder> {
     }
 
     /// Checks each reading of the coordinates and returns the first one the checker
-    /// identifies. If none is, returns the row-column readings.
+    /// identifies, or the first in English if there is one: `KUMP OVER` passes as Dutch, but
+    /// the next reading is `JUMP OVER`. If none is, returns the row-column readings.
     fn crack(&self, text: &str, checker: &CheckerTypes) -> CrackResult {
         trace!("Trying Polybius Square with text {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
@@ -130,19 +132,29 @@ impl Crack for Decoder<PolybiusDecoder> {
         };
         let readings = readings(&scan);
 
+        let mut in_another_language = None;
         for reading in &readings {
             if !check_string_success(&reading.text, text) {
                 continue;
             }
             let checker_result = checker.check(&reading.text);
-            // If checkers return true, exit early with the correct result
-            if checker_result.is_identified {
-                trace!("Found a match with Polybius square {}", reading.key);
-                results.unencrypted_text = Some(vec![reading.text.clone()]);
-                results.update_checker(&checker_result);
-                results.key = Some(reading.key.clone());
-                return results;
+            if !checker_result.is_identified {
+                continue;
             }
+            if is_in_another_language(&checker_result.description) {
+                in_another_language.get_or_insert((reading, checker_result));
+                continue;
+            }
+            // Exit early with the correct result
+            in_another_language = Some((reading, checker_result));
+            break;
+        }
+        if let Some((reading, checker_result)) = in_another_language {
+            trace!("Found a match with Polybius square {}", reading.key);
+            results.unencrypted_text = Some(vec![reading.text.clone()]);
+            results.update_checker(&checker_result);
+            results.key = Some(reading.key.clone());
+            return results;
         }
 
         // Column-row readings are rare, and each candidate adds to the search's edge cost,

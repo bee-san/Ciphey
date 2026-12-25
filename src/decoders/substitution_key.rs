@@ -22,9 +22,9 @@
 use super::evidence::repeated;
 use super::playfair_decoder::Rng;
 use super::soundex_decoder::{probability, RAREST_PAIR, WORDS_FILE};
+use crate::checkers::english::is_word;
 use crate::parallel::*;
 use crate::storage::ngrams::{LetterRun, QUADGRAM_SCALE, QUADGRAM_TABLE};
-use gibberish_or_not::is_word;
 use once_cell::sync::Lazy;
 use std::collections::HashMap;
 use std::ops::RangeInclusive;

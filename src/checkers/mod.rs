@@ -124,11 +124,11 @@ pub(crate) fn identify_plaintext(text: &str, sensitivity: Sensitivity) -> Option
             "Common Password".to_string(),
         ));
     }
-    if english::is_english(text, sensitivity) {
+    if let Some(language) = english::identify(text, sensitivity) {
         return Some(Identification::by(
             &*ENGLISH_CHECKER,
             "EnglishChecker",
-            "Words".to_string(),
+            english::words_in(language),
         ));
     }
     if let Some(description) = code_checker::identify(text) {

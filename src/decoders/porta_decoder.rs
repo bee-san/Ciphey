@@ -47,11 +47,11 @@ use super::route_transposition_decoder::drops_whitespace;
 use super::t9_decoder::listed_words;
 use super::trithemius_decoder::could_be_polyalphabetic;
 use super::vigenere_decoder::letter_values;
-use crate::checkers::english::has_mostly_words;
+use crate::checkers::english::{has_mostly_words, is_word};
 use crate::checkers::lemmeknow_checker::is_marked_ctf_flag;
 use crate::checkers::CheckerTypes;
 use crate::config::get_config;
-use gibberish_or_not::{is_word, Sensitivity};
+use gibberish_or_not::Sensitivity;
 use log::{debug, trace};
 use once_cell::sync::Lazy;
 

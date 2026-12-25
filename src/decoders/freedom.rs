@@ -28,9 +28,9 @@ use super::baconian_decoder::reads_letter_case;
 use super::crack_results::CrackResult;
 use super::evidence::evidence;
 use super::{hill_decoder, periodic_key, t9_decoder};
-use crate::checkers::english::{identify, is_convincing};
+use crate::checkers::english::{identify, is_convincing, is_word};
 use crate::checkers::lemmeknow_checker::is_marked_ctf_flag;
-use gibberish_or_not::{is_word, Lang, Sensitivity};
+use gibberish_or_not::{Lang, Sensitivity};
 use std::collections::HashSet;
 
 /// How a decoder can turn text that says nothing into text that passes the checks.

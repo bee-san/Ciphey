@@ -43,7 +43,7 @@ use super::crack_results::CrackResult;
 use super::interface::Crack;
 use super::interface::Decoder;
 
-use gibberish_or_not::is_word;
+use crate::checkers::english::is_word;
 use log::{debug, trace};
 
 /// The element symbols by atomic number, from hydrogen (1) to oganesson (118)

@@ -42,11 +42,10 @@
 use std::ops::Range;
 use std::time::Duration;
 
-use gibberish_or_not::is_word;
 use serde::{Deserialize, Serialize};
 use unicode_normalization::UnicodeNormalization;
 
-use crate::checkers::english::is_convincing;
+use crate::checkers::english::{is_convincing, is_word};
 use crate::detection::{detect_plaintext, DetectOptions};
 
 use super::decode::{DecodeOutput, DecodeStatus, DecodeStep};

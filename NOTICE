@@ -12,6 +12,97 @@ list derived from these sources; no text of the sources is included:
   https://creativecommons.org/licenses/by/2.0/fr/, by the Tatoeba contributors
   (https://tatoeba.org/en/users/all).
 - Moby Word Lists by Grady Ward (Project Gutenberg ebook 3201): public domain.
+Its other language packs (languages/*/model.bin) hold letter or character n-gram statistics
+and word tables derived from these sources; no text of the sources is included. The files
+named here are in gibberish-or-not's repository:
+- Spanish (languages/es): Project Gutenberg books (public domain in the USA; the book
+  numbers are in languages/es/build.json). Tatoeba (https://tatoeba.org), Spanish
+  sentences, export of 2026-10-31: CC BY 2.0 FR, by the Tatoeba contributors. Global
+  Voices (https://globalvoices.org) en Español, via OPUS GlobalVoices v2018q4: CC BY
+  3.0, by the Global Voices authors and translators.
+- French (languages/fr): Project Gutenberg books (public domain in the USA; the book
+  numbers are in languages/fr/build.json). Tatoeba (https://tatoeba.org), French and
+  English sentences, export of 2026-12-19: CC BY 2.0 FR, by the Tatoeba contributors.
+  Global Voices (https://globalvoices.org) en Français, via OPUS GlobalVoices v2018q4:
+  CC BY 3.0, by the Global Voices authors and translators.
+- German (languages/de): Project Gutenberg books (public domain in the USA; the book
+  numbers are in languages/de/build.json). Tatoeba (https://tatoeba.org), German
+  sentences, export of 2026-12-19: CC BY 2.0 FR, by the Tatoeba contributors. Wikinews
+  (https://de.wikinews.org), dump of 2026-12-01: CC BY 2.5, by the Wikinews
+  contributors. Global Voices (https://globalvoices.org) auf Deutsch, via OPUS
+  GlobalVoices v2018q4: CC BY 3.0, by the Global Voices authors and translators.
+- Italian (languages/it): Project Gutenberg books (public domain in the USA; the book
+  numbers are in languages/it/build.json). Tatoeba (https://tatoeba.org), Italian and
+  English sentences, export of 2026-12-19: CC BY 2.0 FR, by the Tatoeba contributors.
+  Global Voices (https://globalvoices.org) in Italiano, via OPUS GlobalVoices v2018q4:
+  CC BY 3.0, by the Global Voices authors and translators.
+- Portuguese (languages/pt): Project Gutenberg books (public domain in the USA; the book
+  numbers are in languages/pt/build.json). Tatoeba (https://tatoeba.org), Portuguese,
+  English, Spanish and French sentences, export of 2026-12-19: CC BY 2.0 FR, by the
+  Tatoeba contributors. Wikinotícias (https://pt.wikinews.org), dump of 2026-12-01: CC
+  BY 4.0 and CC BY 2.5, by the Wikinews contributors. Global Voices
+  (https://globalvoices.org) em Português, via OPUS GlobalVoices v2018q4: CC BY 3.0, by
+  the Global Voices authors and translators.
+- Dutch (languages/nl): Project Gutenberg books (public domain in the USA; the book
+  numbers are in languages/nl/build.json). Tatoeba (https://tatoeba.org), Dutch and
+  English sentences, export of 2026-12-19: CC BY 2.0 FR, by the Tatoeba contributors.
+  Global Voices (https://globalvoices.org) in het Nederlands, via OPUS GlobalVoices
+  v2018q4: CC BY 3.0, by the Global Voices authors and translators. rijksoverheid.nl:
+  CC0 1.0.
+- Polish (languages/pl): works in the public domain from Wolne Lektury
+  (https://wolnelektury.pl) and Project Gutenberg (public domain in the USA); both are
+  listed in languages/pl/build.json. Tatoeba (https://tatoeba.org), Polish and English
+  sentences, export of 2026-12-19: CC BY 2.0 FR, by the Tatoeba contributors. Wikinews
+  (https://pl.wikinews.org), dump of 2026-12-01: CC BY 2.5, by the Wikinews
+  contributors. Global Voices (https://globalvoices.org) po polsku, via OPUS
+  GlobalVoices v2018q4: CC BY 3.0, by the Global Voices authors and translators.
+- Turkish (languages/tr): Voice of America's Turkish service (public domain), from
+  Multilingual Open Text v1.11 (https://github.com/bltlab/mot), CC BY 4.0, by C.
+  Palen-Michel, J. Kim and C. Lignos. Tatoeba (https://tatoeba.org), Turkish and English
+  sentences, export of 2026-12-19: CC BY 2.0 FR, by the Tatoeba contributors. MASSIVE
+  1.1 (https://github.com/alexa/massive), CC BY 4.0, Copyright Amazon.com Inc. or its
+  affiliates. Global Voices (https://globalvoices.org) in Turkish, via OPUS GlobalVoices
+  v2018q4: CC BY 3.0, by the Global Voices authors and translators. Common Voice
+  (https://commonvoice.mozilla.org), sentences: CC0.
+- Russian (languages/ru): works in the public domain from Russian Wikisource
+  (https://ru.wikisource.org), dump of 2026-12-01, by the authors listed in
+  languages/ru/build.py, and the encyclopedias of Brockhaus and Efron (1890-1909);
+  Project Gutenberg books (public domain in the USA), listed in languages/ru/build.json.
+  Wikinews (https://ru.wikinews.org), dump of 2026-12-01: CC BY 4.0, by the Wikinews
+  contributors. Global Voices (https://globalvoices.org) in Russian, via OPUS
+  GlobalVoices v2018q4: CC BY 3.0, by the Global Voices authors and translators. Tatoeba
+  (https://tatoeba.org), Russian sentences, export of 2026-12-19: CC BY 2.0 FR, by the
+  Tatoeba contributors.
+- Chinese (languages/zh): Tatoeba (https://tatoeba.org), Mandarin sentences: CC BY 2.0
+  FR, by the Tatoeba contributors. Global Voices (https://globalvoices.org) in Chinese,
+  via OPUS GlobalVoices v2018q4: CC BY 3.0, by the Global Voices authors and
+  translators. Chinese Wikinews (https://zh.wikinews.org), dump of 2026-12-01: CC BY, by
+  its contributors. MASSIVE 1.1 (https://github.com/alexa/massive): CC BY 4.0, Amazon.
+  KdConv and CrossWOZ (https://github.com/thu-coai): Apache-2.0. Common Voice sentences:
+  CC0. Project Gutenberg books (public domain in the USA; the numbers are in
+  languages/zh/build.json). Word segmentation with the dictionary of jieba (MIT);
+  Traditional to Simplified characters from OpenCC (Apache-2.0).
+- Japanese (languages/ja): works in the public domain from Aozora Bunko
+  (https://www.aozora.gr.jp); Wikidata (https://www.wikidata.org) and Common Voice
+  (https://commonvoice.mozilla.org), CC0. Tatoeba (https://tatoeba.org), Japanese
+  sentences, export of 2026-12-19: CC BY 2.0 FR, by the Tatoeba contributors. Global
+  Voices (https://globalvoices.org) in Japanese, via OPUS v2018q4: CC BY 3.0, by the
+  Global Voices authors and translators. Japanese Wikinews (https://ja.wikinews.org),
+  dump of 2026-12-01: CC BY 4.0, by the Wikinews contributors. MASSIVE 1.1: CC BY 4.0,
+  Copyright Amazon.com Inc. or its affiliates. SudachiDict
+  (https://github.com/WorksApplications/SudachiDict): Apache License 2.0, Copyright
+  Works Applications Co., Ltd.
+- Korean (languages/ko): Voice of America's Korean service (public domain), from
+  Multilingual Open Text v1.11 (https://github.com/bltlab/mot), CC BY 4.0, by C.
+  Palen-Michel, J. Kim and C. Lignos. Tatoeba (https://tatoeba.org), Korean sentences,
+  export of 2026-12-19: CC BY 2.0 FR, by the Tatoeba contributors. Global Voices
+  (https://globalvoices.org) in Korean, via OPUS GlobalVoices v2018q4: CC BY 3.0, by the
+  Global Voices authors and translators. Korean Wikinews (https://ko.wikinews.org), dump
+  of 2026-12-01: CC BY 2.5, by its contributors. MASSIVE 1.1
+  (https://github.com/alexa/massive): CC BY 4.0, Copyright Amazon.com Inc. or its
+  affiliates. songys/Chatbot_data (https://github.com/songys/Chatbot_data): MIT,
+  Copyright (c) 2018. NSMC (https://github.com/e9t/nsmc), Common Voice sentences and
+  Wikidata labels: CC0. Korean Wikisource: public-domain works.
 gibberish-or-not's NOTICE has the details.
 
 Soundex cracker
