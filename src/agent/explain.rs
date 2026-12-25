@@ -112,7 +112,7 @@ pub struct OriginTrialParts {
     pub third_party: bool,
     /// `subset` if the trial can be turned off for some users.
     pub usage: Option<String>,
-    /// Always false: Ciphey doesn't check that the signature is Google's.
+    /// Always false: Ciphey doesn't check the signature, so anyone could have made the token.
     pub signature_checked: bool,
 }
 

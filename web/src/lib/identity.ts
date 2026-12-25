@@ -32,7 +32,7 @@ const ABOUT: Readonly<Record<string, string>> = {
   "JSON Web Token":
     "A signed token that a site gives out at login. Anyone who has it may be able to use the account until it expires, so don’t share it.",
   "Origin Trial Token":
-    "A pass from Google that lets a site use a Chrome feature that is still being tested. Sites send it to every visitor, so it isn’t a secret.",
+    "A pass that lets a site use a Chrome feature that is still being tested. Sites send it to every visitor, so it isn’t a secret.",
   "Amazon Web Services Access Key":
     "The public half of a key pair for Amazon Web Services. The secret half is stored separately.",
   "Google Cloud Platform API Key":
