@@ -551,7 +551,7 @@ The picture above comes from this `decode_with` call. `history` has the original
 
 ## Good to know
 
-- Plaintext detection isn't perfect. Text that isn't English is often missed, and a near-miss key (Vigenère in particular) can still produce text that passes for English. [#1031](https://github.com/bee-san/Ciphey/issues/1031) has the evaluation. If you know anything about the answer, a crib (`-r`) or a wordlist helps a lot.
+- Plaintext detection isn't perfect. It knows English and, for text of 8 letters or more (12 behind a cipher), Spanish, French, German, Italian, Portuguese, Dutch, Polish, Turkish, Russian, Chinese, Japanese and Korean. A near-miss key (Vigenère in particular) can still produce text that passes for English. [#1031](https://github.com/bee-san/Ciphey/issues/1031) has the evaluation. If you know anything about the answer, a crib (`-r`) or a wordlist helps a lot.
 - A flag whose prefix isn't a flag word (`SEKAI{…}` rather than `…CTF{…}` or `flag{…}`) looks the same as its own Caesar shifts, so under Caesar, ROT13 or Atbash Ciphey can't tell which one is right. Give it the format as a crib: `-r 'SEKAI\{'`.
 - If a cached answer is wrong, delete `~/.ciphey/database.sqlite` to clear the cache.
 - If you're stuck, ask in `#coded-messages` on [Discord](http://discord.skerritt.blog).
@@ -571,7 +571,7 @@ Bug reports, ideas and pull requests are welcome in [issues](https://github.com/
 
 ## Credits
 
-- [pyWhat](https://github.com/bee-san/pyWhat) identifies what Ciphey finds (its regexes and their sources are credited in [pyWhat's NOTICE](https://github.com/bee-san/pyWhat/blob/main/NOTICE)), as [LemmeKnow](https://github.com/swanandx/lemmeknow) by [@swanandx](https://github.com/swanandx) did before, and [gibberish-or-not](https://github.com/bee-san/gibberish-or-not) decides whether it's English. [Name That Hash](https://github.com/bee-san/Name-That-Hash) says which hash types a hash can be.
+- [pyWhat](https://github.com/bee-san/pyWhat) identifies what Ciphey finds (its regexes and their sources are credited in [pyWhat's NOTICE](https://github.com/bee-san/pyWhat/blob/main/NOTICE)), as [LemmeKnow](https://github.com/swanandx/lemmeknow) by [@swanandx](https://github.com/swanandx) did before, and [gibberish-or-not](https://github.com/bee-san/gibberish-or-not) decides whether it's language. [Name That Hash](https://github.com/bee-san/Name-That-Hash) says which hash types a hash can be.
 - [Rayon](https://github.com/rayon-rs/rayon) runs the decoders in parallel.
 - Ciphey started as a Python project; Python Ciphey 5.x is still on [PyPI](https://pypi.org/project/ciphey/). Thank you to everyone who worked on it.
 - The videos are made with [HyperFrames](https://hyperframes.heygen.com/) from real terminal recordings. The source, recordings and build script are in [`media/tui-video`](https://github.com/bee-san/Ciphey/tree/media/readme-videos/media/tui-video) on the `media/readme-videos` branch.
