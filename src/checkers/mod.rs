@@ -30,6 +30,8 @@ pub mod code_checker;
 pub mod default_checker;
 /// The English Checker is a checker that checks if the input is English
 pub mod english;
+/// The messages with which Ciphey says that it found nothing, which are no plaintext
+pub(crate) mod failure_message;
 /// The Human Checker asks humans if the expected plaintext is real plaintext
 pub mod human_checker;
 /// The JSON Checker checks if the text is a JSON object or array

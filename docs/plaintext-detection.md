@@ -170,6 +170,12 @@ IFukwKGsFW8MOq3IRFqrxE1hxTNEbUPR`. Then:
 
    Words of 12+ letters that change case only between runs of two letters or more are
    cased like writing too: alternating-case words run together, `hiTHEREwelcomeTOlinear`.
+
+   Whatever these rules and the language packs say, what Ciphey itself says when it finds
+   nothing is no answer (`src/checkers/failure_message.rs`): Python Ciphey returned `Failed to
+   crack` in place of a plaintext, and the Discord bot showed it as one. Only the whole
+   message is rejected, not a text with it inside. The search doesn't go on from it, and it
+   isn't a near miss. A crib or a wordlist that asks for it still finds it.
 2. **Space-less letters** (no whitespace, only ASCII, 8+ letters, 90%+ letters), what
    classical ciphers leave plaintext as: gibberish-or-not decides (`MEETMEATNOON`,
    `HELLOWORLD`, not the railfence shuffle `HWORLDELLO`), unless the quadgram score is

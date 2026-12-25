@@ -1,4 +1,5 @@
 use crate::checkers::checker_result::CheckResult;
+use crate::checkers::failure_message::is_failure_message;
 use crate::checkers::lemmeknow_checker::{has_control_characters, is_ctf_flag_shaped};
 use crate::decoders::core_socialist_values_decoder::is_core_socialist_values;
 use crate::decoders::evidence::repetition_per_letter;
@@ -260,11 +261,13 @@ impl Check for Checker<EnglishChecker> {
 }
 
 /// The language `text` is written in at `sensitivity`, if it is natural language: see
-/// [`EnglishChecker`].
+/// [`EnglishChecker`]. What Ciphey says when it finds nothing isn't an answer, however English
+/// it is.
 pub(crate) fn identify(text: &str, sensitivity: Sensitivity) -> Option<Lang> {
     identify_with(text, sensitivity, |packs, text| {
         ask_packs(packs, text, sensitivity)
     })
+    .filter(|_| !is_failure_message(text))
 }
 
 /// [`identify`], with `ask` for what the language packs say of a text.
