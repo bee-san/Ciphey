@@ -454,30 +454,13 @@ fn ip_address(text: &str) -> Option<IpParts> {
     use std::net::IpAddr;
     let address: IpAddr = text.trim_matches(|c| c == '[' || c == ']').parse().ok()?;
     let scope = match address {
-        IpAddr::V4(v4) => {
-            let [a, b, c, _] = v4.octets();
-            if v4.is_loopback() {
-                "loopback"
-            } else if v4.is_private() || (a == 100 && (64..128).contains(&b)) {
-                "private"
-            } else if v4.is_link_local() {
-                "link_local"
-            } else if v4.is_multicast() {
-                "multicast"
-            } else if v4.is_unspecified() {
-                "unspecified"
-            } else if (a, b, c) == (192, 0, 2)
-                || (a, b, c) == (198, 51, 100)
-                || (a, b, c) == (203, 0, 113)
-            {
-                "documentation"
-            } else {
-                "public"
-            }
-        }
+        IpAddr::V4(v4) => ipv4_scope(v4),
         IpAddr::V6(v6) => {
             let first = v6.segments()[0];
-            if v6.is_loopback() {
+            // `::ffff:a.b.c.d` is the IPv4 address a.b.c.d (RFC 4291, section 2.5.5.2)
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                ipv4_scope(v4)
+            } else if v6.is_loopback() {
                 "loopback"
             } else if v6.is_unspecified() {
                 "unspecified"
@@ -498,6 +481,27 @@ fn ip_address(text: &str) -> Option<IpParts> {
         version: if address.is_ipv4() { 4 } else { 6 },
         scope: scope.to_string(),
     })
+}
+
+/// The scope of an IPv4 address, as in [`IpParts::scope`].
+fn ipv4_scope(v4: std::net::Ipv4Addr) -> &'static str {
+    let [a, b, c, _] = v4.octets();
+    if v4.is_loopback() {
+        "loopback"
+    } else if v4.is_private() || (a == 100 && (64..128).contains(&b)) {
+        "private"
+    } else if v4.is_link_local() {
+        "link_local"
+    } else if v4.is_multicast() {
+        "multicast"
+    } else if v4.is_unspecified() {
+        "unspecified"
+    } else if (a, b, c) == (192, 0, 2) || (a, b, c) == (198, 51, 100) || (a, b, c) == (203, 0, 113)
+    {
+        "documentation"
+    } else {
+        "public"
+    }
 }
 
 /// The date `text` stands for if it is a Unix timestamp: 9 or 10 digits are seconds, 13
@@ -878,6 +882,31 @@ mod tests {
             "documentation"
         );
         assert!(explain("999.1.1.1").ip_address.is_none());
+    }
+
+    #[test]
+    fn ipv4_mapped_addresses_have_the_scope_of_their_ipv4_address() {
+        assert_eq!(
+            explain("::ffff:127.0.0.1").ip_address.unwrap(),
+            IpParts {
+                version: 6,
+                scope: "loopback".into()
+            }
+        );
+        assert_eq!(
+            explain("::ffff:192.168.1.1").ip_address.unwrap().scope,
+            "private"
+        );
+        assert_eq!(
+            explain("::ffff:169.254.0.1").ip_address.unwrap().scope,
+            "link_local"
+        );
+        assert_eq!(
+            explain("::FFFF:8.8.8.8").ip_address.unwrap().scope,
+            "public"
+        );
+        // Only the mapped form: `::1` is still IPv6 loopback, not the IPv4 address 0.0.0.1
+        assert_eq!(explain("::1").ip_address.unwrap().scope, "loopback");
     }
 
     #[test]
