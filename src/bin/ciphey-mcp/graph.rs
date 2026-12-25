@@ -600,18 +600,18 @@ mod tests {
         let runs = ["base64", "atbash"].map(|decoder| DecoderRun {
             decoder: decoder.to_string(),
             input_reversed: true,
-            result: Ok(decode_with(decoder, "svool dliow", &DecodeOptions::default()).unwrap()),
+            result: Ok(decode_with(decoder, "svool gsviv", &DecodeOptions::default()).unwrap()),
         });
-        let mut graph = chain(&[], "woild loovs").unwrap();
+        let mut graph = chain(&[], "vivsg loovs").unwrap();
         add_candidates(
             &mut graph,
-            "woild loovs",
+            "vivsg loovs",
             &DecodeWithOutput::from_runs(runs.into()),
         );
         let expected = [
-            ("Input", "woild loovs"),
-            ("Reverse", "svool dliow"),
-            ("atbash", "hello world"),
+            ("Input", "vivsg loovs"),
+            ("Reverse", "svool gsviv"),
+            ("atbash", "hello there"),
         ];
         assert_eq!(steps(&graph), expected);
         assert!(svg(&graph).contains("Input → Reverse → Atbash"));

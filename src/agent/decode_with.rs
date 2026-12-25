@@ -29,6 +29,9 @@ use crate::{Candidate, CrackResult, Decoded, Decoder, HashCandidate};
 
 /// How much of a text decides its place among candidates with the same `score`.
 const RANKED_CHARS: usize = 100;
+/// A candidate this many times shorter than the longest one is what a decoder found in a text
+/// that isn't in its format. The search drops such texts too.
+const REMNANT: usize = 20;
 
 /// Result of the `list_decoders` tool.
 #[derive(Debug, Serialize, Deserialize)]
@@ -297,11 +300,18 @@ impl DecodeWithOutput {
 /// `candidates`, the best first, without those that say what a better one says: the same text, or
 /// a plaintext from right to left.
 fn ranked(candidates: Vec<CandidateOutput>) -> Vec<CandidateOutput> {
+    let length = |candidate: &CandidateOutput| candidate.text.chars().count();
+    let longest = candidates.iter().map(length).max().unwrap_or_default();
     let mut ranked: Vec<(f64, f64, CandidateOutput)> = candidates
         .into_iter()
         .map(|candidate| {
             let start: String = candidate.text.chars().take(RANKED_CHARS).collect();
-            (candidate.rank(), evidence(&start), candidate)
+            let evidence = if length(&candidate) * REMNANT < longest {
+                f64::NEG_INFINITY
+            } else {
+                evidence(&start)
+            };
+            (candidate.rank(), evidence, candidate)
         })
         .collect();
     // Stable, so equals keep the decoder's order
@@ -411,7 +421,10 @@ mod tests {
         // Caesar's shifts are still there, below it
         assert!(output.total_candidates > 20, "{}", output.total_candidates);
         assert!(output.candidates[1..].iter().all(|c| !c.is_plaintext));
-        assert_eq!(output.no_candidates_from, ["Hexadecimal"]);
+        assert_eq!(output.no_candidates_from, ["Base64"]);
+        // The two hexadecimal digits in the text give a letter, which is the last thing to read
+        let last = output.candidates.last().unwrap();
+        assert_eq!(last.decoder.as_deref(), Some("Hexadecimal"));
         assert!(output.failed.is_empty());
     }
 

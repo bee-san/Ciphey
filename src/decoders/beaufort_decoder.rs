@@ -1293,6 +1293,7 @@ mod tests {
             &vec![
                 "beaufort",
                 "vigenere",
+                "polyalphabetic",
                 "substitution",
                 "classical",
                 "reciprocal"
