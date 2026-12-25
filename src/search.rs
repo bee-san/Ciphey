@@ -58,7 +58,7 @@ use crate::clock::{Deadline, Instant};
 use crate::config::{self, Config, SearchConfig};
 use crate::detection::{self, CheckerKind, Detection, Sensitivity};
 use crate::searchers::astar::{AStar, Expanded, StepEnd};
-use crate::searchers::Found;
+use crate::searchers::{deep_pass, Found, SearchReport};
 use crate::{CipheyError, CrackResult, DecodeOptions, Decoded, DecoderResult};
 
 /// Options for one [`Search`].
@@ -272,6 +272,9 @@ pub struct SearchResult {
     /// What the checker that accepted the plaintext took it for, and for pyWhat's formats,
     /// how sure it is (`confidence`).
     pub detection: Option<Detection>,
+    /// Whether only the deep pass found it, which goes through pairs of ciphers when there is
+    /// nothing else left to try. It is a little less certain than other answers.
+    pub deep_pass: bool,
     /// How long after [`Search::new`] it was found.
     pub elapsed: Duration,
     /// How many nodes the search had expanded by then.
@@ -308,7 +311,7 @@ enum Phase {
     /// The input hasn't been checked yet.
     Start,
     /// The A* search is running.
-    Searching(AStar),
+    Searching(Box<AStar>),
     /// The search is over.
     Done,
 }
@@ -337,6 +340,8 @@ pub struct Search {
     /// The first result as the search gave it, with its alternatives, for
     /// [`Search::into_answer`]
     first: Option<Found>,
+    /// What it did, if it found nothing, for the same
+    report: SearchReport,
     /// How many nodes it expanded, queued and saw, and the deepest node's depth
     counts: (usize, usize, usize, u32),
     /// Set by the A* search once it found its result
@@ -372,6 +377,7 @@ impl Search {
             state: SearchState::Running,
             results: Vec::new(),
             first: None,
+            report: SearchReport::default(),
             counts: (0, 0, 0, 0),
             stop: Arc::new(AtomicBool::new(false)),
         })
@@ -442,7 +448,9 @@ impl Search {
             }
             (None, _) => DecodeOutput::without_plaintext(DecodeStatus::NotFound, timeout_secs),
         };
-        answer.or_hash_types(&self.input)
+        answer
+            .or_hash_types(&self.input)
+            .or_report(&self.report, &self.input)
     }
 
     /// Runs one decoder on `text`, as [`decode_with`](crate::decode_with) without a key
@@ -502,7 +510,7 @@ impl Search {
             if self.check_input(&input) {
                 return;
             }
-            self.phase = Phase::Searching(AStar::new(input, self.sensitivity));
+            self.phase = Phase::Searching(Box::new(AStar::new(input, self.sensitivity)));
         }
         let Phase::Searching(astar) = &mut self.phase else {
             return;
@@ -557,6 +565,7 @@ impl Search {
             plaintext: input.to_string(),
             path: Vec::new(),
             detection,
+            deep_pass: false,
             elapsed: self.started.elapsed(),
             nodes_expanded: 0,
             node_id: None,
@@ -573,7 +582,9 @@ impl Search {
         } else {
             SearchState::Found
         };
-        self.phase = Phase::Done;
+        if let Phase::Searching(astar) = std::mem::replace(&mut self.phase, Phase::Done) {
+            self.report = astar.report(self.started.elapsed());
+        }
         // Nothing is queued any more
         self.counts.1 = 0;
     }
@@ -609,6 +620,7 @@ fn search_result(
     });
     SearchResult {
         path: result.path.iter().map(PathStep::new).collect(),
+        deep_pass: deep_pass::found(&result.path, &plaintext),
         plaintext,
         detection,
         elapsed,

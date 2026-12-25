@@ -25,7 +25,11 @@ export class RunProgress {
   private decoding: string | null = null;
   private waiting: { error: Extract<AiEvent, { type: "waiting" }>["error"]; from: number; ms: number; now: () => void } | null = null;
 
-  constructor(private readonly steps: Steps) {}
+  constructor(
+    public steps: Steps,
+    /** Puts where the run is in a sentence. */
+    private readonly says: typeof status = status,
+  ) {}
 
   /** The run starts, or goes on. */
   begin(to: Pick<RunProgress, "of" | "model" | "host" | "baseUrl">): void {
@@ -85,7 +89,7 @@ export class RunProgress {
       seconds: Math.floor((now - this.since) / 1000),
       waiting: waits ? { kind: waiting.error.kind, seconds: Math.ceil(left / 1000) } : null,
     };
-    return { text: status(progress, model, host), waits, part: waits ? 1 - left / waiting.ms : asked && (asked - 1) / of };
+    return { text: this.says(progress, model, host), waits, part: waits ? 1 - left / waiting.ms : asked && (asked - 1) / of };
   }
 
   /** Asks a busy service again at once. Whether it was waiting for one. */

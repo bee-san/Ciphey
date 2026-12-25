@@ -8,7 +8,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "vite";
-import { CONNECTION } from "./connection.ts";
+import { CONNECTION, CONNECTION_FORM } from "./connection.ts";
 
 export type PageId = "decode" | "chat" | "identify" | "language" | "ai" | "privacy";
 
@@ -117,6 +117,15 @@ const SUN = svg("icon icon--sun", '<circle cx="8" cy="8" r="2.5"/><path d="M8 1.
 const MOON = svg("icon icon--moon", '<path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7z"/>');
 const CODE = svg("icon", '<path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"/>');
 
+const THEME_TOGGLE = `<button type="button" class="icon-button" id="theme-toggle" aria-pressed="false" data-tip="Dark Theme">${SUN}${MOON}<span class="visually-hidden">Dark theme</span></button>`;
+
+/** The tools at the foot of the chat's sidebar, which has no other header. */
+function tools(base: string, page: PageId): string {
+  const icons: Partial<Record<PageId, string>> = { decode: "home", chat: "chat", identify: "eye", language: "check" };
+  const links = PAGES.map((p) => `<li><a class="button button--flat sidebar__settings" href="${base}${p.path}"${p.id === page ? ' aria-current="page"' : ""} data-icon="${icons[p.id]}">${esc(p.label)}</a></li>`);
+  return `<nav class="chats__tools" aria-label="Tools"><ul>${links.join("")}</ul></nav>`;
+}
+
 export function header(base: string, page: PageId): string {
   const links = PAGES.map(
     (p) => `<li><a href="${base}${p.path}"${p.id === page ? ' aria-current="page"' : ""}>${esc(p.label)}</a></li>`,
@@ -127,7 +136,7 @@ export function header(base: string, page: PageId): string {
     <a class="brand" href="${base}"><img class="brand__mark" src="${base}logo.svg" alt="" width="32" height="32"><span class="brand__name">Ciphey</span></a>
     <nav class="tools-nav" aria-label="Tools"><ul>${links}</ul></nav>
     <div class="site-header__actions">
-      <button type="button" class="icon-button" id="theme-toggle" aria-pressed="false" data-tip="Dark Theme">${SUN}${MOON}<span class="visually-hidden">Dark theme</span></button>
+      ${THEME_TOGGLE}
       <a class="icon-button" href="https://github.com/bee-san/Ciphey" data-tip="Source Code on GitHub" data-tip-at="end">${CODE}<span class="visually-hidden">Source code on GitHub</span></a>
     </div>
   </div>
@@ -145,6 +154,7 @@ const credits = (base: string): string => `<ul>
         <li>The Hatsune Miku theme is in <a href="${base}fonts/OFL-m-plus-rounded-1c.txt">M PLUS Rounded 1c</a> (SIL Open Font License).</li>
         <li>The Barbie theme has titles in <a href="${base}fonts/OFL-pacifico.txt">Pacifico</a> and text in <a href="${base}fonts/OFL-figtree.txt">Figtree</a> (SIL Open Font License).</li>
         <li>The Lumon theme is in <a href="${base}fonts/OFL-archivo.txt">Archivo</a> (SIL Open Font License).</li>
+        <li>The buttons sound like <a href="https://buttons.joshwcomeau.com/">button-sounds</a>’ HI-75 soft, by Josh Comeau (<a href="${base}sounds/MIT-button-sounds.txt">MIT</a>).</li>
       </ul>`;
 
 function versionsLine(base: string, v: Versions, commit: string | undefined): string {
@@ -175,6 +185,18 @@ export function footer(base: string, v: Versions, commit: string | undefined, pa
 export function homeFooter(base: string, v: Versions, commit: string | undefined): string {
   return `<footer class="home-footer">
     <p>More tools: <a href="${base}chat/">a chat with a language model</a>, <a href="${base}identify/">every match in a long text</a>, and <a href="${base}language/">is it language?</a></p>
+    <p>${versionsLine(base, v, commit)}</p>
+    <details>
+      <summary>Credits & Data Licences</summary>
+      ${credits(base)}
+    </details>
+  </footer>`;
+}
+
+/** The chat's footer, in the home page's shape: it's under the box of a new chat. */
+export function chatFooter(base: string, v: Versions, commit: string | undefined): string {
+  return `<footer class="home-footer" id="footer">
+    <p>${AI_PROMISE}</p>
     <p>${versionsLine(base, v, commit)}</p>
     <details>
       <summary>Credits & Data Licences</summary>
@@ -220,6 +242,10 @@ export function shell(options: { versionsFile: string; fonts: readonly string[];
         .replace("<!--shell:header-->", header(base, page))
         .replace("<!--shell:footer-->", footer(base, versions, options.commit, page))
         .replace("<!--shell:connection-->", CONNECTION)
+        .replace("<!--shell:connection-form-->", CONNECTION_FORM)
+        .replace("<!--shell:theme-toggle-->", THEME_TOGGLE)
+        .replace("<!--shell:tools-->", tools(base, page))
+        .replace("<!--shell:chat-footer-->", chatFooter(base, versions, options.commit))
         .replace("<!--shell:home-footer-->", homeFooter(base, versions, options.commit));
       // Vite's dev server injects inline scripts, which the policy (rightly) forbids
       if (build) out = out.replace("<!--shell:csp-->", `<meta http-equiv="Content-Security-Policy" content="${csp(page)}">`);

@@ -12,7 +12,7 @@ use crate::config::get_config;
 use crate::decoders::interface::{best_ranked, check_string_success};
 use gibberish_or_not::Sensitivity;
 
-use super::crack_results::CrackResult;
+use super::crack_results::{CandidateKeys, CrackResult};
 use super::interface::Crack;
 use super::interface::Decoder;
 
@@ -46,7 +46,7 @@ impl Crack for Decoder<CaesarDecoder> {
             name: "caesar",
             description: "Caesar cipher, also known as Caesar's cipher, the shift cipher, Caesar's code or Caesar shift, is one of the simplest and most widely known encryption techniques. It is a type of substitution cipher in which each letter in the plaintext is replaced by a letter some fixed number of positions down the alphabet. Only the shift whose output looks most like English is checked, at Low sensitivity.",
             link: "https://en.wikipedia.org/wiki/Caesar_cipher",
-            tags: vec!["caesar", "decryption", "classic", "reciprocal"],
+            tags: vec!["caesar", "substitution", "decryption", "classic", "reciprocal"],
             popularity: 0.8,
             phantom: std::marker::PhantomData,
         }
@@ -112,6 +112,7 @@ impl Crack for Decoder<CaesarDecoder> {
             return results;
         }
         results.unencrypted_text = Some(decoded_strings);
+        results.candidate_keys = CandidateKeys::Numbered(|index| (index + 1).to_string());
         results
     }
     /// Gets all tags for this decoder

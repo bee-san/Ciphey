@@ -1,26 +1,31 @@
-// The conversation as plain data: what the reader wrote, and what came of each run. It's kept in
-// sessionStorage, so a reload doesn't lose it and closing the tab does. No key is in it.
+// The conversation as plain data: what the reader wrote, and what Ciphey answered. chats.ts keeps
+// it. No key is in it.
 
-import { AiError, type AiErrorKind } from "../ai/client";
-import type { Outcome } from "../ai/run";
+import { AiError, type AiErrorKind, type ChatMessage } from "../ai/client";
 import type { RowModel } from "../ai/step-row";
 import { oneLine } from "../ai/step-row";
 import { type Steps, withKey } from "../ai/steps";
+import type { Plaintext, TalkEnd } from "../ai/talk";
 import { confidence, isErrorKind } from "../ai/words";
 import { preview } from "../lib/format";
 import { rule } from "../lib/how";
 import type { DecoderInfo } from "../lib/protocol";
 import { parseHistory, type Session, trimmed } from "../lib/session";
-import { forget, load, save } from "../lib/store";
 import { cribIn, wordsOf } from "./message";
+
+type Span = readonly [number, number];
 
 /** What the reader wrote. */
 export interface ReaderTurn {
   who: "reader";
   id: string;
+  /** When it was sent (ms since 1970). */
+  time: number;
   message: string;
   /** The part of it that was taken for the text to decode. */
-  at: readonly [number, number] | null;
+  at: Span | null;
+  /** The name of the file that part came from. */
+  file: string | null;
 }
 
 /** One decoder on the way to the plaintext. */
@@ -38,8 +43,8 @@ export interface Other {
   chain: string;
 }
 
+/** What the card about a plaintext has. */
 export interface Answer {
-  kind: "plaintext";
   plaintext: string;
   /** The model's own rendering, with spaces and punctuation. */
   reading: string | null;
@@ -56,18 +61,18 @@ export interface Answer {
 }
 
 export type End =
-  | Answer
-  | { kind: "gave_up"; why: string; others: Other[] }
+  /** `cut`: the answer stops in the middle, because it got too long. */
+  | { kind: "said"; cut: boolean }
   | { kind: "out_of_steps" }
   | { kind: "stopped" }
-  /** There was nothing to decode in what the reader wrote. */
-  | { kind: "no_text" }
   | { kind: "error"; error: { kind: AiErrorKind; message: string; detail: string | null } };
 
-/** What Ciphey did about a message. */
+/** Ciphey's answer to a message. */
 export interface CipheyTurn {
   who: "ciphey";
   id: string;
+  /** When it ended, or began. */
+  time: number;
   /** The text to decode; null if there is none. */
   text: string | null;
   /** The pattern the plaintext has to match, if the reader named a part of it. */
@@ -75,8 +80,15 @@ export interface CipheyTurn {
   rows: RowModel[];
   /** The requests made, of a run that ended at its limit. */
   asked: number;
+  model: string;
   host: string;
   baseUrl: string;
+  /** The plaintext, if one was found. */
+  answer: Answer | null;
+  /** What could be it, if none was. */
+  others: Other[];
+  /** What the model wrote, in Markdown. */
+  said: string;
   /** Null while it runs. */
   end: End | null;
 }
@@ -103,27 +115,52 @@ export function cribOf(turns: readonly Turn[]): string {
   return said.at(-1) ?? "";
 }
 
-/** Characters of an earlier plaintext in the hint. */
-const EARLIER_CHARS = 200;
+/** Characters of a text where it's only mentioned. */
+const MENTIONED = 200;
 
-/** The hint for the model: what the reader said of the text, and what earlier runs made of it. */
-export function hintOf(turns: readonly Turn[]): string {
+/** What the page knows of the text and the conversation doesn't say: the cards shown before, and the pattern. */
+export function knownOf(turns: readonly Turn[]): string {
   const lines: string[] = [];
-  let found = false;
   for (const t of about(turns)) {
-    if (t.who === "reader") {
-      const words = wordsOf(t.message, t.at);
-      if (words) lines.push(`${found ? "To that, the person who asked said" : "The person who asked said"}: ${JSON.stringify(words)}.`);
-    } else if (t.end?.kind === "plaintext") {
-      const { plaintext, path } = t.end;
-      found = true;
-      lines.push(`An earlier search took ${JSON.stringify(preview(plaintext, EARLIER_CHARS))} for the plaintext, by ${path.map((s) => s.title).join(", then ") || "no decoder"}.`);
-    } else if (t.end?.kind === "gave_up") lines.push("An earlier search found nothing.");
+    if (t.who !== "ciphey" || !t.answer) continue;
+    const { plaintext, path } = t.answer;
+    const way = path.map((s) => `${s.title} made ${JSON.stringify(preview(s.text, MENTIONED))}`).join(", then ");
+    lines.push(`An earlier card showed ${JSON.stringify(preview(plaintext, MENTIONED))} as the plaintext: ${way || "no decoder was needed"}.`);
   }
-  if (found) lines.push("Find the plaintext that fits what was said since. It can be the same one again, if that fits.");
   const crib = cribOf(turns);
-  if (crib) lines.push(`So the plaintext should match the regular expression ${crib}`);
+  if (crib) lines.push(`By what was said, the plaintext should match the regular expression ${crib}`);
   return lines.join("\n");
+}
+
+/** Characters of the conversation that are sent along, the newest first, and of one message in it. */
+const MAX_BEFORE = 24_000;
+const MAX_MESSAGE = 4_000;
+const clipped = (text: string): string => (text.length > MAX_MESSAGE ? `${text.slice(0, MAX_MESSAGE)}… (${text.length - MAX_MESSAGE} more characters)` : text);
+
+/** What the model is told a message says. A long text or a file is described on its own, and is only named here. */
+export function messageOf({ message, at, file }: ReaderTurn): string {
+  if (!at || (!file && at[1] - at[0] <= MAX_MESSAGE)) return clipped(message);
+  const name = file ? `(the file ${JSON.stringify(file)})` : `(a text of ${at[1] - at[0]} characters)`;
+  return `${clipped(message.slice(0, at[0]))}${name}${clipped(message.slice(at[1]))}`;
+}
+
+/** The conversation so far as messages: one of the reader's, one of the model's, and so on. Some services refuse any other order. */
+export function beforeOf(turns: readonly Turn[]): ChatMessage[] {
+  const out: Array<{ role: "user" | "assistant"; content: string }> = [];
+  let room = MAX_BEFORE;
+  for (const t of [...turns].reverse()) {
+    const role = t.who === "reader" ? "user" : "assistant";
+    const content = t.who === "reader" ? messageOf(t) : clipped(t.said) || (t.answer ? "(I showed the plaintext in a card.)" : "(I was interrupted.)");
+    room -= content.length;
+    if (room < 0) break;
+    const next = out[0];
+    if (next?.role === role) next.content = `${content}\n\n${next.content}`;
+    else out.unshift({ role, content });
+  }
+  if (out[0]?.role === "assistant") out.shift();
+  // The message that is answered now comes next
+  if (out.at(-1)?.role === "user") out.push({ role: "assistant", content: "(I was interrupted.)" });
+  return out;
 }
 
 // --- What came of a run ---------------------------------------------------------------------------
@@ -131,7 +168,7 @@ export function hintOf(turns: readonly Turn[]): string {
 const MAX_OTHERS = 3;
 
 /** The likeliest texts that aren't the plaintext, or on the way to it. `node` is 0, the input, if there is none. */
-function othersOf(steps: Steps, node: number): Other[] {
+export function othersOf(steps: Steps, node = 0): Other[] {
   const { tree } = steps.search;
   const answer = tree.get(node)?.text;
   const onWay = new Set(tree.pathTo(node).map((n) => n.id));
@@ -144,16 +181,9 @@ function othersOf(steps: Steps, node: number): Other[] {
     .map((n) => ({ text: oneLine(n), chain: steps.chain(n.id) }));
 }
 
-/** An outcome as it's shown and kept. `id` is the turn's. */
-export function endOf(outcome: Outcome, steps: Steps, decoders: readonly DecoderInfo[], id: string): End {
-  if (outcome.kind === "error") {
-    const { kind, message, detail } = outcome.error;
-    return { kind: "error", error: { kind, message, detail } };
-  }
-  if (outcome.kind === "gave_up") return { ...outcome, others: othersOf(steps, 0) };
-  if (outcome.kind !== "plaintext") return outcome;
+/** A plaintext as its card shows it. `id` is the turn's. */
+export function answerOf({ node, plaintext, reading, why, confidence: sure }: Plaintext, steps: Steps, decoders: readonly DecoderInfo[], id: string): Answer {
   const { search } = steps;
-  const { node, plaintext, reading, why } = outcome;
   const accepted = search.factsOf(node)?.accepted ?? null;
   const path = search.tree.pathTo(node).slice(1).map((n): PathStep => {
     const decoder = n.decoder ?? "";
@@ -164,10 +194,9 @@ export function endOf(outcome: Outcome, steps: Steps, decoders: readonly Decoder
   const session = trimmed(search.tree.session);
   const nodes = session.nodes.map((n) => (n.id === node ? { ...n, plain: accepted ?? "the AI’s answer" } : n));
   return {
-    kind: "plaintext",
     plaintext,
     reading,
-    sure: confidence(outcome.confidence),
+    sure: confidence(sure),
     why,
     accepted,
     language: steps.checked(node).language,
@@ -177,19 +206,17 @@ export function endOf(outcome: Outcome, steps: Steps, decoders: readonly Decoder
   };
 }
 
+/** How a run ended, as it's kept. */
+export function endOf(end: TalkEnd): End {
+  if (end.kind !== "error") return end;
+  const { kind, message, detail } = end.error;
+  return { kind: "error", error: { kind, message, detail } };
+}
+
 /** The error again, for the words about it. */
 export const errorOf = ({ kind, message, detail }: Extract<End, { kind: "error" }>["error"]): AiError => new AiError(kind, message, detail);
 
-// --- Keeping it -----------------------------------------------------------------------------------
-
-export const CHAT_KEY = "ciphey-chat";
-
-/** Keeps the conversation, without its oldest turns if the browser has no room for them all. */
-export function keep(turns: readonly Turn[]): void {
-  let kept = turns;
-  while (kept.length && !save(CHAT_KEY, kept, "sessionStorage")) kept = kept.slice(Math.ceil(kept.length / 2));
-  if (!kept.length) forget(CHAT_KEY, "sessionStorage");
-}
+// --- Reading it back ------------------------------------------------------------------------------
 
 type Raw = Record<string, unknown>;
 const isRecord = (v: unknown): v is Raw => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -197,6 +224,8 @@ const list = (v: unknown): Raw[] => (Array.isArray(v) ? v.filter(isRecord) : [])
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
 const orNull = (v: unknown): string | null => (typeof v === "string" ? v : null);
 const whole = (v: unknown): number => (Number.isInteger(v) && (v as number) >= 0 ? (v as number) : 0);
+/** A time a `Date` can have. */
+export const timeIn = (v: unknown): number => (typeof v === "number" && v >= 0 && v < 8.64e15 ? v : 0);
 
 function parseRow(v: Raw): RowModel {
   return {
@@ -216,51 +245,60 @@ function parseRow(v: Raw): RowModel {
 
 const parseOthers = (v: unknown): Other[] => list(v).map((o) => ({ text: text(o.text), chain: text(o.chain) }));
 
+function parseAnswer(v: unknown): Answer | null {
+  if (!isRecord(v) || typeof v.plaintext !== "string") return null;
+  const [session] = parseHistory([v.session]);
+  if (!session) return null;
+  return {
+    plaintext: v.plaintext,
+    reading: orNull(v.reading),
+    sure: text(v.sure),
+    why: text(v.why),
+    accepted: orNull(v.accepted),
+    language: text(v.language),
+    path: list(v.path).map((s) => ({ title: text(s.title), how: text(s.how), text: text(s.text) })),
+    others: parseOthers(v.others),
+    session,
+  };
+}
+
 /** A run that was going on when the page was left has stopped. */
 function parseEnd(v: unknown): End {
   const stopped: End = { kind: "stopped" };
   if (!isRecord(v)) return stopped;
-  switch (v.kind) {
-    case "plaintext": {
-      const [session] = parseHistory([v.session]);
-      if (!session || typeof v.plaintext !== "string") return stopped;
-      return {
-        kind: "plaintext",
-        plaintext: v.plaintext,
-        reading: orNull(v.reading),
-        sure: text(v.sure),
-        why: text(v.why),
-        accepted: orNull(v.accepted),
-        language: text(v.language),
-        path: list(v.path).map((s) => ({ title: text(s.title), how: text(s.how), text: text(s.text) })),
-        others: parseOthers(v.others),
-        session,
-      };
-    }
-    case "gave_up":
-      return { kind: "gave_up", why: text(v.why), others: parseOthers(v.others) };
-    case "error":
-      return isRecord(v.error) && isErrorKind(v.error.kind) ? { kind: "error", error: { kind: v.error.kind, message: text(v.error.message), detail: orNull(v.error.detail) } } : stopped;
-    case "out_of_steps":
-    case "no_text":
-      return { kind: v.kind };
-    default:
-      return stopped;
-  }
+  if (v.kind === "said") return { kind: "said", cut: v.cut === true };
+  if (v.kind === "out_of_steps") return { kind: "out_of_steps" };
+  if (v.kind === "error" && isRecord(v.error) && isErrorKind(v.error.kind)) return { kind: "error", error: { kind: v.error.kind, message: text(v.error.message), detail: orNull(v.error.detail) } };
+  return stopped;
 }
 
-/** The turns in what storage held; anything that isn't one is left out. */
+/** The turns in what storage or a link held; anything that isn't one is left out. */
 export function parseTurns(raw: unknown): Turn[] {
   return list(raw).flatMap((v): Turn[] => {
     if (typeof v.id !== "string") return [];
     if (v.who === "reader" && typeof v.message === "string") {
       const [from, to] = Array.isArray(v.at) ? v.at.map(whole) : [];
       const at = from !== undefined && to !== undefined && from < to && to <= v.message.length ? ([from, to] as const) : null;
-      return [{ who: "reader", id: v.id, message: v.message, at }];
+      return [{ who: "reader", id: v.id, time: timeIn(v.time), message: v.message, at, file: at && orNull(v.file) }];
     }
     if (v.who !== "ciphey") return [];
-    return [{ who: "ciphey", id: v.id, text: orNull(v.text), crib: text(v.crib), rows: list(v.rows).map(parseRow), asked: whole(v.asked), host: text(v.host), baseUrl: text(v.baseUrl), end: parseEnd(v.end) }];
+    return [
+      {
+        who: "ciphey",
+        id: v.id,
+        time: timeIn(v.time),
+        text: orNull(v.text),
+        crib: text(v.crib),
+        rows: list(v.rows).map(parseRow),
+        asked: whole(v.asked),
+        model: text(v.model),
+        host: text(v.host),
+        baseUrl: text(v.baseUrl),
+        answer: parseAnswer(v.answer),
+        others: parseOthers(v.others),
+        said: text(v.said),
+        end: parseEnd(v.end),
+      },
+    ];
   });
 }
-
-export const loadTurns = (): Turn[] => parseTurns(load(CHAT_KEY, "sessionStorage"));

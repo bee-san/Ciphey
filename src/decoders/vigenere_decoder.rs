@@ -23,14 +23,14 @@ use log::{debug, trace};
 use once_cell::sync::Lazy;
 
 /// The 26 alphabets.
-static ALPHABETS: Lazy<Alphabets<26>> =
+pub(super) static ALPHABETS: Lazy<Alphabets<26>> =
     Lazy::new(|| Alphabets::new(|letter, shift| (letter + 26 - shift) % 26));
 
 /// Only this many letters at the start are searched, ten for each letter of the longest key.
 const SEARCH_LETTERS: usize = 290;
 
 /// Highest index of coincidence of a long ciphertext, see [`could_be_polyalphabetic`].
-const MAX_COINCIDENCE: f64 = 0.062;
+pub(super) const MAX_COINCIDENCE: f64 = 0.062;
 
 /// Shortest key. One letter is a Caesar shift, which the Caesar decoder cracks.
 const MIN_PERIOD: usize = 2;
@@ -65,7 +65,7 @@ impl Crack for Decoder<VigenereDecoder> {
             name: "Vigenere",
             description: "A polyalphabetic substitution cipher using a keyword to shift each letter. This implementation automatically detects the key length and breaks the cipher. Uses Low sensitivity for gibberish detection.",
             link: "https://en.wikipedia.org/wiki/Vigen%C3%A8re_cipher",
-            tags: vec!["substitution", "classical"],
+            tags: vec!["polyalphabetic", "substitution", "classical"],
             popularity: 0.6,
             phantom: std::marker::PhantomData,
         }
@@ -115,6 +115,14 @@ impl Crack for Decoder<VigenereDecoder> {
         results
     }
 
+    fn best_guesses(&self, text: &str) -> Vec<(String, String)> {
+        if !could_be_polyalphabetic(text, MAX_COINCIDENCE) {
+            return Vec::new();
+        }
+        let keys = guess_keys(text, &ALPHABETS).into_iter();
+        keys.map(|key| (decrypt(text, &key), key)).collect()
+    }
+
     fn get_tags(&self) -> &Vec<&str> {
         &self.tags
     }
@@ -138,6 +146,17 @@ impl Crack for Decoder<VigenereDecoder> {
     }
 }
 
+/// The best keys for `text` with these `alphabets`, in capitals, see [`KeySearch::guesses`].
+pub(super) fn guess_keys(text: &str, alphabets: &Alphabets<26>) -> Vec<String> {
+    let letters: Vec<u8> = letter_values(text).take(SEARCH_LETTERS).collect();
+    let search = KeySearch {
+        alphabets,
+        letters: &letters,
+    };
+    let keys = search.guesses().into_iter();
+    keys.map(|key| key_string(&key.shifts)).collect()
+}
+
 /// The ASCII letters of `text` as 0 to 25. Other letters aren't part of the cipher's alphabet, and
 /// [`decrypt`] skips them too.
 pub(super) fn letter_values(text: &str) -> impl Iterator<Item = u8> + '_ {
@@ -147,8 +166,8 @@ pub(super) fn letter_values(text: &str) -> impl Iterator<Item = u8> + '_ {
 }
 
 /// Whether `evidence` for its key (see [`periodic_key`](super::periodic_key)) and its words tell
-/// `plaintext` from what a wrong key makes.
-fn is_proven(plaintext: &str, evidence: f64) -> bool {
+/// `plaintext` from what a wrong key makes. The Beaufort decoder asks the same of its keys.
+pub(super) fn is_proven(plaintext: &str, evidence: f64) -> bool {
     if is_marked_ctf_flag(plaintext) {
         return evidence >= MIN_EVIDENCE_FOR_FLAG;
     }
@@ -158,7 +177,7 @@ fn is_proven(plaintext: &str, evidence: f64) -> bool {
 }
 
 /// The key with these shifts, in capitals.
-fn key_string(shifts: &[u8]) -> String {
+pub(super) fn key_string(shifts: &[u8]) -> String {
     shifts
         .iter()
         .map(|shift| char::from(b'A' + shift))

@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Paste in text that's been encoded or encrypted. Ciphey works out how and hands you the plaintext.</b><br>
-  No key, no cipher name, no hints. Base64, hex, Caesar/ROT13, Vigenère, Morse code and 19 more, several layers deep.
+  No key, no cipher name, no hints. Base64, hex, Caesar/ROT13, Vigenère, Morse code and over 120 more, several layers deep.
 </p>
 
 <p align="center">
@@ -128,7 +128,7 @@ It knows 133 decoders and crackers:
 
 | Kind | Decoders |
 | --- | --- |
-| Base encodings | Base64 (standard, URL-safe and other alphabets), Base32 (also base32hex, Crockford and z-base-32), Base36, Base45, Base58 (Bitcoin, Flickr, Monero, Ripple), Base62, Base69, Base85, Ascii85, Z85, Base91, Base92, Base100 (emoji), Base2048, Base32768, Base65536, Bech32, Modhex, Bubble Babble, uuencode, xxencode, yEnc |
+| Base encodings | Base64 (standard, URL-safe and other alphabets), Base32 (also base32hex, Crockford, z-base-32 and Nano), Base36, Base45, Base58 (Bitcoin, Flickr, Monero, Ripple), Base62, Base69, Base85, Ascii85, Z85, Base91, Base92, Base100 (emoji), Base2048, Base32768, Base65536, Bech32, Modhex, Bubble Babble, uuencode, xxencode, yEnc |
 | Other encodings | Hexadecimal, hexdumps, binary, octal, decimal, character codes in any base from 3 to 36, big integers, URL (percent-encoding), HTML entities, Unicode escapes, backslash escapes, quoted-printable, MIME encoded words, Punycode, UTF-7, UTF-16, EBCDIC, JWT, Citrix CTX1, Cisco IOS type 7, Microsoft Script Encoder |
 | Codes and alphabets | Morse code, Baudot, DTMF, multi-tap, T9, tap code, Polybius square, NATO alphabet, Braille, A1Z26, Manchester code, Chuck Norris unary, 01248 (Yunying), DNA codons and nucleotides, periodic table, runes, Standard Galactic Alphabet, Core Socialist Values, Soundex |
 | Ciphers | Caesar (including ROT13), ROT18, ROT47, ROT8000, ASCII shift, Atbash, affine, Trithemius, substitution, Baconian, Vigenère (it works out the key itself), autokey, Beaufort, Porta, Playfair, two-square, four-square, Bifid, Trifid, Hill, Nihilist, ADFGX and ADFGVX, Pollux, Morbit, fractionated Morse |
@@ -234,7 +234,7 @@ for decoder in list_decoders() {
 }
 ```
 
-Nothing is filtered out: you get what the decoder hands on to the search. The candidate Ciphey's plaintext checks accept comes first and carries a `detection`; if they accept none, you get the decodings unmarked, for you to judge (all 25 Caesar shifts, say, though crackers with many keys hand on only their best few).
+Nothing is filtered out: you get what the decoder hands on to the search. The candidate Ciphey's plaintext checks accept comes first and carries a `detection`; if they accept none, you get the decodings unmarked, for you to judge (all 25 Caesar shifts, say, though crackers with many keys hand on only their best few). Vigenère, Beaufort, Porta and autokey hand on nothing if they aren't sure of the key. `DecodeOptions::default().best_guesses(true)` makes them return their best three keys instead.
 
 ### Which hash is it?
 
@@ -390,9 +390,9 @@ cargo install ciphey --features mcp --bin ciphey-mcp
 There are ten:
 
 - `decode` decodes `text` when you don't know how it was encoded, and returns the `plaintext`, the `path` of decoders used (with keys such as the Caesar shift, and what each step output), how sure it is (`confidence`, 0 to 1) and up to five `alternatives`. Optional arguments: `timeout_secs` (1 to 30, default 10) and `regex`, a crib the plaintext must match, such as `flag\{`.
-- `decode_with` runs one decoder you choose on `text`: give it the `decoder`'s id, name or an alias (`base64`, `rot13`, `vigenere`, `xor_single_byte`, ...). Without a `key` it decodes the text, or cracks the cipher by trying every key; with one it decrypts, for ciphers that take a key (`13`, `LEMON`, `a=5, b=8`, `rails=3, offset=1`). It returns every candidate decoding and whether each passes Ciphey's plaintext check. `regex` works as for `decode`. An assistant that peels the layers itself, one call per layer, passes the earlier steps as `history`.
-- `detect_plaintext` checks whether `text` already is plaintext, without decoding it, and says which checker accepted it, what it took it for and, for LemmeKnow's formats, how sure it is. Optional arguments: `checkers` (any of `lemmeknow`, `json`, `password`, `english` and `code`, by default all five), `sensitivity` of the English checker (`low`, `medium` or `high`) and a `regex` crib.
-- `list_decoders` lists the encodings and ciphers Ciphey supports, with the ids and aliases `decode_with` takes and the key format of each cipher that takes one.
+- `decode_with` runs decoders you choose on `text`: give it a `decoder`'s id, name or an alias (`base64`, `rot13`, `vigenere`, `xor_single_byte`, ...), or a list of them. Without a `key` it decodes the text, or cracks the cipher by trying every key; with one it decrypts, for ciphers that take a key (`13`, `LEMON`, `a=5, b=8`, `rails=3, offset=1`). It returns the best candidate decodings with their keys, whether each passes Ciphey's plaintext check and, if not, [how close it is](#rejected-candidates). `regex` works as for `decode`. An assistant that peels the layers itself, one call per layer, passes the earlier steps as `history`.
+- `detect_plaintext` checks whether `text` already is plaintext, without decoding it, and says which checker accepted it, what it took it for and, for LemmeKnow's formats, how sure it is. It also says if the text is English written backwards. Optional arguments: `checkers` (any of `lemmeknow`, `json`, `password`, `english` and `code`, by default all five), `sensitivity` of the English checker (`low`, `medium` or `high`) and a `regex` crib.
+- `list_decoders` lists the encodings and ciphers Ciphey supports, with the ids and aliases `decode_with` takes and an example of a key for each cipher that takes one. `query` only lists those with these words in their names, tags or description, and `details` adds the description, tags, key format and a link.
 - `identify` says what a string is without decoding it: ranked guesses that it is an encoding, a hash type, a format (JWT, UUID, IP address, API key, ...), a classical cipher or random data, each with a `confidence` and the `evidence`. An ambiguous hash lists every candidate: 32 hex digits is MD5 or NTLM.
 - `extract` finds the encoded parts of a longer text (a log, an email, an HTML page, a script) and decodes each one. Every span has its offsets in characters and bytes, its `kind` (Base64, hex, URL encoding, a JWT, HTML entities, escapes, Morse, ...) and its decoding, as `decode` would give it. Optional arguments: `max_spans` (1 to 100, default 20), `decode` (default true) and `timeout_secs` for all the searches together (1 to 30, default 10).
 - `guard` checks a whole message that you don't trust, before a model acts on it. It decodes every encoded part, those inside other decodings included, reads invisible Unicode characters and passages in a cipher, and returns them as `spans`. `flags` says what the message or anything decoded from it contains, `findings` says where, and `complete` is false if a limit left something unread. Optional arguments: `redact_secrets` (default false), `max_spans` (1 to 100, default 100) and `timeout_secs` for all the searches together (1 to 30, default 10). [More about it](docs/guard.md).
@@ -420,9 +420,48 @@ A `decode` result looks like this. `status` is `decoded`, `not_found` or `timed_
 }
 ```
 
-`confidence` is calibrated on the [end-to-end benchmark](docs/benchmark-e2e.md)'s corpus: answers given 0.95 (encodings only, accepted as English or as a format LemmeKnow knows) were right 113 times in 113, answers given 0.9 (one cipher step) 77 times in 81, and answers given 0.62 (the input already read as English) 6 times in 10. Other plaintexts the search accepted are listed in `alternatives`, most likely first.
+If nothing was found, the answer says what the search did, so that an assistant knows what to try next. This is what it has for `Z3YgZm4gdGFieSBmbg==`, besides the empty fields:
 
-`decode_with` with `{"decoder": "rot13", "text": "Uryyb jbeyq"}` gives the result below. `status` is `plaintext_found`, `no_plaintext` (none of the candidates passed the check, so judge them yourself) or `no_candidates` (the text isn't in that decoder's format). A result holds at most 100 candidates and 65,536 characters of their text; `total_candidates` says how many there were, and a candidate cut short has `truncated` set.
+```json
+{
+  "status": "not_found",
+  "plaintext": null,
+  "stopped_because": "search_finished",
+  "elapsed_secs": 0.1,
+  "near_misses": [
+    {
+      "text": "ti sa gnol sa",
+      "reads_backwards": true,
+      "reversed": "as long as it",
+      "path": [{ "decoder": "Base64" }, { "decoder": "caesar", "key": "13" }],
+      "score": 0.7,
+      "rejected_because": "it reads backwards"
+    }
+  ],
+  "skipped": "pairs of ciphers such as Vigenere > Columnar Transposition, railfence > Columnar Transposition: tried only with a `regex` crib",
+  "next_steps": [
+    {
+      "tool": "decode_with",
+      "arguments": { "decoder": "reverse", "text": "ti sa gnol sa" },
+      "why": "turns the first near miss round: an answer makes sense as a whole when you read it"
+    },
+    {
+      "tool": "decode",
+      "arguments": { "regex": "(?i)WORD" },
+      "why": "only with a WORD you know is in it (a name, 5+ letters): also tries more pairs of ciphers, and finds common words like `the` anywhere"
+    }
+  ]
+}
+```
+
+- `near_misses` are readings that Ciphey **rejected**, the most English first, at most five. They are clues, not answers: an answer makes sense as a whole. `rejected_because` says how much of one is known English words, which is all of it for nearly every sentence. `score` goes from 0 (what chance gives, for the number of keys tried) to 1 (as English as a sentence) and isn't a `confidence`. The letters are read in both directions: if they make more sense from right to left, `reads_backwards` is true and `reversed` has the text turned round. Texts are cut to 120 characters. Most inputs without a plaintext have no near misses.
+- `stopped_because` is `search_finished` (more time doesn't help) or `timeout`.
+- `skipped` says which paths the search leaves out unless a `regex` crib says what to look for.
+- `next_steps` are up to three calls that try something the search didn't. A step without `text` means the same text again.
+
+`confidence` is calibrated on the [end-to-end benchmark](docs/benchmark-e2e.md)'s corpus: answers given 0.95 (encodings only, accepted as English or as a format LemmeKnow knows) were right 113 times in 113, answers given 0.9 (one cipher step) 77 times in 81, and answers given 0.62 (the input already read as English) 6 times in 10. A word of two or three letters gets 0.6: Ciphey answers with one only behind encodings, and if it finds nothing else. If nothing else is left to try and there is time, the search goes on with pairs of ciphers, such as a rail fence and then Vigenère ([the deep pass](docs/benchmark-e2e.md#the-deep-pass)). Its answers have `deep_pass: true` and get 0.8: 8,992 of 9,141 were right in a test where every text had two or three ciphers on it. Other plaintexts the search accepted are listed in `alternatives`, most likely first.
+
+`decode_with` with `{"decoder": "rot13", "text": "Uryyb jbeyq"}` gives the result below. `status` is `plaintext_found`, `no_plaintext` (none of the candidates passed the check) or `no_candidates` (the text isn't in that decoder's format). `total_candidates` says how many there were. If some passed the check, only those are listed. Otherwise the best five are, or as many as `max_candidates` says, up to 100 and 65,536 characters of text; a candidate cut short has `truncated` set.
 
 ```json
 {
@@ -431,17 +470,37 @@ A `decode` result looks like this. `status` is `decoded`, `not_found` or `timed_
   "candidates": [
     {
       "text": "Hello world",
-      "truncated": false,
       "key": "13",
       "is_plaintext": true,
-      "detection": { "checker": "english", "description": "Words", "confidence": null },
-      "flags": []
+      "score": 0.76,
+      "known_words": 1.0,
+      "detection": { "checker": "english", "description": "Words", "confidence": null }
     }
   ],
-  "total_candidates": 1,
-  "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" ..."
+  "total_candidates": 1
 }
 ```
+
+To try several decoders, pass a list, such as `"decoder": ["vigenere", "beaufort", "affine"]`, or a tag from `list_decoders`, such as `"transposition"`, for all decoders with it (at most 40). They run at the same time, on the text as it is and from right to left (`try_reversed` turns that on or off), and their candidates come back as one list, the best first. Each has the `decoder` that gave it, and `input_reversed: true` if the text was turned round first. `no_candidates_from` names the decoders that gave nothing, and `failed` those that couldn't run, for example because the `key` isn't one of theirs. More decoders find more English by chance, so the search's rule against that applies too: letters that the Null cipher decoder picks out of a text, for example, need more evidence than when it runs alone. After 20 seconds the answer has what is done by then.
+
+<a id="rejected-candidates"></a>If no candidate passes the check, the best ones come first, and each says how close it is. This is the first of the three that `{"decoder": "affine", "text": "zoybkgpeotgfyzeydtgtcewyzeomipywbsocugtczncpgngzk"}` gives, a text that was reversed first:
+
+```json
+{
+  "text": "hsifwarcsnabihcidnaneckihcsuyrikfosemanehteratahw",
+  "key": "a=25, b=6",
+  "is_plaintext": false,
+  "score": 0.33,
+  "known_words": 0.71,
+  "reads_backwards": true,
+  "reversed": "whatarethenamesofkiryuschikcenandichibanscrawfish"
+}
+```
+
+- `score` says how English the letters are for the number of keys tried, from 0 (chance) to 1 (like a sentence). It is the same measure for every decoder, and that of `near_misses`. Another encoding or cipher underneath and other languages score 0 too. It is left out if there are fewer than ten letters.
+- `known_words` is the share of the letters that are in known English words, if the score is above 0. It is nearly 1 for sentences and about 0.5 for letters that only look like English.
+- `reads_backwards` and `reversed` are there if the letters make more sense from right to left.
+- Vigenère, Beaufort, Porta and autokey return their best three keys even if they accept none of them.
 
 `detect_plaintext` with `{"text": "192.168.0.1"}` gives:
 
@@ -457,19 +516,21 @@ A `decode` result looks like this. `status` is `decoded`, `not_found` or `timed_
 }
 ```
 
+For English written backwards it has `"reads_backwards": true` and the text turned round in `reversed`.
+
 Every call except `list_decoders` runs in its own short-lived process. Input is limited to 65,536 characters (keys too) and regexes to 1,000. A `decode`, a `guard`, and an `extract` that decodes, searches for at most 30 seconds and may use 1 GiB of memory; a `decode_with`, `identify` or `verify` call may run for 30 seconds and a `detect_plaintext`, `explain` or `encode` call for 10, with 256 MiB each. At most two searches and four other calls run at once. The server doesn't read or write `~/.ciphey`, so there's no config file and no cache.
 
 ### The decode graph
 
 <img src="images/mcp-decode-graph.png" width="702" alt="Three boxes joined by lines: the input in Base64, then Morse code, then the plaintext CIPHEY DECODES MORSE CODE AS WELL, marked as decoded and accepted by the English Checker.">
 
-Every `decode` and `decode_with` answer that found something shows how, with a box for the input and for the text after each decoder. Chat apps differ in what they can display, so the answer has the graph in three forms:
+Every `decode` and `decode_with` answer with a plaintext shows how it was found, with a box for the input and for the text after each decoder. Chat apps differ in what they can display, so the answer has the graph in three forms:
 
 - a PNG image, for apps that show the images in a tool's answer. It is at most 1,568 pixels wide, so a path of more than seven boxes is cut short in the middle.
-- an SVG file, in the `svg` field and as an embedded resource (`ciphey://graph/<id>.svg`, `image/svg+xml`). Save it as a `.svg` file to keep it. It has every step, and the start of each text in a tooltip.
+- a link to an SVG file (`ciphey://graph/<id>.svg`, `image/svg+xml`), which clients read as a resource. The server keeps the last 50. With `"include_svg": true` the file itself is in the answer. Save it as a `.svg` file to keep it. It has every step, and the start of each text in a tooltip.
 - an interactive view, for apps that support [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview). It shows the SVG in the chat, to zoom, move and download. It loads nothing from the internet.
 
-There is no graph when nothing was found. `"include_svg": false` turns all three off, which saves tokens.
+There is no graph when nothing was found, except that `"include_svg": true` draws the rejected candidates of `decode_with`. `"include_svg": false` turns all three off. With one to three steps, Claude Haiku 5.5 reads 350 to 500 tokens for the PNG and 800 to 1,300 more for the SVG file, which is why the file is only there on request.
 
 The picture above comes from this `decode_with` call. `history` has the original text first, then each decoder that was applied (with its `key`, if it had one) and the text it gave, up to 30 steps. The start of a long text is enough.
 

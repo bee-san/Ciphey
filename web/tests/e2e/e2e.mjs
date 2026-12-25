@@ -10,16 +10,18 @@
 // made and can be decoded further; the answer's card opens everything known about it, to copy
 // or share; the steps can be saved as an SVG; the history, the word lists and the themes are kept; a bad
 // crib is reported at the crib; Share makes a link with a preview, and the link that one leads
-// to opens and runs its search; a key typed in a text box makes a sound, unless that is switched off.
+// to opens and runs its search; every button clicks like a key of a
+// keyboard, unless that is switched off, and typing does if it's switched on.
 // Identify: a few strings are identified and highlighted, and the filters and sorting work. Is it language?: a sentence
 // is language, a keyboard mash isn't. The AI page and the chat: a scripted model steers the real decoders to
-// a plaintext, a reply in the chat is a hint for another run, and what can go wrong with a service is explained. On every page: axe-core finds no WCAG 2.2 A/AA or
+// a plaintext, the chat streams, keeps and edits its conversations, and what can go wrong with a service is explained. On every page: axe-core finds no WCAG 2.2 A/AA or
 // best-practice violations, in every theme, at desktop and phone widths; keyboard focus is
 // visible; nothing is requested from another origin, but for the word lists a test imports from
 // GitHub and the service of the chat and the AI page (which this test answers itself); no CSP violations or
 // console errors.
 // Prints PASS/FAIL per check; exits 1 if any failed.
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
@@ -113,15 +115,58 @@ function assert(condition, message) {
 }
 
 /**
+ * Runs in the page, before its scripts: writes down each sound it plays in `__heard` (which of the
+ * recording's seven keys, whether it goes down or comes up, and how fast), its AudioContexts in
+ * `__audio`, and in `__decoded` how many recordings are ready. `__peak()` is the loudest sample that
+ * went to the speakers in the last 0.7 seconds.
+ */
+function listen() {
+  window.__heard = [];
+  window.__audio = [];
+  const start = AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start = function (when, offset, duration) {
+    const slot = Math.round(offset / 0.14);
+    window.__heard.push({ key: slot % 7, up: slot >= 7, rate: this.playbackRate.value });
+    return start.call(this, when, offset, duration);
+  };
+  window.AudioContext = class extends AudioContext {
+    constructor(...rest) {
+      super(...rest);
+      window.__audio.push(this);
+    }
+  };
+  const decode = BaseAudioContext.prototype.decodeAudioData;
+  BaseAudioContext.prototype.decodeAudioData = async function (data) {
+    const decoded = await decode.call(this, data);
+    window.__decoded = (window.__decoded ?? 0) + 1;
+    return decoded;
+  };
+  const connect = AudioNode.prototype.connect;
+  AudioNode.prototype.connect = function (to, ...rest) {
+    if (to instanceof AudioDestinationNode) {
+      const tap = new AnalyserNode(to.context, { fftSize: 32768 });
+      connect.call(this, tap);
+      window.__peak = () => {
+        const samples = new Float32Array(tap.fftSize);
+        tap.getFloatTimeDomainData(samples);
+        return samples.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
+      };
+    }
+    return connect.call(this, to, ...rest);
+  };
+}
+
+/**
  * A fresh page (own cache and storage), recording requests, console errors and CSP violations.
  * `github` answers the page's requests to GitHub: raw URLs and what to respond, or a function
  * of the request that returns it. A request to any other URL there counts as one that left the
  * site. The AI page's requests to its service are answered the same way.
  * `theme` is the device's, and `saved` one picked in the settings before. `stored` is what else
  * localStorage has. `budget` replaces the memory budget, in MiB, that the page gives its searches;
- * `window.__budgets` has the page's own.
+ * `window.__budgets` has the page's own. With `audio`, what is played is written down (see listen());
+ * `without` names something this browser doesn't have.
  */
-async function open(path, { width = 1280, height = 900, theme = "light", saved, stored, reducedMotion = false, deviceMemory, budget, userAgent, on = browser, github } = {}) {
+async function open(path, { width = 1280, height = 900, theme = "light", saved, stored, reducedMotion = false, deviceMemory, budget, userAgent, on = browser, github, audio, without } = {}) {
   const context = await on.createBrowserContext();
   const page = await context.newPage();
   if (userAgent) await page.setUserAgent(userAgent);
@@ -140,6 +185,8 @@ async function open(path, { width = 1280, height = 900, theme = "light", saved, 
       };
     }, budget);
   }
+  if (audio) await page.evaluateOnNewDocument(listen);
+  if (without) await page.evaluateOnNewDocument((name) => delete window[name], without);
   if (saved) await page.evaluateOnNewDocument((t) => localStorage.setItem("ciphey-theme", t), saved);
   if (stored) await page.evaluateOnNewDocument((s) => Object.entries(s).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v))), stored);
   await page.setViewport({ width, height, deviceScaleFactor: 1 });
@@ -725,7 +772,7 @@ await check("home: Escape stops a search, and the next search runs", async () =>
   await decode.keyboard.press("Escape");
   const r = await decodeResult(decode, 5_000);
   assert(/The search was stopped/.test(r.title ?? ""), `got ${r.title}`);
-  await settings(decode, { timeout: 5, crib: "" });
+  await settings(decode, { timeout: 10, crib: "" });
   const example = EXAMPLES.find((e) => e.id === "base64x3");
   await submit(decode, example.input);
   const next = await decodeResult(decode);
@@ -768,7 +815,7 @@ await check("home: Find every plaintext lists more than one", async () => {
   await submit(decode, "aGVsbG8gdGhlcmUgZ2VuZXJhbA==");
   const r = await decodeResult(decode, 20_000);
   const more = await decode.$$eval("#answer .others li", (els) => els.length);
-  await settings(decode, { timeout: 5, every: false });
+  await settings(decode, { timeout: 10, every: false });
   assert(r.plaintext === "hello there general", `first ${r.plaintext ?? r.title}`);
   assert(more >= 1, "only one plaintext listed");
   return `${more + 1} plaintexts`;
@@ -1257,6 +1304,36 @@ await check("home: a share link opens, runs its search, and leaves the address b
   }
 });
 
+await check("home: a share link with an encrypted sentence that was reversed is solved in the default time", async () => {
+  // Affine (a = 25, b = 6), then reversed: names, a typing mistake and no spaces
+  const page = await open("#input=zoybkgpeotgfyzeydtgtcewyzeomipywbsocugtczncpgngzk");
+  try {
+    const r = await decodeResult(page, 60_000);
+    assert(r.plaintext === "whatarethenamesofkiryuschikcenandichibanscrawfish", `got ${r.plaintext ?? r.title}`);
+    assert(/Reverse > Affine/.test(r.path), `by ${r.path}`);
+    return r.path;
+  } finally {
+    await page.closeAll();
+  }
+});
+
+await check("home: a pair of ciphers is solved in the deep pass, and the details say so", async () => {
+  // A rail fence, then Affine. More than the default time, for a busy machine
+  const page = await open("#input=crhdememuemrfzncahbfrmmggutmasdmzbrdmgtmq&timeout=40");
+  try {
+    const r = await decodeResult(page, 60_000);
+    assert(r.plaintext === "maybeevenifyouhaventbeenthereforalongtime", `got ${r.plaintext ?? r.title}`);
+    assert(/Rail fence > Affine/.test(r.path), `by ${r.path}`);
+    await page.click("#details-open");
+    await detailsReady(page);
+    const details = await page.evaluate(() => document.getElementById("details").textContent);
+    assert(details.includes("The deep pass, which tries many pairs of ciphers"), "the details don't name the deep pass");
+    return r.path;
+  } finally {
+    await page.closeAll();
+  }
+});
+
 await check("home: the clock waits for Ciphey to load (a share link on a slow connection)", async () => {
   const context = await browser.createBrowserContext();
   const page = await context.newPage();
@@ -1474,8 +1551,8 @@ await check("ai: keyboard focus is visible on every stop", async () => {
 });
 
 await check("chat: keyboard focus is visible on every stop", async () => {
-  const stops = await keyboardPass("chat/", 9);
-  for (const id of ["base64", "unknown", "message", "send"]) assert(stops.includes(id), `${id} isn’t reachable: ${stops.join(" > ")}`);
+  const stops = await keyboardPass("chat/", 16);
+  for (const id of ["model-button", "temporary", "more", "message", "open-file", "open-commands", "send", "base64", "unknown"]) assert(stops.includes(id), `${id} isn’t reachable: ${stops.join(" > ")}`);
   return stops.join(" > ");
 });
 
@@ -1606,7 +1683,7 @@ await check("miku: picked in the settings, it’s on every page and after a relo
   const look = () =>
     page.evaluate(async () => {
       await document.fonts.ready;
-      const tail = document.querySelector("#view-new, .page");
+      const tail = document.querySelector("#view-new, .chat--new .chat, .page");
       return {
         theme: document.documentElement.dataset.theme,
         font: getComputedStyle(document.body).fontFamily.includes("M PLUS Rounded 1c"),
@@ -1664,7 +1741,7 @@ await check("barbie: picked in the settings, it’s on every page and after a re
   const look = () =>
     page.evaluate(async () => {
       await document.fonts.ready;
-      const side = document.querySelector("#view-new, .page");
+      const side = document.querySelector("#view-new, .chat--new .chat, .page");
       return {
         theme: document.documentElement.dataset.theme,
         fonts: getComputedStyle(document.body).fontFamily.includes("Figtree") && getComputedStyle(document.querySelector("h1")).fontFamily.includes("Pacifico"),
@@ -1780,33 +1857,189 @@ await check("theme: the button switches theme and the choice is remembered", asy
   }
 });
 
-// --- The sound of typing --------------------------------------------------------------------
+// --- The sounds -----------------------------------------------------------------------------
 
-/** Counts what the page asks of the browser's audio from now on. */
-const countSounds = (page) =>
-  page.evaluate(() => {
-    window.__sounds = 0;
-    window.__audio = [];
-    const start = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function (...rest) {
-      window.__sounds++;
-      return start.apply(this, rest);
-    };
-    window.AudioContext = class extends AudioContext {
-      constructor(...rest) {
-        super(...rest);
-        window.__audio.push(this);
-      }
-    };
+/** What the page had the browser play since it was last asked: `["3 down", "3 up"]`. */
+async function heard(page, act) {
+  await page.evaluate(() => void (window.__heard = []));
+  await act();
+  // As long as a sound may take to come, and more than the 60 ms between a key's two
+  await new Promise((r) => setTimeout(r, 300));
+  return page.evaluate(() => window.__heard.map((s) => `${s.key} ${s.up ? "up" : "down"}`));
+}
+
+/** One key that went down and came up again. */
+const pair = (sounds) => sounds.length === 2 && /^\d down$/.test(sounds[0]) && sounds[1] === sounds[0].replace("down", "up");
+const assertPair = (sounds, what) => assert(pair(sounds), `${what} played [${sounds}], not a key going down and up`);
+const assertSilent = (sounds, what) => assert(sounds.length === 0, `${what} played [${sounds}]`);
+const recordingsReady = (page) => page.waitForFunction(() => window.__decoded === 1, { timeout: 30_000 });
+const middle = (page, selector) =>
+  page.$eval(selector, (el) => {
+    el.scrollIntoView({ block: "center" });
+    const r = el.getBoundingClientRect();
+    return [r.x + r.width / 2, r.y + r.height / 2];
   });
 
-/** How many sounds `act` made. Keys less than 30 ms apart make one, so it waits before. */
-async function sounds(page, act) {
-  await new Promise((r) => setTimeout(r, 60));
-  const before = await page.evaluate(() => window.__sounds);
-  await act(page.keyboard);
-  return (await page.evaluate(() => window.__sounds)) - before;
+for (const [path, selector] of [["", "#open-settings"], ["identify/", "#theme-toggle"], ["language/", 'label[for="sens-low"]'], ["chat/", "#theme-toggle"], ["ai/", "#theme-toggle"], ["privacy.html", "#theme-toggle"]]) {
+  await check(`sound: a button on ${path || "home"} clicks, and it reaches the speakers`, async () => {
+    const page = await open(path, { audio: true });
+    try {
+      await recordingsReady(page);
+      assert((await page.evaluate(() => window.__audio.length)) === 0, "the browser’s audio was asked for before a press");
+      assertPair(await heard(page, () => page.click(selector)), "the first press");
+      assertPair(await heard(page, () => page.click(selector)), "the second press");
+      const { rates, contexts, state, peak } = await page.evaluate(() => ({ rates: window.__heard.map((s) => s.rate), contexts: window.__audio.length, state: window.__audio[0].state, peak: window.__peak() }));
+      assert(rates[0] === rates[1] && rates[0] >= 0.97 && rates[0] <= 1.03, `played at ${rates}`);
+      assert(contexts === 1 && state === "running", `${contexts} AudioContexts, ${state}`);
+      // (the recordings peak at 0.25 to 0.57, and are played at 0.315)
+      assert(peak > 0.05 && peak < 0.5, `what is played peaks at ${peak}`);
+      return `peak ${peak.toFixed(2)}`;
+    } finally {
+      await page.closeAll();
+    }
+  });
 }
+
+await check("sound: a press lets go once, over its own control, with the mouse and the keyboard", async () => {
+  const page = await open("", { audio: true });
+  try {
+    await recordingsReady(page);
+    const { mouse, keyboard } = page;
+    const press = (selector) => heard(page, () => page.click(selector));
+    const example = await middle(page, "#examples button");
+
+    const away = await heard(page, async () => {
+      await mouse.move(...example);
+      await mouse.down();
+      await mouse.move(5, 5);
+      await mouse.up();
+    });
+    assert(away.length === 1 && away[0].endsWith("down"), `a press that slid away played [${away}]`);
+    assertSilent(await heard(page, () => mouse.click(...example, { button: "right" })), "the right button");
+    assertSilent(await press("#new-title"), "a heading");
+    assertSilent(await press("#input"), "a text box");
+    assertSilent(await heard(page, () => page.$eval("#open-settings", (el) => el.click())), "a click made by code");
+    assertPair(await press("#settings-done"), "Back");
+    await page.$eval("#open-file", (el) => (el.disabled = true));
+    assertSilent(await press("#open-file"), "a disabled button");
+    await page.$eval("#open-file", (el) => {
+      el.disabled = false;
+      el.setAttribute("aria-disabled", "true");
+      el.addEventListener("click", (e) => e.stopImmediatePropagation(), { capture: true });
+    });
+    assertSilent(await press("#open-file"), "a button that says it’s disabled");
+    await middle(page, ".home-footer summary");
+    assertPair(await press(".home-footer summary"), "a summary");
+    assertSilent(
+      await heard(page, async () => {
+        await page.$eval(".home-footer p a", (el) => el.addEventListener("click", (e) => e.preventDefault()));
+        await page.click(".home-footer p a");
+      }),
+      "a link in a text",
+    );
+
+    for (const key of ["Enter", "Space"]) {
+      await page.focus("#open-settings");
+      assertPair(await heard(page, () => keyboard.press(key)), `${key} on Settings`);
+      assert(await page.$eval("#view-settings", (el) => !el.hidden), `${key} didn’t open the settings`);
+      await page.focus("#settings-done");
+      assertPair(await heard(page, () => keyboard.press(key)), `${key} on Back`);
+    }
+    await page.focus("#open-settings");
+    const held = await heard(page, async () => {
+      await keyboard.down("Space");
+      for (let i = 0; i < 3; i++) await keyboard.down("Space");
+      await keyboard.up("Space");
+    });
+    assertPair(held, "a key held down");
+    assertSilent(await heard(page, () => keyboard.press("Tab")), "Tab");
+
+    // A box and its label are one control, and so are a theme and its picture
+    for (const selector of ['label[for="top-results"]', "#top-results", 'label[for="sens-high"]', "#themes label:nth-child(3)"]) {
+      await middle(page, selector);
+      const before = await page.$eval(selector, (el) => (el.control ?? el).checked);
+      assertPair(await press(selector), selector);
+      assert((await page.$eval(selector, (el) => (el.control ?? el).checked)) !== before, `${selector} didn’t change`);
+    }
+    assertSilent(await press('label[for="regex"]'), "the label of a text box");
+    await page.focus("#top-results");
+    assertPair(await heard(page, () => keyboard.press("Space")), "Space on a switch");
+    assertSilent(await heard(page, () => keyboard.press("Enter")), "Enter on a switch");
+    return "one press, one key";
+  } finally {
+    await page.closeAll();
+  }
+});
+
+await check("sound: a tap clicks, and a scroll that begins on a button is silent", async () => {
+  const page = await open("", { audio: true, width: 390, height: 600 });
+  try {
+    await recordingsReady(page);
+    await page.setViewport({ width: 390, height: 600, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+    const cdp = await page.createCDPSession();
+    const top = () => page.evaluate(() => window.scrollY);
+    /** Waits until the page has stopped: a tap before that only stops it. */
+    const still = () =>
+      page.waitForFunction(
+        () =>
+          new Promise((r) => {
+            const at = window.scrollY;
+            setTimeout(() => r(window.scrollY === at), 200);
+          }),
+      );
+    /** Drags an example up with a finger that first rests on it for `rest` ms. */
+    const scroll = async (rest) => {
+      const [x, y] = await middle(page, "#examples button:nth-child(2)");
+      await still();
+      const before = await top();
+      const touch = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+      const sounds = await heard(page, async () => {
+        await touch("touchStart", [{ x, y }]);
+        await new Promise((r) => setTimeout(r, rest));
+        for (let i = 1; i <= 8; i++) await touch("touchMove", [{ x, y: y - 18 * i }]);
+        await touch("touchEnd", []);
+      });
+      assert((await top()) > before, "the page didn’t scroll");
+      return sounds;
+    };
+    assertSilent(await scroll(0), "a scroll");
+    await still();
+    await middle(page, "#open-settings");
+    await still();
+    assertPair(await heard(page, () => page.tap("#open-settings")), "the first tap");
+    assert(await page.$eval("#view-settings", (el) => !el.hidden), "the tap didn’t open the settings");
+    assertPair(await heard(page, () => page.tap("#settings-done")), "the second tap");
+    assertSilent(await scroll(0), "a scroll, once audio is on");
+    await still();
+    const rested = await scroll(200);
+    assert(rested.length === 1 && rested[0].endsWith("down"), `a press that became a scroll played [${rested}]`);
+    return "a tap is heard, a scroll isn’t";
+  } finally {
+    await page.closeAll();
+  }
+});
+
+await check("sound: a link that looks like a button clicks, and opens its page at once", async () => {
+  const page = await open("identify/", { audio: true });
+  try {
+    await recordingsReady(page);
+    const [x, y] = await middle(page, '.tools-nav a[href$="language/"]');
+    const down = await heard(page, async () => {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+    });
+    assert(down.length === 1 && down[0].endsWith("down"), `played [${down}]`);
+    await Promise.all([page.waitForNavigation({ waitUntil: "load" }), page.mouse.up()]);
+    assert(page.url().endsWith("/language/"), page.url());
+    await page.goto(`${base}identify/`, { waitUntil: "load" });
+    await recordingsReady(page);
+    const chosen = await heard(page, () => page.click("#sort"));
+    assert(chosen.length > 0 && chosen[0].endsWith("down"), `a select played [${chosen}]`);
+    return "down before it leaves";
+  } finally {
+    await page.closeAll();
+  }
+});
 
 /** What makes no sound in a text box. */
 const QUIET = {
@@ -1823,70 +2056,101 @@ const QUIET = {
 };
 
 for (const [path, box] of [["", "#input"], ["identify/", "#text"], ["language/", "#text"], ["chat/", "#message"], ["ai/", "#input"]]) {
-  await check(`sound: each key typed on ${path || "home"} makes one, and nothing else does`, async () => {
-    const page = await open(path);
-    try {
-      await countSounds(page);
-      await page.click(box);
-      for (const [what, act] of Object.entries(QUIET)) assert((await sounds(page, act)) === 0, `${what} made a sound`);
-      assert((await page.evaluate(() => window.__audio.length)) === 0, "the browser’s audio was asked for before a key was typed");
-      const first = await sounds(page, (k) => k.press("a"));
-      assert(first === 1, `the first key made ${first} sounds`);
-      await page.waitForFunction(() => window.__audio[0].state === "running", { timeout: 10_000 });
-      for (const key of ["b", "Space", "Backspace"]) {
-        const made = await sounds(page, (k) => k.press(key));
-        assert(made === 1, `${key} made ${made} sounds`);
-      }
-      const held = await sounds(page, async (k) => {
-        for (let i = 0; i < 4; i++) {
-          await k.down("c");
-          await new Promise((r) => setTimeout(r, 40));
+  await check(`sound: typing on ${path || "home"} is silent, unless it’s switched on`, async () => {
+    for (const on of [false, true]) {
+      const page = await open(path, { audio: true, stored: on ? { "ciphey-typing-sounds": true } : {} });
+      try {
+        await recordingsReady(page);
+        const type = (act) => heard(page, () => act(page.keyboard));
+        await page.click(box);
+        for (const key of ["a", "Space", "Backspace"]) {
+          const sounds = await type((k) => k.press(key));
+          if (on) assertPair(sounds, key);
+          else assertSilent(sounds, key);
         }
-        await k.up("c");
-      });
-      assert(held === 1, `a key held down made ${held} sounds`);
-      for (const [what, act] of Object.entries(QUIET)) assert((await sounds(page, act)) === 0, `${what} made a sound, after the first key`);
-      await page.$eval("button", (el) => el.focus());
-      assert((await sounds(page, (k) => k.press("x"))) === 0, "a key on a button made a sound");
-      assert((await page.evaluate(() => window.__audio.length)) === 1, "more than one AudioContext");
-      return "one a key";
-    } finally {
-      await page.closeAll();
+        const held = await type(async (k) => {
+          for (let i = 0; i < 4; i++) await k.down("c");
+          await k.up("c");
+        });
+        if (on) assertPair(held, "a key held down");
+        for (const [what, act] of Object.entries(QUIET)) assertSilent(await type(act), what);
+      } finally {
+        await page.closeAll();
+      }
     }
+    return "one key each";
   });
 }
 
-await check("sound: on at first, off at one press in the settings, for every page and after a reload", async () => {
-  const page = await open("");
+await check("sound: both switches work at once, on every page and after a reload", async () => {
+  const page = await open("", { audio: true });
   try {
-    const typed = async (box) => {
-      await countSounds(page);
+    const { keyboard } = page;
+    const switches = () => page.evaluate(() => ["button-sounds", "typing-sounds"].map((id) => document.getElementById(id).checked).join());
+    const type = async (box) => {
       await page.focus(box);
-      return sounds(page, (k) => k.press("a"));
+      return heard(page, () => keyboard.press("a"));
     };
-    const on = () => page.$eval("#key-sounds", (el) => el.checked);
+    await recordingsReady(page);
     await page.click("#open-settings");
-    assert(await on(), "off at first");
-    await page.click("#key-sounds");
-    assert((await typed("#words")) === 0, "a sound right after it was switched off");
+    assert((await switches()) === "true,false", `at first ${await switches()}`);
+    await page.click("#typing-sounds");
+    assertPair(await type("#words"), "a key, once typing is on");
+    await page.click('label[for="button-sounds"]');
+    assertSilent(await heard(page, () => page.click("#settings-done")), "a button, once buttons are off");
     await page.reload({ waitUntil: "load" });
-    assert((await typed("#input")) === 0, "a sound after a reload");
-    await page.click("#open-settings");
-    assert(!(await on()), "on again after a reload");
+    await recordingsReady(page);
+    assertSilent(await heard(page, () => page.click("#open-settings")), "a button after a reload");
+    assertPair(await type("#words"), "a key after a reload");
+    assert((await switches()) === "false,true", `after a reload ${await switches()}`);
+    await page.click("#typing-sounds");
     await page.goto(`${base}language/`, { waitUntil: "load" });
-    assert((await typed("#text")) === 0, "a sound on another page");
+    assertSilent(await heard(page, () => page.click("#theme-toggle")), "a button on another page");
+    assertSilent(await type("#text"), "a key on another page");
+    // Everything is off, so nothing was fetched
+    await new Promise((r) => setTimeout(r, 3500));
+    assert(await page.evaluate(() => !window.__decoded && !performance.getEntriesByType("resource").some((r) => r.name.endsWith(".flac"))), "the recordings were fetched for nothing");
     await page.goto(base, { waitUntil: "load" });
     await page.click("#open-settings");
-    await page.click('label[for="key-sounds"]');
-    await page.click("#new");
-    assert((await typed("#input")) === 1, "no sound after it was switched on again");
-    await page.reload({ waitUntil: "load" });
-    await page.click("#open-settings");
-    assert(await on(), "off after a reload, though it was switched on");
+    const again = await heard(page, async () => {
+      await page.click("#button-sounds");
+      await recordingsReady(page);
+    });
+    assertPair(again, "the switch, when it’s turned on");
+    assertPair(await heard(page, () => page.click("#settings-done")), "a button, once buttons are on again");
     return "kept";
   } finally {
     await page.closeAll();
   }
+});
+
+await check("sound: someone who switched the old sound off keeps their silence", async () => {
+  const page = await open("", { audio: true, stored: { "ciphey-key-sounds": false } });
+  try {
+    assertSilent(await heard(page, () => page.click("#open-settings")), "a button");
+    assert(await page.evaluate(() => !document.getElementById("button-sounds").checked && !document.getElementById("typing-sounds").checked), "a switch is on");
+    await page.focus("#words");
+    assertSilent(await heard(page, () => page.keyboard.press("a")), "a key");
+    assert((await page.evaluate(() => window.__audio.length)) === 0, "the browser’s audio was asked for");
+    return "silent";
+  } finally {
+    await page.closeAll();
+  }
+});
+
+await check("sound: without audio, or without the recordings, every button still works", async () => {
+  for (const without of ["AudioContext", "OfflineAudioContext"]) {
+    const page = await open("", { without });
+    try {
+      await page.click("#open-settings");
+      assert(await page.$eval("#view-settings", (el) => !el.hidden), `Settings didn’t open without ${without}`);
+      await page.click("#top-results");
+      assert(await page.$eval("#top-results", (el) => el.checked), `a switch didn’t change without ${without}`);
+    } finally {
+      await page.closeAll();
+    }
+  }
+  return "silent";
 });
 
 await check("reduced motion: no animation", async () => {
@@ -2197,12 +2461,12 @@ async function openAi(script, options = {}, connection = CONNECTED) {
     const body = JSON.parse(r.postData());
     const next = script[Math.min(asked.length, script.length - 1)];
     asked.push({ headers: r.headers(), url: r.url(), raw: r.postData(), body });
-    const { think, calls = [], error, ...rest } = typeof next === "function" ? next(body.messages.at(-1).content) : next;
+    const { think, say, finish, calls = [], error, ...rest } = typeof next === "function" ? next(body.messages.at(-1).content) : next;
     // Some services put an error in an answer of status 200. Chrome doesn't log those itself
     if (error) return { type: "application/json", body: JSON.stringify({ error: { code: error[0], message: error[1] } }) };
     const tool_calls = calls.map(([name, args], index) => ({ index, id: `call-${asked.length}-${index}`, type: "function", function: { name, arguments: JSON.stringify(args) } }));
     const usage = { choices: [], usage: { prompt_tokens: 1000, completion_tokens: 10 } };
-    return { type: "text/event-stream", body: `${think ? chunk({ reasoning: think }) : ""}${chunk({ tool_calls }, "tool_calls")}data: ${JSON.stringify(usage)}\n\ndata: [DONE]\n\n`, ...rest };
+    return { type: "text/event-stream", body: `${think ? chunk({ reasoning: think }) : ""}${say ? chunk({ content: say }, finish ?? "stop") : chunk({ tool_calls }, "tool_calls")}data: ${JSON.stringify(usage)}\n\ndata: [DONE]\n\n`, ...rest };
   };
   let listed = 0;
   const list = () => {
@@ -2455,13 +2719,32 @@ async function say(page, message) {
   await page.focus("#message");
   await page.keyboard.press("Enter");
 }
-/** Waits for the end of the last run, and returns the title of its card. */
+/** Waits for the end of the last answer. Returns the title of its card or its error, or how it ended if it has none. */
 async function answered(page, turns = 1) {
-  await page.waitForFunction((n) => document.getElementById("stop").hidden && document.querySelectorAll(".turn--ciphey").length === n && document.querySelector(".turn--ciphey:last-child .turn__end h2"), { timeout: 60_000 }, turns);
-  return text(page, ".turn--ciphey:last-child .turn__end h2");
+  await page.waitForFunction((n) => document.getElementById("stop").hidden && document.querySelectorAll(".turn--ciphey").length === n && document.querySelector(".turn--ciphey:last-child").dataset.state !== "running", { timeout: 60_000 }, turns);
+  return page.$eval(".turn--ciphey:last-child", (el) => (el.querySelector(".notice__title, .answer__title") ?? { textContent: el.dataset.state }).textContent);
 }
-const pressButton = (page, selector, label) => page.evaluate((s, l) => [...document.querySelectorAll(`${s} :is(button, a)`)].find((b) => b.textContent === l).click(), selector, label);
+const pressButton = (page, selector, label) => page.evaluate((s, l) => [...document.querySelectorAll(`${s} :is(button, a)`)].find((b) => b.textContent === l || b.getAttribute("aria-label") === l).click(), selector, label);
 const chatRows = (page) => page.$$eval(".turn--ciphey:last-child .step", (rows) => rows.map((r) => r.querySelector(".step__name").textContent));
+const written = (page) => page.$eval(".turn--ciphey:last-child .md", (el) => el.textContent);
+const chatTitles = (page) => page.$$eval("#chats-list .history__title", (els) => els.map((el) => el.textContent));
+/** Opens the menu at a button, and presses an item of it. */
+async function choose(page, button, item) {
+  await page.click(button);
+  await page.waitForSelector(".menu[role=menu]");
+  await pressButton(page, ".menu[role=menu]", item);
+}
+const keepCopies = (page) =>
+  page.evaluate(() => {
+    window.__copied = [];
+    navigator.clipboard.writeText = async (t) => void window.__copied.push(t);
+  });
+const chord = async (page, keys, key) => {
+  for (const k of keys) await page.keyboard.down(k);
+  await page.keyboard.press(key);
+  for (const k of keys) await page.keyboard.up(k);
+};
+const FOUND = [...LIGHTHOUSE, { say: "It’s a **sentence** in English." }];
 
 await check("chat: every page links to it, and it can be listed", async () => {
   for (const path of ["", "chat/", "identify/", "language/", "ai/", "privacy.html"]) {
@@ -2480,34 +2763,37 @@ await check("chat: every page links to it, and it can be listed", async () => {
   return "6 pages";
 });
 
-await check("chat: an example fills the box, and without a connection the answer says what is missing and where", () =>
-  onChat(LIGHTHOUSE, {}, null, async (page) => {
-    const first = await page.evaluate(() => [document.getElementById("connection").open, document.getElementById("examples").hidden, document.getElementById("new").hidden]);
-    assert(first.join() === "false,false,true", `first view: ${first}`);
+await check("chat: an example fills the box, and without a connection it says what is missing and goes on once that is set up", () =>
+  onChat(FOUND, {}, null, async (page) => {
+    const first = await page.evaluate(() => [document.getElementById("connection").open, document.getElementById("examples").hidden, document.getElementById("setup").hidden]);
+    assert(first.join() === "false,false,false", `first view: ${first}`);
     await page.click('[data-example="flag"]');
     const filled = await page.$eval("#message", (el) => [el.value, document.activeElement === el]);
     assert(/starts with HTCE/.test(filled[0]) && filled[1], `the box has ${filled}`);
     await say(page, `Decode this: ${LAYERS}`);
     assert((await answered(page)) === "The Connection Isn’t Set Up", await text(page, "#turns"));
-    assert(/Enter an API key from OpenRouter\./.test(await text(page, ".notice")) && page.asked.length === 0, await text(page, ".notice"));
+    assert(/Enter an API key from OpenRouter\./.test(await text(page, ".turn .notice")) && page.asked.length === 0, await text(page, ".turn .notice"));
     await pressButton(page, ".turn", "Set Up Connection");
-    assert((await page.evaluate(() => document.activeElement.id)) === "key", "the focus isn’t on the key");
+    assert((await page.evaluate(() => [document.getElementById("connection").open, document.activeElement.id].join())) === "true,key", "the dialog isn’t open at the key");
     await page.type("#key", AI_KEY);
     await page.type("#model", "some/model");
-    await pressButton(page, ".turn", "Try Again");
+    await page.click("#connection-done");
+    await page.waitForSelector(".turn .turn__card > *");
     assert((await answered(page)) === "Plaintext Found", await text(page, "#turns"));
+    assert(await page.$eval("#setup", (el) => el.hidden), "it still asks for a connection");
     const stored = await page.evaluate(() => Object.values(localStorage).concat(Object.values(sessionStorage)).join());
     assert(stored.includes(LIGHTHOUSE_TEXT) && !stored.includes(AI_KEY), "the conversation isn’t kept, or the key is");
     return `${page.asked.length} requests`;
   }),
 );
 
-await check("chat: an answer has the plaintext, the decoders on the way, and a link that opens them on the home page", () =>
-  onChat(LIGHTHOUSE, {}, CONNECTED, async (page) => {
+await check("chat: an answer has the plaintext, the decoders on the way, words, and a link that opens it all on the home page", () =>
+  onChat(FOUND, {}, CONNECTED, async (page) => {
     await say(page, `This came out of a novel: ${LAYERS}`);
     assert((await answered(page)) === "Plaintext Found", await text(page, "#turns"));
     assert((await text(page, ".turn__message code")) === LAYERS, "the text isn’t set apart in the message");
     assert((await text(page, ".turn .answer__text")) === LIGHTHOUSE_TEXT, await text(page, ".turn .answer__text"));
+    assert((await page.$eval(".turn .md", (el) => el.innerHTML)) === "<p>It’s a <strong>sentence</strong> in English.</p>", await page.$eval(".turn .md", (el) => el.innerHTML));
     const facts = (await texts(page, ".evidence dd")).join("; ");
     assert(/^English words; English, with a score of \d\.\d\d out of 1; High confidence\. “A sentence\.”$/.test(facts), facts);
     const way = await page.$$eval(".way-list li", (els) => els.map((el) => [...el.children].map((c) => c.textContent)));
@@ -2515,12 +2801,10 @@ await check("chat: an answer has the plaintext, the decoders on the way, and a l
     assert((await chatRows(page)).length === 6 && !(await page.$eval(".turn__steps", (el) => el.open)), "the steps");
     const { messages } = page.asked[0].body;
     assert(messages[1].content.includes("This came out of a novel") && messages[1].content.includes(LAYERS), messages[1].content);
-    await page.evaluate(() => {
-      window.__copied = [];
-      navigator.clipboard.writeText = async (t) => void window.__copied.push(t);
-    });
-    await pressButton(page, ".turn", "Copy");
-    assert((await page.evaluate(() => window.__copied.join())) === LIGHTHOUSE_TEXT, "Copy");
+    await keepCopies(page);
+    await pressButton(page, ".turn__card", "Copy");
+    await chord(page, ["Control", "Shift"], "c");
+    assert((await page.evaluate(() => window.__copied.join("|"))) === `${LIGHTHOUSE_TEXT}|${LIGHTHOUSE_TEXT}`, "Copy");
     // Twice: the history has it once
     for (const visit of [1, 2]) {
       await Promise.all([page.waitForNavigation({ waitUntil: "load" }), pressButton(page, ".turn", "Open on Home Page")]);
@@ -2534,11 +2818,13 @@ await check("chat: an answer has the plaintext, the decoders on the way, and a l
   }),
 );
 
-await check("chat: a reply is a hint for another run on the same text, and its answer is another card", () => {
+await check("chat: a reply is about the same text, a question needs none, and the model can point out a text the page missed", () => {
   const found = { calls: [runs("T0", "Base64"), declares("T1", "guvf", { confidence: 0.6 })] };
   const better = { calls: [runs("T0", "Base64"), runs("T1", "caesar"), declares("T2", "this", { confidence: 0.9 })] };
+  const words = { say: "There." };
+  const asks = [found, words, better, words, { say: "Which text?" }, { calls: [["take_text", { text: "not in it" }]] }, { calls: [["take_text", { text: "uryyb gurer" }]] }, { calls: [runs("T0", "rot13")] }, words];
   // Base64 of "guvf vf abg n synt", ROT13 of "this is not a flag"
-  return onChat([found, better, { calls: [["give_up", { why: "It isn’t one." }]] }], {}, CONNECTED, async (page) => {
+  return onChat(asks, {}, CONNECTED, async (page) => {
     await say(page, `what is this? ${b64("guvf vf abg n synt")}`);
     assert((await answered(page)) === "Probable Plaintext", await text(page, "#turns"));
     await say(page, "try a Caesar cipher, it starts with THIS");
@@ -2546,45 +2832,336 @@ await check("chat: a reply is a hint for another run on the same text, and its a
     assert((await texts(page, ".answer__text")).join("; ") === "guvf vf abg n synt; this is not a flag", (await texts(page, ".answer__text")).join("; "));
     // What was asked for is what the checker goes by
     assert((await texts(page, ".turn--ciphey:last-child .evidence dd"))[0] === "matches the required text", (await texts(page, ".turn--ciphey:last-child .evidence dd")).join("; "));
-    const told = page.asked[1].body.messages[1].content;
-    assert(told.includes(b64("guvf vf abg n synt")) && /what is this\?/.test(told) && /took "guvf vf abg n synt" for the plaintext, by Base64/.test(told) && /try a Caesar cipher/.test(told) && told.includes("(?i)^THIS"), told);
+    const { messages } = page.asked[2].body;
+    const told = messages[3].content;
+    assert(messages.slice(0, 4).map((m) => m.role).join() === "system,user,assistant,user" && /what is this\?/.test(messages[1].content), JSON.stringify(messages.slice(1, 4)));
+    assert(told.includes(b64("guvf vf abg n synt")) && /An earlier card showed "guvf vf abg n synt" as the plaintext: Base64 made/.test(told) && /try a Caesar cipher/.test(told) && told.includes("(?i)^THIS"), told);
     // No text in it, and none before
     await page.click("#new");
     await say(page, "it’s a flag");
-    assert((await answered(page)) === "No Text to Decode" && page.asked.length === 2, await text(page, "#turns"));
-    await say(page, b64("guvf vf abg n synt"));
+    assert((await answered(page)) === "said" && (await written(page)) === "Which text?", await text(page, "#turns"));
+    assert(page.asked[4].body.tools.map((t) => t.function.name).join() === "take_text", JSON.stringify(page.asked[4].body.tools));
+    // These read as words to the rules
+    await say(page, "my friend wrote uryyb gurer to me");
     await answered(page, 2);
-    assert(/it’s a flag/.test(page.asked[2].body.messages[1].content), "what was said before the text is lost");
-    return "2 cards";
+    assert((await texts(page, ".turn__message code")).join() === "uryyb gurer" && (await chatRows(page)).some((r) => /Caesar|rot13/i.test(r)), `${await texts(page, ".turn__message code")} | ${await chatRows(page)}`);
+    return `${page.asked.length} requests`;
   });
 });
 
-await check("chat: Escape stops a run and keeps its steps, it can go on, a reload keeps it all, and New Chat can be undone", () => {
+/** A service that really streams, a word at a time: interception can only answer in one piece. */
+async function streaming(words, ms) {
+  const seen = { asked: 0, closed: 0, sent: 0 };
+  const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization,content-type" };
+  const service = createServer(async (request, response) => {
+    if (request.method === "OPTIONS") return response.writeHead(204, cors).end();
+    request.resume();
+    seen.asked++;
+    response.writeHead(200, { ...cors, "content-type": "text/event-stream" });
+    response.on("close", () => void (seen.closed += response.writableFinished ? 0 : 1));
+    for (const content of words) {
+      await new Promise((done) => setTimeout(done, ms));
+      if (response.destroyed) return;
+      response.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content }, finish_reason: null }] })}\n\n`);
+      seen.sent++;
+    }
+    response.end(`data: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`);
+  });
+  await new Promise((ready) => service.listen(0, "127.0.0.1", ready));
+  const baseUrl = `http://127.0.0.1:${service.address().port}/v1`;
+  return {
+    seen,
+    connection: { ...CONNECTED, baseUrl, apiKey: "" },
+    // Known to the check for foreign requests, and not answered by it
+    github: { [`${baseUrl}/chat/completions`]: undefined, [`${baseUrl}/models`]: undefined },
+    close: () => {
+      service.closeAllConnections();
+      service.close();
+    },
+  };
+}
+
+await check("chat: an answer appears while it’s written, the page follows it only from its end, and Stop ends the request", async () => {
+  const service = await streaming(Array.from({ length: 400 }, (_, i) => (i % 8 === 7 ? `w${i}.\n\n` : `w${i} `)), 15);
+  try {
+    return await onChat([], { github: service.github, height: 600 }, service.connection, async (page) => {
+      await say(page, "how does a Caesar cipher work?");
+      await page.waitForSelector(".turn__status:not([hidden]) .typing");
+      const lengths = [];
+      for (const n of [5, 30, 60]) {
+        await page.waitForFunction((w) => document.querySelector(".md")?.textContent.includes(`w${w} `), {}, n);
+        lengths.push((await written(page)).length);
+        assert(service.seen.sent < 400 && (await page.$eval(".turn--ciphey", (el) => el.getAttribute("aria-busy"))) === "true", "it was written at once");
+      }
+      assert(lengths[0] < lengths[1] && lengths[1] < lengths[2], lengths.join());
+      assert(await page.$eval(".turn__status", (el) => el.hidden), "the typing indicator is still there");
+      // The start of a long answer stays, and a way to its end is offered
+      await page.waitForSelector("#latest:not([hidden])", { timeout: 20_000 });
+      const at = await page.evaluate(() => scrollY);
+      const before = (await written(page)).length;
+      await page.waitForFunction((n) => document.querySelector(".md").textContent.length > n + 100, {}, before);
+      assert((await page.evaluate(() => scrollY)) === at, "the page moved while it was read");
+      await page.click("#stop");
+      assert((await answered(page)) === "stopped", "Stop");
+      await new Promise((done) => setTimeout(done, 200));
+      const { sent, closed } = service.seen;
+      assert(sent < 400 && closed === 1, `${sent} words sent, ${closed} requests ended early`);
+      const kept = await written(page);
+      await page.click("#latest");
+      await page.waitForSelector("#latest[hidden]");
+      await pressButton(page, ".turn", "Continue");
+      await answered(page);
+      const all = await written(page);
+      assert(all.startsWith(kept.trimEnd().slice(0, 200)) && all.length > kept.length && service.seen.asked === 2, "Continue didn’t add to it");
+      // Leaving in the middle of an answer keeps what there is of it, and ends the request
+      await chord(page, ["Control"], "k");
+      await say(page, "and Vigenère?");
+      await page.waitForFunction(() => document.querySelector(".md")?.textContent.includes("w20 "));
+      await chord(page, ["Control"], "k");
+      assert(!(await page.$(".turn")), "Ctrl+K during an answer");
+      await page.click("#chats-list .history__open");
+      assert((await answered(page)) === "stopped" && (await written(page)).includes("w20 "), "what was written is lost");
+      // A temporary chat that is left can be brought back
+      await page.click("#new");
+      await page.click("#temporary");
+      await say(page, "a secret");
+      await page.waitForFunction(() => document.querySelector(".md")?.textContent.includes("w5 "));
+      await page.click("#stop");
+      await answered(page);
+      await page.click("#chats-list .history__open");
+      await page.click("#undo");
+      assert((await text(page, ".turn__message")) === "a secret" && !(await page.$eval("#strip", (el) => el.hidden)), "Undo didn’t bring the temporary chat back");
+      return `${lengths.join(", ")} characters, stopped after ${sent} of 400 words`;
+    });
+  } finally {
+    service.close();
+  }
+});
+
+await check("chat: Escape stops a run and keeps its steps, it can go on, and a reload keeps it all", () => {
   let hang = true;
-  const later = () => (hang ? { silent: true } : { calls: [["give_up", { why: "Enough." }]] });
+  const later = () => (hang ? { silent: true } : { say: "Nothing found." });
   return onChat([LIGHTHOUSE[0], later, later], {}, CONNECTED, async (page) => {
     await say(page, LAYERS);
-    await page.waitForFunction(() => /^Request 2 of up to 20\. Waiting for some\/model/.test(document.querySelector(".turn__status p")?.textContent ?? ""));
+    await page.waitForFunction(() => document.querySelectorAll(".turn .step").length === 1 && /^Thinking/.test(document.querySelector(".turn__status p")?.textContent ?? ""));
     // Enter doesn't send while it's at work, and what is written stays
     await page.type("#message", "wait");
     await page.keyboard.press("Enter");
     assert((await page.$$(".turn")).length === 2 && (await page.$eval("#message", (el) => el.value)) === "wait", "a message was sent during a run");
     await page.keyboard.press("Escape");
-    assert((await answered(page)) === "Stopped" && (await chatRows(page)).join() === "1. Base64", await text(page, "#turns"));
+    assert((await answered(page)) === "stopped" && (await chatRows(page)).join() === "1. Base64", await text(page, "#turns"));
     assert((await page.evaluate(() => document.activeElement.id)) === "message", "the focus was taken from what is being written");
     await page.reload({ waitUntil: "load" });
     await engineReady(page);
-    assert((await answered(page)) === "Stopped" && (await chatRows(page)).join() === "1. Base64", "after a reload");
+    assert((await answered(page)) === "stopped" && (await chatRows(page)).join() === "1. Base64", "after a reload");
     hang = false;
     await pressButton(page, ".turn", "Continue");
-    assert((await answered(page)) === "No Plaintext Found", await text(page, "#turns"));
-    await page.click("#new");
-    assert(await page.evaluate(() => !document.querySelector(".turn") && !document.getElementById("examples").hidden && document.activeElement.id === "message" && sessionStorage.getItem("ciphey-chat") === null), "New Chat didn’t clear the page");
-    await page.click("#undo");
-    assert((await answered(page)) === "No Plaintext Found", "Undo");
+    assert((await answered(page)) === "said" && (await written(page)) === "Nothing found.", await text(page, "#turns"));
     return `${page.asked.length} requests`;
   });
 });
+
+await check("chat: a message can be edited, answered again, copied and deleted, with Undo", () => {
+  let n = 0;
+  return onChat([() => ({ say: `Answer ${++n}` })], {}, CONNECTED, async (page) => {
+    const turns = () => page.$$eval(".turn", (els) => els.map((el) => el.querySelector(".turn__message, .md").textContent));
+    await say(page, "first question");
+    await answered(page);
+    await say(page, "second question");
+    await answered(page, 2);
+    await pressButton(page, ".turn--ciphey:last-child", "Answer Again");
+    await page.waitForFunction(() => document.querySelector(".turn--ciphey:last-child .md").textContent === "Answer 3");
+    await answered(page, 2);
+    // Only the last answer can be made again
+    assert((await page.$$('[aria-label="Answer Again"]')).length === 1, "more than one Answer Again");
+    await page.click("#undo");
+    assert((await turns()).join() === "first question,Answer 1,second question,Answer 2", (await turns()).join());
+    // ArrowUp in an empty box
+    await page.focus("#message");
+    await page.keyboard.press("ArrowUp");
+    assert((await page.$eval(".turn__edit", (el) => [el.value, el === document.activeElement].join())) === "second question,true", "ArrowUp");
+    await page.keyboard.press("Escape");
+    assert((await page.$(".turn__edit")) === null, "Escape didn’t cancel");
+    await pressButton(page, ".turn--reader:first-child", "Edit Message");
+    await page.keyboard.type(", changed");
+    await page.keyboard.press("Enter");
+    await answered(page);
+    assert((await turns()).join() === "first question, changed,Answer 4", (await turns()).join());
+    await page.click("#undo");
+    assert((await turns()).length === 4, "Undo of an edit");
+    await keepCopies(page);
+    await pressButton(page, ".turn--reader:first-child", "Copy Message");
+    await pressButton(page, ".turn--ciphey:last-child", "Copy Answer");
+    assert((await page.evaluate(() => window.__copied.join())) === "first question,Answer 2", "Copy");
+    await pressButton(page, ".turn--reader:first-child", "Delete Message and Answer");
+    assert((await turns()).join() === "second question,Answer 2", (await turns()).join());
+    await page.reload({ waitUntil: "load" });
+    assert((await turns()).join() === "second question,Answer 2", "after a reload");
+    return `${n} answers`;
+  });
+});
+
+await check("chat: the chats are listed, and can be opened, found, renamed, pinned and deleted, with Undo", () =>
+  onChat([{ say: "The one about pigpen." }, { say: "Yes." }], {}, CONNECTED, async (page) => {
+    await say(page, "first question");
+    await answered(page);
+    await chord(page, ["Control"], "k");
+    assert(await page.evaluate(() => !document.querySelector(".turn") && !document.getElementById("examples").hidden && document.activeElement.id === "message"), "Ctrl+K didn’t start a new chat");
+    await say(page, "second question");
+    await answered(page);
+    assert((await chatTitles(page)).join() === "second question,first question", (await chatTitles(page)).join());
+    await page.type("#find", "PIGPEN");
+    assert((await chatTitles(page)).join() === "first question", "the search");
+    await page.click("#chats-list .history__open");
+    assert((await written(page)) === "The one about pigpen." && (await page.title()) === "first question — Ciphey", await page.title());
+    await setValue(page, "#find", "");
+    const row = (name) => `#chats-list [aria-label="More for ${name}"]`;
+    await choose(page, row("first question"), "Rename…");
+    await page.keyboard.type("Pigpen");
+    await page.keyboard.press("Enter");
+    await choose(page, row("second question"), "Pin");
+    assert((await texts(page, "#chats-list h2")).join() === "Pinned,Today" && (await chatTitles(page)).join() === "second question,Pigpen", `${await texts(page, "#chats-list h2")}: ${await chatTitles(page)}`);
+    await page.reload({ waitUntil: "load" });
+    assert((await chatTitles(page)).join() === "second question,Pigpen" && (await page.title()) === "Pigpen — Ciphey", "after a reload");
+    await choose(page, row("Pigpen"), "Delete");
+    assert((await chatTitles(page)).join() === "second question" && !(await page.$(".turn")), "Delete");
+    await page.click("#undo");
+    assert((await chatTitles(page)).length === 2 && (await written(page)) === "The one about pigpen.", "Undo");
+    await choose(page, "#more", "Delete All Chats");
+    assert((await chatTitles(page)).length === 0 && (await page.evaluate(() => localStorage.getItem("ciphey-chats"))) === null, "Delete All Chats");
+    await page.click("#undo");
+    assert((await chatTitles(page)).length === 2, "Undo of Delete All Chats");
+    return "2 chats";
+  }),
+);
+
+await check("chat: a temporary chat isn’t in the history, a link opens a copy of a chat, and it can be saved as a file", () =>
+  onChat(FOUND, {}, CONNECTED, async (page) => {
+    await page.click("#temporary");
+    await say(page, `Decode this: ${LAYERS}`);
+    await answered(page);
+    const kept = () => page.evaluate(() => [localStorage.getItem("ciphey-chats"), document.getElementById("strip").hidden].join());
+    assert((await kept()) === ",false", await kept());
+    await page.reload({ waitUntil: "load" });
+    assert((await text(page, ".turn .answer__text")) === LIGHTHOUSE_TEXT, "a reload lost it");
+    await page.evaluate(() => {
+      const make = URL.createObjectURL;
+      URL.createObjectURL = (blob) => {
+        void blob.text().then((t) => void (window.__file = t));
+        return make(blob);
+      };
+    });
+    await choose(page, "#more", "Export as Markdown");
+    await page.waitForFunction(() => window.__file);
+    const file = await page.evaluate(() => window.__file);
+    assert(file.includes(LIGHTHOUSE_TEXT) && file.includes("1. **Base64**") && file.includes("It’s a **sentence** in English."), file.slice(0, 300));
+    await choose(page, "#more", "Share…");
+    await page.waitForSelector("#share-dialog[open]");
+    const link = await page.$eval("#share-url", (el) => el.value);
+    assert(link.startsWith(`${base}chat/#chat=`) && /anyone who gets it can read/.test(await text(page, "#share-warning")), link.slice(0, 100));
+    const other = await open(link.slice(base.length));
+    try {
+      await other.waitForSelector(".turn .answer__text");
+      const copy = await other.evaluate(() => [document.querySelector(".turn .answer__text").textContent, location.hash, localStorage.getItem("ciphey-chats"), document.getElementById("strip").hidden].join("|"));
+      assert(copy === `${LIGHTHOUSE_TEXT}|||false`, copy);
+      await other.click("#save-chat");
+      assert((await chatTitles(other)).length === 1, "Save in History");
+    } finally {
+      await other.closeAll();
+    }
+    return `${link.length} characters`;
+  }),
+);
+
+await check("chat: the box takes a file, a long paste and commands", () =>
+  onChat([{ say: "Yes." }], {}, CONNECTED, async (page) => {
+    const attach = (name, content) =>
+      page.evaluate(
+        (n, c) => {
+          const data = new DataTransfer();
+          data.items.add(new File([c], n, { type: "text/plain" }));
+          const input = document.getElementById("file");
+          input.files = data.files;
+          input.dispatchEvent(new Event("change", { bubbles: true }));
+        },
+        name,
+        content,
+      );
+    await attach("notes.txt", LAYERS);
+    await page.waitForSelector("#attached:not([hidden])");
+    await say(page, "what is in it?");
+    await answered(page);
+    assert((await page.$eval(".turn__file", (el) => [el.open, el.querySelector("pre").textContent].join())) === `false,${LAYERS}` && (await page.$eval("#attached", (el) => el.hidden)), "the file");
+    const told = page.asked[0].body.messages[1].content;
+    assert(/what is in it\?/.test(told) && /the file "notes\.txt"/.test(told) && told.includes(LAYERS), told);
+    await page.evaluate((t) => {
+      const data = new DataTransfer();
+      data.setData("text/plain", t);
+      document.getElementById("message").dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    }, "QUJD".repeat(600));
+    assert(/Pasted text.*2,400 characters/.test(await text(page, "#attached")) && (await page.$eval("#message", (el) => el.value)) === "", await text(page, "#attached"));
+    await page.click('#attached [aria-label="Remove Pasted text"]');
+    await attach("big.txt", "A".repeat(200_000));
+    await page.waitForSelector("#message-error:not([hidden])");
+    const refused = await text(page, "#message-error");
+    assert(/big\.txt|characters/.test(refused), refused);
+    await page.focus("#message");
+    await page.keyboard.type("/");
+    const all = await page.$$eval("#commands [role=option]", (els) => els.length);
+    await page.keyboard.type("ha");
+    assert(all >= 4 && (await texts(page, "#commands .commands__name")).join() === "/harder", (await texts(page, "#commands .commands__name")).join());
+    await page.keyboard.press("Enter");
+    const filled = await page.evaluate(() => [document.getElementById("message").value.slice(0, 11), document.getElementById("commands").hidden, document.querySelectorAll(".turn").length].join());
+    assert(filled === "Try harder:,true,2", filled);
+    assert(/^\d+ characters$/.test(await text(page, "#count")), await text(page, "#count"));
+    return `${all} commands`;
+  }),
+);
+
+await check("chat: the model and how long it thinks are chosen at the top, and the service isn’t asked before", () =>
+  onChat([{ say: "Yes." }], {}, CONNECTED, async (page) => {
+    assert(page.listed() === 0 && (await text(page, "#model-name")) === "model", await text(page, "#model-name"));
+    await page.click("#model-button");
+    await page.waitForFunction(() => document.querySelectorAll("#model-list [role=option]").length > 0 && !document.getElementById("model-note").textContent);
+    await page.select("#quick-effort", "high");
+    await page.focus("#model-find");
+    await page.keyboard.type("another/one");
+    await page.keyboard.press("Enter");
+    assert((await text(page, "#model-name")) === "one" && !(await page.$("#picker:popover-open")), await text(page, "#model-name"));
+    await say(page, "hello there");
+    await answered(page);
+    const { model, reasoning_effort } = page.asked[0].body;
+    assert(model === "another/one" && reasoning_effort === "high" && page.listed() === 1, `${model}, ${reasoning_effort}`);
+    await chord(page, ["Control"], "/");
+    assert(await page.$eval("#shortcuts", (el) => el.open && el.querySelectorAll("dt").length === el.querySelectorAll("dd").length), "the shortcuts");
+    await page.keyboard.press("Escape");
+    // Without a network there's a line that says so
+    await page.setOfflineMode(true);
+    await page.waitForSelector("#offline:not([hidden])");
+    await page.setOfflineMode(false);
+    await page.waitForSelector("#offline[hidden]");
+    return `${model}, ${reasoning_effort}`;
+  }),
+);
+
+await check("chat: on a phone the chats are a drawer, and what is behind it can’t be reached", () =>
+  onChat([{ say: "Yes." }], { width: 375, height: 700 }, CONNECTED, async (page) => {
+    await say(page, "first question");
+    await answered(page);
+    const state = () => page.evaluate(() => [getComputedStyle(document.getElementById("sidebar")).visibility, document.getElementById("stage").inert, document.activeElement.id].join());
+    assert((await state()).startsWith("hidden,false"), await state());
+    await page.click("#open-chats");
+    assert((await state()) === "visible,true,close-chats", await state());
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => getComputedStyle(document.getElementById("sidebar")).visibility === "hidden");
+    assert((await state()) === "hidden,false,open-chats", await state());
+    await page.click("#open-chats");
+    await page.waitForFunction(() => document.getElementById("sidebar").getBoundingClientRect().left === 0);
+    await page.click("#new");
+    assert(!(await page.$(".turn")) && !(await page.$eval("#stage", (el) => el.inert)), "New Chat left the drawer open");
+    return "opens, closes";
+  }),
+);
 
 await check("chat: what can go wrong with a service is explained in the conversation", async () => {
   const seen = [];
@@ -2604,57 +3181,77 @@ await check("chat: what can go wrong with a service is explained in the conversa
       seen.push(title);
     });
   }
-  await onChat([{ error: [429, "Slow down"] }, { calls: [["give_up", { why: "Enough." }]] }], {}, CONNECTED, async (page) => {
+  await onChat([{ error: [429, "Slow down"] }, { say: "Here." }], {}, CONNECTED, async (page) => {
     await say(page, LAYERS);
     await page.waitForFunction(() => /^openrouter\.ai is limiting requests\. Trying again in \d+ seconds?\.$/.test(document.querySelector(".turn__status p")?.textContent ?? ""));
     await pressButton(page, ".turn", "Try Now");
-    assert((await answered(page)) === "No Plaintext Found", "Try Now");
+    assert((await answered(page)) === "said", "Try Now");
   });
-  return `${seen.length + 1} errors`;
+  await onChat([{ say: "Half of", finish: "length" }, { say: " it all." }], {}, CONNECTED, async (page) => {
+    await say(page, "explain it");
+    await answered(page);
+    assert(/reached the model’s limit/.test(await text(page, ".turn__end")), await text(page, ".turn__end"));
+    await pressButton(page, ".turn", "Continue");
+    await answered(page);
+    assert((await written(page)) === "Half of it all.", await written(page));
+  });
+  return `${seen.length + 1} errors, and a cut answer`;
 });
 
-await check("chat: Shift+Enter makes a line, the box grows up to a limit and stays at the bottom, and an answer is said and focused", () =>
-  onChat(LIGHTHOUSE, { width: 375, height: 700 }, CONNECTED, async (page) => {
+await check("chat: Shift+Enter makes a line, the box grows up to a limit and stays in the window, and an answer is said", () =>
+  onChat(FOUND, { width: 375, height: 700 }, CONNECTED, async (page) => {
     const box = () => page.$eval("#message", (el) => ({ height: el.offsetHeight, scrolls: el.scrollHeight > el.clientHeight + 1, bottom: document.getElementById("dock").getBoundingClientRect().bottom, value: el.value }));
     await page.focus("#message");
     const one = await box();
     assert(one.bottom <= 701, `the box ends at ${one.bottom}`);
     await page.keyboard.type("Decode this:");
-    await page.keyboard.down("Shift");
-    await page.keyboard.press("Enter");
-    await page.keyboard.press("Enter");
-    await page.keyboard.up("Shift");
+    await chord(page, ["Shift"], "Enter");
+    await chord(page, ["Shift"], "Enter");
     const three = await box();
     assert(three.value === "Decode this:\n\n" && three.height > one.height && !three.scrolls, JSON.stringify([one, three]));
     await setValue(page, "#message", "line\n".repeat(60));
     const many = await box();
-    assert(many.scrolls && many.height < 300 && many.bottom <= 701, JSON.stringify(many));
-    await say(page, `Decode this:\n${LAYERS}`);
+    assert(many.scrolls && many.height < 300, JSON.stringify(many));
     await page.evaluate(() => {
       window.__said = [];
       new MutationObserver(() => window.__said.push(document.getElementById("announcer").textContent)).observe(document.getElementById("announcer"), { childList: true });
     });
+    await say(page, `Decode this:\n${LAYERS}`);
     assert((await answered(page)) === "Plaintext Found", await text(page, "#turns"));
-    await page.waitForFunction((t) => window.__said.some((s) => s === `Plaintext found: ${t}`), { timeout: 5_000 }, LIGHTHOUSE_TEXT);
+    // The whole answer once it's there, and not each word of it
+    await page.waitForFunction((t) => window.__said.includes(`Plaintext found: ${t}. It’s a sentence in English.`), { timeout: 5_000 }, LIGHTHOUSE_TEXT);
     const now = await page.evaluate(() => {
-      const title = document.querySelector(".turn--ciphey h2");
-      const { top, bottom } = title.getBoundingClientRect();
-      return { focused: document.activeElement === title, seen: top >= 0 && bottom < document.getElementById("dock").getBoundingClientRect().top, live: [document.getElementById("log").getAttribute("role"), document.getElementById("turns").getAttribute("aria-live")].join() };
+      const { top } = document.querySelector(".turn__card").getBoundingClientRect();
+      const bar = document.getElementById("bar").getBoundingClientRect().bottom;
+      return { focused: document.activeElement.id, seen: top >= bar && top < 350, live: [document.getElementById("log").getAttribute("role"), document.getElementById("turns").getAttribute("aria-live")].join(), top };
     });
-    assert(now.focused && now.seen && now.live === "log,off", JSON.stringify(now));
-    assert((await box()).height === one.height, "the box didn’t shrink again");
+    assert(now.focused === "message" && now.seen && now.live === "log,off", JSON.stringify(now));
+    const after = await box();
+    assert(after.height === one.height && after.bottom <= 701, `the box didn’t shrink again: ${JSON.stringify(after)}`);
     return `${one.height}, ${three.height} and ${many.height} px`;
   }),
 );
 
-await check("chat: hostile text, from the reader, the decoders or the model, stays text", () => {
+await check("chat: Markdown is drawn, and hostile text from the reader, the decoders, the model or a link stays text", () => {
   const evil = '<img src=x onerror="window.__xss=1"><script>window.__xss=2</script>';
-  return onChat([{ think: evil, calls: [runs("T0", "Base64", { why: evil }), declares("T1", evil, { reading: evil, why: evil })] }], {}, CONNECTED, async (page) => {
+  const md = `${evil}\n\n| a | b |\n|---|---|\n| ${evil} | 2 |\n\n\`\`\`py\n${evil}\n\`\`\`\n\n[ok](https://good.example/x) [bad](javascript:window.__xss=3) ![pic](https://pic.example/p.png)`;
+  return onChat([{ think: evil, calls: [runs("T0", "Base64", { why: evil }), declares("T1", evil, { reading: evil, why: evil })] }, { say: md }], {}, CONNECTED, async (page) => {
     await say(page, `${evil} is what it says, I think: \`${b64(evil)}\``);
     await answered(page);
+    const look = () =>
+      page.evaluate(() => ({
+        xss: typeof window.__xss,
+        made: document.querySelectorAll("#turns img, #turns script, #sidebar li img").length,
+        said: document.querySelector(".turn__message").textContent.includes("<img"),
+        plain: document.querySelector(".turn .answer__text")?.textContent,
+        code: document.querySelector(".md__code pre")?.textContent,
+        cells: document.querySelectorAll(".md td").length,
+        links: [...document.querySelectorAll(".md a")].map((a) => `${a.href} ${a.target} ${a.rel}`).join(),
+      }));
+    const want = JSON.stringify({ xss: "undefined", made: 0, said: true, plain: evil, code: evil, cells: 2, links: "https://good.example/x _blank noopener noreferrer,https://pic.example/p.png _blank noopener noreferrer" });
+    assert(JSON.stringify(await look()) === want, JSON.stringify(await look()));
     await page.reload({ waitUntil: "load" });
-    const state = await page.evaluate(() => [typeof window.__xss, document.querySelectorAll("#turns img, #turns script").length, document.querySelector(".turn__message").textContent.includes("<img"), document.querySelector(".turn .answer__text")?.textContent]);
-    assert(state[0] === "undefined" && state[1] === 0 && state[2] && state[3] === evil, JSON.stringify(state));
+    assert(JSON.stringify(await look()) === want, `after a reload: ${JSON.stringify(await look())}`);
     return "no markup, no script";
   });
 });
@@ -2856,9 +3453,11 @@ for (const [theme, width] of [["light", 1280], ["dark", 390], ["tron-legacy", 32
 }
 await axeEverywhere("chat (first visit)", "chat/", engineReady);
 for (const [theme, width] of [["light", 1280], ["dark", 1280], ["light", 375], ["dark", 375], ["girly", 1280], ["tron-legacy", 320], ["tron-clu", 1280], ["evangelion", 1280], ["nerv", 320], ["miku", 390], ["barbie", 1280], ["barbie", 320], ["lumon", 1280], ["lumon", 320]]) {
-  await check(`axe chat ${theme} ${width}px: running, an answer, a follow-up without one, and an error`, async () => {
-    const at = { width, path: "chat/", ...(["light", "dark"].includes(theme) ? { theme } : { saved: theme }) };
-    const script = [LIGHTHOUSE[0], { silent: true }, LIGHTHOUSE[0], { calls: [declares("T1", "616f6e", { reading: "a hex string" })] }, { calls: [["try_every_decoder", { text_name: "T0", why: "All." }], ["give_up", { why: "Enough." }]] }, { error: [401, "Invalid key"] }];
+  await check(`axe chat ${theme} ${width}px: running, an answer, its menus and dialogs, one in Markdown, and an error`, async () => {
+    // Tall enough for all of it: axe takes a button that is half under the box at the bottom for a small one
+    const at = { width, height: 3000, path: "chat/", ...(["light", "dark"].includes(theme) ? { theme } : { saved: theme }) };
+    const md = "## Steps\n\n1. **Base64**\n   - `a`\n\n> quoted\n\n| a | b |\n|---|--:|\n| 1 | 2 |\n\n```python\nprint('a rather long line of code that has to scroll inside of its box, not the page')\n```\n\n[A link](https://example.com)";
+    const script = [LIGHTHOUSE[0], { silent: true }, { calls: [declares("T1", "616f6e", { reading: "a hex string" })] }, { say: "It’s hexadecimal." }, { say: md }, { error: [401, "Invalid key"] }];
     const page = await openAi(script, at);
     const look = async (state) => {
       await axe(page, `chat ${theme} ${width} ${state}`);
@@ -2868,7 +3467,7 @@ for (const [theme, width] of [["light", 1280], ["dark", 1280], ["light", 375], [
     };
     try {
       await say(page, LAYERS);
-      await page.waitForFunction(() => /^Request 2/.test(document.querySelector(".turn__status p")?.textContent ?? ""));
+      await page.waitForFunction(() => document.querySelectorAll(".turn .step").length === 1 && /^Thinking/.test(document.querySelector(".turn__status p")?.textContent ?? ""));
       await look("running");
       await page.click("#stop");
       await answered(page);
@@ -2876,8 +3475,34 @@ for (const [theme, width] of [["light", 1280], ["dark", 1280], ["light", 375], [
       await answered(page);
       await page.click(".turn__steps summary");
       await look("answer");
-      await say(page, "it’s a flag");
+      if (width < 760) {
+        await page.click("#open-chats");
+        await page.waitForFunction(() => document.getElementById("sidebar").getBoundingClientRect().left === 0);
+        await look("the drawer");
+      }
+      await page.click("#chats-list .history__remove");
+      await look("a chat’s menu");
+      await page.keyboard.press("Escape");
+      if (width < 760) {
+        await page.click("#close-chats");
+        await page.waitForFunction(() => getComputedStyle(document.getElementById("sidebar")).visibility === "hidden");
+      }
+      await page.click("#model-button");
+      await page.waitForFunction(() => document.querySelectorAll("#model-list [role=option]").length > 0 && !document.getElementById("model-note").textContent);
+      await look("the models");
+      await page.click("#open-connection");
+      await look("the connection");
+      await page.click("#connection-done");
+      await setValue(page, "#message", "");
+      await page.focus("#message");
+      await page.keyboard.type("/");
+      await look("the commands");
+      await say(page, "how does it work, and why?");
       await answered(page, 2);
+      await look("Markdown");
+      await page.click('.turn--reader:last-of-type [aria-label="Edit Message"], [aria-label="Edit Message"]');
+      await look("editing");
+      await page.keyboard.press("Escape");
       await say(page, "look again");
       await answered(page, 3);
       await look("error");
@@ -2916,7 +3541,7 @@ await check("narrow screens: no page scrolls sideways at 320 px", async () => {
     ["chat/", async (p) => {
       await say(p, `Decode this: ${LAYERS}`);
       await answered(p);
-      await p.click("#connection summary");
+      await p.click("#open-chats");
     }],
     ["language/", async (p) => {
       await p.click("#examples .chip");

@@ -66,6 +66,9 @@ impl Crack for Decoder<DefaultDecoder> {
     }
 }
 
+/// The most [`best_guesses`](Crack::best_guesses).
+pub const MAX_GUESSES: usize = 3;
+
 /// All decoders will share the same Crack trait
 /// Which let's us put them into a vector and iterate over them,
 /// Running `.crack()` on each of them.
@@ -77,6 +80,12 @@ pub trait Crack {
         Self: Sized;
     /// Crack is the function that actually does the decoding
     fn crack(&self, text: &str, checker: &CheckerTypes) -> CrackResult;
+    /// The decryptions of `text` that come nearest to English, each with its key, the best first
+    /// and at most [`MAX_GUESSES`]. Only for crackers that say nothing about them when they reject
+    /// them: a caller that reads them can see how close the cracker got. The search never asks.
+    fn best_guesses(&self, _text: &str) -> Vec<(String, String)> {
+        Vec::new()
+    }
     /// Get all tags for the current decoder
     fn get_tags(&self) -> &Vec<&str>;
     /// Get the name of the current decoder

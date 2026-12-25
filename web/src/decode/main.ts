@@ -7,13 +7,13 @@ import { acceptedAs, explain, type Identity, identifyByFormat, identifyLocally, 
 import { mainPath, noPicture, pictureName, pictureOf } from "../lib/picture";
 import type { Accepted, DecodeErrorKind, DecodeEvent, DecodeOptions, DecodeRequest, DecoderInfo, Decoding, SearchUpdate } from "../lib/protocol";
 import { SENSITIVITIES } from "../lib/protocol";
-import { activeWords } from "../lib/settings";
+import { activeWords, DEFAULTS } from "../lib/settings";
 import { answerOf, type Ending, Graft, isWhole, newSession, type Session, type SessionNode, Tree } from "../lib/session";
 import { choiceField, decodeHash, intField, MAX_SHARE_CHARS, shareUrl } from "../lib/share";
 import { announce, button, byId, copyButton, copyText, drawIcons, h, icon, notify, printable, readTextFile, setError, showBlocks, wireFileInput } from "../shell/dom";
 import { EngineClient } from "../shell/engine";
 import { handOff, pickUp, pickUpSteps } from "../shell/handoff";
-import { initKeySounds } from "../shell/key-sounds";
+import { initSounds } from "../shell/sounds";
 import { DetailsDialog } from "./details-dialog";
 import { Bench, cipheyWorker, Identifier } from "./engines";
 import { EXAMPLES } from "./examples";
@@ -25,7 +25,7 @@ import { type PictureHost, pictureButtons, syncPictureButtons } from "./picture-
 import { SettingsView } from "./settings-view";
 import { checkInput, CRIB_INVALID, inputLimit, MAX_INPUT_CHARS, memoryBudget, nothingFound } from "./words";
 
-initKeySounds();
+initSounds();
 
 const input = byId<HTMLTextAreaElement>("input");
 const inputError = byId("input-error");
@@ -621,7 +621,7 @@ function decodeAs(node: SessionNode, decoder: string, made: Decoding): void {
   tree.markPath(child.id);
   if (made.checker) {
     child.plain = acceptedAs(made);
-    accepted.set(child, { checker: made.checker, checkerName: made.checkerName, description: made.description, confidence: null, elapsedMs: null });
+    accepted.set(child, { checker: made.checker, checkerName: made.checkerName, description: made.description, confidence: null, deepPass: false, elapsedMs: null });
     putFirst(session, child.id);
   }
   drawResult();
@@ -764,7 +764,7 @@ function onUpdate(s: Search, update: SearchUpdate): void {
   s.graft.add(update.nodes);
   for (const r of update.results) {
     const node = s.graft.addResult(r, acceptedAs(r));
-    accepted.set(node, { checker: r.checker, checkerName: r.checkerName, description: r.description, confidence: r.confidence, elapsedMs: r.elapsedMs });
+    accepted.set(node, { checker: r.checker, checkerName: r.checkerName, description: r.description, confidence: r.confidence, deepPass: r.deepPass, elapsedMs: r.elapsedMs });
     // What the reader asked for now goes before an older answer
     if (s.found.length === 0) putFirst(s.shown.session, node.id);
     if (!s.found.includes(node)) s.found.push(node);
@@ -863,7 +863,7 @@ function shareButton(s: Shown, id?: string): HTMLElement {
         const { timeout, regex, sensitivity, topResults } = s.options;
         const answer = cardNode(s);
         shareInput.value = shareUrl(text, answer.parent === null ? null : answer.text, {
-          timeout: timeout === 5 ? null : timeout,
+          timeout: timeout === DEFAULTS.timeout ? null : timeout,
           sensitivity: sensitivity === "medium" ? null : sensitivity,
           all: topResults,
           crib: regex,
@@ -899,7 +899,7 @@ function openShared(): void {
   if (!shared) return;
   input.value = shared.slice(0, MAX_INPUT_CHARS);
   submit({
-    timeout: intField(fields, "timeout", 1, 60) ?? 5,
+    timeout: intField(fields, "timeout", 1, 60) ?? DEFAULTS.timeout,
     regex: fields.get("crib")?.slice(0, 1000) ?? "",
     sensitivity: choiceField(fields, "sensitivity", SENSITIVITIES) ?? "medium",
     topResults: fields.get("all") === "1",

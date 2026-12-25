@@ -23,7 +23,7 @@ It works in Claude Code, and in Cowork when the session runs on your computer. C
 They only read the text they are given.
 
 - `decode` searches for the plaintext when nobody knows how the text was encoded.
-- `decode_with` runs one decoder chosen by name, with a key or without one.
+- `decode_with` runs one or more decoders chosen by name, with a key or without one.
 - `detect_plaintext` says whether a text already is plaintext, and what it is.
 - `identify` says what a string is (an encoding, a hash type, a format, a cipher) without decoding it.
 - `extract` finds the encoded parts of a longer text, such as a log or an email, and decodes each one.

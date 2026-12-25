@@ -4,7 +4,7 @@ import { AI_DEFAULTS, type AiSettings, checkAiSettings, endpoint, forgetAiSettin
 import { TOOLS } from "../../src/ai/tools";
 
 const KEY = "sk-test-0123456789abcdef";
-const SETTINGS: AiSettings = { baseUrl: "https://ai.example/v1", apiKey: KEY, remember: true, model: "some-model", maxSteps: 5 };
+const SETTINGS: AiSettings = { baseUrl: "https://ai.example/v1", apiKey: KEY, remember: true, model: "some-model", maxSteps: 5, effort: "default" };
 const QUESTION: Question = { settings: SETTINGS, messages: [{ role: "user", content: "hello" }], tools: TOOLS };
 
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
@@ -76,7 +76,7 @@ describe("the settings", () => {
   it("say what's missing, by field", () => {
     expect(checkAiSettings(SETTINGS)).toEqual({});
     expect(checkAiSettings({ ...SETTINGS, apiKey: "" })).toEqual({}); // a local server needs none
-    expect(Object.keys(checkAiSettings({ baseUrl: "x", apiKey: "sk-“quoted”", remember: false, model: " ", maxSteps: 0 }))).toEqual(["baseUrl", "apiKey", "model", "maxSteps"]);
+    expect(Object.keys(checkAiSettings({ baseUrl: "x", apiKey: "sk-“quoted”", remember: false, model: " ", maxSteps: 0, effort: "default" }))).toEqual(["baseUrl", "apiKey", "model", "maxSteps"]);
     expect(checkAiSettings({ ...SETTINGS, maxSteps: 2.5 })).toHaveProperty("maxSteps");
   });
   it("are checked field by field when they're read back", () => {
