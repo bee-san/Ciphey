@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Paste in text that's been encoded or encrypted. Ciphey works out how and hands you the plaintext.</b><br>
-  No key, no cipher name, no hints. Base64, hex, Caesar/ROT13, Vigenère, Morse code and 19 more, several layers deep.
+  No key, no cipher name, no hints. Base64, hex, Caesar/ROT13, Vigenère, Morse code and over 120 more, several layers deep.
 </p>
 
 <p align="center">
