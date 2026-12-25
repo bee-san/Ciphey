@@ -42,7 +42,7 @@ ciphey --extract -f access.log -c 10     # find the encoded parts of a long text
 ciphey --guard -f email.txt              # what does this message hide? {"flags":["instruction_to_model"],"spans":[...],...}
 ```
 
-`--guard` is for text that a stranger wrote and an AI model is about to read. It decodes everything encoded in a message, also in several layers or in invisible characters, and flags instructions to a model, secrets, shell commands, URLs and IP addresses. With `--redact-secrets` it also prints the message without its secrets. [docs/guard.md](guard.md) explains the answer and has how often it is right.
+`--guard` (Ciphey 0.14 or later) is for text that a stranger wrote and an AI model is about to read. It decodes everything encoded in a message, also in several layers or in invisible characters, and flags instructions to a model, secrets, shell commands, URLs and IP addresses. With `--redact-secrets` it also prints the message without its secrets. [docs/guard.md](guard.md) explains the answer and has how often it is right.
 
 ## 🎯 Crib and regex mode
 
