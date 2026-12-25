@@ -93,6 +93,7 @@ const ICONS = {
   download: '<path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M2.5 13.5h11"/>',
   settings: '<path d="M2 4.5h7M12 4.5h2M2 11.5h2M7 11.5h7"/><circle cx="10.5" cy="4.5" r="1.5"/><circle cx="5.5" cy="11.5" r="1.5"/>',
   run: '<path d="M4.5 3l8 5-8 5z"/>',
+  pause: '<path d="M5.5 3.5v9M10.5 3.5v9"/>',
   stop: '<path d="M4.5 4.5h7v7h-7z"/>',
   "zoom-in": '<circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5M5 7h4M7 5v4"/>',
   "zoom-out": '<circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5M5 7h4"/>',

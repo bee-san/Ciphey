@@ -32,10 +32,13 @@ const CONNECT: Partial<Record<PageId, string>> = {
   ai: ANY_SERVICE,
 };
 
+/** The home page has a clip of its own, for a first visit. No other page plays anything. */
+const MEDIA: Partial<Record<PageId, string>> = { decode: "media-src 'self'" };
+
 /**
  * GitHub Pages can't send headers, so the policy is a <meta> tag (which can't set
  * frame-ancestors or report-uri). Scripts, styles, workers and fetches are same-origin only,
- * and nothing is inline. The exceptions are in CONNECT. WebAssembly runs in the workers, which
+ * and nothing is inline. The exceptions are in CONNECT and MEDIA. WebAssembly runs in the workers, which
  * the page's policy doesn't cover; their code is ours and only fetches its own .wasm file.
  */
 export const csp = (page: PageId): string =>
@@ -45,6 +48,7 @@ export const csp = (page: PageId): string =>
     "style-src 'self'",
     "img-src 'self'",
     "font-src 'self'",
+    ...(MEDIA[page] ? [MEDIA[page]] : []),
     `connect-src 'self'${CONNECT[page] ?? ""}`,
     "worker-src 'self'",
     "manifest-src 'self'",

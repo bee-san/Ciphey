@@ -34,10 +34,10 @@ import { serve } from "../../scripts/serve.mjs";
 // weakened one. Only the home page, for word lists from GitHub, the chat and the AI page may fetch
 // from another site
 const RAW_GITHUB = "https://raw.githubusercontent.com";
-const policy = (connect) =>
-  `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src ${connect}; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'`;
+const policy = (connect, media = "") =>
+  `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; ${media}connect-src ${connect}; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'`;
 const CSP = {
-  "": policy(`'self' ${RAW_GITHUB}`),
+  "": policy(`'self' ${RAW_GITHUB}`, "media-src 'self'; "),
   "identify/": policy("'self'"),
   "language/": policy("'self'"),
   // These ask the service the reader names, or a model on this device
@@ -2161,6 +2161,97 @@ await check("reduced motion: no animation", async () => {
     return `${d}s`;
   } finally {
     await page.closeAll();
+  }
+});
+
+// --- The first visit's clip -----------------------------------------------------------------
+
+/** What is fetched of the clip: "webp" for its picture, "mp4" or "webm" for the clip itself. */
+const clipFiles = (page) => page.evaluate(() => performance.getEntriesByType("resource").flatMap((r) => /first-visit.*\.(webp|mp4|webm)$/.exec(r.name)?.[1] ?? []));
+const clipShown = (page) => page.$eval("#clip", (el) => el.getClientRects().length > 0);
+const clipPlays = (page) => page.waitForFunction(() => document.getElementById("clip-video").currentTime > 0.3 && document.getElementById("clip-toggle").textContent === "Pause", { timeout: 15_000 });
+
+await check("clip: a first visit sees it play under the box, without sound, and can pause it", async () => {
+  const seen = [];
+  for (const [width, height] of [[1280, 900], [390, 844]]) {
+    const page = await open("", { width, height });
+    try {
+      await clipPlays(page);
+      const at = await page.evaluate(() => {
+        const box = document.getElementById("input").getBoundingClientRect();
+        const video = document.getElementById("clip-video");
+        return { inside: box.top >= 0 && document.getElementById("identify").getBoundingClientRect().bottom <= innerHeight, under: video.getBoundingClientRect().top > box.bottom, muted: video.muted, loop: video.loop, error: video.error?.message };
+      });
+      assert(at.inside && at.under && at.muted && at.loop && !at.error, `${width} px: ${JSON.stringify(at)}`);
+      await page.click("#clip-toggle");
+      await page.waitForFunction(() => document.getElementById("clip-video").paused && document.getElementById("clip-toggle").textContent === "Play");
+      await page.focus("#clip-toggle");
+      await page.keyboard.press("Space");
+      await page.waitForFunction(() => !document.getElementById("clip-video").paused);
+      // Only one of the two formats is fetched
+      const files = new Set(await clipFiles(page));
+      assert(files.size === 2 && files.has("webp"), [...files].join());
+      seen.push([...files].join(" + "));
+    } finally {
+      await page.closeAll();
+    }
+  }
+  return seen.join(", ");
+});
+
+await check("clip: Hide is remembered, can be undone, and goes by keyboard", async () => {
+  const page = await open("");
+  try {
+    await clipPlays(page);
+    await page.focus("#clip-hide");
+    await page.keyboard.press("Enter");
+    assert(!(await clipShown(page)), "still there");
+    assert((await page.evaluate(() => document.activeElement.id)) === "main", "the focus is lost");
+    await page.click("#undo");
+    assert(await clipShown(page), "Undo doesn’t bring it back");
+    assert((await page.evaluate(() => localStorage.getItem("ciphey-first-visit-clip"))) === null, "Undo left the choice stored");
+    await clipPlays(page);
+    await page.click("#clip-hide");
+    await page.reload({ waitUntil: "load" });
+    await engineReady(page);
+    assert(!(await clipShown(page)), "it’s back after a reload");
+    assert((await page.$eval(".intro", (el) => el.getClientRects().length)) > 0, "the introduction went with it");
+    const files = await clipFiles(page);
+    assert(files.length === 0, `fetched although it’s hidden: ${files}`);
+    return "hidden, back, hidden for good";
+  } finally {
+    await page.closeAll();
+  }
+});
+
+await check("clip: with less motion it waits for Play, and after the first visit it’s gone", async () => {
+  const page = await open("", { reducedMotion: true });
+  try {
+    await engineReady(page);
+    await new Promise((r) => setTimeout(r, 1000));
+    const files = await clipFiles(page);
+    assert(files.join() === "webp", `fetched ${files}`);
+    assert((await text(page, "#clip-toggle")) === "Play", "it doesn’t offer to play");
+    await page.click("#clip-toggle");
+    await clipPlays(page);
+    await submit(page, EXAMPLES.find((x) => x.id === "morse").input);
+    await decodeResult(page);
+    assert(await page.$eval("#clip-video", (el) => el.paused), "it goes on behind the result");
+    await page.click("#new");
+    assert(!(await clipShown(page)), "still there after the first visit");
+  } finally {
+    await page.closeAll();
+  }
+  // A shared link opens at its result, so the clip is first seen after New. Without a history it's still a first visit
+  const shared = await open(`#input=${encodeURIComponent(b64("hello there, general"))}`, { reducedMotion: true, stored: { "ciphey-settings": { keepHistory: false } } });
+  try {
+    await decodeResult(shared);
+    assert((await clipFiles(shared)).length === 0, "fetched behind a shared link’s result");
+    await shared.click("#new");
+    await shared.waitForFunction(() => document.getElementById("clip-video").poster);
+    return "picture, then the clip, then neither";
+  } finally {
+    await shared.closeAll();
   }
 });
 
