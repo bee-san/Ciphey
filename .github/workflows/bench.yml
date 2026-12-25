@@ -1,0 +1,55 @@
+name: bench
+on:
+  push:
+    branches: ["tmp/bench-w27*"]
+permissions:
+  contents: read
+jobs:
+  bench:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: tmp, persist-credentials: false }
+      - uses: actions/checkout@v7
+        with: { ref: master, path: src, fetch-depth: 0, persist-credentials: false }
+      - run: git checkout -q "$(cat ../tmp/base)" && git log -1 --oneline
+        working-directory: src
+      - run: cargo build --release --locked --features mcp --bin ciphey --bin ciphey-mcp
+        working-directory: src
+      - name: The released 0.13.0
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p bin out old
+          gh release download v0.13.0 -R bee-san/Ciphey -p ciphey-linux-x86_64.tar.gz -D old
+          tar -xzf old/ciphey-linux-x86_64.tar.gz -C old && mv old/ciphey bin/ciphey-old
+          cp src/target/release/ciphey bin/ciphey-new
+          cp src/target/release/ciphey-mcp bin/ciphey-mcp
+          strip bin/ciphey-new bin/ciphey-mcp
+          sha256sum bin/*
+      - uses: actions/upload-artifact@v7
+        with: { name: bin, path: bin, retention-days: 3 }
+      - name: Corpus v1
+        shell: bash {0}
+        run: |
+          cd src
+          python3 benches/e2e/run.py --repeat 2 --check old=../bin/ciphey-old new=../bin/ciphey-new > ../out/corpus.txt 2>&1
+          echo "exit $?" >> ../out/corpus.txt
+          tail -80 ../out/corpus.txt
+      - name: Other inputs
+        shell: bash {0}
+        run: |
+          export CLONE=$PWD/src
+          cd out
+          python3 ../tmp/inputs.py
+          python3 ../tmp/forms.py 20 w27 forms.json
+          python3 ../tmp/junk.py 25 junk.json
+          for set in none pairs forms junk; do
+            for bin in old new; do
+              echo "== $set $bin"
+              python3 ../tmp/ab.py $set.json $set-$bin.json ../bin/ciphey-$bin --jobs 2 --timeout 10 2>&1 | tail -60 | tee $set-$bin.txt
+            done
+          done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: out, path: out, retention-days: 3 }
