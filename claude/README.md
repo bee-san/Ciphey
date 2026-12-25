@@ -1,6 +1,6 @@
 # Ciphey for Claude
 
-Three ways to install [`ciphey-mcp`](../README.md#use-ciphey-from-ai-assistants), Ciphey's MCP server, in Claude. It always runs on the user's computer.
+Three ways to install [`ciphey-mcp`](../docs/mcp.md), Ciphey's MCP server, in Claude. It always runs on the user's computer.
 
 | Folder | What it is | For |
 | --- | --- | --- |

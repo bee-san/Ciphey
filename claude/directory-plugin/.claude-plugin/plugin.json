@@ -21,7 +21,7 @@
     "ctf"
   ],
   "icon": "./logo.png",
-  "documentationUrl": "https://github.com/bee-san/Ciphey#use-ciphey-from-ai-assistants",
+  "documentationUrl": "https://github.com/bee-san/Ciphey/blob/master/docs/mcp.md",
   "supportUrl": "https://github.com/bee-san/Ciphey/issues",
   "privacyPolicyUrl": "https://bee-san.github.io/Ciphey/privacy.html"
 }

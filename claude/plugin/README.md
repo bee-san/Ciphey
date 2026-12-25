@@ -10,4 +10,4 @@ Nothing else has to be installed. Claude Code downloads Ciphey's MCP server for 
 
 The plugin also has a skill that tells Claude when to use Ciphey and how to read its answers.
 
-The tools and some examples are in [Ciphey's README](https://github.com/bee-san/Ciphey#use-ciphey-from-ai-assistants).
+The tools and some examples are in [Ciphey's docs](https://github.com/bee-san/Ciphey/blob/master/docs/mcp-tools.md).

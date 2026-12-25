@@ -26,7 +26,7 @@ ciphey --guard -t "$MESSAGE" | jq -e '.complete and (.flags | index("instruction
 
 `-c` is how many seconds all the searches may take together (5 by default). The exit code is 0 whatever the message has in it, and 2 for an error.
 
-From an assistant or agent, with the `guard` tool of [`ciphey-mcp`](../README.md#use-ciphey-from-ai-assistants): `text`, and optionally `redact_secrets`, `max_spans` (1 to 100, default 100) and `timeout_secs` (1 to 30, default 10).
+From an assistant or agent, with the `guard` tool of [`ciphey-mcp`](mcp.md): `text`, and optionally `redact_secrets`, `max_spans` (1 to 100, default 100) and `timeout_secs` (1 to 30, default 10).
 
 In Python, after `pip install ciphey`:
 

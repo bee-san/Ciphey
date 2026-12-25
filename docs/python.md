@@ -21,8 +21,8 @@ if answer["status"] == "decoded":
     print(answer["plaintext"], answer["confidence"])   # hello there general 0.95
 ```
 
-They are the [tools of `ciphey-mcp`](../README.md#tools), with the same names, arguments and
-answers, as dictionaries and lists. The README describes the answers. Arguments after the `*`
+They are the [tools of `ciphey-mcp`](mcp-tools.md#tools), with the same names, arguments and
+answers, as dictionaries and lists. That page describes the answers. Arguments after the `*`
 are given by name.
 
 | Function | Answers |
@@ -64,7 +64,7 @@ the Rust crate in it, which `ciphey --version` prints.
   don't survive a fork.
 - **Memory.** A search that finds nothing keeps growing until its timeout, up to gigabytes for
   a few kilobytes of text. For text from strangers, keep `timeout_secs` low, or run Ciphey
-  in a process with a memory limit, as [`ciphey-mcp`](../README.md#use-ciphey-from-ai-assistants)
+  in a process with a memory limit, as [`ciphey-mcp`](mcp.md)
   does.
 - The functions never read or write `~/.ciphey`. The `ciphey` command does, except with
   `--json`, `--identify`, `--explain`, `--extract` and `--guard`.

@@ -30,7 +30,7 @@ A finding marked **Policy hold** doesn't stop the submission: a person at Anthro
 | Identifier | `ciphey` |
 | One line | Decode text without knowing how it was encoded: Base64, hex, Morse code, Caesar, Vigenère and many more, also in layers. Runs on your computer. |
 | Logo | [`claude/directory-plugin/logo.png`](../claude/directory-plugin/logo.png) (512 × 512, transparent) |
-| Documentation | <https://github.com/bee-san/Ciphey#use-ciphey-from-ai-assistants> |
+| Documentation | <https://github.com/bee-san/Ciphey/blob/master/docs/mcp.md> |
 | Privacy policy | <https://bee-san.github.io/Ciphey/privacy.html> |
 | Support | <https://github.com/bee-san/Ciphey/issues> |
 | Repository | <https://github.com/bee-san/Ciphey> |
