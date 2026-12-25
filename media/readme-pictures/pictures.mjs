@@ -1,4 +1,4 @@
-// Draws the README's pictures from the captures in cap/ (capture1.mjs to capture3.mjs). Usage: node pictures.mjs [name ...]
+// Draws the README's pictures from the captures in cap/ (capture1.mjs to capture4.mjs). Usage: node pictures.mjs [name ...]
 import p from '/opt/data/apps/hyperframes/node_modules/puppeteer-core/lib/puppeteer/puppeteer-core.js';
 import fs from 'fs';
 const only=process.argv.slice(2);
@@ -24,11 +24,12 @@ T.layers=[830,640,`<div class="p" style="width:830px;height:640px;background:#2f
 T['layers-phone']=[480,742,`<div class="p" style="width:480px;height:742px;background:#2f8fcb">${[0,1,2,3,4].map(i=>step(i,24+i*22,24+i*94,1.7)).join('')}${at(24,494,'<img src="cap/hero-card-phone.png" style="width:432px">')}</div>`];
 const ids=[['yt',34,30,-2],['flag',424,48,1.5],['btc',30,262,1.5],['jwt',420,300,-2]];
 T.identify=[830,560,`<div class="p" style="width:830px;height:560px">${ids.map(([k,x,y,r])=>at(x,y,`<img src="cap/n-${k}.png" style="width:374px">`,`transform:rotate(${r}deg)`)).join('')}</div>`];
-T['identify-phone']=[480,800,`<div class="p" style="width:480px;height:800px">${[['yt',26,26,-1.5],['flag',54,240,1.5],['jwt',26,502,-1.5]].map(([k,x,y,r])=>at(x,y,`<img src="cap/n-${k}.png" style="width:400px">`,`transform:rotate(${r}deg)`)).join('')}</div>`];
+T['identify-phone']=[480,760,`<div class="p" style="width:480px;height:760px">${[['yt',26,28,-1.5],['btc',54,250,1.5],['flag',26,482,-1.5]].map(([k,x,y,r])=>at(x,y,`<img src="cap/n-${k}.png" style="width:400px">`,`transform:rotate(${r}deg)`)).join('')}</div>`];
 T.paste=[830,520,`<div class="p" style="width:830px;height:520px;background:#2f8fcb">${at(40,40,crop('desk-paste.png',940,0,0,940,551,.798,16))}</div>`];
-// one page, each strip of it captured in another theme
-const th=['barbie','evangelion','lumon','tron-legacy','miku'];const W=830,H=560,sl=90;
-T.themes=[W,H,`<div class="p" style="width:${W}px;height:${H}px;background:#0c1330">${th.map((t,i)=>{const n=th.length,w=(W+sl)/n,a=i*w,e=a+w-(i<n-1?5:0);return `<img class="a" src="cap/theme-${t}.png" style="left:0;top:0;width:${W}px;clip-path:polygon(${a}px 0,${e}px 0,${e-sl}px ${H}px,${a-sl}px ${H}px)">`}).join('')}</div>`];
+// one page in six of the site's themes
+const th=['barbie','evangelion','miku','nerv','lumon','girly'];
+const mini=(t,x,y,w)=>at(x,y,`<img src="cap/mini-${t}.png" style="width:${w}px;border-radius:14px">`);
+T.themes=[830,900,`<div class="p" style="width:830px;height:900px;background:#0c1330">${th.map((t,i)=>mini(t,24+(i%2)*398,24+Math.floor(i/2)*289,384)).join('')}</div>`];
 const b=await p.launch({executablePath:'/opt/data/tools/chromium-1260/chrome-linux64/chrome',headless:true,args:['--no-sandbox','--disable-gpu','--allow-file-access-from-files']});
 for(const [n,[w,h,html]] of Object.entries(T)){if(only.length&&!only.includes(n))continue;const pg=await b.newPage();await pg.setViewport({width:w,height:h,deviceScaleFactor:2});const f=`_${n}.html`;fs.writeFileSync(f,`<!doctype html><meta charset=utf-8><style>${css}</style>${html}`);
  await pg.goto('file://'+process.cwd()+'/'+f,{waitUntil:'networkidle0'});await pg.evaluate(()=>document.fonts.ready);await pg.screenshot({path:`out/${n}.png`,omitBackground:true});fs.unlinkSync(f);await pg.close()}

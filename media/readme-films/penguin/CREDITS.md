@@ -1,0 +1,6 @@
+- Music: "Funky Menu Loop" (longer version), OpenGameArt user's CC0 / public domain upload, https://opengameart.org/content/funky-menu-loop. No attribution required. Cut to 13 bars, one stop before the payoff.
+- Effects: HyperFrames' bundled set, from Pixabay under the Pixabay Content License (commercial use, no attribution). Trimmed; the bass hit was reshaped.
+- Fonts: Atkinson Hyperlegible Next and Mono (SIL OFL), the files Ciphey's website uses.
+- Emoji: Noto Emoji 2D SVGs, googlefonts/noto-emoji (SIL OFL 1.1).
+- Logo: bee-san.github.io/Ciphey/logo.svg, in the yellow the site's og.png uses.
+- Animation: GSAP 3.15.0 standard licence.
