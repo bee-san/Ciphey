@@ -155,7 +155,7 @@ fn ask_packs(packs: Packs, text: &str, sensitivity: Sensitivity) -> Option<Lang>
 /// more languages, more of what a search asks about is language by chance:
 ///
 /// * **Short text.** Of the 311 affine keys of a text of 8 to 11 letters, one or more makes
-///   German, Polish ... of one text in seven, and from 12 letters on of one in 200. So Low, what
+///   German, Polish ... of one text in seven, and from 12 letters on of one in 500. So Low, what
 ///   the ciphers check with, asks for [`OTHER_LANGUAGE_MIN_LETTERS_LOW`] letters, and the others
 ///   for [`OTHER_LANGUAGE_MIN_LETTERS`]. A Chinese, Japanese or Korean character counts as two.
 /// * **Repetitions**: patterns and text of a few different letters (`nneeneenenneeneneneenn`),

@@ -76,7 +76,7 @@ fn at_random(count: usize) -> f64 {
 }
 
 /// How much likelier each letter of `text`, in any alphabet, is as a repetition of what came before
-/// it than at random, as a power of ten. It is near 0 for writing: of 14,000 texts in 12 languages
+/// it than at random, as a power of ten. It is near 0 for writing: of 13,000 texts in 12 languages
 /// the highest had 0.31. Patterns (`lezepnmalezepnma`) and texts of two or three different letters
 /// have 0.6 or more.
 pub(crate) fn repetition_per_letter(text: &str) -> f64 {

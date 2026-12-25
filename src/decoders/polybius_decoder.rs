@@ -132,7 +132,7 @@ impl Crack for Decoder<PolybiusDecoder> {
         };
         let readings = readings(&scan);
 
-        let mut in_another_language = None;
+        let mut found = None;
         for reading in &readings {
             if !check_string_success(&reading.text, text) {
                 continue;
@@ -142,14 +142,14 @@ impl Crack for Decoder<PolybiusDecoder> {
                 continue;
             }
             if is_in_another_language(&checker_result.description) {
-                in_another_language.get_or_insert((reading, checker_result));
+                found.get_or_insert((reading, checker_result));
                 continue;
             }
             // Exit early with the correct result
-            in_another_language = Some((reading, checker_result));
+            found = Some((reading, checker_result));
             break;
         }
-        if let Some((reading, checker_result)) = in_another_language {
+        if let Some((reading, checker_result)) = found {
             trace!("Found a match with Polybius square {}", reading.key);
             results.unencrypted_text = Some(vec![reading.text.clone()]);
             results.update_checker(&checker_result);
