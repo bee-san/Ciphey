@@ -381,8 +381,16 @@ pub struct ProcessRunner {
 
 impl ProcessRunner {
     /// Uses the running executable as the worker.
+    ///
+    /// An update can replace the file while the server runs, and the new version may not read
+    /// this one's requests. So on Linux the worker is started through a link that leads to the
+    /// running program itself, whatever is at its path by now.
     pub fn for_current_exe() -> std::io::Result<Self> {
-        Ok(Self::new(std::env::current_exe()?))
+        Ok(Self::new(if cfg!(target_os = "linux") {
+            PathBuf::from("/proc/self/exe")
+        } else {
+            std::env::current_exe()?
+        }))
     }
 
     /// Uses `exe` as the worker.

@@ -2,6 +2,7 @@
 //! initialize → tools/list → tools/call. Only built with `--features mcp`.
 
 use std::io::{BufRead, BufReader, Cursor, Write};
+use std::path::Path;
 use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
@@ -23,8 +24,9 @@ struct McpClient {
 }
 
 impl McpClient {
-    fn start() -> Self {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_ciphey-mcp"))
+    /// Starts the server in the file `program`.
+    fn start(program: &Path) -> Self {
+        let mut child = Command::new(program)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
@@ -120,7 +122,12 @@ impl Drop for McpClient {
 
 /// Starts a server and completes the `initialize` handshake.
 fn initialized_client() -> McpClient {
-    let mut client = McpClient::start();
+    initialized_client_of(Path::new(env!("CARGO_BIN_EXE_ciphey-mcp")))
+}
+
+/// The same with the server in the file `program`.
+fn initialized_client_of(program: &Path) -> McpClient {
+    let mut client = McpClient::start(program);
     let response = client.request(
         "initialize",
         json!({
@@ -1004,6 +1011,28 @@ fn random_looking_text(len: usize) -> String {
             char::from(ALPHABET[(state >> 16) as usize % ALPHABET.len()])
         })
         .collect()
+}
+
+/// An update puts a new version at the path of a server that still runs.
+#[cfg(target_os = "linux")]
+#[test]
+fn server_still_answers_after_its_file_was_replaced() {
+    let program = Path::new(env!("CARGO_TARGET_TMPDIR")).join("replaced-ciphey-mcp");
+    let _ = std::fs::remove_file(&program);
+    std::fs::hard_link(env!("CARGO_BIN_EXE_ciphey-mcp"), &program).unwrap();
+    let mut client = initialized_client_of(&program);
+
+    std::fs::remove_file(&program).unwrap();
+    std::fs::write(&program, "a version that can't read this server's requests").unwrap();
+    let decoded = successful_call(
+        &mut client,
+        "decode_with",
+        json!({ "decoder": "base64", "text": "aGVsbG8gd29ybGQ=" }),
+    );
+    assert_eq!(decoded["candidates"][0]["text"], "hello world");
+
+    assert!(client.shut_down().success());
+    std::fs::remove_file(&program).unwrap();
 }
 
 #[test]
