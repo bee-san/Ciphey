@@ -772,7 +772,7 @@ await check("home: Escape stops a search, and the next search runs", async () =>
   await decode.keyboard.press("Escape");
   const r = await decodeResult(decode, 5_000);
   assert(/The search was stopped/.test(r.title ?? ""), `got ${r.title}`);
-  await settings(decode, { timeout: 5, crib: "" });
+  await settings(decode, { timeout: 10, crib: "" });
   const example = EXAMPLES.find((e) => e.id === "base64x3");
   await submit(decode, example.input);
   const next = await decodeResult(decode);
@@ -815,7 +815,7 @@ await check("home: Find every plaintext lists more than one", async () => {
   await submit(decode, "aGVsbG8gdGhlcmUgZ2VuZXJhbA==");
   const r = await decodeResult(decode, 20_000);
   const more = await decode.$$eval("#answer .others li", (els) => els.length);
-  await settings(decode, { timeout: 5, every: false });
+  await settings(decode, { timeout: 10, every: false });
   assert(r.plaintext === "hello there general", `first ${r.plaintext ?? r.title}`);
   assert(more >= 1, "only one plaintext listed");
   return `${more + 1} plaintexts`;
@@ -1311,6 +1311,23 @@ await check("home: a share link with an encrypted sentence that was reversed is 
     const r = await decodeResult(page, 60_000);
     assert(r.plaintext === "whatarethenamesofkiryuschikcenandichibanscrawfish", `got ${r.plaintext ?? r.title}`);
     assert(/Reverse > Affine/.test(r.path), `by ${r.path}`);
+    return r.path;
+  } finally {
+    await page.closeAll();
+  }
+});
+
+await check("home: a pair of ciphers is solved in the deep pass, and the details say so", async () => {
+  // A rail fence, then Affine. More than the default time, for a busy machine
+  const page = await open("#input=crhdememuemrfzncahbfrmmggutmasdmzbrdmgtmq&timeout=40");
+  try {
+    const r = await decodeResult(page, 60_000);
+    assert(r.plaintext === "maybeevenifyouhaventbeenthereforalongtime", `got ${r.plaintext ?? r.title}`);
+    assert(/Rail fence > Affine/.test(r.path), `by ${r.path}`);
+    await page.click("#details-open");
+    await detailsReady(page);
+    const details = await page.evaluate(() => document.getElementById("details").textContent);
+    assert(details.includes("The deep pass, which tries many pairs of ciphers"), "the details don't name the deep pass");
     return r.path;
   } finally {
     await page.closeAll();

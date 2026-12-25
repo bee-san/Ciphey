@@ -163,7 +163,7 @@ impl Crack for Decoder<VigenereAutokeyDecoder> {
             name: "Vigenere Autokey",
             description: "Autokey (autoclave) Vigenère cipher: a short primer followed by the plaintext as the key stream. Recovers the primer by solving each residue class independently and refining with quadgram statistics. Uses Low sensitivity for gibberish detection.",
             link: "https://en.wikipedia.org/wiki/Autokey_cipher",
-            tags: vec!["autokey", "vigenere", "substitution", "classical"],
+            tags: vec!["autokey", "vigenere", "polyalphabetic", "substitution", "classical"],
             popularity: 0.3,
             phantom: std::marker::PhantomData,
         }

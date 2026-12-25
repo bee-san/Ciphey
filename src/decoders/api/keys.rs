@@ -650,6 +650,7 @@ fn two_square_with_layout(
 
 /// Caesar's key for [`decode_with`](super::decode_with).
 pub(super) const CAESAR: KeySupport = KeySupport {
+    example: "13",
     format: "A whole number, the shift that decodes the text (taken mod 26), as the cracker \
              reports it: 13 for ROT13, 23 or -3 to undo the classic shift of 3.",
     decrypt: caesar_key,
@@ -657,6 +658,7 @@ pub(super) const CAESAR: KeySupport = KeySupport {
 
 /// ROT47's key for [`decode_with`](super::decode_with).
 pub(super) const ROT47: KeySupport = KeySupport {
+    example: "47",
     format: "A whole number, the rotation of the printable ASCII characters that decodes \
              the text (taken mod 94): 47 for ROT47.",
     decrypt: rot47_key,
@@ -664,24 +666,28 @@ pub(super) const ROT47: KeySupport = KeySupport {
 
 /// Vigenère's key for [`decode_with`](super::decode_with).
 pub(super) const VIGENERE: KeySupport = KeySupport {
+    example: "LEMON",
     format: "The keyword, in letters: LEMON.",
     decrypt: vigenere_key,
 };
 
 /// The Vigenère autokey's key for [`decode_with`](super::decode_with).
 pub(super) const VIGENERE_AUTOKEY: KeySupport = KeySupport {
+    example: "QUEENLY",
     format: "The primer, in letters: QUEENLY.",
     decrypt: vigenere_autokey_key,
 };
 
 /// Beaufort's key for [`decode_with`](super::decode_with).
 pub(super) const BEAUFORT: KeySupport = KeySupport {
+    example: "LEMON",
     format: "The keyword, in letters: LEMON.",
     decrypt: beaufort_key,
 };
 
 /// Affine's key for [`decode_with`](super::decode_with).
 pub(super) const AFFINE: KeySupport = KeySupport {
+    example: "a=5, b=8",
     format: "a and b of E(x) = (a*x + b) mod 26, as the cracker reports them: a=5, b=8 \
              (or 5, 8). a must be coprime with 26.",
     decrypt: affine_key,
@@ -689,6 +695,7 @@ pub(super) const AFFINE: KeySupport = KeySupport {
 
 /// Hill's key for [`decode_with`](super::decode_with).
 pub(super) const HILL: KeySupport = KeySupport {
+    example: "[[3,3],[2,5]]",
     format: "The encryption matrix, 2x2 or 3x3, rows in order, as the cracker reports it: \
              [[3,3],[2,5]] (or 3 3 2 5), or its entries as one word of letters with A = 0: \
              GYBNQKURP is [[6,24,1],[13,16,10],[20,17,15]].",
@@ -697,6 +704,7 @@ pub(super) const HILL: KeySupport = KeySupport {
 
 /// The rail fence's key for [`decode_with`](super::decode_with).
 pub(super) const RAILFENCE: KeySupport = KeySupport {
+    example: "rails=3, offset=1",
     format: "The number of rails, and the offset into the zigzag if it isn't 0: 3, \
              rails=3, offset=1 (or 3, 1).",
     decrypt: railfence_key,
@@ -704,6 +712,7 @@ pub(super) const RAILFENCE: KeySupport = KeySupport {
 
 /// Single-byte XOR's key for [`decode_with`](super::decode_with).
 pub(super) const XOR_SINGLE_BYTE: KeySupport = KeySupport {
+    example: "0x58",
     format: "The key byte, as a number (88), in hex (0x58, as the cracker reports it) or \
              as one character (X).",
     decrypt: xor_single_byte_key,
@@ -711,12 +720,14 @@ pub(super) const XOR_SINGLE_BYTE: KeySupport = KeySupport {
 
 /// Repeating-key XOR's key for [`decode_with`](super::decode_with).
 pub(super) const XOR_REPEATING_KEY: KeySupport = KeySupport {
+    example: "ICE",
     format: "The key as text (ICE), or as bytes in hex after 0x (0x494345).",
     decrypt: xor_repeating_key_key,
 };
 
 /// Monoalphabetic substitution's key for [`decode_with`](super::decode_with).
 pub(super) const MONOALPHABETIC_SUBSTITUTION: KeySupport = KeySupport {
+    example: "QWERTYUIOPASDFGHJKLZXCVBNM",
     format: "26 letters, the cipher letter of each plaintext letter A to Z, with ? for \
              letters the text doesn't use, as the cracker reports it: \
              QWERTYUIOPASDFGHJKLZXCVBNM.",
@@ -725,6 +736,7 @@ pub(super) const MONOALPHABETIC_SUBSTITUTION: KeySupport = KeySupport {
 
 /// Playfair's key for [`decode_with`](super::decode_with).
 pub(super) const PLAYFAIR: KeySupport = KeySupport {
+    example: "KEYWORD",
     format: "The keyword (PLAYFAIR EXAMPLE), or the 25 letters of the square row by row, as \
              the cracker reports it: PLAYFIREXMBCDGHKNOQSTUVWZ.",
     decrypt: playfair_with_key,
@@ -732,6 +744,7 @@ pub(super) const PLAYFAIR: KeySupport = KeySupport {
 
 /// Bifid's key for [`decode_with`](super::decode_with).
 pub(super) const BIFID: KeySupport = KeySupport {
+    example: "KEYWORD, period=5",
     format: "The keyword, or the 25 letters of the square row by row, and the period if the \
              message is split into blocks, as the cracker reports them: CIPHEY, period=5 (or \
              CIPHEY 5).",
@@ -740,6 +753,7 @@ pub(super) const BIFID: KeySupport = KeySupport {
 
 /// Trifid's key for [`decode_with`](super::decode_with).
 pub(super) const TRIFID: KeySupport = KeySupport {
+    example: "KEYWORD, period=5",
     format: "The keyword, or the 27 symbols of the cube layer by layer, and the period if the \
              message is split into blocks, as the cracker reports them: CIPHEY, period=5 (or \
              CIPHEY 5).",
@@ -748,6 +762,7 @@ pub(super) const TRIFID: KeySupport = KeySupport {
 
 /// Nihilist substitution's key for [`decode_with`](super::decode_with).
 pub(super) const NIHILIST_SUBSTITUTION: KeySupport = KeySupport {
+    example: "square=ZEBRAS, key=RUSSIAN",
     format: "The keyword of the square, or its 25 letters row by row, and the key, as the cracker \
              reports them: square=ZEBRAS, key=RUSSIAN (or ZEBRAS RUSSIAN).",
     decrypt: nihilist_substitution_key,
@@ -755,6 +770,7 @@ pub(super) const NIHILIST_SUBSTITUTION: KeySupport = KeySupport {
 
 /// Fractionated Morse's key for [`decode_with`](super::decode_with).
 pub(super) const FRACTIONATED_MORSE: KeySupport = KeySupport {
+    example: "ROUNDTABLE",
     format: "The keyword, or the 26 letters of the triplets from ... to xx-, as the cracker \
              reports them: ROUNDTABLE.",
     decrypt: fractionated_morse_with_key,
@@ -762,6 +778,7 @@ pub(super) const FRACTIONATED_MORSE: KeySupport = KeySupport {
 
 /// Four-square's key for [`decode_with`](super::decode_with).
 pub(super) const FOUR_SQUARE: KeySupport = KeySupport {
+    example: "EXAMPLE KEYWORD",
     format: "The keywords of the top right and bottom left squares, as the cracker reports \
              them: EXAMPLE KEYWORD. Or the 25 letters of each square, row by row.",
     decrypt: four_square_key,
@@ -769,6 +786,7 @@ pub(super) const FOUR_SQUARE: KeySupport = KeySupport {
 
 /// Two-square's key for [`decode_with`](super::decode_with).
 pub(super) const TWO_SQUARE: KeySupport = KeySupport {
+    example: "EXAMPLE KEYWORD",
     format: "The keywords of the first (top or left) and the second square, or the 25 letters of \
              each square, row by row: EXAMPLE KEYWORD. The layout can follow, as the cracker \
              reports it: vertical or horizontal, then pairs reversed if they are. Without it \

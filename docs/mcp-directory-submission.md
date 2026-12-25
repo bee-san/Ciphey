@@ -59,7 +59,7 @@ Long description:
 | Tool | Title | `readOnlyHint` | `destructiveHint` | `openWorldHint` | What it does |
 | --- | --- | --- | --- | --- | --- |
 | `decode` | Decode text | true | false | false | Searches for the plaintext when nobody knows how the text was encoded |
-| `decode_with` | Decode with a chosen decoder | true | false | false | Runs one decoder chosen by name, with a key or without one |
+| `decode_with` | Decode with chosen decoders | true | false | false | Runs one or more decoders chosen by name, with a key or without one |
 | `detect_plaintext` | Detect plaintext | true | false | false | Says whether a text already is plaintext, and what it is |
 | `identify` | Identify a string | true | false | false | Says what a string is, without decoding it: ranked guesses at an encoding, a hash type, a format or a cipher |
 | `extract` | Extract encoded parts | true | false | false | Finds the encoded parts of a longer text and decodes each one |

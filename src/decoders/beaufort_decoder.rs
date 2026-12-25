@@ -181,7 +181,7 @@ impl Crack for Decoder<BeaufortDecoder> {
             name: "Beaufort",
             description: "Beaufort cipher, the reciprocal Vigenère variant P = K − C. Finds the key length and key automatically. Uses Low sensitivity for gibberish detection.",
             link: "https://en.wikipedia.org/wiki/Beaufort_cipher",
-            tags: vec!["beaufort", "vigenere", "substitution", "classical", "reciprocal"],
+            tags: vec!["beaufort", "vigenere", "polyalphabetic", "substitution", "classical", "reciprocal"],
             popularity: 0.4,
             phantom: std::marker::PhantomData,
         }
@@ -1158,6 +1158,7 @@ mod tests {
             &vec![
                 "beaufort",
                 "vigenere",
+                "polyalphabetic",
                 "substitution",
                 "classical",
                 "reciprocal"

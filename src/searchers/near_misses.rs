@@ -3,6 +3,10 @@
 //!
 //! The search offers [`NearMisses`] every text its decoders make. They only watch: nothing here
 //! changes what the search does next or what it accepts.
+//!
+//! When the search ends with nothing, [`NearMisses::add_guesses`] also asks the crackers that
+//! guess a key when they accept none (Vigenère, Beaufort, Porta and autokey) for their best keys
+//! on the input, so a text that one of them rejected still says how close it came.
 
 use once_cell::sync::Lazy;
 use std::cmp::Ordering;
@@ -11,6 +15,7 @@ use std::time::Duration;
 
 use super::deep_pass;
 use crate::decoders::freedom::{freedom, log10_keys, Freedom};
+use crate::decoders::DECODER_MAP;
 use crate::storage::ngrams::LetterRun;
 use crate::{CrackResult, DecoderResult};
 
@@ -204,6 +209,32 @@ impl NearMiss {
     }
 }
 
+/// The crackers that say which keys they would have tried when they accept none, in the order
+/// they are asked. Each one's best keys are near misses of a search that found nothing.
+const GUESSERS: &[&str] = &["Beaufort", "Vigenere", "Vigenere Autokey", "Porta"];
+
+/// The best keys of [`GUESSERS`] for `input`, as near misses: what the crackers would have
+/// decrypted the text with if they had been sure of it. Only those with more evidence than
+/// `floor` are kept, as for any other near miss.
+fn guesses(input: &str, floor: f64) -> Vec<NearMiss> {
+    let mut misses = Vec::new();
+    for &name in GUESSERS {
+        let decoder = DECODER_MAP[name].get::<()>();
+        for (text, key) in decoder.best_guesses(input) {
+            let last = || {
+                let mut step = CrackResult::new(&crate::Decoder::default(), input.to_string());
+                step.decoder = name;
+                step.key = Some(key.clone());
+                step
+            };
+            if let Some(miss) = NearMiss::new(&text, &[], last, floor) {
+                misses.push(miss);
+            }
+        }
+    }
+    misses
+}
+
 /// The texts of a search that came nearest to English, the best first.
 #[derive(Debug)]
 pub(crate) struct NearMisses {
@@ -212,6 +243,8 @@ pub(crate) struct NearMisses {
     least: f64,
     /// At most [`MAX_NEAR_MISSES`], none [like](NearMiss::is_like) another.
     best: Vec<NearMiss>,
+    /// The text the search started from, for [`NearMisses::add_guesses`].
+    input: String,
 }
 
 impl NearMisses {
@@ -228,7 +261,16 @@ impl NearMisses {
         NearMisses {
             least: most.fold(0.0, f64::max) + MIN_EVIDENCE,
             best: Vec::new(),
+            input: input.to_string(),
         }
+    }
+
+    /// Adds the best keys that the crackers of [`GUESSERS`] would try for the input, as near
+    /// misses. A short text that a cracker rejected has none of its readings in the search, so
+    /// this is what says how near it came.
+    pub(crate) fn add_guesses(&mut self) {
+        let misses = guesses(&self.input, self.floor());
+        self.extend(misses);
     }
 
     /// The near misses, the best first.
@@ -413,6 +455,39 @@ mod tests {
         let texts: Vec<&str> = misses.best.iter().map(|miss| miss.text.as_str()).collect();
         assert_eq!(texts, [sentence, &reversed]);
         assert_eq!(misses.best[1].path.len(), 1, "the shortest path is kept");
+    }
+
+    #[test]
+    fn a_cracker_that_accepts_no_key_still_gives_a_near_miss() {
+        // Beaufort with the key LEMON. The cracker rejects it at this length, and the search
+        // finds nothing, so the guess is the only thing that says how near it came.
+        let input = "wnmqkxryvultcaisxmvziwyuvzez";
+        let mut misses = NearMisses::new(input);
+        assert!(misses.best.is_empty());
+        misses.add_guesses();
+        let nearest = &misses.best[0];
+        assert_eq!(nearest.text, "praydonottalkofthatodiousman");
+        assert_eq!(nearest.path.len(), 1);
+        assert_eq!(nearest.path[0].decoder, "Beaufort");
+        assert_eq!(nearest.path[0].key.as_deref(), Some("LEMON"));
+        let score = nearest.evidence.score();
+        assert!(score > 0.2, "{score}");
+    }
+
+    #[test]
+    fn every_guesser_is_a_decoder() {
+        for name in GUESSERS {
+            assert!(DECODER_MAP.contains_key(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn guesses_are_no_near_misses_for_text_without_a_plaintext() {
+        for text in ["qzxjvkwpfmdhgtlbnrcysa", "ztqkvbnmwoeirutyalskdjfhg"] {
+            let mut misses = NearMisses::new(text);
+            misses.add_guesses();
+            assert!(misses.best.is_empty(), "{text:?}: {:?}", misses.best);
+        }
     }
 
     #[test]
