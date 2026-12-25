@@ -22,7 +22,7 @@
 
 use crate::checkers::checker_result::CheckResult;
 use crate::checkers::checker_type::Checker;
-use crate::checkers::CheckerTypes;
+use crate::checkers::{is_blank, CheckerTypes};
 use crate::config::get_config;
 use data_encoding::HEXLOWER_PERMISSIVE;
 use gibberish_or_not::Sensitivity;
@@ -228,7 +228,7 @@ fn is_digest<D: Digest>(parts: impl IntoIterator<Item = impl AsRef<[u8]>>, targe
 /// isn't a hash the decoder can crack or no word matches.
 ///
 /// The built-in list comes first so the cracker works without a wordlist; the user's list
-/// extends it. Each word is hashed with every algorithm whose hashes are as long as `text`
+/// extends it, without any blank word in it: the hash of an empty text has no plaintext to show. Each word is hashed with every algorithm whose hashes are as long as `text`
 /// before the next word is tried, so that a long wordlist is gone through only once.
 fn find_word(text: &str) -> Option<(HashAlgorithm, String)> {
     let text = text.trim();
@@ -248,7 +248,7 @@ fn find_word(text: &str) -> Option<(HashAlgorithm, String)> {
     let wordlist = get_config().wordlist.iter().flatten().map(String::as_str);
     builtin.chain(wordlist).find_map(|word| {
         let algorithm = algorithms.iter().find(|a| a.matches(word, &target))?;
-        Some((*algorithm, word.to_string()))
+        (!is_blank(word)).then(|| (*algorithm, word.to_string()))
     })
 }
 

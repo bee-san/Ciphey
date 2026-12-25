@@ -56,6 +56,11 @@ and stop at the first that identifies the text (`identify_plaintext` in
 | 5 | English | English text, with or without spaces | Words |
 | 6 | Code | source code, shell commands, query strings | Source code or shell command |
 
+No checker accepts an **empty text or one of only whitespace** (`is_blank`), even if the crib
+matches it (`.*`, `\s`) or the wordlist has it. The search and the answer check that once more,
+for decoders that report success without a checker. Such a text can still be a step on the
+way: a program in Whitespace is nothing else.
+
 The order is cheapest and most specific first. English goes before code so that text that
 reads as English is reported as words. The sub-checkers are built once, and nothing is
 allocated until one of them accepts: almost every text is rejected, so the rejection path
