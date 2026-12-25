@@ -1121,6 +1121,24 @@ fn identify_and_explain_say_what_a_string_is() {
     assert_eq!(explained["jwt"]["header"]["alg"], "none", "{explained}");
     assert_eq!(explained["jwt"]["claims"]["sub"], "42", "{explained}");
     assert!(explained["jwt"]["dates"].is_array(), "{explained}");
+    // A Chrome origin trial token
+    let token = "A7vZI3v+Gz7JfuRolKNM4Aff6zaGuT7X0mf3wtoZTnKv6497cVMnhy03KDqX7kBz/q/iidW7srW31oQbBt4VhgoAAACUeyJvcmlnaW4iOiJodHRwczovL3d3dy5nb29nbGUuY29tOjQ0MyIsImZlYXR1cmUiOiJEaXNhYmxlVGhpcmRQYXJ0eVN0b3JhZ2VQYXJ0aXRpb25pbmczIiwiZXhwaXJ5IjoxNzU3OTgwODAwLCJpc1N1YmRvbWFpbiI6dHJ1ZSwiaXNUaGlyZFBhcnR5Ijp0cnVlfQ==";
+    let decoded = successful_call(&mut client, "decode", json!({ "text": token }));
+    assert_eq!(decoded["status"], "decoded", "{decoded}");
+    assert_eq!(
+        decoded["path"][0]["decoder"], "Origin Trial Token",
+        "{decoded}"
+    );
+    let trial = successful_call(&mut client, "explain", json!({ "text": token }));
+    assert_eq!(trial["kinds"], json!(["origin_trial"]), "{trial}");
+    let parts = &trial["origin_trial"];
+    assert_eq!(parts["origin"], "https://www.google.com:443", "{trial}");
+    assert_eq!(
+        parts["validity"], "expired on 2025-09-16T00:00:00Z",
+        "{trial}"
+    );
+    assert_eq!(parts["signature_checked"], false, "{trial}");
+
     assert!(
         explained["stats"]["entropy_bits_per_char"].is_number(),
         "{explained}"

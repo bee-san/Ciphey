@@ -1,4 +1,5 @@
-//! Taking a structured string apart: a JWT's header and claims, a URL's parts, a Unix
+//! Taking a structured string apart: a JWT's header and claims, the site, feature and expiry
+//! date of a Chrome origin trial token, a URL's parts, a Unix
 //! timestamp or a UUID's version and date, an IP address, the file type of encoded bytes,
 //! and statistics any text has.
 //!
@@ -19,6 +20,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::decoders::origin_trial_decoder;
 use crate::decoders::xor_single_byte_decoder::decode_base64;
 
 /// What [`explain`] found in a string.
@@ -26,11 +28,14 @@ use crate::decoders::xor_single_byte_decoder::decode_base64;
 #[cfg_attr(feature = "mcp", derive(rmcp::schemars::JsonSchema))]
 #[cfg_attr(feature = "mcp", schemars(crate = "rmcp::schemars"))]
 pub struct Explanation {
-    /// What the string is, most specific first: `jwt`, `url`, `uuid`, `ip_address`,
-    /// `unix_timestamp` or `file`. Empty if it is none of them; `stats` still describes it.
+    /// What the string is, most specific first: `jwt`, `origin_trial`, `url`, `uuid`,
+    /// `ip_address`, `unix_timestamp` or `file`. Empty if it is none of them; `stats` still
+    /// describes it.
     pub kinds: Vec<String>,
     /// The parts of a JSON Web Token.
     pub jwt: Option<JwtParts>,
+    /// The parts of a Chrome origin trial token.
+    pub origin_trial: Option<OriginTrialParts>,
     /// The parts of a URL.
     pub url: Option<UrlParts>,
     /// The parts of a UUID.
@@ -79,6 +84,36 @@ pub struct ClaimDate {
     pub unix: i64,
     /// The date in UTC, RFC 3339.
     pub utc: String,
+}
+
+/// The parts of a Chrome origin trial token, which lets a site use a web feature that is
+/// still being tested. Control characters are left out of the texts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "mcp", derive(rmcp::schemars::JsonSchema))]
+#[cfg_attr(feature = "mcp", schemars(crate = "rmcp::schemars"))]
+pub struct OriginTrialParts {
+    /// The version of the format, 2 or 3.
+    pub version: u8,
+    /// The site the token is for, such as `https://example.com:443`.
+    pub origin: String,
+    /// The name of the feature's trial.
+    pub feature: String,
+    /// When it expires, in seconds since 1970-01-01, as in the token.
+    pub expiry_unix: i64,
+    /// When it expires, in UTC, RFC 3339.
+    pub expiry_utc: String,
+    /// Whether that date has passed.
+    pub expired: bool,
+    /// The same in words: `expired on` or `valid until`, and the date.
+    pub validity: String,
+    /// Whether it also works on the site's subdomains.
+    pub subdomains: bool,
+    /// Whether the site's scripts can use it on other sites. Always false in version 2.
+    pub third_party: bool,
+    /// `subset` if the trial can be turned off for some users.
+    pub usage: Option<String>,
+    /// Always false: Ciphey doesn't check that the signature is Google's.
+    pub signature_checked: bool,
 }
 
 /// The parts of a URL.
@@ -219,17 +254,19 @@ pub struct CharClasses {
 pub fn explain(text: &str) -> Explanation {
     let trimmed = text.trim();
     let jwt = jwt(trimmed);
+    let origin_trial = origin_trial(trimmed);
     let url = if jwt.is_none() { url(trimmed) } else { None };
     let uuid = uuid(trimmed);
     let ip_address = ip_address(trimmed);
     let timestamp = timestamp(trimmed);
-    let file = if jwt.is_none() && url.is_none() && uuid.is_none() {
+    let file = if jwt.is_none() && origin_trial.is_none() && url.is_none() && uuid.is_none() {
         file_type(trimmed)
     } else {
         None
     };
     let kinds = [
         ("jwt", jwt.is_some()),
+        ("origin_trial", origin_trial.is_some()),
         ("url", url.is_some()),
         ("uuid", uuid.is_some()),
         ("ip_address", ip_address.is_some()),
@@ -243,6 +280,7 @@ pub fn explain(text: &str) -> Explanation {
     Explanation {
         kinds,
         jwt,
+        origin_trial,
         url,
         uuid,
         ip_address,
@@ -308,6 +346,29 @@ fn jwt(text: &str) -> Option<JwtParts> {
         claims,
         dates,
         signature_bytes,
+    })
+}
+
+/// The parts of `text` if it is a Chrome origin trial token.
+fn origin_trial(text: &str) -> Option<OriginTrialParts> {
+    let token = origin_trial_decoder::parse(text)?;
+    let expiry_unix = i64::from(token.expiry);
+    let expiry_utc = utc(expiry_unix)?;
+    // As in Chrome, which wants the date to be later than now
+    let expired = expiry_unix <= now();
+    let state = if expired { "expired on" } else { "valid until" };
+    Some(OriginTrialParts {
+        version: token.version,
+        origin: token.origin,
+        feature: token.feature,
+        expiry_unix,
+        validity: format!("{state} {expiry_utc}"),
+        expiry_utc,
+        expired,
+        subdomains: token.is_subdomain,
+        third_party: token.is_third_party,
+        usage: token.usage,
+        signature_checked: false,
     })
 }
 
@@ -786,6 +847,47 @@ mod tests {
         assert_eq!(jwt.algorithm.as_deref(), Some("none"));
         assert_eq!(jwt.expired, Some(true));
         assert_eq!(jwt.signature_bytes, 0);
+    }
+
+    #[test]
+    fn origin_trial_tokens() {
+        // The token google.com sent, which expired in September 2025
+        let explained = explain("A7vZI3v+Gz7JfuRolKNM4Aff6zaGuT7X0mf3wtoZTnKv6497cVMnhy03KDqX7kBz/q/iidW7srW31oQbBt4VhgoAAACUeyJvcmlnaW4iOiJodHRwczovL3d3dy5nb29nbGUuY29tOjQ0MyIsImZlYXR1cmUiOiJEaXNhYmxlVGhpcmRQYXJ0eVN0b3JhZ2VQYXJ0aXRpb25pbmczIiwiZXhwaXJ5IjoxNzU3OTgwODAwLCJpc1N1YmRvbWFpbiI6dHJ1ZSwiaXNUaGlyZFBhcnR5Ijp0cnVlfQ==");
+        assert_eq!(explained.kinds, ["origin_trial"]);
+        let expected = OriginTrialParts {
+            version: 3,
+            origin: "https://www.google.com:443".into(),
+            feature: "DisableThirdPartyStoragePartitioning3".into(),
+            expiry_unix: 1_757_980_800,
+            expiry_utc: "2025-09-16T00:00:00Z".into(),
+            expired: true,
+            validity: "expired on 2025-09-16T00:00:00Z".into(),
+            subdomains: true,
+            third_party: true,
+            usage: None,
+            signature_checked: false,
+        };
+        assert_eq!(explained.origin_trial, Some(expected));
+
+        // A made-up one of version 2, without a real signature, that is valid until 2038
+        let json =
+            r#"{"origin":"https://shop.example:8443","feature":"TeaPots","expiry":2147483647}"#;
+        let bytes = [
+            &[2; 65][..],
+            &(json.len() as u32).to_be_bytes(),
+            json.as_bytes(),
+        ]
+        .concat();
+        use base64::Engine as _;
+        let token = base64::engine::general_purpose::STANDARD.encode(bytes);
+        let parts = explain(&format!(" {token}\n")).origin_trial.unwrap();
+        assert_eq!(parts.version, 2);
+        assert_eq!(parts.origin, "https://shop.example:8443");
+        assert!(!parts.expired && !parts.subdomains && !parts.third_party);
+        assert_eq!(parts.validity, "valid until 2038-01-19T03:14:07Z");
+        // Cut off
+        let cut = explain(&token[..token.len() - 4]);
+        assert!(cut.kinds.is_empty() && cut.origin_trial.is_none());
     }
 
     #[test]

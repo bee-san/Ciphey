@@ -24,7 +24,7 @@
 //! | [`DetectOutput::new`] | is this plaintext, and what is it? ([`crate::detect_plaintext`]) |
 //! | [`identify::identify`] | what is this string? Ranked guesses, without decoding it |
 //! | [`extract::extract`] | which parts of this longer text are encoded, and what do they say? |
-//! | [`explain::explain`] | what are the parts of this JWT, URL, timestamp or UUID? |
+//! | [`explain::explain`] | what are the parts of this JWT, origin trial token, URL, timestamp or UUID? |
 //! | [`encode::encode`] | the reverse of [`crate::decode_with`] |
 //! | [`guard::guard`] | what is hidden in this message, and is any of it an instruction, a secret, a command? |
 //! | [`verify::verify`] | does this decoding path really give this plaintext? |

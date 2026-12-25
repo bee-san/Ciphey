@@ -85,9 +85,9 @@ pub struct Opts {
     /// ciphey-mcp). Implies --json
     #[arg(long)]
     identify: bool,
-    /// Take a JWT, URL, UUID, Unix timestamp or IP address apart, with the entropy and
-    /// character classes of any text, as JSON (the `explain` tool of ciphey-mcp). Implies
-    /// --json
+    /// Take a JWT, Chrome origin trial token, URL, UUID, Unix timestamp or IP address apart,
+    /// with the entropy and character classes of any text, as JSON (the `explain` tool of
+    /// ciphey-mcp). Implies --json
     #[arg(long)]
     explain: bool,
     /// Find the encoded parts of a longer text, such as a log or an email, and decode each

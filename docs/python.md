@@ -34,7 +34,7 @@ are given by name.
 | `identify(text)` | What is this string? Ranked guesses, without decoding it. |
 | `extract(text, *, max_spans=20, decode=True, timeout_secs=10)` | Which parts of this longer text are encoded, and what do they say? |
 | `guard(text, *, redact_secrets=False, max_spans=100, timeout_secs=10)` | What does this message hide, and is any of it an instruction to a model, a secret or a command? See [guard.md](guard.md). |
-| `explain(text)` | What are the parts of this JWT, URL, UUID, timestamp or IP address? |
+| `explain(text)` | What are the parts of this JWT, Chrome origin trial token, URL, UUID, timestamp or IP address? |
 | `encode(decoder, text, *, key=None)` | The reverse of `decode_with`. |
 | `verify(text, path, *, plaintext=None)` | Does this path of decoders give this plaintext? `path` is a list of `{"decoder": ..., "key": ...}`, such as the `path` of an answer of `decode`. |
 

@@ -38,6 +38,7 @@ ciphey --wordlist words.txt -t '...'    # also accept any exact match from a wor
 ciphey --json -t 'VXJ5eWIgamJleXE='       # {"status":"decoded","plaintext":"Hello world","path":[...],"confidence":0.9,...}
 ciphey --identify -t '5f4dcc3b5aa765d61d8327deb882cf99'   # what is it? MD5 or NTLM (ranked guesses)
 ciphey --explain -t 'eyJhbGciOiJIUzI1NiJ9.eyJleHAiOjE3MDAwMDAwMDB9.c2ln'   # a JWT's header, claims and dates
+ciphey --explain -t "$TOKEN"   # a Chrome origin trial token's site, feature and expiry date
 ciphey --extract -f access.log -c 10     # find the encoded parts of a long text and decode each one
 ciphey --guard -f email.txt              # what does this message hide? {"flags":["instruction_to_model"],"spans":[...],...}
 ```
