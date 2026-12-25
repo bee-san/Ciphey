@@ -1,7 +1,7 @@
 # Agent benchmark
 
 How well language models read encoded and encrypted text by themselves, and with Ciphey's tools
-([`ciphey-mcp`](../README.md)). Every model gets the same question about every input of
+([`ciphey-mcp`](mcp.md)). Every model gets the same question about every input of
 [corpus v1](benchmark-e2e.md#corpus-v1), once without tools and once with them.
 
 ## Results, 2026-12-24
