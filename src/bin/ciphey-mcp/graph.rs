@@ -1,11 +1,16 @@
 //! The picture of the decode graph in the answers of `decode` and `decode_with`: a box per
 //! text, drawn by [`ciphey::graph_svg`] as an SVG, and as a PNG for the many clients that
 //! show images but not SVGs. The interactive view of the same SVG is in [`crate::app`].
+//!
+//! Models read what is in an answer. With one to three steps, the PNG costs them 350 to 500 tokens
+//! and the SVG another 800 to 1,300. So an answer has the PNG and a link to the SVG, which
+//! [`Graphs`] keeps for a while, and the SVG itself only if the caller asks for it.
 
 use std::collections::hash_map::DefaultHasher;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
@@ -15,7 +20,7 @@ use ciphey::graph_svg::{render_svg, DecodeGraph, GraphNode, SvgOptions};
 use resvg::tiny_skia::{Pixmap, Transform};
 use resvg::usvg::{self, fontdb, FontData, FontKey, FontResolver, FontdbResolver};
 use rmcp::model::{
-    Annotations, CallToolResult, ContentBlock, EmbeddedResource, ResourceContents, Role,
+    Annotations, CallToolResult, ContentBlock, EmbeddedResource, Resource, ResourceContents, Role,
 };
 use rmcp::schemars;
 use serde::{Deserialize, Serialize};
@@ -38,19 +43,45 @@ const PNG_BOXES: usize = 7;
 /// After this many characters that no font has, the system's fonts are no longer searched.
 /// With many fonts installed, each search takes a while.
 const MAX_FONT_MISSES: usize = 8;
+/// The media type of the SVG.
+const SVG_TYPE: &str = "image/svg+xml";
+/// How many SVGs [`Graphs`] keeps. Each has a few kilobytes.
+const KEPT_GRAPHS: usize = 50;
 
-/// One step of the `history` argument of `decode_with`.
+/// What the `include_svg` argument asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PictureChoice {
+    /// No picture: `false`.
+    None,
+    /// A PNG with the plaintext, and a link to the SVG: the default.
+    Png,
+    /// The SVG in the answer as well: `true`.
+    WithSvg,
+}
+
+impl PictureChoice {
+    /// What `include_svg` stands for.
+    pub fn from_argument(include_svg: Option<bool>) -> Self {
+        match include_svg {
+            Some(false) => PictureChoice::None,
+            None => PictureChoice::Png,
+            Some(true) => PictureChoice::WithSvg,
+        }
+    }
+}
+
+/// A step.
 #[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
 #[schemars(inline)]
 pub struct HistoryStep {
-    /// The decoder that was applied, as in `decoder`. Leave it out for the original text.
+    /// Left out for the original text.
     #[schemars(length(max = MAX_DECODER_NAME_CHARS))]
     pub decoder: Option<String>,
-    /// The key it was applied with, if any.
+    /// Its key, if any.
     #[serde(default, deserialize_with = "string_or_number")]
     #[schemars(with = "Option<String>", length(max = MAX_INPUT_CHARS))]
     pub key: Option<String>,
-    /// The text after this step. The start of a long text is enough.
+    /// The text after it. The start of a long one is enough.
     #[schemars(length(max = MAX_INPUT_CHARS))]
     pub text: String,
 }
@@ -108,18 +139,39 @@ pub fn chain(history: &[HistoryStep], text: &str) -> Result<DecodeGraph, String>
     Ok(graph)
 }
 
-/// Adds what a decoder made of the last text in `graph`. The only candidate is on the path,
+/// `text` from right to left.
+pub fn turned_round(text: &str) -> String {
+    text.chars().rev().collect()
+}
+
+/// Adds what decoders made of `text`, the last one in `graph`. The only candidate is on the path,
 /// and so is plaintext. Of several candidates that aren't, none is: the caller has yet to
 /// choose.
-pub fn add_candidates(graph: &mut DecodeGraph, decoded: &DecodeWithOutput) {
-    let parent = graph.nodes.last().map(|node| node.id);
+pub fn add_candidates(graph: &mut DecodeGraph, text: &str, decoded: &DecodeWithOutput) {
+    let last = graph.nodes.last().map(|node| node.id);
+    let mut reversed = None;
     for candidate in &decoded.candidates {
         let found = candidate.detection.as_ref();
         let checker = found.and_then(|found| found.checker.parse::<CheckerKind>().ok());
+        let parent = if candidate.input_reversed {
+            // One box for all that were decoded from it
+            *reversed.get_or_insert_with(|| {
+                let id = next_id(graph);
+                graph.nodes.push(GraphNode {
+                    id,
+                    parent: last,
+                    decoder: Some("Reverse".to_string()),
+                    ..start_of(&turned_round(text))
+                });
+                Some(id)
+            })
+        } else {
+            last
+        };
         graph.nodes.push(GraphNode {
             id: next_id(graph),
             parent,
-            decoder: Some(decoded.decoder.clone()),
+            decoder: candidate.decoder.clone().or(decoded.decoder.clone()),
             key: candidate.key.clone(),
             on_path: decoded.candidates.len() == 1,
             checker: checker.map(|checker| checker.name().to_string()),
@@ -288,52 +340,68 @@ impl FontResolver for Fonts {
 /// What a worker made of a `decode` or `decode_with` call.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Answer<T> {
-    /// The structured output, with the SVG as its field `svg`, if there is one.
+    /// The structured output.
     pub output: T,
+    /// Its graph as an SVG, if there is one.
+    pub svg: Option<String>,
     /// The PNG of the same graph, in Base64.
     pub png: Option<String>,
 }
 
 impl<T: Serialize> Answer<T> {
-    /// The answer as clients get it: the output, and the picture as an image and as an SVG
-    /// file.
+    /// The answer as clients get it: the output, and the picture as an image and as a link to the
+    /// SVG in `graphs`, or the SVG itself if `embeds_svg`.
     ///
-    /// The text block has the output as JSON for clients that don't read structured output,
-    /// but without `svg`: models read that block, and the SVG is in the file already.
-    pub fn into_result(self) -> Result<CallToolResult, String> {
+    /// The text block has the output as JSON for clients that don't read structured output. It is
+    /// the same JSON: clients that pass both on to the model leave out one of them then.
+    pub fn into_result(self, graphs: &Graphs, embeds_svg: bool) -> Result<CallToolResult, String> {
         let output = serde_json::to_value(&self.output)
             .map_err(|error| format!("could not encode the answer: {error}"))?;
-        let mut summary = output.clone();
-        let svg = summary
-            .as_object_mut()
-            .and_then(|fields| fields.remove("svg"));
         let mut result = CallToolResult::structured(output);
-        result.content = vec![ContentBlock::text(summary.to_string())];
-        if let Some(svg) = svg.as_ref().and_then(|svg| svg.as_str()) {
-            result.content.extend(picture(svg, self.png));
+        let png = self.png.map(|png| ContentBlock::image(png, "image/png"));
+        result.content.extend(png);
+        if let Some(svg) = self.svg {
+            let for_the_user = Annotations::default().with_audience(vec![Role::User]);
+            let uri = graphs.keep(&svg);
+            result.content.push(if embeds_svg {
+                let file = ResourceContents::text(svg, uri).with_mime_type(SVG_TYPE);
+                ContentBlock::Resource(EmbeddedResource::new(file).with_annotations(for_the_user))
+            } else {
+                let mut link = Resource::new(uri, "decode-graph.svg").with_mime_type(SVG_TYPE);
+                link.annotations = Some(for_the_user);
+                ContentBlock::resource_link(link)
+            });
         }
         Ok(result)
     }
 }
 
-/// The content blocks that show the graph.
-fn picture(svg: &str, png: Option<String>) -> Vec<ContentBlock> {
-    let mut hasher = DefaultHasher::new();
-    svg.hash(&mut hasher);
-    let uri = format!("ciphey://graph/{:016x}.svg", hasher.finish());
-    let formats = if png.is_some() { "a PNG and " } else { "" };
-    let note = format!(
-        "A picture of the decode graph is attached, as {formats}an SVG ({uri}). The SVG can be \
-         saved as a .svg file, and stays sharp at any zoom."
-    );
-    let file = ResourceContents::text(svg, uri).with_mime_type("image/svg+xml");
-    let for_the_user = Annotations::default().with_audience(vec![Role::User]);
-    let mut blocks = vec![ContentBlock::text(note)];
-    blocks.extend(png.map(|png| ContentBlock::image(png, "image/png")));
-    blocks.push(ContentBlock::Resource(
-        EmbeddedResource::new(file).with_annotations(for_the_user),
-    ));
-    blocks
+/// The SVGs of the last answers, by their URIs, for clients and views that follow the link in an
+/// answer. They are only in memory.
+#[derive(Debug, Clone, Default)]
+pub struct Graphs(Arc<Mutex<VecDeque<(String, String)>>>);
+
+impl Graphs {
+    /// Keeps `svg`, and returns its URI.
+    fn keep(&self, svg: &str) -> String {
+        let mut hasher = DefaultHasher::new();
+        svg.hash(&mut hasher);
+        let uri = format!("ciphey://graph/{:016x}.svg", hasher.finish());
+        let mut graphs = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        graphs.retain(|(known, _)| *known != uri);
+        graphs.push_back((uri.clone(), svg.to_string()));
+        if graphs.len() > KEPT_GRAPHS {
+            graphs.pop_front();
+        }
+        uri
+    }
+
+    /// The SVG at `uri`, if it is still there.
+    pub fn read(&self, uri: &str) -> Option<ResourceContents> {
+        let graphs = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let (uri, svg) = graphs.iter().find(|(known, _)| known == uri)?;
+        Some(ResourceContents::text(svg, uri).with_mime_type(SVG_TYPE))
+    }
 }
 
 #[cfg(test)]
@@ -364,7 +432,11 @@ mod tests {
     fn decoded(history: &[HistoryStep], text: &str, decoder: &str) -> DecodeGraph {
         let mut graph = chain(history, text).unwrap();
         let candidates = decode_with(decoder, text, &DecodeOptions::default()).unwrap();
-        add_candidates(&mut graph, &DecodeWithOutput::from_decoded(candidates));
+        add_candidates(
+            &mut graph,
+            text,
+            &DecodeWithOutput::from_decoded(candidates),
+        );
         graph
     }
 
@@ -522,28 +594,76 @@ mod tests {
     }
 
     #[test]
-    fn answers_have_the_picture_as_image_and_file() {
-        let answer = Answer {
-            output: json!({ "status": "decoded", "svg": "<svg/>" }),
-            png: Some("cG5n".to_string()),
-        };
-        let result = serde_json::to_value(answer.into_result().unwrap()).unwrap();
+    fn texts_turned_round_have_a_box() {
+        use ciphey::agent::DecoderRun;
 
-        assert_eq!(result["structuredContent"]["svg"], "<svg/>");
+        let runs = ["base64", "atbash"].map(|decoder| DecoderRun {
+            decoder: decoder.to_string(),
+            text: "svool gsviv".to_string(),
+            input_reversed: true,
+            result: Ok(decode_with(decoder, "svool gsviv", &DecodeOptions::default()).unwrap()),
+        });
+        let mut graph = chain(&[], "vivsg loovs").unwrap();
+        add_candidates(
+            &mut graph,
+            "vivsg loovs",
+            &DecodeWithOutput::from_runs(runs.into()),
+        );
+        let expected = [
+            ("Input", "vivsg loovs"),
+            ("Reverse", "svool gsviv"),
+            ("atbash", "hello there"),
+        ];
+        assert_eq!(steps(&graph), expected);
+        assert!(svg(&graph).contains("Input → Reverse → Atbash"));
+    }
+
+    /// An answer with a picture.
+    fn drawn() -> Answer<Value> {
+        Answer {
+            output: json!({ "status": "decoded" }),
+            svg: Some("<svg/>".to_string()),
+            png: Some("cG5n".to_string()),
+        }
+    }
+
+    #[test]
+    fn answers_have_the_picture_as_image_and_link() {
+        let graphs = Graphs::default();
+        let result = drawn().into_result(&graphs, false).unwrap();
+        let result = serde_json::to_value(result).unwrap();
+
+        assert_eq!(result["structuredContent"], json!({ "status": "decoded" }));
         let content = result["content"].as_array().unwrap();
         assert_eq!(content[0]["text"], r#"{"status":"decoded"}"#);
-        let uri = content[3]["resource"]["uri"].as_str().unwrap();
-        let note = content[1]["text"].as_str().unwrap();
-        assert!(note.contains("a PNG and an SVG") && note.contains(uri));
         assert_eq!(
-            content[2],
+            content[1],
             json!({ "type": "image", "data": "cG5n", "mimeType": "image/png" })
         );
+        let uri = content[2]["uri"].as_str().unwrap();
         assert_eq!(
-            content[3],
+            content[2],
+            json!({
+                "type": "resource_link",
+                "uri": uri,
+                "name": "decode-graph.svg",
+                "mimeType": "image/svg+xml",
+                "annotations": { "audience": ["user"] },
+            })
+        );
+        let file = serde_json::to_value(graphs.read(uri).unwrap()).unwrap();
+        let expected = json!({ "uri": uri, "mimeType": "image/svg+xml", "text": "<svg/>" });
+        assert_eq!(file, expected);
+
+        // The file itself, if the caller asked for it
+        let result = drawn().into_result(&graphs, true).unwrap();
+        let result = serde_json::to_value(result).unwrap();
+        assert_eq!(result["structuredContent"], json!({ "status": "decoded" }));
+        assert_eq!(
+            result["content"][2],
             json!({
                 "type": "resource",
-                "resource": { "uri": uri, "mimeType": "image/svg+xml", "text": "<svg/>" },
+                "resource": expected,
                 "annotations": { "audience": ["user"] },
             })
         );
@@ -553,10 +673,25 @@ mod tests {
     fn answers_without_a_picture_are_one_block() {
         let answer = Answer {
             output: json!({ "status": "not_found" }),
+            svg: None,
             png: None,
         };
-        let result = serde_json::to_value(answer.into_result().unwrap()).unwrap();
-        assert_eq!(result["content"].as_array().unwrap().len(), 1);
-        assert_eq!(result["structuredContent"].get("svg"), None::<&Value>);
+        let result = answer.into_result(&Graphs::default(), true).unwrap();
+        assert_eq!(result.content.len(), 1);
+    }
+
+    #[test]
+    fn only_the_last_graphs_are_kept() {
+        let graphs = Graphs::default();
+        let first = graphs.keep("<svg>0</svg>");
+        let second = graphs.keep("<svg>1</svg>");
+        // The same picture again is the newest one
+        assert_eq!(graphs.keep("<svg>0</svg>"), first);
+        for i in 2..=KEPT_GRAPHS {
+            graphs.keep(&format!("<svg>{i}</svg>"));
+        }
+        assert!(graphs.read(&first).is_some());
+        assert!(graphs.read(&second).is_none());
+        assert!(graphs.read("ciphey://graph/0.svg").is_none());
     }
 }

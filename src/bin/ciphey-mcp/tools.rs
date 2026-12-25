@@ -24,8 +24,7 @@ pub const MAX_PATH_STEPS: usize = 20;
 /// Arguments of the `identify` tool.
 #[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
 pub struct IdentifyParams {
-    /// The string to identify (at most 65536 characters), such as a hash, a token or text in
-    /// an unknown encoding. It is identified as it is: nothing is decoded first.
+    /// The string, such as a hash, a token or text in an unknown encoding.
     #[schemars(length(min = 1, max = MAX_INPUT_CHARS))]
     pub text: String,
 }
@@ -33,8 +32,7 @@ pub struct IdentifyParams {
 /// Arguments of the `explain` tool.
 #[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
 pub struct ExplainParams {
-    /// The string to take apart (at most 65536 characters): a JWT, a URL, a UUID, a Unix
-    /// timestamp, an IP address, Base64 or hex of a file, or any text.
+    /// The string.
     #[schemars(length(min = 1, max = MAX_INPUT_CHARS))]
     pub text: String,
 }
@@ -42,19 +40,15 @@ pub struct ExplainParams {
 /// Arguments of the `extract` tool.
 #[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
 pub struct ExtractParams {
-    /// The longer text to search (at most 65536 characters): a log, an email, an HTML page,
-    /// a script, a packet capture as text, ...
+    /// The longer text.
     #[schemars(length(min = 1, max = MAX_INPUT_CHARS))]
     pub text: String,
-    /// The most spans to return, 1 to 100, default 20. The first ones in the text win.
+    /// The most spans to return, the first ones in the text. Default 20.
     #[schemars(range(min = 1, max = MAX_SPANS))]
     pub max_spans: Option<usize>,
-    /// Whether to decode the spans, default true. Without it only their places and kinds
-    /// are found, which is fast.
+    /// Default true. `false` only finds the spans, which is fast.
     pub decode: Option<bool>,
-    /// Seconds all the spans' searches may take together: 1 to 30, default 10. Spans not
-    /// searched in time have a null `decoded`; a span that decodes in one step always has
-    /// one.
+    /// Seconds for all spans together, default 10.
     #[schemars(range(min = 1, max = MAX_TIMEOUT_SECS))]
     pub timeout_secs: Option<u32>,
 }
@@ -62,19 +56,15 @@ pub struct ExtractParams {
 /// Arguments of the `guard` tool.
 #[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
 pub struct GuardParams {
-    /// The whole message to check (at most 65536 characters), as it came in: an email, a
-    /// chat message, a web page, a document, a tool's output, ...
+    /// The whole message, as it came in.
     #[schemars(length(min = 1, max = MAX_INPUT_CHARS))]
     pub text: String,
-    /// Whether to replace secrets with `[REDACTED: ...]`, default false: in `redacted`, which
-    /// is then the whole message, and in the spans.
+    /// `true` returns the whole message without its secrets, as `redacted`. Default false.
     pub redact_secrets: Option<bool>,
-    /// The most spans to return, 1 to 100, default 100. If there are more, `complete` is
-    /// false.
+    /// The most spans to return, default 100.
     #[schemars(range(min = 1, max = MAX_SPANS))]
     pub max_spans: Option<usize>,
-    /// Seconds all the searches may take together: 1 to 30, default 10. Parts that decode in
-    /// one step are decoded whatever it is. If it runs out, `complete` is false.
+    /// Seconds for all parts together, default 10.
     #[schemars(range(min = 1, max = MAX_TIMEOUT_SECS))]
     pub timeout_secs: Option<u32>,
 }
@@ -82,16 +72,14 @@ pub struct GuardParams {
 /// Arguments of the `encode` tool.
 #[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
 pub struct EncodeParams {
-    /// The encoding or cipher: an `id`, name or alias from `list_decoders`, as for
-    /// `decode_with`, such as `base64`, `hexadecimal`, `morse`, `caesar` or `vigenere`.
+    /// The encoding or cipher, by id, name or alias, such as `base64`, `morse` or `vigenere`.
     #[schemars(length(min = 1, max = MAX_DECODER_NAME_CHARS))]
     pub decoder: String,
-    /// The text to encode (at most 65536 characters).
+    /// The text to encode.
     #[schemars(length(max = MAX_INPUT_CHARS))]
     pub text: String,
-    /// The key, written as `list_decoders` gives the decoder's `key_format`: the key
-    /// `decode_with` would decrypt the result with. Ciphers need one, except `caesar`
-    /// (default 13) and `rot47`; encodings take none.
+    /// The key that `decode_with` would decrypt it with. Ciphers need one, except `caesar`
+    /// (default 13) and `rot47`.
     #[serde(default, deserialize_with = "string_or_number")]
     #[schemars(with = "Option<String>", length(max = MAX_KEY_CHARS))]
     pub key: Option<String>,
@@ -100,29 +88,25 @@ pub struct EncodeParams {
 /// Arguments of the `verify` tool.
 #[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
 pub struct VerifyParams {
-    /// The encoded text the path starts from (at most 65536 characters).
+    /// The encoded text that the path starts from.
     #[schemars(length(min = 1, max = MAX_INPUT_CHARS))]
     pub text: String,
-    /// The claimed decoding, in order (at most 20 steps): each a `decoder` as `decode_with`
-    /// takes it (or as a `decode` path names it) and, for a cipher, its `key`. A cipher
-    /// without a key is cracked, and its readings are followed.
+    /// The steps, in order.
     #[schemars(length(max = MAX_PATH_STEPS))]
     pub path: Vec<StepParam>,
-    /// The plaintext you expect, if you have one. Without it the answer says what the path
-    /// gives and whether the plaintext checks accept it.
+    /// The plaintext you expect, if you have one.
     #[schemars(length(max = MAX_INPUT_CHARS))]
     pub plaintext: Option<String>,
 }
 
-/// One step of the path `verify` checks.
+/// A step.
 #[derive(Debug, Clone, Default, Deserialize, schemars::JsonSchema)]
+#[schemars(inline)]
 pub struct StepParam {
-    /// The decoder: an `id`, name or alias from `list_decoders`, or the `decoder` of a step
-    /// of a `decode` path, such as `Base64` or `caesar`.
+    /// Its id, name or alias.
     #[schemars(length(min = 1, max = MAX_DECODER_NAME_CHARS))]
     pub decoder: String,
-    /// Its key, written as `list_decoders` gives the decoder's `key_format`, such as `13`
-    /// for caesar or `LEMON` for vigenere. Leave it out to crack the cipher.
+    /// The key, as for `decode_with`. Without it a cipher is cracked.
     #[serde(default, deserialize_with = "string_or_number")]
     #[schemars(with = "Option<String>", length(max = MAX_KEY_CHARS))]
     pub key: Option<String>,
