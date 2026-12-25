@@ -173,7 +173,8 @@ IFukwKGsFW8MOq3IRFqrxE1hxTNEbUPR`. Then:
 2. **Space-less letters** (no whitespace, only ASCII, 8+ letters, 90%+ letters), what
    classical ciphers leave plaintext as: gibberish-or-not decides (`MEETMEATNOON`,
    `HELLOWORLD`, not the railfence shuffle `HWORLDELLO`), unless the quadgram score is
-   below -6.5 (-7.5 at High).
+   below -6.5 (-7.5 at High). What it rejects can still be [words run
+   together](#words-run-together).
 3. **Text with spaces** whose quadgram score is below -6.5 (-7.5 at High) over 12+ letters
    is far from English: rejected (wrong Caesar shifts, reversed text).
 
@@ -190,7 +191,8 @@ IFukwKGsFW8MOq3IRFqrxE1hxTNEbUPR`. Then:
    in 150 strings of four letters is a dictionary word, and the ciphers that check at Low
    ask about their most English-looking key, so they found `SHAG` and `MEAN` in junk. It
    doesn't label a number with more digits than its letters (`flag = 5093751751…`, Big
-   integer's input).
+   integer's input). Text without spaces can be [words run together](#words-run-together)
+   instead.
 6. **Two words** that aren't both words are rejected (`terces pot`, `peg knioge`).
 7. **No English word at all** is rejected, and so are **fewer than half English words**
    (35% at High) unless two different common words of French, German, Spanish, Italian,
@@ -211,6 +213,27 @@ a word of 4 or more letters in
 gibberish-or-not's English word list, or a word of 10+ letters it doesn't have that splits
 into words (`understanding`) or scores -4.6 or better with varied letters
 (`decompresses`, not `otstontnottr`).
+
+#### Words run together
+
+`crackme`, `goodjob` and `ilikecats` aren't in the dictionary, and gibberish-or-not is asked
+about 8 letters or more only and isn't sure of the shorter ones. So six or more letters without
+spaces also pass if they split into known words with no letter left over (`is_run_of_words`).
+Random letters do that too (`soexpo`), so they must be likelier as English than by chance as
+well, by the `evidence` of `src/decoders/evidence.rs`: 8 times at Medium and High, and 300 times
+at Low, for the ciphers that show the checker many readings of a text. Caesar only shows it one
+of 25, so it asks about such a text at Medium, and the search then wants 25 times. That is why
+`dontpanic` (13 times) is found in Base64 but not behind Caesar.
+
+Accepted by the English checker, on phrases that the numbers weren't chosen on:
+
+| texts | | Low before | Low now | Medium before | Medium now |
+|---|---:|---:|---:|---:|---:|
+| short messages (`breakme`, `nicetry`) | 50 | 78% | 88% | 78% | 100% |
+| 2 to 4 words of a novel, 6 or 7 letters | 691 | 1.4% | 58% | 1.4% | 93% |
+| the same, 8 to 20 letters | 4,515 | 97.0% | 98.2% | 97.9% | 99.1% |
+| the same phrases with their letters shuffled | 5,206 | 0.40% | 0.46% | 0.67% | 0.98% |
+| random letters, 6 to 60 | 80,000 | 0.00% | 0.00% | 0.00% | 0.01% |
 
 #### Short words
 

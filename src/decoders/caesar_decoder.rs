@@ -3,8 +3,10 @@
 //! Call caesar_decoder.crack to use. It returns `Option<String>` and check with
 //! `result.is_some()` to see if it returned okay.
 //! Ranks all 25 shifts by English letter-pair fitness and only asks the checker (at Low
-//! sensitivity) about the best one. With a `--regex` crib every shift is checked.
+//! sensitivity, or Medium if it is words run together) about the best one. With a `--regex`
+//! crib every shift is checked.
 
+use crate::checkers::english::is_run_of_words;
 use crate::checkers::json_checker::is_json_object_or_array;
 use crate::checkers::lemmeknow_checker::{is_marked_ctf_flag, is_unmarked_ctf_flag};
 use crate::checkers::CheckerTypes;
@@ -97,7 +99,15 @@ impl Crack for Decoder<CaesarDecoder> {
                 to_check
             };
             to_check.into_iter().find_map(|index| {
-                let checker_result = checker_with_sensitivity.check(&decoded_strings[index]);
+                // Low asks for more evidence of `crackme` than one shift out of 25 has to give
+                let is_run = is_run_of_words(&decoded_strings[index], Sensitivity::Medium);
+                let checker_result = if is_run {
+                    checker
+                        .with_sensitivity(Sensitivity::Medium)
+                        .check(&decoded_strings[index])
+                } else {
+                    checker_with_sensitivity.check(&decoded_strings[index])
+                };
                 checker_result
                     .is_identified
                     .then_some((index, checker_result))
@@ -331,6 +341,25 @@ mod tests {
 
         let result = caesar_decoder.crack("dwwdfn dw gdzq", &get_athena_checker());
         assert_eq!(result.unencrypted_text.unwrap()[0], "attack at dawn");
+    }
+
+    #[test]
+    fn words_run_together_are_found() {
+        let caesar_decoder = Decoder::<CaesarDecoder>::new();
+        for (encoded, plaintext, key) in [
+            // Somebody asked the Discord bot for this one, which said that it can't be decoded
+            ("pfltirtbvudv", "youcrackedme", "9"),
+            ("PFLTIRTBVUDV", "YOUCRACKEDME", "9"),
+            // The checker rejected these
+            ("jyhjrtl", "crackme", "19"),
+            ("nvvkqvi", "goodjob", "19"),
+            ("psprljhaz", "ilikecats", "19"),
+        ] {
+            let result = caesar_decoder.crack(encoded, &get_athena_checker());
+            assert!(result.success, "{encoded}");
+            assert_eq!(result.unencrypted_text.unwrap(), [plaintext]);
+            assert_eq!(result.key.as_deref(), Some(key));
+        }
     }
 
     #[test]
