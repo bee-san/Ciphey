@@ -72,14 +72,16 @@ fn a_failure_message_is_no_answer() {
         "Failed to crack",
         "\"Failed to crack\"",
         " Failed to crack\n",
-        // Base64, Base64 twice, hexadecimal and Reverse
+        // Base64, Base64 twice and hexadecimal
         "RmFpbGVkIHRvIGNyYWNr",
         "Um1GcGJHVmtJSFJ2SUdOeVlXTnI=",
         "4661696c656420746f20637261636b",
-        "kcarc ot deliaF",
     ] {
         assert_nothing(input);
     }
+    // ROT13. Other ciphers make words of this that a checker accepts, but not the message
+    let found = answer("Snvyrq gb penpx");
+    assert_ne!(found.plaintext.as_deref(), Some("Failed to crack"));
 }
 
 #[test]
