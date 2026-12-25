@@ -39,11 +39,14 @@
 //! come out misspelt.
 
 use super::crack_results::CrackResult;
-use super::interface::{Crack, Decoder};
-use super::periodic_key::{repetition, sort_best_first, Alphabets, Candidate, Evidence, KeySearch};
+use super::interface::{Crack, Decoder, MAX_GUESSES};
+use super::periodic_key::{
+    self, is_pattern, repetition, sort_best_first, Alphabets, Candidate, Evidence, KeySearch,
+};
 use super::route_transposition_decoder::drops_whitespace;
 use super::t9_decoder::listed_words;
 use super::trithemius_decoder::could_be_polyalphabetic;
+use super::vigenere_decoder::letter_values;
 use crate::checkers::english::has_mostly_words;
 use crate::checkers::lemmeknow_checker::is_marked_ctf_flag;
 use crate::checkers::CheckerTypes;
@@ -138,12 +141,7 @@ impl Crack for Decoder<PortaDecoder> {
         if !could_be_polyalphabetic(text, MAX_COINCIDENCE) {
             return results;
         }
-        let letters: Vec<u8> = text
-            .bytes()
-            .filter(u8::is_ascii_alphabetic)
-            .take(SEARCH_LETTERS)
-            .map(|letter| letter.to_ascii_uppercase() - b'A')
-            .collect();
+        let letters = search_letters(text);
         let checker = checker.with_sensitivity(Sensitivity::Low);
         let repetition = repetition(&letters);
         let mut keys = ranked_keys(&letters);
@@ -179,6 +177,20 @@ impl Crack for Decoder<PortaDecoder> {
         results
     }
 
+    fn best_guesses(&self, text: &str) -> Vec<(String, String)> {
+        if !could_be_polyalphabetic(text, MAX_COINCIDENCE) {
+            return Vec::new();
+        }
+        let letters = search_letters(text);
+        if is_pattern(&letters) {
+            return Vec::new();
+        }
+        let keys = ranked_keys(&letters);
+        let keys = keys.iter().take(MAX_GUESSES);
+        keys.map(|key| (decrypt(text, &key.shifts), key_name(&key.shifts)))
+            .collect()
+    }
+
     /// Gets all tags for this decoder
     fn get_tags(&self) -> &Vec<&str> {
         &self.tags
@@ -199,6 +211,11 @@ impl Crack for Decoder<PortaDecoder> {
     fn get_link(&self) -> &str {
         self.link
     }
+}
+
+/// The letters of `text` that are searched, 0 to 25.
+fn search_letters(text: &str) -> Vec<u8> {
+    letter_values(text).take(SEARCH_LETTERS).collect()
 }
 
 /// The 13 alphabets, see [`swap`].
@@ -252,6 +269,12 @@ fn key_name(shifts: &[u8]) -> String {
     let spellings = 1 << shifts.len().min(LONGEST_SPELLED);
     let word = (0..spellings).map(spell).find(|word| is_word(word));
     word.unwrap_or_else(|| spell(0))
+}
+
+/// log10 of how many keys there are with as many letters as `key`, which [`key_name`] wrote.
+pub(crate) fn log10_keys(key: &str) -> f64 {
+    let letters = key.split(' ').next().map_or(0, str::len);
+    periodic_key::log10_keys::<13>(letters)
 }
 
 /// Finds the most likely keys of `letters` (0 to 25), the one with the most evidence first.

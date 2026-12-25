@@ -1,7 +1,7 @@
 use crate::checkers::CheckerTypes;
 use crate::decoders::interface::{bytes_to_string, check_string_success};
 
-use super::crack_results::CrackResult;
+use super::crack_results::{CandidateKeys, CrackResult};
 use super::interface::Crack;
 use super::interface::Decoder;
 
@@ -52,6 +52,7 @@ impl Crack for Decoder<BinaryDecoder> {
             }
         }
         results.unencrypted_text = Some(decoded_strings);
+        results.candidate_keys = CandidateKeys::Numbered(|index| format!("{} bits", index + 1));
         results
     }
     /// Gets all tags for this decoder

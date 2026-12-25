@@ -18,7 +18,7 @@ use crate::{CrackResult, DecoderResult};
 pub(crate) const MAX_NEAR_MISSES: usize = 5;
 
 /// The least [`Evidence::log10`] of a near miss, above that of the input.
-const MIN_EVIDENCE: f64 = 3.0;
+pub(crate) const MIN_EVIDENCE: f64 = 3.0;
 
 /// The fewest letters a near miss has.
 const MIN_LETTERS: usize = 10;

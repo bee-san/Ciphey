@@ -119,7 +119,7 @@ impl Crack for Decoder<PolybiusDecoder> {
     }
 
     /// Checks each reading of the coordinates and returns the first one the checker
-    /// identifies. If none is, returns the row-column readings without a key.
+    /// identifies. If none is, returns the row-column readings.
     fn crack(&self, text: &str, checker: &CheckerTypes) -> CrackResult {
         trace!("Trying Polybius Square with text {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
@@ -147,13 +147,13 @@ impl Crack for Decoder<PolybiusDecoder> {
 
         // Column-row readings are rare, and each candidate adds to the search's edge cost,
         // so only the row-column ones are handed on.
-        let candidates: Vec<String> = readings
+        let candidates: Vec<(String, String)> = readings
             .into_iter()
             .filter(|reading| !reading.column_row && check_string_success(&reading.text, text))
-            .map(|reading| reading.text)
+            .map(|reading| (reading.text, reading.key))
             .collect();
         if !candidates.is_empty() {
-            results.unencrypted_text = Some(candidates);
+            results.set_candidates(candidates);
         }
         results
     }

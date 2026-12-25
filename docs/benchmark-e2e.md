@@ -548,8 +548,10 @@ the wrong letter.
 
 It is on everywhere, without an option: it runs only if there is no answer yet, and it is quick. For a text
 without a plaintext it adds a quarter of a second to a sentence, and 0.3 to 0.9 s on average to 100 to 800
-letters (252 texts, the slowest search took 3.1 s). On one thread, as on the website, a sentence takes 1.0 s
-instead of 0.6 s and 300 letters 2.5 s instead of 1.6 s, natively.
+letters (252 texts, the slowest search took 3.1 s). On one thread a sentence takes 1.0 s instead of 0.6 s and
+300 letters 2.5 s instead of 1.6 s. The website's WebAssembly is slower: seven answers of the deep pass took
+1.4 to 4.5 s of CPU there and nine texts without a plaintext 0.9 to 5.1 s (Node 26 on a shared server), so its
+default time limit is 10 s, not 5.
 With `--regex`, `--wordlist` or `--top-results` the first pass leaves nothing out, so there is no deep pass.
 
 **The gate.** Before a release is created, `.github/workflows/release.yml` builds `ciphey` and runs

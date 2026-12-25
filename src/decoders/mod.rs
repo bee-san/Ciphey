@@ -46,7 +46,9 @@
 //! ([`Decoded::plaintext`](crate::decoders::Decoded::plaintext)). If they accept none,
 //! you get, unmarked, the decodings it would hand on to the search for you to judge: all
 //! 25 Caesar shifts, say, or a Base64 decoding that isn't English. Crackers with many keys
-//! hand on only their best few, or none. Only empty and repeated decodings are dropped.
+//! hand on only their best few, or none (with
+//! [`DecodeOptions::best_guesses`](crate::decoders::DecodeOptions::best_guesses) the best few
+//! even if they are sure that those are wrong). Only empty and repeated decodings are dropped.
 //! Text that isn't in the decoder's format gives no candidates. The hash cracker also
 //! lists the hash types the text can be
 //! ([`Decoded::hash_candidates`](crate::decoders::Decoded::hash_candidates)).
@@ -94,7 +96,8 @@ pub mod backslash_escape_decoder;
 pub mod baconian_decoder;
 /// The base32_decoder module decodes base32
 pub mod base32_decoder;
-/// The base32_variants_decoder module decodes base32hex, Crockford's Base32 and z-base-32
+/// The base32_variants_decoder module decodes base32hex, Crockford's Base32, z-base-32 and the
+/// Nano alphabet
 pub mod base32_variants_decoder;
 /// The base36_decoder module decodes Base36 (bytes as one big-endian radix-36 integer)
 pub mod base36_decoder;
@@ -350,6 +353,8 @@ pub mod soundex_decoder;
 /// The substitution_generic_decoder module handles generic substitution ciphers
 pub mod substitution_generic_decoder;
 
+/// What the Brainfuck decoders share: a check that the brackets are in order
+mod brainfuck;
 /// The brainfuck_dialects_decoder module runs Alphuck, Pikalang, ReverseFuck, Blub!,
 /// Binaryfuck and Spoon programs (Brainfuck with other symbols)
 pub mod brainfuck_dialects_decoder;

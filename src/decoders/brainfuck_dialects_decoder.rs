@@ -27,6 +27,7 @@ use std::io;
 
 use crate::checkers::CheckerTypes;
 
+use super::brainfuck::brackets_balanced_in_order;
 use super::bzip2_decoder::as_plaintext;
 use super::crack_results::CrackResult;
 use super::interface::Crack;
@@ -226,28 +227,24 @@ fn to_brainfuck(text: &str, dialect: &Dialect) -> Option<String> {
     })
 }
 
-/// Translates `text` token by token. `None` as soon as something isn't a token, reads input
-/// (there is none) or closes a loop that isn't open, and if in the end a loop is open,
+/// Translates `text` token by token. `None` as soon as something isn't a token or reads
+/// input (there is none), and if in the end the brackets aren't balanced and in order,
 /// nothing is printed or the program is too short. Most text is turned away at its first
 /// character, before anything is allocated.
 fn translate(text: &str, dialect: &Dialect) -> Option<String> {
     let mut rest = text.as_bytes().trim_ascii_start();
     let mut program = String::new();
-    let mut open_loops: usize = 0;
     while !rest.is_empty() {
         let (instruction, after) = next_instruction(rest, dialect)?;
-        match instruction {
-            Some(',') => return None,
-            Some('[') => open_loops += 1,
-            // brainfuck-exe only compares the numbers of brackets, and would look for the
-            // `[` in front of the program
-            Some(']') => open_loops = open_loops.checked_sub(1)?,
-            _ => {}
+        if instruction == Some(',') {
+            return None;
         }
         program.extend(instruction);
         rest = after.trim_ascii_start();
     }
-    let runs = open_loops == 0 && program.len() >= MIN_INSTRUCTIONS && program.contains('.');
+    let runs = program.len() >= MIN_INSTRUCTIONS
+        && program.contains('.')
+        && brackets_balanced_in_order(&program);
     runs.then_some(program)
 }
 

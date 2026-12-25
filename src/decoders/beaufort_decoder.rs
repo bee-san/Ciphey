@@ -42,9 +42,9 @@
 use super::affine_decoder::BIGRAM_LOG_PROBS;
 use super::crack_results::CrackResult;
 use super::interface::{Crack, Decoder};
-use super::periodic_key::{repetition, Alphabets, KeySearch};
+use super::periodic_key::{is_pattern, Alphabets, KeySearch};
 use super::vigenere_autokey_decoder::QUADGRAMS;
-use super::vigenere_decoder::letter_values;
+use super::vigenere_decoder::{guess_keys, letter_values};
 use crate::checkers::CheckerTypes;
 use crate::config::get_config;
 use crate::storage::ENGLISH_FREQS;
@@ -121,12 +121,7 @@ const VIGENERE_GATE_LETTERS: usize = 100;
 /// ones.
 const VIGENERE_PREFERENCE_SCALE: f64 = 1.1;
 
-/// The most evidence for each letter that the text is a repeated pattern (see [`repetition`]), which
-/// a key of the pattern's length can turn into any words. Patterns of 3 to 24 letters have 0.41 or
-/// more, and 1,600 Beaufort ciphertexts of book sentences at most 0.27.
-const MAX_REPETITION: f64 = 0.33;
-
-/// How many letters are searched for such a pattern.
+/// How many letters are searched for a pattern that repeats itself.
 const REPETITION_LETTERS: usize = 1000;
 
 /// The shortest key searched. A key of one letter is Atbash or Affine.
@@ -261,6 +256,14 @@ impl Crack for Decoder<BeaufortDecoder> {
         results
     }
 
+    fn best_guesses(&self, text: &str) -> Vec<(String, String)> {
+        if !passes_gates(text) {
+            return Vec::new();
+        }
+        let keys = guess_keys(text, &ALPHABETS).into_iter();
+        keys.map(|key| (decrypt(text, &key), key)).collect()
+    }
+
     /// Gets all tags for this decoder
     fn get_tags(&self) -> &Vec<&str> {
         &self.tags
@@ -351,7 +354,7 @@ fn rank_keys(text: &str) -> Vec<(f32, String)> {
 fn search_keys(text: &str) -> Vec<(f32, String)> {
     let cipher: Vec<u8> = letter_values(text).collect();
     let start = &cipher[..cipher.len().min(REPETITION_LETTERS)];
-    if repetition(start) > MAX_REPETITION * start.len() as f64 {
+    if is_pattern(start) {
         trace!("Beaufort: the text is a pattern that repeats itself");
         return Vec::new();
     }

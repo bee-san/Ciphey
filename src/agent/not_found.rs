@@ -161,7 +161,7 @@ fn rejected_because(miss: &near_misses::NearMiss) -> String {
 }
 
 /// The first [`MAX_TEXT_CHARS`] of `chars`, and `…` if there are more.
-fn cut(chars: impl Iterator<Item = char>) -> String {
+pub(super) fn cut(chars: impl Iterator<Item = char>) -> String {
     let mut chars = chars.peekable();
     let mut text: String = chars.by_ref().take(MAX_TEXT_CHARS).collect();
     if chars.peek().is_some() {
@@ -172,7 +172,7 @@ fn cut(chars: impl Iterator<Item = char>) -> String {
 
 /// Whether `text` looks like the output of a cipher on letters: ten letters or more, and at least
 /// half of its characters.
-fn is_letters(text: &str) -> bool {
+pub(super) fn is_letters(text: &str) -> bool {
     let letters = text.chars().filter(char::is_ascii_alphabetic).count();
     letters >= 10 && letters * 2 >= text.chars().filter(|c| !c.is_whitespace()).count()
 }
