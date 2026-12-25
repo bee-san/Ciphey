@@ -151,6 +151,8 @@ pub struct DecoderInfo {
     /// The key [`decode_with`] can decrypt with, and how to write it. `None` if the
     /// decoder takes no key.
     pub key_format: Option<&'static str>,
+    /// A key written that way, such as `a=5, b=8`. `None` if the decoder takes no key.
+    pub key_example: Option<&'static str>,
 }
 
 impl DecoderInfo {
@@ -299,12 +301,15 @@ impl Entry {
             description: about.description,
             link: about.link,
             key_format: self.key.as_ref().map(|key| key.format),
+            key_example: self.key.as_ref().map(|key| key.example),
         }
     }
 }
 
 /// How [`decode_with`] decrypts with a key.
 struct KeySupport {
+    /// A key in that format, for [`DecoderInfo::key_example`].
+    example: &'static str,
     /// How to write the key, for [`DecoderInfo::key_format`].
     format: &'static str,
     /// Decrypts a text with a key written that way.

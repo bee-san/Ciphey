@@ -197,6 +197,7 @@ class OtherTools(unittest.TestCase):
         self.assertIn("b64", decoders["base64"]["aliases"])
         self.assertIsNone(decoders["base64"]["key_format"])
         self.assertIsNotNone(decoders["vigenere"]["key_format"])
+        self.assertEqual(decoders["affine"]["key_example"], "a=5, b=8")
 
     def test_identify(self):
         guesses = ciphey.identify("5f4dcc3b5aa765d61d8327deb882cf99")["guesses"]

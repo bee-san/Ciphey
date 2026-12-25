@@ -138,7 +138,7 @@ pub mod dtmf_decoder;
 /// The ebcdic_decoder module decodes EBCDIC, the character encoding of IBM mainframes
 pub mod ebcdic_decoder;
 /// How much likelier a text is as English than as letters that say nothing
-mod evidence;
+pub(crate) mod evidence;
 /// The keys of Vigenère and Beaufort whose plaintext is a rail fence, which several decoders share
 pub(crate) mod fenced_key;
 /// The four_square_decoder module cracks the four-square cipher
