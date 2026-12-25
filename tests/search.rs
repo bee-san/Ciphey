@@ -64,6 +64,7 @@ fn search_api() {
     perform_cracking_after_a_search_uses_its_own_config();
     the_answer_is_what_the_command_prints();
     a_search_that_found_nothing_reports_what_it_did();
+    a_rejected_cipher_says_how_near_it_came();
 }
 
 fn layered_plaintext_is_found_and_the_tree_reported() {
@@ -592,4 +593,21 @@ fn a_search_that_found_nothing_reports_what_it_did() {
     assert_eq!(answer.status, DecodeStatus::Decoded);
     assert_eq!((answer.stopped_because, answer.elapsed_secs), (None, None));
     assert!(answer.next_steps.is_empty());
+}
+
+/// A Beaufort text that the cracker rejects and the search finds nothing for: the report says
+/// which key came nearest, so a caller can try it.
+fn a_rejected_cipher_says_how_near_it_came() {
+    let input = "skaugchrnhcgaxtnlacrxjyrqdgwoadm";
+    let answer = Search::new(input, options()).unwrap().into_answer();
+    assert_eq!(answer.status, DecodeStatus::NotFound);
+    let miss = answer
+        .near_misses
+        .iter()
+        .find(|miss| miss.path.iter().any(|step| step.decoder == "Beaufort"))
+        .unwrap_or_else(|| panic!("no Beaufort near miss: {:?}", answer.near_misses));
+    assert_eq!(miss.text, "whatachangeyouhavemadeinyourself");
+    assert_eq!(miss.path.len(), 1);
+    assert_eq!(miss.path[0].key.as_deref(), Some("ORANGE"));
+    assert!(miss.score > 0.5, "{}", miss.score);
 }

@@ -1025,12 +1025,14 @@ impl AStar {
     }
 
     /// What the search did, once it has ended without a result after `elapsed`.
-    pub(crate) fn report(self, elapsed: Duration) -> SearchReport {
+    pub(crate) fn report(mut self, elapsed: Duration) -> SearchReport {
         let ending = match self.ended {
             Some(StepEnd::Exhausted) => Ending::Finished,
             Some(StepEnd::Stopped) => Ending::TimedOut,
             Some(StepEnd::Found | StepEnd::Running) | None => return SearchReport::default(),
         };
+        // The crackers' best keys can be near misses, for texts they rejected
+        self.near_misses.add_guesses();
         SearchReport::new(ending, elapsed, self.near_misses, &self.first_ciphers)
     }
 

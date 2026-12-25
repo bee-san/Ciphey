@@ -269,7 +269,8 @@ impl CipheyMcp {
             `plaintext` and the `path` of decoders to it (empty if the input already was \
             plaintext). If nothing was found, make the calls in `next_steps` before you try \
             anything else: they search what this call didn't. `near_misses` has readings that \
-            were rejected: clues, not answers. If you can't read one as a whole sentence, say \
+            were rejected: clues, not answers. A near miss with one keyed cipher is that \
+            cracker's best guess at the key. If you can't read one as a whole sentence, say \
             that there is no plaintext. `hash_candidates` lists the types a hash can be, with \
             hashcat modes and John formats. If you know the encoding or cipher or have its key, \
             use `decode_with`.",
