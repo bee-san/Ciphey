@@ -2,14 +2,15 @@
 
 The site at <https://bee-san.github.io/Ciphey/>: Ciphey, pyWhat and gibberish-or-not in the
 browser. The home page tells you what a text is and decodes it if it's encoded; two more pages
-go deeper into one tool each, and on a fourth a language model does the decoding:
+go deeper into one tool each, and on two others a language model does the decoding:
 
 | Page | Path | Runs |
 | --- | --- | --- |
 | Home | `/Ciphey/` | Ciphey's search, through its browser API (`wasm/`, [docs/wasm.md](../docs/wasm.md)), and pyWhat |
+| Chat | `/Ciphey/chat/` | Ciphey's decoders, one at a time, as a model at a service of the reader's choice says. The reader says what the text is or asks about it, and the model answers in words |
 | Identify | `/Ciphey/identify/` | [pyWhat](https://github.com/bee-san/pyWhat)'s `wasm` feature |
 | Is it language? | `/Ciphey/language/` | [gibberish-or-not](https://github.com/bee-san/gibberish-or-not)'s `wasm` feature |
-| Decode with an AI | `/Ciphey/ai/` | Ciphey's decoders, one at a time, as a model at a service of the reader's choice says. It's a trial: no page links to it, and it's `noindex` |
+| Decode with an AI | `/Ciphey/ai/` | The same engine as the chat's, with its steps drawn as a tree. It's a trial: no page links to it, and it's `noindex` |
 
 The privacy policy, `/Ciphey/privacy.html`, is a page of text. It covers the site, the MCP server
 and the command-line program, and the listings of Ciphey's Claude plugin link to it
@@ -18,8 +19,8 @@ changes.
 
 Everything runs in the browser. The site has no analytics and no cookies: fonts are
 files of the site (two for the default theme, seven for the others), icons are inline SVG, and the pages'
-Content Security Policy only allows the site's own files, and word lists from GitHub. The AI page
-is the exception: it's there to send texts to an AI service, and says so. Elsewhere there are three
+Content Security Policy only allows the site's own files, and word lists from GitHub. The chat and
+the AI page are the exception: they're there to send texts to an AI service, and say so. Elsewhere there are three
 ways out, and all have to be pressed. Importing a word list in Settings asks GitHub for
 that file, and sends it nothing else. Some of pyWhat's formats come with a lookup link
 (Shodan for an IP address, a block explorer for a wallet), which sends that match to the site it
@@ -81,8 +82,49 @@ nothing to draw, so the buttons are off, and their tooltip says why.
 
 Settings has the themes (light and dark, the command line's Capptucin, Darcula and Girly Pop,
 [tron-ui](https://github.com/bee-san/tron-ui)'s Tron Legacy, CLU and ENCOM, two after Neon
-Genesis Evangelion, Evangelion and NERV, Hatsune Miku, Barbie, and Lumon, after Severance), word
-lists, the search's options, and what pyWhat should leave out.
+Genesis Evangelion, Evangelion and NERV, Hatsune Miku, Barbie, and Lumon, after Severance), the
+sounds, word lists, the search's options, and what pyWhat should leave out.
+
+### The first visit's clip
+
+Under the box, a first visit has a silent clip of 14 seconds that shows what the page is for: a text
+that makes no sense is pasted and read, and a number is identified. It goes with the rest of the
+introduction once there is a history, and for good with Hide, which has Undo.
+
+- `src/decode/clip.ts` loads it so that nothing waits for it: the picture (39 KB) after the page, and
+  the clip (278 KB as MP4; a browser that can't play that takes the WebM, 355 KB) once Ciphey is ready and
+  the clip is in view. Out of view it stops.
+- With `prefers-reduced-motion`, or when the browser is told to save data, there is only the
+  picture, which says the same, until Play is pressed.
+- What it shows are recordings of this site with real answers, enlarged. When the page's look
+  or the wording of its answers changes, it has to be made again.
+
+### The sound of the buttons
+
+Every button of the site clicks like a key of a Hi75 keyboard: it goes down with the press and comes
+up when it's let go. That goes for all that looks like a button: tabs, switches, boxes to tick,
+lists to choose from, summaries, examples, themes, and the links in the header or drawn as buttons.
+Links in a text, disabled controls and presses made by code are silent. Settings has two switches
+that count for every page: button sounds, on at first, and typing sounds, off at first, which have
+each key typed in a text box sound the same. Before there were two, there was one
+(`ciphey-key-sounds`): whoever switched it off has no sound at all until they switch one on.
+
+- `src/shell/sounds.ts` listens to the whole page, so a new button needs nothing. A link that should
+  click has the class `button`, `icon-button` or `chip`, or is in a `<nav>`.
+- `src/shell/presses.ts` decides which presses are heard. One that slides off its control never
+  comes up. A finger is only heard after 70 ms, or once the browser says it was a tap, so that a
+  scroll that begins on a button is silent, and so is the touch that stops one. Enter and Space
+  click where they do something.
+- `src/shell/sounds/hi75.flac` has seven keys going down and the same seven coming up, 14
+  recordings, one every 0.14 s (47 KB). They are "HI-75 soft" of Josh Comeau's
+  [button-sounds](https://buttons.joshwcomeau.com/) (MIT, `public/sounds/MIT-button-sounds.txt`), as
+  cut for [LearnFromGames](https://github.com/bee-san/LearnFromGames). Each press takes one by
+  chance, up to 3% faster or slower. It's FLAC because every browser decodes that, Safari
+  included, and without the silence MP3 and AAC add at the start, which would shift all 14.
+- The file is fetched once the page has loaded and has nothing to do, and not at all with both
+  switches off. The browser's audio is first asked for at a press, since browsers don't allow it
+  sooner, and let go after half a minute without one. No press waits for its sound: one that would
+  come more than a quarter of a second late isn't made.
 
 ### Word lists
 
@@ -107,8 +149,8 @@ it.
 ## Decoding with an AI
 
 `src/ai/` lets a language model steer Ciphey instead of the search: it sees every text made so
-far, chooses which decoder runs on which of them, and says which text is the plaintext. The page
-at `/Ciphey/ai/` shows it at work. The engine has no DOM code:
+far, chooses which decoder runs on which of them, and says which text is the plaintext. The
+[chat](#the-chat) and the page at `/Ciphey/ai/` show it at work. The engine has no DOM code:
 
 ```ts
 const search = new AiSearch(input, new CipheyBench());
@@ -159,7 +201,9 @@ const outcome = await decodeWithAi({ search, settings: loadAiSettings(), signal,
   step each went on from, what came of it in words, and the lane of its branch. The step that made
   a text first is the one it's from, as in the tree, so the list, the verdict and the SVG agree.
 - `steps-view.ts` draws the list, its rail and the panel. A row that says the same as before
-  isn't touched, so the focus and what is being read stay while the AI goes on.
+  isn't touched, so the focus and what is being read stay while the AI goes on. `step-row.ts` has
+  the rows themselves, and `progress.ts` the sentence about where a run is, both for the chat too.
+- The HTML of the form under Connection is in `scripts/connection.ts`, once for both pages.
 - `main.ts` has the run, its status and the verdict; `words.ts` what they say; `services.ts` the
   services in the list. To add one, measure first what a browser may do with it.
 
@@ -167,6 +211,55 @@ The page sends the text, what is decoded from it and the hint to the address und
 It says so beside Start and in a footer of its own, and the privacy policy does too. Its
 `connect-src` allows `https:`, `http://localhost:*` and `http://127.0.0.1:*`, since that address
 can be any. A run isn't kept: it's gone when the page is closed.
+
+### The chat
+
+At `/Ciphey/chat/` the reader says what they have ("it's a flag, I think it starts with HTCE: ...")
+and a model answers in words, streamed as Markdown, with a card for the plaintext, the decoders on
+the way to it and other texts it could be. A question needs no text, and a reply is about the same
+text. The engine is `src/ai/talk.ts`: the AI page's functions (`Calls` in `run.ts`), but a turn ends
+when the model has written its answer, so `give_up` isn't offered. In `src/chat/`:
+
+- `message.ts` finds the text to decode in a message, by rules and without asking the model, so
+  that the message shows what was taken for it at once. It's what is between backticks, what has
+  the look of a code, what comes after "decode this:", or a line or the rest of a sentence without
+  the words people talk about a text with. If only that last rule finds something, the language
+  worker looks at it: what reads as language is talk. If the rules find nothing, the model can point
+  out a part of the message (`take_text`), which has to be in it. After the first text, a message is
+  a hint unless it clearly brings another one. A pattern comes from the message too: "it starts with
+  HTCE" makes `(?i)^HTCE` the checker's crib and is told to the model. "It's a flag" makes none,
+  since every shift of a Caesar cipher keeps the braces.
+- `conversation.ts` is a chat's turns as plain data: what each run is told (up to 24,000
+  characters of what was said before, the earlier cards and the pattern), how its outcome is kept,
+  and what is read back.
+- `chats.ts` keeps the chats in `localStorage`, without the key: the newest 100, or 1.5 million
+  characters, the pinned ones and the open one last to go. It reads the list again before each
+  change, since another tab may have made one. A temporary chat, and every chat if the home page's
+  settings keep no history, is in `sessionStorage`. `chats-view.ts` is the sidebar, a drawer up to
+  760 px, with what is behind it `inert`.
+- `markdown.ts` reads what the model writes into data, and `markdown-view.ts` draws it with
+  `textContent`. It's read again with each piece that arrives, and the blocks that stay the same
+  stay on the page. HTML in it is text, a picture is a link, and a link that doesn't show where it
+  leads has its host after it.
+- `composer.ts` is the box: a file or a paste from 2,000 characters on is attached, and `/` lists
+  the commands (`commands.ts`, with what is offered after an answer).
+- `model-picker.ts` has the service's models and how long they think (`reasoning_effort`, which is
+  only sent if it isn't Default, since many models refuse it). There's no temperature: reasoning
+  models refuse that too. The connection's form is the AI page's, in a dialog.
+- `export.ts` makes a Markdown file of a chat, or a link with all of it, deflated, in the fragment.
+  A link has neither the steps nor the service's address, and there's none for a chat that would
+  make it longer than 16,000 characters. What it opens is a temporary copy, under a line that says
+  that its author can have written anything in it.
+- `turn-view.ts` draws the turns, and `main.ts` has the runs. A run that was stopped, cut or ended
+  with an error goes on from its steps and its words; after a reload it starts from its words.
+- Editing, deleting and answering again don't ask: a toast has Undo.
+- Open on Home Page leaves the tree of the run for the home page (`src/shell/handoff.ts`), which
+  shows it as one of its own and keeps it in the history once.
+- The page scrolls along with an answer until its start is under the bar at the top, and then
+  stays, so that it can be read while it's written. Jump to Latest follows its end.
+- The conversation is a `role="log"` whose turns are `aria-live="off"`: what is said is a line for
+  each step, and each answer once it's whole, by the live region inside it. The focus stays in the
+  box, but on a touch screen, whose keyboard would cover the answer, it goes to the answer.
 
 ## Design
 
@@ -195,10 +288,9 @@ look like themselves:
 
 ### The default theme
 
-Its idea is the signal. Ciphey's name flies beside the box on the home page in the
-[International Code of Signals](https://en.wikipedia.org/wiki/International_maritime_signal_flags),
-one flag for each letter: a cipher that is read by looking. By day the colours are the flags'
-(marine blue on cool white), by night a signal lamp's (yellow on navy).
+Its idea is the signal: a cipher that is read by looking. By day the colours are
+[the signal flags'](https://en.wikipedia.org/wiki/International_maritime_signal_flags) (marine blue
+on cool white), by night a signal lamp's (yellow on navy).
 
 - **Type.** [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/) Next, and Mono for
   what is encoded. They were drawn so that I, l and 1, or O and 0, can't be taken for each other,
@@ -208,18 +300,17 @@ one flag for each letter: a cipher that is read by looking. By day the colours a
   plaintext, which is filled with it and set large. Everything else is one of the navy's own greys.
 - **Surfaces.** Tone separates the page's areas. A frame is on what can be typed in, or lies over
   the page. Controls have corners of 10 px, and what holds other things 18 px.
-- **Motion.** What has just come moves for 200 ms: an answer, a dialog, a notification. The flags
-  are hoisted once, on a first visit. Nothing moves with `prefers-reduced-motion`.
+- **Motion.** What has just come moves for 200 ms: an answer, a dialog, a notification. Nothing
+  moves with `prefers-reduced-motion`.
 
 The colours are in `base.css` and the shapes in `src/styles/default.css`, which is for Light, Dark
-and Match Device, and for Capptucin, Darcula and Girly Pop: those are other palettes of it, without
-the flags. The other themes start from the plain shapes in `components.css`, `app.css`,
-`identify.css`, `language.css` and `ai.css`, and no rule of `default.css` reaches them, so a change
-to the default theme goes there. Its rules weigh more than the plain ones: one for all `h2` also
-beats `.history__list h2`.
+and Match Device, and for Capptucin, Darcula and Girly Pop: those are other palettes of it. The
+other themes start from the plain shapes in `components.css`, `app.css`, `identify.css`,
+`language.css` and `ai.css`, and no rule of `default.css` reaches them, so a change to the default
+theme goes there. Its rules weigh more than the plain ones: one for all `h2` also beats
+`.history__list h2`.
 
-The two hoists in `src/styles/default/`, down a halyard and along one, were drawn for this site. To
-make the fonts again (25 KB and 15 KB, for every weight), from
+To make the fonts again (25 KB and 15 KB, for every weight), from
 [Next](https://github.com/google/fonts/tree/main/ofl/atkinsonhyperlegiblenext) and
 [Mono](https://github.com/google/fonts/tree/main/ofl/atkinsonhyperlegiblemono), both SIL Open Font
 License:
@@ -440,7 +531,7 @@ npm run preview        # serves dist/ as GitHub Pages does, at http://127.0.0.1:
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Unit tests (Vitest): the pages' logic in `src/lib/`, `src/decode/` and `src/ai/` |
+| `npm test` | Unit tests (Vitest): the pages' logic in `src/lib/`, `src/decode/`, `src/ai/` and `src/chat/` |
 | `npm run e2e` | End-to-end test in headless Chrome (see below). Needs `CHROME` and a build |
 | `npm run measure` | Transfer sizes and load times on a cold cache, throttled. Needs `CHROME` and a build |
 | `npm run screenshots` | The screenshots in `screenshots/`. Needs `CHROME` and a build |
@@ -460,6 +551,7 @@ src/workers/*.worker.ts                                  one Web Worker per tool
                                                         WebAssembly module and does the work
 src/lib/                                                 logic without the DOM (unit-tested)
 src/ai/                                                  the search steered by a language model
+src/chat/                                                the chat: messages, the conversation, its turns
                                                         (unit-tested), and its page (main.ts)
 src/shell/                                               what every page shares: theme, DOM
                                                         helpers, the worker client
@@ -559,12 +651,13 @@ design/                                                  the social card, and th
 - The production pages carry this policy (in a `<meta>` tag: GitHub Pages can't send
   headers):
   `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'`.
-  On the home page, `connect-src` also has `https://raw.githubusercontent.com`, for importing
-  word lists, and on the AI page `https: http://localhost:* http://127.0.0.1:*`, for the service
-  the reader names. There are no inline scripts or styles (`public/theme.js`, which applies the saved
+  On the home page there is also `media-src 'self'`, for the first visit's clip, and
+  `connect-src` also has `https://raw.githubusercontent.com`, for importing word lists, and in the
+  chat and on the AI page `https: http://localhost:* http://127.0.0.1:*`,
+  for the service the reader names. There are no inline scripts or styles (`public/theme.js`, which applies the saved
   theme before the first paint, is a file for this reason), and the pages can't send anything
   anywhere but the site itself, which only serves static files, and that one host, which gets
-  the address of the file asked for, without cookies or a referrer. (The AI page can, and does:
+  the address of the file asked for, without cookies or a referrer. (The chat and the AI page can, and do:
   see [Its page](#its-page).) A `<meta>` policy doesn't
   reach into the workers, which do the WebAssembly work: their own code is what keeps them on
   the site (they fetch only their `.wasm` file), and the end-to-end test checks it.
@@ -573,12 +666,12 @@ design/                                                  the social card, and th
   where only `http(s)` links become links. The links in pyWhat's results open in a new tab
   with `rel="noopener noreferrer"`, and every page sets `referrer: no-referrer`.
 - What the site stores, all of it in this browser: in `localStorage`, `ciphey-theme`,
-  `ciphey-settings`, `ciphey-word-lists` and `ciphey-history`, and from the AI page `ciphey-ai`,
-  its connection, with the key only if it's to be remembered; in `sessionStorage`, the hand-off
-  between tools. The history holds the texts checked, their plaintexts and the start
+  `ciphey-button-sounds`, `ciphey-typing-sounds`, `ciphey-settings`, `ciphey-word-lists`, `ciphey-history` and `ciphey-first-visit-clip` (only once the clip is hidden), from the chat `ciphey-chats`, and from the chat and the AI page `ciphey-ai`,
+  their connection, with the key only if it's to be remembered; in `sessionStorage`, which is gone
+  when the tab is closed, the hand-off between tools, `ciphey-chat-open`, which chat the tab shows, and `ciphey-chat`, a temporary one. The history holds the texts checked, their plaintexts and the start
   of the other texts tried, for the newest 100 texts or 2 million characters. Each can be
   removed on its own, Settings clears them all, and "Keep a history in this browser" turns it
-  off. A word list from GitHub is kept with the repository and path it came from. Whatever is read back is checked field by field (`parseHistory`, `parseSettings`).
+  off. A word list from GitHub is kept with the repository and path it came from. Whatever is read back is checked field by field (`parseHistory`, `parseSettings`, `parseTurns`).
 - Identify's lookup links say which site they open and that the match goes there, and
   formats tagged as credentials, tokens or keys get none. The home page's details show the same
   links as text only, since that page promises that a text only leaves it through Share.
@@ -592,8 +685,8 @@ design/                                                  the social card, and th
   [data sources](https://github.com/bee-san/pyWhat/blob/main/docs/data-sources.md) and
   gibberish-or-not's NOTICE have the rest.
 - The end-to-end test fails if any request (WebSockets included, from the pages or the
-  workers) leaves the site's origin, but for the word lists it imports and the AI page's
-  service (it answers those itself, so it never asks either), if a built page's policy isn't exactly this one and its
+  workers) leaves the site's origin, but for the word lists it imports and the chat's and the AI
+  page's service (it answers those itself, so it never asks either), if a built page's policy isn't exactly this one and its
   first element, if the policy blocks anything, if hostile input becomes markup, or if the
   console shows an error.
 
@@ -612,7 +705,9 @@ The target is WCAG 2.2 AA.
   puts focus back on the box. The details and the share dialog are native `<dialog>`s: Escape
   closes the one in front, and the focus goes back to the button that opened it. What is
   announced while the details are open is said by a live region inside them, since the page
-  behind a dialog can't be heard. A press anywhere on the answer's card opens its details, but
+  behind a dialog can't be heard. In the chat, Ctrl+K (⌘+K) starts a new one, the up arrow in an
+  empty box edits the last message, Ctrl+Shift+C copies the last answer, and Ctrl+/ lists the
+  shortcuts. A press anywhere on the answer's card opens its details, but
   the keyboard has one stop for it, the Details button, and the card has a focus ring with it.
 - Colour: the tokens are in `src/styles/base.css`. Text is at least 4.5:1 on every surface
   it's used on, and the frames of fields and focus rings at least 3:1, in every theme (the default
@@ -658,8 +753,17 @@ The target is WCAG 2.2 AA.
   text leaves nothing of the last one on the page, and a long text it kept in part is whole
   again when opened; word lists, themes and settings are kept,
   and a crib that isn't a valid regex is explained and not used;
+- a button on every page plays one key going down and coming up, and it reaches the speakers; so do
+  Enter and Space, a label with its box, and a tap; a press that slides away only goes down, and a
+  scroll, a disabled button, a link in a text and a click made by code are silent; no audio is asked
+  for before the first press; typing is silent until it's switched on; both switches count for
+  every page and after a reload, and so does the old one, if it was off; and without audio every
+  button still works;
 - the default theme's two fonts are on the page and the name in flags is on the home page, not in the
   command line's themes, which have only its shapes, and none of it in a theme with its own;
+- a first visit gets the clip under the box: it plays by itself without sound, can be paused, stays
+  hidden after a reload once it's hidden, and has Undo; with less motion it isn't even fetched
+  until Play is pressed, and after the first visit it's neither shown nor fetched;
 - a Tron theme picked in Settings is on all three pages and after a reload, and its fonts,
   grid and scanlines aren't there in the other themes; the same for Evangelion and NERV, with
   their titles' font, stripes and honeycomb, and for Hatsune Miku, with its font, twin tails
@@ -689,6 +793,15 @@ The target is WCAG 2.2 AA.
   at the limit, and brought back after New; a refused key, a busy service and a model that can't be
   reached are explained where they can be put right; the key is only in one header, goes to one
   service, and isn't stored unless it's to be remembered; and no other page links to it;
+- in the chat, the same model finds a plaintext from a message with words around the text, the
+  answer has each decoder on the way and what the model wrote, and its link opens the steps on the
+  home page; a reply is about the same text, and a question needs none; a service that streams shows
+  the answer while it's written, the page stays where it's read, and Stop ends the request; a
+  message can be edited, deleted and answered again, with Undo; the chats can be opened, found,
+  renamed, pinned and deleted, and survive a reload; a temporary one isn't kept, a link opens a copy
+  and a file has it all; the box takes a file, a long paste and commands, grows and sends with
+  Enter; the model and its thinking are chosen at the top; on a phone the chats are a drawer; every
+  error of a service is explained in the conversation; and hostile Markdown stays text;
 - every page has its tags for link previews, and the picture they name is on the site;
 - and the accessibility and privacy checks above pass.
 

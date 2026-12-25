@@ -21,6 +21,8 @@ use crate::filtration_system::{filter_and_get_decoders, MyResults};
 use crate::timer;
 use crate::{CipheyError, DecoderResult};
 
+pub use near_misses::SearchReport;
+
 /// A search's answer and its alternatives, see [`search_with_alternatives`].
 pub type Found = (DecoderResult, Vec<DecoderResult>);
 
@@ -33,8 +35,12 @@ pub(crate) mod astar;
 /// which searches for the plaintext.
 #[cfg(not(target_family = "wasm"))]
 mod bfs;
+/// The second pass of the search, over the pairs of ciphers that the first one leaves out.
+pub(crate) mod deep_pass;
 /// This module contains helper functions used by the A* search algorithm.
 mod helper_functions;
+/// What a search that found nothing can say about it
+pub(crate) mod near_misses;
 
 pub(crate) use helper_functions::reset_decoder_stats;
 
@@ -64,18 +70,24 @@ pub(crate) use helper_functions::reset_decoder_stats;
 /// search that found it, best first (at most [`MAX_ALTERNATIVES`]). In `top_results` mode
 /// there are none: every result goes to the storage instead.
 ///
-/// `timeout` is in seconds; the rest of the config is the process's.
+/// `timeout` is in seconds; the rest of the config is the process's. What a search that found
+/// nothing did goes to `report`.
 #[cfg(not(target_family = "wasm"))]
-pub fn search_with_alternatives(input: String, timeout: u32) -> Result<Option<Found>, CipheyError> {
+pub fn search_with_alternatives(
+    input: String,
+    timeout: u32,
+    report: &mut SearchReport,
+) -> Result<Option<Found>, CipheyError> {
     let timer = timer::start(timeout);
 
     let (result_sender, result_recv) = bounded::<Option<Found>>(1);
     // For stopping the thread
     let stop = Arc::new(AtomicBool::new(false));
     let s = stop.clone();
+    let (report_sender, report_recv) = bounded(1);
     // Use A* search algorithm instead of BFS
     let handle = thread::spawn(move || {
-        astar::astar(
+        let report = astar::astar(
             input,
             |found| {
                 result_sender
@@ -84,17 +96,21 @@ pub fn search_with_alternatives(input: String, timeout: u32) -> Result<Option<Fo
             },
             s,
             Deadline::NEVER,
-        )
+        );
+        let _ = report_sender.send(report);
     });
 
-    wait_for_search_result(
+    let found = wait_for_search_result(
         result_recv,
         timer,
         stop,
         handle,
         get_config().top_results,
         timeout,
-    )
+    );
+    // The search thread has finished
+    *report = report_recv.try_recv().unwrap_or_default();
+    found
 }
 
 /// Performs the search algorithm on this thread, see [`search_until`]: WebAssembly has no
@@ -104,9 +120,13 @@ pub fn search_with_alternatives(input: String, timeout: u32) -> Result<Option<Fo
 /// the timeout passes first. In `top_results` mode the search runs until the timeout or
 /// until the search space is exhausted, and returns the first result, if any.
 #[cfg(target_family = "wasm")]
-pub fn search_with_alternatives(input: String, timeout: u32) -> Result<Option<Found>, CipheyError> {
+pub fn search_with_alternatives(
+    input: String,
+    timeout: u32,
+    report: &mut SearchReport,
+) -> Result<Option<Found>, CipheyError> {
     let deadline = Deadline::after(std::time::Duration::from_secs(u64::from(timeout)));
-    search_until(input, deadline, timeout, get_config().top_results)
+    search_until(input, deadline, timeout, get_config().top_results, report)
 }
 
 /// Runs the search on this thread until it finds a result, the search space is exhausted or
@@ -115,17 +135,18 @@ pub fn search_with_alternatives(input: String, timeout: u32) -> Result<Option<Fo
 /// they do: the first result and its alternatives, `Ok(None)` once the search space is
 /// exhausted (and in `top_results` mode when nothing was found), or a
 /// [`CipheyError::Timeout`] for `timeout` seconds. `top_results_mode` is the config's
-/// `top_results`.
+/// `top_results`. What a search that found nothing did goes to `report`.
 #[cfg_attr(not(target_family = "wasm"), allow(dead_code))]
 pub(crate) fn search_until(
     input: String,
     deadline: Deadline,
     timeout: u32,
     top_results_mode: bool,
+    report: &mut SearchReport,
 ) -> Result<Option<Found>, CipheyError> {
     let mut first = None;
     let mut exhausted = false;
-    astar::astar(
+    *report = astar::astar(
         input,
         |found| match found {
             // In top_results mode the search goes on after a result; keep the first
@@ -477,10 +498,21 @@ mod tests {
     // `search_until` is how WebAssembly builds search: on the caller's thread, until a
     // deadline. It runs on every target, so these check it natively too.
 
+    /// `search_until` without its report
+    fn search(
+        input: String,
+        deadline: Deadline,
+        timeout: u32,
+        top_results_mode: bool,
+    ) -> Result<Option<Found>, CipheyError> {
+        let mut report = SearchReport::default();
+        search_until(input, deadline, timeout, top_results_mode, &mut report)
+    }
+
     #[test]
     fn search_until_returns_the_plaintext() {
         let deadline = Deadline::after(std::time::Duration::from_secs(60));
-        let result = search_until("SGVsbG8gV29ybGQ=".to_string(), deadline, 60, false);
+        let result = search("SGVsbG8gV29ybGQ=".to_string(), deadline, 60, false);
         let (result, _) = result
             .unwrap()
             .expect("Base64 of Hello World should be decoded");
@@ -492,7 +524,7 @@ mod tests {
     fn search_until_an_exhausted_search_is_ok_none() {
         let deadline = Deadline::after(std::time::Duration::from_secs(60));
         assert!(matches!(
-            search_until(String::new(), deadline, 60, false),
+            search(String::new(), deadline, 60, false),
             Ok(None)
         ));
     }
@@ -503,7 +535,7 @@ mod tests {
         // that the search can't try them all by the deadline
         let started = std::time::Instant::now();
         let deadline = Deadline::after(std::time::Duration::from_millis(50));
-        let result = search_until(random_base64_letters(2_000), deadline, 7, false);
+        let result = search(random_base64_letters(2_000), deadline, 7, false);
         assert!(matches!(result, Err(CipheyError::Timeout { secs: 7 })));
         assert!(
             started.elapsed() < std::time::Duration::from_secs(60),
@@ -512,7 +544,7 @@ mod tests {
 
         // A deadline that has already passed: nothing is searched
         let deadline = Deadline::after(std::time::Duration::ZERO);
-        let result = search_until("SGVsbG8gV29ybGQ=".to_string(), deadline, 7, false);
+        let result = search("SGVsbG8gV29ybGQ=".to_string(), deadline, 7, false);
         assert!(matches!(result, Err(CipheyError::Timeout { secs: 7 })));
     }
 
@@ -521,7 +553,7 @@ mod tests {
         // As natively: in top_results mode the search runs until the timeout, and finding
         // nothing by then isn't an error
         let deadline = Deadline::after(std::time::Duration::from_millis(300));
-        let result = search_until("AAAA".to_string(), deadline, 7, true);
+        let result = search("AAAA".to_string(), deadline, 7, true);
         assert!(matches!(result, Ok(None)), "{result:?}");
     }
 }

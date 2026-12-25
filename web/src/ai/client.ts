@@ -40,6 +40,8 @@ export type AiErrorKind =
   | "no_tools"
   /** More than the model can read at once. */
   | "too_long"
+  /** The model can't be told how long to think. */
+  | "effort"
   /** Refused for another reason; `detail` says which. */
   | "rejected"
   | "server"
@@ -84,6 +86,8 @@ export interface AskOptions {
   onPart?: (kind: "thinking" | "text", more: string) => void;
   /** The tokens read and written for this reply, if the server counts them. */
   onUsage?: (usage: Usage) => void;
+  /** The reply is longer than the service or the model allows, and stops in the middle. */
+  onCut?: () => void;
   /** The longest silence, before the reply or in the middle of it. Local models can take minutes to start. */
   timeoutMs?: number;
 }
@@ -118,8 +122,10 @@ export function buildRequest({ settings, messages, tools }: Question): { url: st
   const at = endpoint(settings.baseUrl);
   if ("error" in at) throw new AiError("settings", at.error);
   const { headers, ...rest } = common(settings, at.url);
-  // Only what every server knows. Temperature and token limits have names and values that some refuse
-  const body = JSON.stringify({ model: settings.model, messages, tools, stream: true });
+  // Only what every server knows. Temperature and token limits have names and values that some
+  // refuse, and so does the effort, which is sent only if the reader has set one
+  const thinking = settings.effort === "default" ? {} : { reasoning_effort: settings.effort };
+  const body = JSON.stringify({ model: settings.model, messages, tools, stream: true, ...thinking });
   return { url: at.url, init: { ...rest, method: "POST", headers: { ...headers, "content-type": "application/json" }, body } };
 }
 
@@ -156,7 +162,7 @@ export async function tryOut(settings: AiSettings, tools: readonly Tool[], signa
 }
 
 /** Asks once. Throws an `AiError`, or whatever `signal` was stopped with. */
-export async function ask(question: Question, { signal, onPart, onUsage, timeoutMs = TIMEOUT_MS }: AskOptions): Promise<Reply> {
+export async function ask(question: Question, { signal, onPart, onUsage, onCut, timeoutMs = TIMEOUT_MS }: AskOptions): Promise<Reply> {
   const { settings } = question;
   const { url, init } = buildRequest(question);
   const host = new URL(url).host;
@@ -179,10 +185,10 @@ export async function ask(question: Question, { signal, onPart, onUsage, timeout
     const response = await fetch(url, { ...init, signal: stop.signal });
     heard();
     if (!response.ok) throw failure(response.status, await response.text(), settings, host, retryAfter(response.headers.get("retry-after")));
-    return await readReply(response, settings, host, heard, { onPart, onUsage });
+    return await readReply(response, settings, host, heard, { onPart, onUsage, onCut });
   } catch (error) {
     signal.throwIfAborted();
-    if (silent) throw new AiError("timeout", `${host} took too long to answer.`);
+    if (silent) throw new AiError("timeout", `${host} took too long to answer. Try again, or choose a faster model.`);
     if (error instanceof AiError) throw error;
     // fetch says no more than "Failed to fetch", whether there's no server or it doesn't allow this page
     const local = url.startsWith("http:") ? " It also has to allow requests from this site: Ollama does when OLLAMA_ORIGINS names it, and LM Studio when CORS is on." : "";
@@ -195,7 +201,7 @@ export async function ask(question: Question, { signal, onPart, onUsage, timeout
 
 // --- The reply ----------------------------------------------------------------------------------
 
-async function readReply(response: Response, settings: AiSettings, host: string, heard: () => void, { onPart, onUsage }: Pick<AskOptions, "onPart" | "onUsage">): Promise<Reply> {
+async function readReply(response: Response, settings: AiSettings, host: string, heard: () => void, { onPart, onUsage, onCut }: Pick<AskOptions, "onPart" | "onUsage" | "onCut">): Promise<Reply> {
   const reply = new Assembler(onPart);
   const notChat = () => new AiError("bad_reply", `${host} answered with something that isn’t a chat completion. Check the address.`);
   /** Whether that was the end of the reply. */
@@ -217,7 +223,9 @@ async function readReply(response: Response, settings: AiSettings, host: string,
     if (!isRecord(choice)) return false; // the tokens used, say
     const part = choice.delta ?? choice.message;
     if (isRecord(part)) reply.add(part);
-    return Boolean(choice.finish_reason) || reply.length > MAX_REPLY_CHARS;
+    const tooLong = reply.length > MAX_REPLY_CHARS;
+    if (choice.finish_reason === "length" || tooLong) onCut?.();
+    return Boolean(choice.finish_reason) || tooLong;
   };
 
   if (!/^text\/event-stream\b/i.test(response.headers.get("content-type") ?? "")) {
@@ -376,6 +384,7 @@ function failure(status: number, body: string, settings: AiSettings, host: strin
   if (status === 403) return is("key", `${host} doesn’t allow this with this API key.`);
   if (status === 429) return is("rate_limited", `${host} limits how often it can be asked, and that limit is reached. Try again later.`);
   if (status < 500 && /\b(tools?|function)\b.*\bsupport|support.*\b(tools?|function)\b/i.test(said)) return is("no_tools", `${model} can’t use tools, so it can’t work with Ciphey. Choose a model that can.`);
+  if (status === 400 && settings.effort !== "default" && /reasoning|effort|thinking/i.test(said)) return is("effort", `${model} can’t be told how long to think. Set Thinking to Default.`);
   if (status === 413 || /context_length|context (length|window|size)|maximum context|too many tokens/i.test(all)) return is("too_long", `The search is longer than ${model} can read at once. Choose a model that takes more, or fewer steps.`);
   if (status === 404) return is("not_found", `${host} has no model called ${model}, or the address is wrong.`);
   if (status === 408 || status >= 500) return is("server", `${host} had an error (${status}). Try again later.`);

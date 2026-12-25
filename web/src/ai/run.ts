@@ -62,22 +62,25 @@ export interface RunOptions {
 }
 
 /** Calls done of one reply; a model that asks for more at once is told to choose. */
-const MAX_CALLS = 6;
+export const MAX_CALLS = 6;
 /** Replies in a row without a call before a model counts as one that can't use tools. */
-const MAX_SILENT = 3;
+export const MAX_SILENT = 3;
 /** Characters of old results sent along, some 30,000 tokens. The summary has what mattered in the ones left out. */
 const MAX_HISTORY_CHARS = 100_000;
 const LEFT_OUT = "(Left out to save space. The search so far is at the end of the last result.)";
+
+/** How the model picks its next step, here and in the chat (talk.ts). */
+export const HOW_TO_CHOOSE = `How to choose:
+- Look at the text first: its alphabet, length, padding and commonest characters often name the encoding. If they do, run that decoder. If not, try_every_decoder shows what each one makes of it.
+- Encodings such as Base64, hexadecimal or Morse code only decode texts written in them, so a readable result is strong evidence, even if it's another encoded text. Ciphers such as Caesar or Vigenere always make something, so only a result that makes sense counts.
+- The language score, from 0 to 1, says how much a text looks like a language. "Accepted by Ciphey" means one of its checkers took it for plaintext. Both can be wrong: a chance result can score well, and a name, a flag, a password, a URL or text without spaces can score badly. Read the texts and judge for yourself.
+- If you know a key or can guess it from the text, pass it to run_decoder.`;
 
 export const systemPrompt = (decoders: string): string => `You find out what an encoded or encrypted text says. Ciphey, a decoding program, does the decoding, and you decide what it does by calling its functions.
 
 Every text has a name. T0 is the text to decode, and each new text that a decoder makes gets the next one: T1, T2 and so on. The plaintext can be several steps away: run a decoder on T0, then one on a text it made, and so on. When a way leads nowhere, go back to an earlier text and try another. After each step you see the whole search so far.
 
-How to choose:
-- Look at the text first: its alphabet, length, padding and commonest characters often name the encoding. If they do, run that decoder. If not, try_every_decoder shows what each one makes of it.
-- Encodings such as Base64, hexadecimal or Morse code only decode texts written in them, so a readable result is strong evidence, even if it's another encoded text. Ciphers such as Caesar or Vigenere always make something, so only a result that makes sense counts.
-- The language score, from 0 to 1, says how much a text looks like a language. "Accepted by Ciphey" means one of its checkers took it for plaintext. Both can be wrong: a chance result can score well, and a name, a flag, a password, a URL or text without spaces can score badly. Read the texts and judge for yourself.
-- If you know a key or can guess it from the text, pass it to run_decoder.
+${HOW_TO_CHOOSE}
 
 When a text says something, or is clearly what was hidden (a flag, a URL, a password), stop there and call declare_plaintext. If every sensible way has led nowhere, call give_up: that is a better answer than a text that makes no sense.
 
@@ -109,7 +112,7 @@ export function messagesFor(history: readonly ChatMessage[], state: string): Cha
 }
 
 /** What goes back to the server of its reply: broken arguments would make some refuse the whole conversation. */
-function kept(reply: Reply): Reply {
+export function kept(reply: Reply): Reply {
   // Nor do some take an empty one
   if (!reply.tool_calls) return { ...reply, content: reply.content || "…" };
   const valid = (json: string): boolean => {
@@ -180,7 +183,7 @@ async function loop({ search, settings, signal, hint = "", onEvent = () => undef
 }
 
 /** Does what the model calls for. */
-class Calls {
+export class Calls {
   private readonly before = new Set<string>();
 
   constructor(

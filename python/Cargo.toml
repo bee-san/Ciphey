@@ -2,7 +2,7 @@
 name = "ciphey-python"
 # The version of the Python package `ciphey` on PyPI (docs/python.md), not of the crate:
 # PyPI has Python Ciphey up to 5.14.0
-version = "6.0.0"
+version = "6.1.0"
 edition = "2021"
 description = "Ciphey for Python: the extension module of the ciphey package on PyPI"
 license = "MIT"

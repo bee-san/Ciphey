@@ -22,7 +22,7 @@
 .sidebar__logo img { display: block; box-sizing: border-box; width: auto; height: calc(3 * var(--grid)); }
 .sidebar .button { justify-content: flex-start; }
 .sidebar__toggle { display: none; }
-.sidebar__settings { flex: none; }
+:is(.sidebar__chat, .sidebar__settings) { flex: none; }
 .sidebar__settings[aria-current] { background: var(--accent-soft); border-color: var(--accent-border); font-weight: 700; }
 
 .history { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--large); }
@@ -52,7 +52,7 @@
 .main:focus, .view h1:focus { outline: none; }
 .view { width: 100%; margin: 0 auto; }
 
-.has-history .view--new .first-visit { display: none; }
+.has-history .view--new .first-visit, .no-clip .view--new .clip { display: none; }
 
 /* The box, with a few words for a first visit above it */
 .view--new { max-width: calc(40 * var(--grid)); margin: auto; display: grid; gap: var(--large); }
@@ -64,6 +64,13 @@
 .composer__error { padding: var(--medium) var(--large); border: 1px solid var(--danger); border-radius: var(--radius); background: var(--danger-soft); }
 .composer__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--medium); }
 .composer__note { flex: 1 1 120px; min-width: 0; font-size: 0.8125rem; color: var(--text-muted); overflow-wrap: anywhere; }
+
+/* What the page is for, as a clip, until there is a history or it's hidden. A card of its own, so
+   that the box in the clip isn't taken for the page's */
+.clip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--large) var(--grid); margin-top: var(--large); padding: var(--large); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.clip__video { flex: 1 1 280px; min-width: 0; max-width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: var(--radius); background: var(--accent-soft); }
+.clip__words { flex: 1 1 220px; min-width: 0; display: grid; gap: var(--medium); }
+.clip__actions { display: flex; flex-wrap: wrap; gap: var(--medium); }
 
 .examples { display: grid; gap: var(--small); margin-top: var(--large); }
 .examples__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(12 * var(--grid))), 1fr)); gap: var(--medium); }
@@ -279,6 +286,8 @@ summary.way::-webkit-details-marker { display: none; }
   .view--new { margin-top: 0; }
 }
 @media (max-width: 480px) {
+  /* The toolbar has one row. Its labels say more than their icons do */
+  .sidebar .button > .icon { display: none; }
   .composer__note { order: 1; flex-basis: 100%; }
   .composer__actions .button--primary { margin-left: auto; }
 }

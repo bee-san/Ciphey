@@ -14,7 +14,7 @@
     "url": "https://github.com/bee-san/Ciphey.git"
   },
   "homepage": "https://github.com/bee-san/Ciphey",
-  "documentation": "https://github.com/bee-san/Ciphey#use-ciphey-from-ai-assistants",
+  "documentation": "https://github.com/bee-san/Ciphey/blob/master/docs/mcp.md",
   "support": "https://github.com/bee-san/Ciphey/issues",
   "icon": "icon.png",
   "server": {
@@ -38,7 +38,7 @@
     },
     {
       "name": "decode_with",
-      "description": "Run one decoder or cipher chosen by name, with a key or without one."
+      "description": "Run one or more decoders or ciphers chosen by name, with a key or without one."
     },
     {
       "name": "detect_plaintext",

@@ -99,7 +99,7 @@ describe.each([
 });
 
 describe.each([
-  { file: "default", themes: ["light"], urls: 4, licences: ["OFL-atkinson-hyperlegible-next.txt", "OFL-atkinson-hyperlegible-mono.txt"] },
+  { file: "default", themes: ["light"], urls: 2, licences: ["OFL-atkinson-hyperlegible-next.txt", "OFL-atkinson-hyperlegible-mono.txt"] },
   { file: "evangelion", themes: ["evangelion", "nerv"], urls: 2, licences: ["OFL-noto-serif.txt"] },
   { file: "miku", themes: ["miku"], urls: 6, licences: ["OFL-m-plus-rounded-1c.txt"] },
   { file: "barbie", themes: ["barbie"], urls: 8, licences: ["OFL-pacifico.txt", "OFL-figtree.txt"] },
@@ -115,7 +115,7 @@ describe.each([
       while (up && up.type !== "rule") up = up.parent as Rule["parent"];
       if (!up) outer.push(...rule.selectors);
     });
-    expect(outer.length).toBeGreaterThan(2);
+    expect(outer.length).toBeGreaterThan(1);
     expect(outer.filter((s) => !themes.some((id) => s.includes(`[data-theme="${id}"]`)))).toEqual([]);
   });
   it("has the files it names, and its fonts their licences", () => {

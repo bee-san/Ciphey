@@ -32,7 +32,7 @@
 use super::affine_decoder::{inverse_mod_26, BIGRAM_LOG_PROBS};
 use super::crack_results::CrackResult;
 use super::interface::{Crack, Decoder};
-use super::monoalphabetic_substitution_decoder::QUADGRAMS;
+use super::vigenere_autokey_decoder::QUADGRAMS;
 use crate::checkers::CheckerTypes;
 use crate::storage::ENGLISH_FREQS;
 use gibberish_or_not::Sensitivity;
@@ -952,6 +952,17 @@ pub(crate) fn decrypt<R: AsRef<[u32]>>(text: &str, key: &[R]) -> Result<String, 
     Ok(with_letters(text, &decryption.apply(&letters)))
 }
 
+/// log10 of how many keys there are of the size of `key`, as the cracker reports it: 157,248 of
+/// 2×2, and 1.6·10¹² of 3×3.
+pub(super) fn log10_keys(key: &str) -> f64 {
+    // One bracket for each row and one for the matrix
+    if key.matches('[').count() > 3 {
+        12.2
+    } else {
+        5.2
+    }
+}
+
 /// `key` written as the cracker reports keys, entries mod 26: `[[3,3],[2,5]]`. `None` if
 /// it isn't a 2×2 or 3×3 matrix.
 pub(crate) fn format_key<R: AsRef<[u32]>>(key: &[R]) -> Option<String> {
@@ -1146,6 +1157,16 @@ mod tests {
             }
         }
         product
+    }
+
+    #[test]
+    fn keys_are_counted_by_size() {
+        let log10 = |rows: Matrix| log10_keys(&rows.to_string());
+        let small = log10(Matrix::from_rows(&KEY_3_3_2_5).unwrap());
+        assert!((small - 157_248f64.log10()).abs() < 0.01);
+        // Of the 3×3 matrices, 168 of 512 are invertible mod 2 and 9,726,417,792 of 13⁹ mod 13
+        let large = log10(Matrix::from_rows(&KEY_GYBNQKURP).unwrap());
+        assert!((large - (168.0 * 9_726_417_792f64).log10()).abs() < 0.02);
     }
 
     #[test]

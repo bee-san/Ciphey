@@ -19,6 +19,7 @@
 //! |---|---|
 //! | [`Search::into_answer`](crate::Search::into_answer), [`DecodeOutput::from_crack`] | what does this say? (the search) |
 //! | [`DecodeWithOutput::from_decoded`] | what does one decoder make of it? ([`crate::decode_with`]) |
+//! | [`DecodeWithOutput::from_runs`] | and several of them? |
 //! | [`DecoderList::all`] | which decoders are there? |
 //! | [`DetectOutput::new`] | is this plaintext, and what is it? ([`crate::detect_plaintext`]) |
 //! | [`identify::identify`] | what is this string? Ranked guesses, without decoding it |
@@ -32,18 +33,22 @@ pub mod decode;
 pub mod decode_with;
 pub mod detect;
 pub mod encode;
+mod english;
 pub mod explain;
 pub mod extract;
 pub mod flags;
 pub mod guard;
 pub mod identify;
+pub mod not_found;
 pub mod verify;
 
 pub use decode::{Alternative, DecodeOutput, DecodeStatus, DecodeStep};
 pub use decode_with::{
-    CandidateOutput, DecodeWithOutput, DecodeWithStatus, DecoderInfo, DecoderList,
+    CandidateOutput, DecodeWithOutput, DecodeWithStatus, DecoderInfo, DecoderList, DecoderRun,
+    FailedDecoder,
 };
 pub use detect::{DetectOutput, DetectionOutput};
+pub use not_found::{NearMiss, NearMissStep, NextStep, StoppedBecause};
 
 /// The most characters of one decoding step's output an answer holds. The plaintext
 /// itself is never cut.

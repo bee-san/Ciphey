@@ -132,6 +132,8 @@ A `SearchResult` has:
 - `checker` (an id such as `"english"` or `"lemmeknow"`), `checkerName` (such as
   `"English Checker"`), `description` (such as `"Words"`) and `confidence` (pyWhat's
   rarity for its formats, else `null`);
+- `deepPass`: whether only the [deep pass](benchmark-e2e.md#the-deep-pass) found it, which goes
+  through pairs of ciphers when there is nothing else left to try;
 - `elapsedMs`;
 - `nodeId`: the node it was decoded from, the end of the winning branch, or `null` if
   the input was already plaintext.

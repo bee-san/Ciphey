@@ -1,7 +1,7 @@
 //! The interactive view of the decode graph, for clients that support
 //! [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview): graph.html, which
-//! they show next to an answer of `decode` or `decode_with`. It draws the answer's SVG, to
-//! zoom, move and save. Other clients ignore it.
+//! they show next to an answer of `decode` or `decode_with`. It draws the SVG that the answer
+//! links to, to zoom, move and save. Other clients ignore it.
 
 use rmcp::model::{ExtensionCapabilities, MetaObject, Resource, ResourceContents};
 use serde_json::{json, Value};

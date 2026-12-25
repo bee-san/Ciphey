@@ -15,10 +15,12 @@ use wasm_bindgen_test::wasm_bindgen_test as test;
 use std::collections::HashSet;
 use std::time::Duration;
 
-use ciphey::agent::{DecodeOutput, DecodeStatus};
+use ciphey::agent::{DecodeOutput, DecodeStatus, StoppedBecause};
 use ciphey::detection::{CheckerKind, Sensitivity};
 use ciphey::search::{Progress, Search, SearchNode, SearchOptions, SearchResult, SearchState};
-use ciphey::{perform_cracking, perform_cracking_with_alternatives, CipheyError, DecodeOptions};
+use ciphey::{
+    perform_cracking, perform_cracking_with_report, CipheyError, DecodeOptions, SearchReport,
+};
 
 /// Runs a search on `input` to its end, a step of `budget` at a time, and returns it with
 /// its progress reports.
@@ -32,9 +34,12 @@ fn steps(input: &str, options: SearchOptions, budget: Duration) -> (Search, Vec<
     (search, steps)
 }
 
-/// Options with a timeout long enough for unoptimised builds
+/// Long enough for unoptimised builds: WebAssembly's takes over 30 s for some searches on a slow
+/// machine
+const TIMEOUT_SECS: u32 = 60;
+
 fn options() -> SearchOptions {
-    SearchOptions::default().timeout(Duration::from_secs(30))
+    SearchOptions::default().timeout(Duration::from_secs(TIMEOUT_SECS.into()))
 }
 
 #[test]
@@ -47,6 +52,7 @@ fn search_api() {
     plaintext_input_is_found_in_the_first_step();
     a_format_is_found_despite_the_whitespace_around_it();
     nothing_to_search_is_exhausted();
+    text_without_a_plaintext_gets_no_answer();
     a_timeout_is_timed_out();
     each_search_has_its_own_options();
     interleaved_searches_keep_their_own_options();
@@ -60,6 +66,8 @@ fn search_api() {
     nodes_count_characters_and_their_own_children();
     perform_cracking_after_a_search_uses_its_own_config();
     the_answer_is_what_the_command_prints();
+    a_search_that_found_nothing_reports_what_it_did();
+    a_rejected_cipher_says_how_near_it_came();
 }
 
 fn layered_plaintext_is_found_and_the_tree_reported() {
@@ -181,6 +189,23 @@ fn nothing_to_search_is_exhausted() {
     assert_eq!(search.state(), SearchState::Exhausted);
     assert!(search.results().is_empty());
     assert!(Search::new("", options()).unwrap().run().unwrap().is_none());
+}
+
+fn text_without_a_plaintext_gets_no_answer() {
+    // #1256: each was read as English by one key-fitting decoder, or by Baconian behind ROT47
+    for (input, junk) in [
+        ("DONKESRPQONFYCDHCFHK", "WRONSOTOWEHAWGHETHEF"),
+        ("trand t cte was leaitst versulloums gre", "FLUB"),
+        (
+            "relomerorl ilorntid uine on rleryourrsatw sthealencliou wied",
+            "LONEHEEYER",
+        ),
+        ("4961120871966029", "496 a us won by"),
+    ] {
+        let (search, _) = steps(input, options(), Duration::from_secs(1));
+        let answer = search.result().map(|found| found.plaintext.clone());
+        assert_eq!(answer, None, "{input} used to be {junk}");
+    }
 }
 
 fn a_timeout_is_timed_out() {
@@ -432,7 +457,8 @@ fn with_threads<T>(_: usize, f: impl FnOnce() -> T) -> T {
 
 fn nodes_count_characters_and_their_own_children() {
     // Text that isn't ASCII: lengths and previews count characters, not bytes
-    let input = "Ünïcödé ﬁlé ☃ «quoted» 日本語のテキスト 😀😀";
+    // (and nothing in it is a language that the checkers know)
+    let input = "Ünïcödé ﬁlé ☃ «quoted» ข้อความ 😀😀";
     let options = options().preview_chars(3);
     let mut search = Search::new(input, options).unwrap();
     let mut expanded = Vec::new();
@@ -489,10 +515,16 @@ fn the_answer_is_what_the_command_prints() {
             timeout,
             ..ciphey::config::Config::default()
         };
-        let found = perform_cracking_with_alternatives(input, config);
+        let mut report = SearchReport::default();
+        let found = perform_cracking_with_report(input, config, &mut report);
         DecodeOutput::from_crack(found, timeout)
             .unwrap()
             .or_hash_types(input)
+            .or_report(&report, input)
+    };
+    let without_time = |answer: DecodeOutput| DecodeOutput {
+        elapsed_secs: None,
+        ..answer
     };
     for (input, status) in [
         (
@@ -506,7 +538,11 @@ fn the_answer_is_what_the_command_prints() {
         let search = Search::new(input, options()).unwrap();
         let answer = search.into_answer();
         assert_eq!(answer.status, status, "{input:?}");
-        assert_eq!(answer, printed(input, 30), "{input:?}");
+        assert_eq!(
+            without_time(answer),
+            without_time(printed(input, TIMEOUT_SECS)),
+            "{input:?}"
+        );
     }
 
     // A search that has been stepped to its end answers the same, and with its own crib
@@ -530,4 +566,62 @@ fn the_answer_is_what_the_command_prints() {
         .into_answer();
     assert_eq!(answer.status, DecodeStatus::TimedOut);
     assert!(answer.hash_candidates.iter().any(|hash| hash.name == "MD5"));
+    assert_eq!(answer.stopped_because, Some(StoppedBecause::Timeout));
+}
+
+/// An answer without a plaintext says what the search did and what to try next, and one with a
+/// plaintext doesn't.
+fn a_search_that_found_nothing_reports_what_it_did() {
+    let random = "qzxjvkwpfmdhgtlbnrcysa";
+    let answer = Search::new(random, options()).unwrap().into_answer();
+    assert_eq!(answer.status, DecodeStatus::NotFound);
+    assert_eq!(answer.stopped_because, Some(StoppedBecause::SearchFinished));
+    assert!(answer.elapsed_secs.is_some());
+    assert!(answer.near_misses.is_empty(), "{:?}", answer.near_misses);
+    assert!(answer.skipped.unwrap().contains("regex"));
+    let steps = &answer.next_steps;
+    assert!((1..=3).contains(&steps.len()), "{steps:?}");
+    assert!(steps[0].arguments["regex"].is_string(), "{steps:?}");
+
+    // With a crib no pair of ciphers is left out
+    let crib = options().regex("no such plaintext").unwrap();
+    let answer = Search::new("Uryyb", crib.timeout(Duration::from_secs(1)))
+        .unwrap()
+        .into_answer();
+    assert_eq!(answer.plaintext, None);
+    assert_eq!(answer.skipped, None);
+    assert!(answer.next_steps.iter().any(|step| step.tool == "decode"));
+
+    let answer = Search::new("aGVsbG8gdGhlcmUgZ2VuZXJhbA==", options()).unwrap();
+    let answer = answer.into_answer();
+    assert_eq!(answer.status, DecodeStatus::Decoded);
+    assert_eq!((answer.stopped_because, answer.elapsed_secs), (None, None));
+    assert!(answer.next_steps.is_empty());
+}
+
+/// A Beaufort text that the cracker rejects and the search finds nothing for: the report says
+/// which key came nearest, so a caller can try it.
+fn a_rejected_cipher_says_how_near_it_came() {
+    let input = "awnppteelghifoulniqzrbygaf";
+    let answer = Search::new(input, options()).unwrap().into_answer();
+    assert_eq!(answer.status, DecodeStatus::NotFound);
+    let miss = answer
+        .near_misses
+        .iter()
+        .find(|miss| miss.path.iter().any(|step| step.decoder == "Beaufort"))
+        .unwrap_or_else(|| panic!("no Beaufort near miss: {:?}", answer.near_misses));
+    assert_eq!(miss.text, "lizzysaidhewhatareyoudoing");
+    assert_eq!(miss.path.len(), 1);
+    assert_eq!(miss.path[0].key.as_deref(), Some("LEMON"));
+    assert!(miss.score > 0.2, "{}", miss.score);
+
+    // A short Beaufort text that the cracker rejected before the shared key search solves
+    let answer = Search::new("skaugchrnhcgaxtnlacrxjyrqdgwoadm", options())
+        .unwrap()
+        .into_answer();
+    assert_eq!(answer.status, DecodeStatus::Decoded);
+    assert_eq!(
+        answer.plaintext.as_deref(),
+        Some("whatachangeyouhavemadeinyourself")
+    );
 }

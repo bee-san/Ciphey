@@ -27,6 +27,7 @@
     </div>
     <div id="history-list" class="history__list"></div>
   </nav>
+  <a class="button button--flat sidebar__chat" href="chat/" data-icon="chat">Chat</a>
   <button type="button" class="button button--flat sidebar__settings" id="open-settings" data-icon="settings">Settings</button>
 </header>
 
@@ -50,6 +51,17 @@
       </div>
       <div class="dropzone__overlay" aria-hidden="true">Drop the file to identify it</div>
     </form>
+    <section class="clip first-visit" id="clip" aria-labelledby="clip-title">
+      <video id="clip-video" class="clip__video" width="1280" height="720" muted loop playsinline preload="none" disablepictureinpicture aria-label="A silent clip of this page. WW91IGxlZnQgdGhlIG92ZW4gb24= is pasted into the box, and the answer is: You left the oven on. Then 978-0-306-40615-7 is identified as an International Standard Book Number."></video>
+      <div class="clip__words">
+        <h2 id="clip-title">What It Does</h2>
+        <p>Paste text that makes no sense, and see what it says, or what it is. No key or settings needed.</p>
+        <div class="clip__actions">
+          <button type="button" class="button" id="clip-toggle">Play</button>
+          <button type="button" class="button" id="clip-hide" data-icon="x">Hide</button>
+        </div>
+      </div>
+    </section>
     <div class="examples">
       <h2>Examples</h2>
       <div class="examples__grid" id="examples"></div>
@@ -96,6 +108,14 @@
       <h2>Appearance</h2>
       <span class="form__label" id="l-theme">Theme:</span>
       <div class="form__control"><div class="themes" id="themes" role="radiogroup" aria-labelledby="l-theme"></div></div>
+
+      <h2>Sound</h2>
+      <span class="form__label"></span>
+      <div class="form__control">
+        <div class="check"><input type="checkbox" role="switch" class="switch" id="button-sounds" aria-describedby="sounds-hint"><label for="button-sounds">Play button sounds</label></div>
+        <div class="check"><input type="checkbox" role="switch" class="switch" id="typing-sounds" aria-describedby="sounds-hint"><label for="typing-sounds">Play typing sounds</label></div>
+        <p class="field__hint" id="sounds-hint">Both sound like a mechanical keyboard, on every page.</p>
+      </div>
 
       <h2>Word Lists</h2>
       <label class="form__label" for="words">Word lists:</label>

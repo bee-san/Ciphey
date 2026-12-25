@@ -46,7 +46,9 @@
 //! ([`Decoded::plaintext`](crate::decoders::Decoded::plaintext)). If they accept none,
 //! you get, unmarked, the decodings it would hand on to the search for you to judge: all
 //! 25 Caesar shifts, say, or a Base64 decoding that isn't English. Crackers with many keys
-//! hand on only their best few, or none. Only empty and repeated decodings are dropped.
+//! hand on only their best few, or none (with
+//! [`DecodeOptions::best_guesses`](crate::decoders::DecodeOptions::best_guesses) the best few
+//! even if they are sure that those are wrong). Only empty and repeated decodings are dropped.
 //! Text that isn't in the decoder's format gives no candidates. The hash cracker also
 //! lists the hash types the text can be
 //! ([`Decoded::hash_candidates`](crate::decoders::Decoded::hash_candidates)).
@@ -94,7 +96,8 @@ pub mod backslash_escape_decoder;
 pub mod baconian_decoder;
 /// The base32_decoder module decodes base32
 pub mod base32_decoder;
-/// The base32_variants_decoder module decodes base32hex, Crockford's Base32 and z-base-32
+/// The base32_variants_decoder module decodes base32hex, Crockford's Base32, z-base-32 and the
+/// Nano alphabet
 pub mod base32_variants_decoder;
 /// The base36_decoder module decodes Base36 (bytes as one big-endian radix-36 integer)
 pub mod base36_decoder;
@@ -134,6 +137,10 @@ pub mod dna_nucleotide_decoder;
 pub mod dtmf_decoder;
 /// The ebcdic_decoder module decodes EBCDIC, the character encoding of IBM mainframes
 pub mod ebcdic_decoder;
+/// How much likelier a text is as English than as letters that say nothing
+pub(crate) mod evidence;
+/// The keys of Vigenère and Beaufort whose plaintext is a rail fence, which several decoders share
+pub(crate) mod fenced_key;
 /// The four_square_decoder module cracks the four-square cipher
 pub mod four_square_decoder;
 /// How freely each decoder can bend junk into text the checkers accept
@@ -157,6 +164,8 @@ pub mod keyboard_layout_decoder;
 pub mod octal_decoder;
 /// The ook_decoder module runs Ook! programs (Brainfuck written as `Ook.` `Ook?` `Ook!`)
 pub mod ook_decoder;
+/// Finds the keys of ciphers whose key letters take turns, such as Vigenère and Porta
+mod periodic_key;
 /// The playfair_decoder module cracks the Playfair cipher
 pub mod playfair_decoder;
 /// The polybius_decoder module decodes the Polybius square cipher
@@ -344,6 +353,8 @@ pub mod soundex_decoder;
 /// The substitution_generic_decoder module handles generic substitution ciphers
 pub mod substitution_generic_decoder;
 
+/// What the Brainfuck decoders share: a check that the brackets are in order
+mod brainfuck;
 /// The brainfuck_dialects_decoder module runs Alphuck, Pikalang, ReverseFuck, Blub!,
 /// Binaryfuck and Spoon programs (Brainfuck with other symbols)
 pub mod brainfuck_dialects_decoder;
@@ -377,6 +388,8 @@ pub mod zero_width_decoder;
 
 /// The monoalphabetic_substitution_decoder module cracks simple substitution ciphers
 pub mod monoalphabetic_substitution_decoder;
+/// Finds the keys of simple substitutions
+mod substitution_key;
 
 /// The t9_decoder module decodes T9 predictive text (phone keypad digits)
 pub mod t9_decoder;

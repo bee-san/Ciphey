@@ -43,7 +43,7 @@ use super::interface::Crack;
 use super::interface::Decoder;
 use super::runic_decoder::COMMON_WORDS;
 
-use gibberish_or_not::is_word;
+use crate::checkers::english::is_word;
 use log::{debug, trace};
 use std::cmp::Reverse;
 

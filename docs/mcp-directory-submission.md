@@ -30,7 +30,7 @@ A finding marked **Policy hold** doesn't stop the submission: a person at Anthro
 | Identifier | `ciphey` |
 | One line | Decode text without knowing how it was encoded: Base64, hex, Morse code, Caesar, Vigenère and many more, also in layers. Runs on your computer. |
 | Logo | [`claude/directory-plugin/logo.png`](../claude/directory-plugin/logo.png) (512 × 512, transparent) |
-| Documentation | <https://github.com/bee-san/Ciphey#use-ciphey-from-ai-assistants> |
+| Documentation | <https://github.com/bee-san/Ciphey/blob/master/docs/mcp.md> |
 | Privacy policy | <https://bee-san.github.io/Ciphey/privacy.html> |
 | Support | <https://github.com/bee-san/Ciphey/issues> |
 | Repository | <https://github.com/bee-san/Ciphey> |
@@ -59,7 +59,7 @@ Long description:
 | Tool | Title | `readOnlyHint` | `destructiveHint` | `openWorldHint` | What it does |
 | --- | --- | --- | --- | --- | --- |
 | `decode` | Decode text | true | false | false | Searches for the plaintext when nobody knows how the text was encoded |
-| `decode_with` | Decode with a chosen decoder | true | false | false | Runs one decoder chosen by name, with a key or without one |
+| `decode_with` | Decode with chosen decoders | true | false | false | Runs one or more decoders chosen by name, with a key or without one |
 | `detect_plaintext` | Detect plaintext | true | false | false | Says whether a text already is plaintext, and what it is |
 | `identify` | Identify a string | true | false | false | Says what a string is, without decoding it: ranked guesses at an encoding, a hash type, a format or a cipher |
 | `extract` | Extract encoded parts | true | false | false | Finds the encoded parts of a longer text and decodes each one |

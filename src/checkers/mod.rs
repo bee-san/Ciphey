@@ -3,6 +3,7 @@ use self::{
     checker_result::CheckResult,
     checker_type::{Check, CheckInfo, Checker},
     code_checker::CodeChecker,
+    default_checker::DefaultChecker,
     english::EnglishChecker,
     json_checker::JsonChecker,
     lemmeknow_checker::LemmeKnow,
@@ -123,11 +124,11 @@ pub(crate) fn identify_plaintext(text: &str, sensitivity: Sensitivity) -> Option
             "Common Password".to_string(),
         ));
     }
-    if english::is_english(text, sensitivity) {
+    if let Some(language) = english::identify(text, sensitivity) {
         return Some(Identification::by(
             &*ENGLISH_CHECKER,
             "EnglishChecker",
-            "Words".to_string(),
+            english::words_in(language),
         ));
     }
     if let Some(description) = code_checker::identify(text) {
@@ -164,6 +165,8 @@ pub enum CheckerTypes {
     CheckJson(Checker<JsonChecker>),
     /// Wrapper for Code Checker
     CheckCode(Checker<CodeChecker>),
+    /// Accepts nothing, for a decoder whose output isn't plaintext yet
+    CheckNothing(Checker<DefaultChecker>),
 }
 
 impl CheckerTypes {
@@ -217,6 +220,7 @@ impl CheckerTypes {
             CheckerTypes::CheckWordlist(wordlist_checker) => wordlist_checker.check(text),
             CheckerTypes::CheckJson(json_checker) => json_checker.check(text),
             CheckerTypes::CheckCode(code_checker) => code_checker.check(text),
+            CheckerTypes::CheckNothing(checker) => checker.check(text),
         }
     }
 
@@ -268,6 +272,9 @@ impl CheckerTypes {
                 new_checker.sensitivity = sensitivity;
                 CheckerTypes::CheckCode(new_checker)
             }
+            CheckerTypes::CheckNothing(_checker) => {
+                CheckerTypes::CheckNothing(Checker::<DefaultChecker>::new())
+            }
         }
     }
 
@@ -283,6 +290,7 @@ impl CheckerTypes {
             CheckerTypes::CheckWordlist(checker) => checker.get_sensitivity(),
             CheckerTypes::CheckJson(checker) => checker.get_sensitivity(),
             CheckerTypes::CheckCode(checker) => checker.get_sensitivity(),
+            CheckerTypes::CheckNothing(checker) => checker.get_sensitivity(),
         }
     }
 }
@@ -322,7 +330,7 @@ pub static CHECKER_MAP: Lazy<HashMap<&str, CheckerBox>> = Lazy::new(|| {
         ),
         (
             "Template checker",
-            CheckerBox::new(Checker::<default_checker::DefaultChecker>::new()),
+            CheckerBox::new(Checker::<DefaultChecker>::new()),
         ),
         (
             "JSON Checker",

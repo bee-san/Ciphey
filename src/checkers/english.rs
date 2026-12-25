@@ -1,10 +1,13 @@
 use crate::checkers::checker_result::CheckResult;
 use crate::checkers::lemmeknow_checker::{has_control_characters, is_ctf_flag_shaped};
+use crate::decoders::core_socialist_values_decoder::is_core_socialist_values;
+use crate::decoders::evidence::repetition_per_letter;
 use crate::decoders::nato_phonetic_decoder::decode_nato;
 use crate::decoders::pig_latin_decoder::is_pig_latin;
 use crate::decoders::xxencode_decoder::is_xxencoded_file;
+use crate::decoders::zalgo_text_decoder::is_zalgo;
 use crate::storage::ngrams::{is_short_word, quadgram_score, quadgram_score_and_letters};
-use gibberish_or_not::{is_word, Detector, Lang, Sensitivity};
+use gibberish_or_not::{Detector, Lang, Sensitivity};
 use once_cell::sync::Lazy;
 use pywhat::Identifier;
 
@@ -145,6 +148,59 @@ fn ask_packs(packs: Packs, text: &str, sensitivity: Sensitivity) -> Option<Lang>
         Packs::Others => &OTHER_LANGUAGE_DETECTOR,
     };
     language(detector, text, sensitivity)
+        .filter(|&found| found == Lang::En || is_plausible_in_another_language(text, sensitivity))
+}
+
+/// Whether `text`, which a pack of [`OTHER_LANGUAGES`] accepts, can be an answer. With twelve
+/// more languages, more of what a search asks about is language by chance:
+///
+/// * **Short text.** Of the 311 affine keys of a text of 8 to 11 letters, one or more makes
+///   German, Polish ... of one text in seven, and from 12 letters on of one in 500. So Low, what
+///   the ciphers check with, asks for [`OTHER_LANGUAGE_MIN_LETTERS_LOW`] letters, and the others
+///   for [`OTHER_LANGUAGE_MIN_LETTERS`]. A Chinese, Japanese or Korean character counts as two.
+/// * **Repetitions**: patterns and text of a few different letters (`nneeneenenneeneneneenn`),
+///   see [`repetition_per_letter`].
+/// * **Encodings that are words**: the twelve Core Socialist Values are Chinese, Zalgo text is
+///   words with marks on them, and a domain name with an `xn--` label has other labels.
+fn is_plausible_in_another_language(text: &str, sensitivity: Sensitivity) -> bool {
+    let letters: usize = text
+        .chars()
+        .filter(|c| c.is_alphabetic())
+        .map(|c| if is_cjk(c) { 2 } else { 1 })
+        .sum();
+    let least = match sensitivity {
+        Sensitivity::Low => OTHER_LANGUAGE_MIN_LETTERS_LOW,
+        Sensitivity::Medium | Sensitivity::High => OTHER_LANGUAGE_MIN_LETTERS,
+    };
+    letters >= least
+        && repetition_per_letter(text) <= OTHER_LANGUAGE_MAX_REPETITION
+        && !is_zalgo(text)
+        && !is_core_socialist_values(text)
+        && !has_punycode_label(text)
+}
+
+/// See [`is_plausible_in_another_language`].
+const OTHER_LANGUAGE_MIN_LETTERS: usize = 8;
+
+/// See [`is_plausible_in_another_language`].
+const OTHER_LANGUAGE_MIN_LETTERS_LOW: usize = 12;
+
+/// Between writing (0.31 at most) and patterns (0.6 at least), see [`repetition_per_letter`].
+const OTHER_LANGUAGE_MAX_REPETITION: f64 = 0.4;
+
+/// Whether `c` is a Han character, kana or Hangul syllable.
+fn is_cjk(c: char) -> bool {
+    matches!(c, '\u{3040}'..='\u{30FF}' | '\u{3400}'..='\u{9FFF}' | '\u{AC00}'..='\u{D7AF}' | '\u{F900}'..='\u{FAFF}' | '\u{20000}'..='\u{3FFFF}')
+}
+
+/// Whether a label of a domain name in `text` starts with `xn--`: it is Punycode to decode.
+fn has_punycode_label(text: &str) -> bool {
+    text.split(|c: char| !c.is_ascii_alphanumeric() && c != '-')
+        .any(|label| {
+            label
+                .get(..4)
+                .is_some_and(|prefix| prefix.eq_ignore_ascii_case("xn--"))
+        })
 }
 
 /// What the checker reports text in `language` as: `Words` for English, `Words (French)`
@@ -155,6 +211,12 @@ pub(crate) fn words_in(language: Lang) -> String {
     } else {
         format!("Words ({})", language.name())
     }
+}
+
+/// Whether `description`, of a checker's result, is that of text in another language than
+/// English, see [`words_in`].
+pub(crate) fn is_in_another_language(description: &str) -> bool {
+    description.starts_with("Words (")
 }
 
 /// given an input, check every item in the array and return true if any of them match
@@ -195,12 +257,6 @@ impl Check for Checker<EnglishChecker> {
     fn get_sensitivity(&self) -> Sensitivity {
         self.sensitivity
     }
-}
-
-/// Whether `text` reads as English, or another of Ciphey's languages, at `sensitivity`.
-/// See [`EnglishChecker`].
-pub(crate) fn is_english(text: &str, sensitivity: Sensitivity) -> bool {
-    identify(text, sensitivity).is_some()
 }
 
 /// The language `text` is written in at `sensitivity`, if it is natural language: see
@@ -248,7 +304,14 @@ fn identify_with(
         if quadgram_score(trimmed).is_some_and(|score| score < quadgram_veto(sensitivity)) {
             return ask(Packs::Others, text);
         }
-        return ask(Packs::All, trimmed);
+        // A word that English shares with another language (`restaurant`) is English here
+        return ask(Packs::All, trimmed).map(|language| {
+            if language != Lang::En && is_word(trimmed) {
+                Lang::En
+            } else {
+                language
+            }
+        });
     }
 
     let words: Vec<&str> = normalised.split(' ').collect();
@@ -657,6 +720,45 @@ pub(crate) fn has_mostly_words(text: &str, min_ratio: f64) -> bool {
     known as f64 >= min_ratio * words.len() as f64
 }
 
+/// Whether `text` is a plaintext too short for [`EnglishChecker`]: a common word of two or
+/// three letters (`dog`, `Run.`, `OK`), or a phrase of such words (`go on`, `I am`).
+///
+/// Random letters are such a word far too often for a text that a cipher made. The search
+/// asks this only of what encodings alone lead to, and answers with it only if it finds
+/// nothing else.
+pub(crate) fn is_short_plaintext(text: &str) -> bool {
+    let mut longest = 0;
+    for word in text.trim().split(' ') {
+        let letters = word.trim_end_matches(['.', ',', '!', '?']).as_bytes();
+        // `dog`, `Dog` or `DOG`, but not `dOg`
+        let same_case = |rest: &[u8]| {
+            rest.iter().all(u8::is_ascii_lowercase) || letters.iter().all(u8::is_ascii_uppercase)
+        };
+        let is_word = (1..=3).contains(&letters.len())
+            && word.len() <= letters.len() + 3
+            && letters.iter().all(u8::is_ascii_alphabetic)
+            && same_case(&letters[1..])
+            && is_short_word(&word[..letters.len()].to_ascii_lowercase());
+        if !is_word {
+            return false;
+        }
+        longest = longest.max(letters.len());
+    }
+    longest >= 2
+}
+
+/// The [`EnglishChecker`]'s result for `text`, a [short plaintext](is_short_plaintext) the
+/// search answers with. It is reported as a `Short word`, not as `Words`, because it is weaker
+/// evidence.
+pub(crate) fn short_plaintext(text: &str) -> CheckResult {
+    CheckResult {
+        is_identified: true,
+        text: text.to_string(),
+        description: "Short word".to_string(),
+        ..CheckResult::new(&Checker::<EnglishChecker>::new())
+    }
+}
+
 /// Letters that the known words of three letters or more in a [convincing](is_convincing)
 /// text have between them.
 const CONVINCING_LETTERS: usize = 6;
@@ -694,6 +796,28 @@ pub(crate) fn is_convincing(text: &str) -> bool {
     known * 10 >= words * 6 && letters >= CONVINCING_LETTERS
 }
 
+/// The share of `text`'s letters that are in known words of three letters or more, from 0 to 1.
+/// Text without spaces is split into words.
+pub(crate) fn known_share(text: &str) -> f64 {
+    let (mut known, mut all) = (0.0, 0.0);
+    for word in normalise_string(text).split(' ') {
+        let letters = word.chars().count() as f64;
+        all += letters;
+        known += if is_known_word(word) {
+            letters
+        } else if word.bytes().all(|b| b.is_ascii_lowercase()) {
+            letters * word_coverage(word, 3)
+        } else {
+            0.0
+        };
+    }
+    if all == 0.0 {
+        0.0
+    } else {
+        known / all
+    }
+}
+
 /// The largest share of `letters` (lower case ASCII letters) that a split into English
 /// words of `min_length` letters or more and leftover letters can put inside words: 1.0 for
 /// `meetmeatnoon`.
@@ -717,6 +841,12 @@ fn word_coverage(letters: &str, min_length: usize) -> f64 {
         }
     }
     1.0 - uncovered[letters.len()] as f64 / letters.len() as f64
+}
+
+/// Whether `word`, in any case, is in gibberish-or-not's English word list. Its own `is_word`
+/// looks in the list of every language compiled in, where `maet` and `dias` are words too.
+pub(crate) fn is_word(word: &str) -> bool {
+    ENGLISH_DETECTOR.word_language(word).is_some()
 }
 
 /// Whether `letters` (lower case ASCII letters) is a run of English words, such as
@@ -1230,6 +1360,70 @@ mod tests {
     }
 
     #[test]
+    fn junk_is_not_another_language() {
+        let plausible = |text| is_plausible_in_another_language(text, Sensitivity::Medium);
+        for text in [
+            "Hallo Welt",
+            "Dzień dobry",
+            "Questa sera andiamo a cena da mia nonna.",
+            "questaseraandiamoacenadamianonna",
+            "Завтра утром мы поедем на поезде в Москву.",
+            "明日の朝、駅で友達に会います。",
+            "여보세요",
+        ] {
+            assert!(plausible(text), "{text}");
+        }
+        for text in [
+            // Too short
+            "",
+            "E EEN",
+            "otra",
+            "si sus",
+            "日本",
+            // Repetitions, and few different letters
+            "lezepnmalezepnmalezepnmalezepnmalez",
+            "nneeneenenneeneneneenn",
+            "aimalamillalalliiaimlllaliilmamalimmmiialiilim",
+            // Encodings
+            "hello.xn--mller-kva.example.com",
+            "h\u{34c}e\u{32c}l\u{32b}l\u{36c}o\u{36a} \u{32e}w\u{34e}o\u{359}r\u{342}l\u{327}d\u{353}",
+            "公正爱国公正平等公正友善公正公正友善公正公正诚信平等文明富强法治法治公正诚信平等法治文明公正诚信文明公正自由",
+        ] {
+            assert!(!plausible(text), "{text}");
+        }
+        // The ciphers check with Low, and make short words of any text with one of their keys
+        for text in ["DVONCAYRIM", "don ieeb der"] {
+            assert!(plausible(text), "{text}");
+            assert!(
+                !is_plausible_in_another_language(text, Sensitivity::Low),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn words_are_looked_up_in_english_only() {
+        for word in ["team", "Said", "RESTAURANT"] {
+            assert!(is_word(word), "{word}");
+        }
+        // Dutch, Spanish and German
+        for word in ["maet", "dias", "wenk", "bahnhof"] {
+            assert!(!is_word(word), "{word}");
+        }
+        // English written backwards
+        for text in ["dias eh", "maet"] {
+            assert!(!english(text, Sensitivity::Medium), "{text}");
+        }
+        for word in ["restaurant", "question", "envelope"] {
+            assert_eq!(
+                identify(word, Sensitivity::Medium),
+                Some(Lang::En),
+                "{word}"
+            );
+        }
+    }
+
+    #[test]
     fn every_language_reaches_its_pack() {
         let ask = |text, sensitivity| {
             identify_with(text, sensitivity, |packs, _| {
@@ -1492,5 +1686,25 @@ mod tests {
             assert!(!english(rsa, sensitivity), "{sensitivity:?}");
         }
         assert!(english("Flag 2024", Sensitivity::Medium));
+    }
+
+    #[test]
+    fn short_plaintexts_are_common_short_words() {
+        for text in [
+            "dog", "Run.", "yes", "OK", "Hi!", "go on", "I am", "dog\n", "No, no.", "hi mom",
+        ] {
+            assert!(is_short_plaintext(text), "{text:?}");
+        }
+        for text in [
+            "", " ", "a", "I", "I a", "xq", "zzz", "dOg", "oK", "d.o.g", "go  on", "no 1", ".ok",
+            "ok.....", "word", "the word", "dög",
+        ] {
+            assert!(!is_short_plaintext(text), "{text:?}");
+        }
+        // The checker leaves the words alone to the search
+        for text in ["dog", "OK", "go on"] {
+            assert!(!english(text, Sensitivity::High), "{text:?}");
+        }
+        assert!(english("hi mom", Sensitivity::Low));
     }
 }

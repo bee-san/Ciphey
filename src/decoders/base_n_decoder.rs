@@ -93,17 +93,17 @@ impl Crack for Decoder<BaseNDecoder> {
             let check = checker.check(decoded);
             check.is_identified.then(|| (*base, decoded.clone(), check))
         });
-        results.unencrypted_text = Some(match accepted {
-            Some((base, decoded, check)) => {
-                results.key = Some(format!("base {base}"));
-                results.update_checker(&check);
-                vec![decoded]
-            }
-            None => {
-                candidates.truncate(MAX_RETURNED);
-                candidates.into_iter().map(|(_, decoded)| decoded).collect()
-            }
-        });
+        if let Some((base, decoded, check)) = accepted {
+            results.key = Some(format!("base {base}"));
+            results.update_checker(&check);
+            results.unencrypted_text = Some(vec![decoded]);
+        } else {
+            candidates.truncate(MAX_RETURNED);
+            let candidates = candidates.into_iter();
+            results.set_candidates(
+                candidates.map(|(base, decoded)| (decoded, format!("base {base}"))),
+            );
+        }
         results
     }
 

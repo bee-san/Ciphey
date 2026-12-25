@@ -6,6 +6,7 @@ use std::collections::HashSet;
 use super::*;
 use crate::checkers::checker_type::{Check, Checker};
 use crate::checkers::english::EnglishChecker;
+use crate::decoders::crack_results::CandidateKeys;
 use crate::decoders::DECODER_MAP;
 use crate::detection::CheckerKind;
 use crate::filtration_system::get_all_decoders;
@@ -2083,6 +2084,19 @@ fn decode_with_reports_unknown_decoders_and_keys() {
 }
 
 #[test]
+fn every_example_of_a_key_is_one() {
+    for info in list_decoders() {
+        let Some(example) = info.key_example else {
+            assert!(!info.accepts_key(), "{}", info.name);
+            continue;
+        };
+        // Letters, in pairs, for every cipher that takes only those
+        let decoded = decode_with(info.function, "ABCDEFGH", &DecodeOptions::with_key(example));
+        assert!(decoded.is_ok(), "{}: {decoded:?}", info.name);
+    }
+}
+
+#[test]
 fn decode_with_reads_every_key_format() {
     // Caesar and ROT47: whole numbers
     assert_plaintext(&with_key("caesar", "Uryyb jbeyq", "13"), "Hello world");
@@ -2226,14 +2240,28 @@ fn decodings_that_are_not_plaintext_come_back_unmarked() {
     let decoded = caesar("xkcd");
     assert_eq!(decoded.candidates.len(), 25, "{decoded:#?}");
     assert!(decoded.plaintext().is_none());
-    assert!(decoded
-        .candidates
-        .iter()
-        .all(|c| c.key.is_none() && !c.is_plaintext()));
-    assert!(
-        decoded.candidates.iter().any(|c| c.text == "kxpq"),
-        "ROT13 is among them"
-    );
+    assert!(decoded.candidates.iter().all(|c| !c.is_plaintext()));
+    let rot13 = decoded.candidates.iter().find(|c| c.text == "kxpq");
+    let rot13 = rot13.expect("ROT13 is among them");
+    assert_eq!(rot13.key.as_deref(), Some("13"));
+
+    // Each with the key that gives it
+    for (decoder, text) in [
+        (
+            "affine",
+            "zoybkgpeotgfyzeydtgtcewyzeomipywbsocugtczncpgngzk",
+        ),
+        ("railfence", "xqzjk vwpfm dhgtl"),
+        ("rot47", "xqzjk vwpfm dhgtl"),
+    ] {
+        let decoded = decode_with(decoder, text, &DecodeOptions::default()).unwrap();
+        assert!(decoded.candidates.len() > 1, "{decoder}: {decoded:#?}");
+        for candidate in decoded.candidates {
+            let decrypted = with_key(decoder, text, candidate.key.as_deref().unwrap());
+            let texts = decrypted.candidates.iter().map(|c| &c.text);
+            assert!(texts.into_iter().any(|t| *t == candidate.text), "{decoder}");
+        }
+    }
 
     // A Base64 decoding that isn't English is still the decoding
     let decoded = base64("AAECAwQFBgc=");
@@ -2273,6 +2301,13 @@ fn empty_and_repeated_decodings_are_dropped() {
 
 #[test]
 fn keys_are_shared_out_between_candidates() {
+    let decoder = Decoder::<crate::decoders::caesar_decoder::CaesarDecoder>::new();
+    let candidate_keys = |key: Option<&str>, count| {
+        let mut result = CrackResult::new(&decoder, "text".to_string());
+        result.key = key.map(str::to_string);
+        let keys = (0..count).map(|index| result.key_of(index, count));
+        keys.collect::<Vec<_>>()
+    };
     assert_eq!(
         candidate_keys(Some("a=5, b=8"), 1),
         [Some("a=5, b=8".into())]
@@ -2284,6 +2319,12 @@ fn keys_are_shared_out_between_candidates() {
     assert_eq!(candidate_keys(Some("0x01, 0x02"), 3), [None, None, None]);
     assert_eq!(candidate_keys(None, 2), [None, None]);
     assert!(candidate_keys(Some("key"), 0).is_empty());
+
+    // Keys that have a comma themselves
+    let mut result = CrackResult::new(&decoder, "text".to_string());
+    let keys = ["a=5, b=8", "a=7, b=3"].map(str::to_string);
+    result.candidate_keys = CandidateKeys::Listed(keys.to_vec());
+    assert_eq!(result.key_of(1, 2).as_deref(), Some("a=7, b=3"));
 }
 
 #[test]
@@ -2328,4 +2369,81 @@ fn results_serialize_to_json() {
     assert_eq!(info["function"], "caesar");
     assert_eq!(info["aliases"], serde_json::json!(["rot13"]));
     assert!(info["key_format"].as_str().unwrap().contains("ROT13"));
+}
+
+// Best guesses
+
+#[test]
+fn crackers_that_accept_no_key_return_their_best_guesses_if_asked() {
+    // Too short for their crackers to be sure of the key
+    let cases = [
+        (
+            "vigenere",
+            "ssirrdtuqnmpkvngiuopeipgupgdwro",
+            "LEMON",
+            "howdespicablyhaveiactedshecried",
+        ),
+        (
+            "beaufort",
+            "lteakedzydnluaaikosfhzleldymgsp",
+            "SHADOW",
+            "howdespicablyhaveiactedshecried",
+        ),
+        (
+            "porta",
+            "wgawapkruujhqniqwdovzxnvkruujhqni",
+            "CASTLE",
+            "itwasayellowcarhesaidbigyellowcar",
+        ),
+    ];
+    let guess = DecodeOptions::default().best_guesses(true);
+    for (decoder, ciphertext, key, plaintext) in cases {
+        let silent = decode_with(decoder, ciphertext, &DecodeOptions::default()).unwrap();
+        assert!(silent.is_empty(), "{silent:?}");
+        let decoded = decode_with(decoder, ciphertext, &guess).unwrap();
+        assert_eq!(decoded.plaintext(), None, "{decoded:?}");
+        assert!(decoded.candidates.len() <= 3, "{decoded:?}");
+        let first = &decoded.candidates[0];
+        assert_eq!((&*first.text, first.key.as_deref()), (plaintext, Some(key)));
+    }
+
+    // Right in most letters: LEMON gives `ihopeineverridicule...`
+    let ciphertext = "tladrquskizemymtlthejuemodilmgnogsr";
+    let decoded = decode_with("vigenere_autokey", ciphertext, &guess).unwrap();
+    assert_eq!(decoded.plaintext(), None);
+    assert!((1..=3).contains(&decoded.candidates.len()), "{decoded:?}");
+    for candidate in &decoded.candidates {
+        let key = candidate.key.as_deref().unwrap();
+        assert_first(
+            &with_key("vigenere_autokey", ciphertext, key),
+            &candidate.text,
+        );
+    }
+}
+
+#[test]
+fn best_guesses_dont_replace_an_answer_or_a_format() {
+    let guess = DecodeOptions::default().best_guesses(true);
+    let default = DecodeOptions::default();
+    // Cracked, not encrypted, a pattern that some key turns into any words, and a decoder
+    // without a key
+    for (decoder, text) in [
+        ("beaufort", BEAUFORT_CASTLE),
+        ("vigenere", "192.168.0.1"),
+        ("vigenere", "XQKZXQKZXQKZXQKZXQKZXQKZXQKZ"),
+        ("beaufort", "XQKZXQKZXQKZXQKZXQKZXQKZXQKZ"),
+        ("porta", "XQKZXQKZXQKZXQKZXQKZXQKZXQKZ"),
+        // THOSEING would make `wantersithoseingwantersi...` of it
+        (
+            "vigenere_autokey",
+            "phblizfophblizfophblizfophblizfophblizfo",
+        ),
+        ("base64", "!!!"),
+    ] {
+        assert_eq!(
+            decode_with(decoder, text, &guess).unwrap(),
+            decode_with(decoder, text, &default).unwrap(),
+            "{decoder}"
+        );
+    }
 }

@@ -5,8 +5,9 @@
 //! `{"Err": <message>}`, from the last lines of its stdout. The worker ([`run`]) configures
 //! the library for that one request, runs it, and exits.
 //!
-//! If there is a graph to draw, the worker prints its PNG after the response, as another
-//! line, [`PngLine`]. So whatever goes wrong while it draws, the server has the response.
+//! If there is a graph to draw, the worker prints it after the response, as an SVG and as a PNG,
+//! each on a line of its own ([`PictureLine`]). So whatever goes wrong while it draws, the server
+//! has the response.
 
 use std::io::Read;
 use std::path::PathBuf;
@@ -18,6 +19,7 @@ use std::time::{Duration, Instant};
 use ciphey::agent::{DecodeOutput, DecodeStatus, DecodeWithOutput, DetectOutput};
 use ciphey::config::Config;
 use ciphey::graph_svg::DecodeGraph;
+use ciphey::SearchReport;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -27,7 +29,7 @@ use tokio::sync::Semaphore;
 use crate::decode_with::{self, DecodeWithRequest};
 use crate::detect::{self, DetectRequest};
 use crate::graph::{self, Answer};
-use crate::server::{BoxFuture, DecodeAnswer, Runner};
+use crate::server::{BoxFuture, Runner};
 use crate::tools::ToolJob;
 
 /// How long a worker may run past its time limit before it is killed. Covers process
@@ -110,17 +112,20 @@ pub struct CrackRequest {
     /// Only accept plaintext that matches this regex.
     pub regex: Option<String>,
     /// Whether to draw the graph of what was found.
-    pub include_svg: bool,
+    pub has_picture: bool,
 }
 
 /// What a worker prints: the job's result, or a message saying why it failed.
 type WorkerResponse<T> = Result<T, String>;
 
-/// The line that a worker prints after the response if it has drawn the graph.
+/// A line that a worker prints after the response if there is a graph.
 #[derive(Debug, Serialize, Deserialize)]
-struct PngLine {
-    /// The PNG in Base64.
-    png: String,
+#[serde(rename_all = "snake_case")]
+enum PictureLine {
+    /// The graph as an SVG.
+    Svg(String),
+    /// The same as a PNG, in Base64.
+    Png(String),
 }
 
 /// Entry point of `ciphey-mcp --worker`: reads one [`WorkerRequest`] line from stdin and
@@ -194,7 +199,7 @@ fn run_job(request: WorkerRequest) -> ExitCode {
     }
 }
 
-/// Prints the result in `response`, and then the PNG of its graph if it has one. Calls
+/// Prints the result in `response`, and then the picture of its graph if it has one. Calls
 /// `before_drawing` in between.
 ///
 /// A watchdog that ends the worker while it draws doesn't change the response: see
@@ -210,9 +215,14 @@ fn respond_and_draw<T: Serialize>(
     let code = respond(&WorkerResponse::Ok(output));
     if let Some(graph) = graph {
         before_drawing();
-        let line = graph::png(&graph).map(|png| serde_json::to_string(&PngLine { png }));
-        if let Some(Ok(line)) = line {
-            println!("{line}");
+        let print = |line| {
+            if let Ok(line) = serde_json::to_string(&line) {
+                println!("{line}");
+            }
+        };
+        print(PictureLine::Svg(graph::svg(&graph)));
+        if let Some(png) = graph::png(&graph) {
+            print(PictureLine::Png(png));
         }
     }
     code
@@ -261,24 +271,25 @@ fn quiet_config() -> Config {
 }
 
 /// Runs the whole search on `request`. Returns the graph as well, if there is one to draw.
-fn crack(request: CrackRequest) -> WorkerResponse<(DecodeAnswer, Option<DecodeGraph>)> {
+fn crack(request: CrackRequest) -> WorkerResponse<(DecodeOutput, Option<DecodeGraph>)> {
     let config = Config {
         timeout: request.timeout_secs,
         regex: request.regex,
         ..quiet_config()
     };
-    let result = ciphey::perform_cracking_with_alternatives(&request.text, config);
+    let mut report = SearchReport::default();
+    let result = ciphey::perform_cracking_with_report(&request.text, config, &mut report);
     let graph = match &result {
-        Ok(Some((decoded, _))) if request.include_svg => {
+        Ok(Some((decoded, _))) if request.has_picture => {
             Some(DecodeGraph::from_result(&request.text, decoded))
         }
         _ => None,
     };
-    let decoded =
-        DecodeOutput::from_crack(result, request.timeout_secs)?.or_hash_types(&request.text);
+    let decoded = DecodeOutput::from_crack(result, request.timeout_secs)?
+        .or_hash_types(&request.text)
+        .or_report(&report, &request.text);
     let graph = graph.filter(|_| decoded.status == DecodeStatus::Decoded);
-    let svg = graph.as_ref().map(graph::svg);
-    Ok((DecodeAnswer { decoded, svg }, graph))
+    Ok((decoded, graph))
 }
 
 /// Ends the worker with the error `message` once its resident memory passes `limit` bytes.
@@ -361,8 +372,8 @@ pub struct ProcessRunner {
     exe: PathBuf,
     /// Limits how many decodes run at once.
     decodes: Slots,
-    /// Limits how many calls of the other tools run at once. A `guard`, and an `extract`
-    /// that decodes, take a decode's slot.
+    /// Limits how many calls of the other tools run at once. A `guard`, an `extract` that
+    /// decodes and a `decode_with` with several decoders take a decode's slot.
     quick_calls: Slots,
     /// How long a call waits for a slot before giving up.
     queue_timeout: Duration,
@@ -370,8 +381,16 @@ pub struct ProcessRunner {
 
 impl ProcessRunner {
     /// Uses the running executable as the worker.
+    ///
+    /// An update can replace the file while the server runs, and the new version may not read
+    /// this one's requests. So on Linux the worker is started through a link that leads to the
+    /// running program itself, whatever is at its path by now.
     pub fn for_current_exe() -> std::io::Result<Self> {
-        Ok(Self::new(std::env::current_exe()?))
+        Ok(Self::new(if cfg!(target_os = "linux") {
+            PathBuf::from("/proc/self/exe")
+        } else {
+            std::env::current_exe()?
+        }))
     }
 
     /// Uses `exe` as the worker.
@@ -392,7 +411,11 @@ impl ProcessRunner {
         time_limit: Duration,
     ) -> WorkerResponse<Answer<T>> {
         let tool = job.tool();
-        let searches = matches!(&job, Job::Tool(job) if job.searches());
+        let searches = match &job {
+            Job::Tool(job) => job.searches(),
+            Job::DecodeWith(request) => request.runs_several(),
+            _ => false,
+        };
         let (slots, max_memory_bytes) = if searches {
             (&self.decodes, DECODE_MEMORY_LIMIT)
         } else {
@@ -476,7 +499,7 @@ impl ProcessRunner {
 }
 
 impl Runner for ProcessRunner {
-    fn decode(&self, request: CrackRequest) -> BoxFuture<'_, WorkerResponse<Answer<DecodeAnswer>>> {
+    fn decode(&self, request: CrackRequest) -> BoxFuture<'_, WorkerResponse<Answer<DecodeOutput>>> {
         Box::pin(async move {
             let timeout_secs = request.timeout_secs;
             let deadline = Duration::from_secs(u64::from(timeout_secs)) + KILL_GRACE;
@@ -490,7 +513,8 @@ impl Runner for ProcessRunner {
                 // The library stops at `timeout_secs` by itself; a worker this late is stuck
                 // inside a decoder. It has been killed.
                 None => Ok(Answer {
-                    output: DecodeAnswer::without_plaintext(DecodeStatus::TimedOut, timeout_secs),
+                    output: DecodeOutput::without_plaintext(DecodeStatus::TimedOut, timeout_secs),
+                    svg: None,
                     png: None,
                 }),
             }
@@ -524,19 +548,21 @@ impl Runner for ProcessRunner {
     }
 }
 
-/// Reads a worker's response, and the PNG after it, from the last lines of its stdout.
+/// Reads a worker's response, and the picture after it, from the last lines of its stdout.
 fn parse_output<T: DeserializeOwned>(output: &Output) -> WorkerResponse<Answer<T>> {
     let stdout = String::from_utf8_lossy(&output.stdout);
-    let mut png = None;
+    let (mut svg, mut png) = (None, None);
     // A worker that was stopped while it printed the PNG leaves a part of that line
     let response = stdout.lines().rev().find_map(|line| {
-        if let Ok(line) = serde_json::from_str::<PngLine>(line) {
-            png = Some(line.png);
+        match serde_json::from_str(line) {
+            Ok(PictureLine::Svg(file)) => svg = Some(file),
+            Ok(PictureLine::Png(file)) => png = Some(file),
+            Err(_) => {}
         }
         serde_json::from_str::<WorkerResponse<T>>(line).ok()
     });
     if let Some(response) = response {
-        return response.map(|output| Answer { output, png });
+        return response.map(|output| Answer { output, svg, png });
     }
     let stderr = String::from_utf8_lossy(&output.stderr);
     let stderr = stderr.trim();
@@ -576,23 +602,31 @@ mod tests {
 
     #[test]
     fn parse_output_reads_the_last_lines() {
-        let decoded = DecodeAnswer::without_plaintext(DecodeStatus::NotFound, 5);
+        let decoded = DecodeOutput::without_plaintext(DecodeStatus::NotFound, 5);
         let line = serde_json::to_string(&WorkerResponse::Ok(&decoded)).unwrap();
-        let answer = |png: Option<&str>| {
+        let answer = |svg: Option<&str>, png: Option<&str>| {
             Ok(Answer {
                 output: decoded.clone(),
+                svg: svg.map(str::to_string),
                 png: png.map(str::to_string),
             })
         };
         // Stray output from a dependency must not break the protocol.
         let stdout = format!("some library noise\n{line}\n\n");
-        assert_eq!(parse_output(&output(&stdout, "")), answer(None));
+        assert_eq!(parse_output(&output(&stdout, "")), answer(None, None));
 
-        let drawn = format!("{stdout}{{\"png\":\"aGk=\"}}\n");
-        assert_eq!(parse_output(&output(&drawn, "")), answer(Some("aGk=")));
-        // Stopped while it printed the picture
-        let stopped = format!("{stdout}{{\"png\":\"aG");
-        assert_eq!(parse_output(&output(&stopped, "")), answer(None));
+        let svg = format!("{stdout}{{\"svg\":\"<svg/>\"}}\n");
+        let drawn = format!("{svg}{{\"png\":\"aGk=\"}}\n");
+        assert_eq!(
+            parse_output(&output(&drawn, "")),
+            answer(Some("<svg/>"), Some("aGk="))
+        );
+        // Stopped while it printed the PNG
+        let stopped = format!("{svg}{{\"png\":\"aG");
+        assert_eq!(
+            parse_output(&output(&stopped, "")),
+            answer(Some("<svg/>"), None)
+        );
     }
 
     #[test]
@@ -735,7 +769,7 @@ mod tests {
             text: "aGVsbG8=".to_string(),
             timeout_secs: 1,
             regex: None,
-            include_svg: true,
+            has_picture: true,
         }
     }
 

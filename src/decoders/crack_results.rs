@@ -6,6 +6,19 @@ use super::hash_decoder::HashCandidate;
 use super::interface::Decoder;
 use serde::{Deserialize, Serialize};
 
+/// The keys of the texts that a cracker returned when no checker accepted one.
+#[derive(Debug, Clone, Default)]
+pub enum CandidateKeys {
+    /// They are in [`CrackResult::key`], separated by `, `, or the cracker doesn't say.
+    #[default]
+    InKey,
+    /// One for each text. For keys with a comma in them, such as `a=5, b=8`.
+    Listed(Vec<String>),
+    /// What this gives for the text's index. For crackers that return a text for every key they
+    /// have: the search looks at few of them, so the keys aren't written out.
+    Numbered(fn(usize) -> String),
+}
+
 /// Every cracker returns this object which
 /// Either indicates success or failure among other things.
 #[derive(Debug, Clone, Serialize)]
@@ -25,6 +38,9 @@ pub struct CrackResult {
     pub checker_description: &'static str,
     /// Key is optional as decoders do not use keys.
     pub key: Option<String>,
+    /// The key that gave each of the texts in `unencrypted_text`, if there are several.
+    #[serde(skip)]
+    pub candidate_keys: CandidateKeys,
     /// Description is a short description of the decoder
     pub description: &'static str,
     /// Link is a link to more info about the decoder
@@ -46,6 +62,7 @@ impl CrackResult {
             checker_name: "",
             checker_description: "",
             key: None,
+            candidate_keys: CandidateKeys::default(),
             description: decoder_used.description,
             link: decoder_used.link,
             hash_candidates: Vec::new(),
@@ -57,6 +74,29 @@ impl CrackResult {
         self.checker_name = checker_result.checker_name;
         self.checker_description = checker_result.checker_description;
         self.success = checker_result.is_identified;
+    }
+
+    /// The key of the text at `index` of the `count` that the decoder returned, if it says so.
+    pub(crate) fn key_of(&self, index: usize, count: usize) -> Option<String> {
+        match (&self.candidate_keys, self.key.as_deref()) {
+            (CandidateKeys::Listed(keys), _) => keys.get(index).cloned(),
+            (CandidateKeys::Numbered(key_at), _) => Some(key_at(index)),
+            (CandidateKeys::InKey, Some(key)) if count == 1 => Some(key.to_string()),
+            (CandidateKeys::InKey, Some(key)) if key.split(", ").count() == count => {
+                key.split(", ").nth(index).map(str::to_string)
+            }
+            (CandidateKeys::InKey, _) => None,
+        }
+    }
+
+    /// Hands on `candidates`, texts and the key that gave each, that no checker accepted.
+    pub(crate) fn set_candidates(
+        &mut self,
+        candidates: impl IntoIterator<Item = (String, String)>,
+    ) {
+        let (texts, keys) = candidates.into_iter().unzip();
+        self.unencrypted_text = Some(texts);
+        self.candidate_keys = CandidateKeys::Listed(keys);
     }
 
     /// Converts CrackResult into JSON
@@ -123,6 +163,7 @@ impl<'de> Deserialize<'de> for CrackResult {
                 checker_name: "",
                 checker_description: "",
                 key: temp_cr.key,
+                candidate_keys: CandidateKeys::default(),
                 description: decoder.get_description(),
                 link: decoder.get_link(),
                 hash_candidates: temp_cr.hash_candidates,
@@ -145,6 +186,7 @@ impl<'de> Deserialize<'de> for CrackResult {
             checker_name: checker.get_name(),
             checker_description: checker.get_description(),
             key: temp_cr.key,
+            candidate_keys: CandidateKeys::default(),
             description: decoder.get_description(),
             link: decoder.get_link(),
             hash_candidates: temp_cr.hash_candidates,

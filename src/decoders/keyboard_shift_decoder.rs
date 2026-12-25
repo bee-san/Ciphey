@@ -277,13 +277,8 @@ impl Crack for Decoder<KeyboardShiftDecoder> {
             trace!("Keyboard shift: the text looks like an encoding, so nothing is handed on");
             return results;
         }
-        results.unencrypted_text = Some(
-            ranked
-                .into_iter()
-                .take(CANDIDATES_RETURNED)
-                .map(|(_, _, candidate)| candidate)
-                .collect(),
-        );
+        let best = ranked.into_iter().take(CANDIDATES_RETURNED);
+        results.set_candidates(best.map(|(_, table, candidate)| (candidate, table.to_string())));
         results
     }
     /// Gets all tags for this decoder

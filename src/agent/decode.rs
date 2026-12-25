@@ -22,16 +22,20 @@
 use serde::{Deserialize, Serialize};
 
 use crate::checkers::checker_type::{Check, Checker};
-use crate::checkers::english::EnglishChecker;
+use crate::checkers::english::{is_short_plaintext, EnglishChecker};
+use crate::config::get_config;
 use crate::decoders::crack_results::CrackResult;
 use crate::decoders::freedom::{counted_free_steps, too_free, Freedom};
 use crate::decoders::interface::{Decoder, DefaultDecoder};
 use crate::decoders::{identify_hash, HashCandidate};
 use crate::detection::CheckerKind;
-use crate::{CipheyError, DecoderResult};
+use crate::searchers::deep_pass;
+use crate::searchers::near_misses::Ending;
+use crate::{CipheyError, DecoderResult, SearchReport};
 use gibberish_or_not::Sensitivity;
 
 use super::flags::{flags, Flag};
+use super::not_found::{self, NearMiss, NextStep, StoppedBecause};
 use super::{capped, round2, MAX_STEP_OUTPUT_CHARS};
 
 /// How a decode ended.
@@ -83,6 +87,11 @@ pub struct DecodeOutput {
     /// `status` is `decoded`. Below 0.5, check the answer or its `alternatives` before
     /// relying on it.
     pub confidence: Option<f64>,
+    /// True if only the deep pass found it: the search had tried everything else and went on with
+    /// pairs of ciphers, such as a rail fence and then Vigenère. So many readings were tried that
+    /// `confidence` is lower: check that the plaintext makes sense.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub deep_pass: bool,
     /// Other plaintexts the checks accepted at the same step of the search, best first, at
     /// most five. Often empty.
     pub alternatives: Vec<Alternative>,
@@ -101,6 +110,24 @@ pub struct DecodeOutput {
     /// hash type the input can be. The common ones come first; left out if there are none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hash_candidates: Vec<HashCandidate>,
+    /// Only if nothing was found: why the search stopped, `search_finished` or `timeout`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stopped_because: Option<StoppedBecause>,
+    /// Only if nothing was found: how long the search ran, in seconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub elapsed_secs: Option<f64>,
+    /// Only if nothing was found: up to five readings that Ciphey REJECTED, the most English
+    /// first. They are clues, not answers: don't report one as the plaintext unless you can read
+    /// it as a whole sentence yourself. A path of one keyed cipher is that cracker's best guess
+    /// at the key, for a text it accepted nothing for.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub near_misses: Vec<NearMiss>,
+    /// Only if nothing was found: the kinds of paths that weren't searched.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skipped: Option<String>,
+    /// Only if nothing was found: up to three calls that try something new.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub next_steps: Vec<NextStep>,
 }
 
 /// One decoder applied on the way to the plaintext.
@@ -150,11 +177,17 @@ impl DecodeOutput {
             checker: None,
             identified_as: None,
             confidence: None,
+            deep_pass: false,
             alternatives: Vec::new(),
             flags: Vec::new(),
             untrusted: true,
             timeout_secs,
             hash_candidates: Vec::new(),
+            stopped_because: None,
+            elapsed_secs: None,
+            near_misses: Vec::new(),
+            skipped: None,
+            next_steps: Vec::new(),
         }
     }
 
@@ -164,6 +197,33 @@ impl DecodeOutput {
         if self.status != DecodeStatus::Decoded && !text.trim().contains(char::is_whitespace) {
             self.hash_candidates = identify_hash(text);
         }
+        self
+    }
+
+    /// Adds what `report` says about the search for the plaintext of `text`, if it found none: why
+    /// it stopped, what came near and what to try next. Call it after
+    /// [`or_hash_types`](Self::or_hash_types), and while the config of the search is in use.
+    pub fn or_report(mut self, report: &SearchReport, text: &str) -> Self {
+        let Some(ending) = report
+            .ending
+            .filter(|_| self.status != DecodeStatus::Decoded)
+        else {
+            return self;
+        };
+        self.stopped_because = Some(match ending {
+            Ending::Finished => StoppedBecause::SearchFinished,
+            Ending::TimedOut => StoppedBecause::Timeout,
+        });
+        self.elapsed_secs = Some((report.elapsed.as_secs_f64() * 10.0).round() / 10.0);
+        self.near_misses = not_found::near_misses(report);
+        self.skipped = not_found::skipped(report, text);
+        self.next_steps = not_found::next_steps(
+            report,
+            text,
+            get_config().regex.is_some(),
+            !self.hash_candidates.is_empty(),
+            self.timeout_secs,
+        );
         self
     }
 
@@ -224,19 +284,19 @@ impl DecodeOutput {
             status: DecodeStatus::Decoded,
             identified_as: identified_as(answer.result),
             confidence: Some(round2(confidence(answer.result))),
+            deep_pass: deep_pass::found(&answer.result.path, &answer.plaintext),
             flags: flags(&answer.plaintext),
             plaintext: Some(answer.plaintext),
             path: answer.path,
             checker: Some(answer.checker),
             alternatives,
-            untrusted: true,
-            timeout_secs,
             // Only the hash cracker lists any
             hash_candidates: decoded
                 .path
                 .iter()
                 .flat_map(|step| step.hash_candidates.iter().cloned())
                 .collect(),
+            ..Self::without_plaintext(DecodeStatus::Decoded, timeout_secs)
         }
     }
 }
@@ -327,6 +387,9 @@ pub(crate) fn is_strict_english(text: &str) -> bool {
         .is_identified
 }
 
+/// The [`confidence`] of an answer that the deep pass found.
+const DEEP_PASS_CONFIDENCE: f64 = 0.8;
+
 /// How likely `result` is to be the right plaintext, from 0 to 1.
 ///
 /// What the plaintext was accepted as sets a base (a crib or a known format is stronger
@@ -344,15 +407,27 @@ pub(crate) fn is_strict_english(text: &str) -> bool {
 /// | one cipher step (transform or key-fitting), strict English | 77 of 81 | 0.9 |
 /// | the input itself, as strict English | 6 of 10 | 0.62 |
 ///
-/// Two transforms (ROT13 and Reverse) get 0.86: 186 of the 189 answers with them were right
-/// in the test of held-out sentences in `docs/benchmark-e2e.md`.
+/// Two transforms (ROT13 and Reverse), or a reversal and a cracker that may follow it, get 0.86:
+/// 186 of the 189 answers with two transforms were right in the test of held-out sentences in
+/// `docs/benchmark-e2e.md`, and 1,073 of the 1,074 behind a reversal and Affine or Beaufort.
+///
+/// What the deep pass of the search finds gets 0.8. Of its answers to
+/// 11,800 held-out sentences behind two or three ciphers 8,992 of 9,141 were right, but few inputs
+/// are like those.
 ///
 /// The input itself is often wrong there because the corpus is of encoded text: zero-width
 /// characters, acrostics, xxencode and UTF-7 all read as English as they are.
+///
+/// A word too short for the English checker (`dog`), which the search only offers behind
+/// encodings and if it finds nothing else, gets 0.6. On 870 encodings of short words 799 of 801
+/// were right, but 12 of 1,410 short or random inputs without a plaintext get one too.
 pub fn confidence(result: &DecoderResult) -> f64 {
     let Some(text) = result.text.first() else {
         return 0.0;
     };
+    if deep_pass::found(&result.path, text) {
+        return DEEP_PASS_CONFIDENCE;
+    }
     confidence_for(
         checker_of(&result.path),
         text,
@@ -384,6 +459,7 @@ pub(crate) fn confidence_for<'a>(
         Some(CheckerKind::Code) => 0.8,
         Some(CheckerKind::Password) => 0.8,
         Some(CheckerKind::English) if is_strict_english(text) => 0.95,
+        Some(CheckerKind::English) if is_short_plaintext(text) => 0.6,
         Some(CheckerKind::English) => 0.85,
         _ => 0.5,
     };
@@ -668,8 +744,19 @@ mod tests {
         // One cipher step: 77 of 81
         assert_eq!(with(vec![base64(), caesar()]), 90.0);
         assert_eq!(with(vec![vigenere()]), 90.0);
-        // Any other cipher step after one: only found with a crib or a wordlist
-        assert!(with(vec![caesar(), vigenere()]) < 70.0);
+        // Any other cipher step after one: from the deep pass if there is enough evidence
+        assert_eq!(
+            with(vec![caesar(), vigenere()]),
+            DEEP_PASS_CONFIDENCE * 100.0
+        );
+        // Else only `--top-results` lists it
+        let short = "the lazy dog";
+        let behind_caesar = |decoder| CrackResult {
+            decoder,
+            ..step(&Decoder::<CaesarDecoder>::new(), short, "English Checker")
+        };
+        let path = vec![behind_caesar("caesar"), behind_caesar("Vigenere")];
+        assert!(confidence(&found(short, path)) < 0.7);
         // Reversing after a key-fitting step isn't counted, as in the search
         let reverse = || {
             step(
@@ -688,6 +775,9 @@ mod tests {
             "English Checker",
         );
         assert_eq!(with(vec![default]), 62.0);
+        // A word too short for the checker: right, but such words come up by chance too
+        let short = step(&Decoder::<Base64Decoder>::new(), "dog", "English Checker");
+        assert_eq!(confidence(&found("dog", vec![short])), 0.6);
     }
 
     #[test]

@@ -18,6 +18,7 @@ use serde::Serialize;
 use super::crack_results::CrackResult;
 use super::hash_decoder::HashCandidate;
 use super::interface::{Crack, Decoder};
+use super::DECODER_MAP;
 use crate::checkers::athena::Athena;
 use crate::checkers::checker_type::{Check, Checker};
 use crate::checkers::human_checker::without_prompts;
@@ -34,6 +35,9 @@ pub struct Decoded {
     /// The decodings, the one Ciphey's checks accepted first. See the
     /// [module docs](crate::decoders#what-comes-back) for which decodings these are.
     pub candidates: Vec<Candidate>,
+    /// Whether `candidates` were decrypted with a key from the caller, and not cracked.
+    #[serde(skip)]
+    pub(crate) with_key: bool,
     /// The hash types the text can be, whether or not the hash was cracked. Only the
     /// [`hash`](crate::decoders::hash) decoder fills it in. See
     /// [`identify_hash`](crate::decoders::identify_hash).
@@ -56,9 +60,11 @@ impl Decoded {
 
     /// Turns what a decoder's `crack` returned into candidates, dropping empty and repeated
     /// decodings.
-    fn from_crack_result(result: CrackResult) -> Self {
-        let texts = result.unencrypted_text.unwrap_or_default();
-        let keys = candidate_keys(result.key.as_deref(), texts.len());
+    fn from_crack_result(mut result: CrackResult) -> Self {
+        let texts = result.unencrypted_text.take().unwrap_or_default();
+        let keys: Vec<_> = (0..texts.len())
+            .map(|index| result.key_of(index, texts.len()))
+            .collect();
         let mut seen = HashSet::new();
         let mut candidates: Vec<Candidate> = texts
             .into_iter()
@@ -83,7 +89,22 @@ impl Decoded {
         Decoded {
             decoder: result.decoder,
             candidates,
+            with_key: false,
             hash_candidates: result.hash_candidates,
+        }
+    }
+
+    /// Adds the decoder's [`best_guesses`](Crack::best_guesses) for `text` to its candidates.
+    fn add_guesses(&mut self, text: &str) {
+        let decoder = DECODER_MAP[self.decoder].get::<()>();
+        for (text, key) in decoder.best_guesses(text) {
+            if self.candidates.iter().all(|known| known.text != text) {
+                self.candidates.push(Candidate {
+                    text,
+                    key: Some(key),
+                    detection: None,
+                });
+            }
         }
     }
 }
@@ -130,6 +151,8 @@ pub struct DecoderInfo {
     /// The key [`decode_with`] can decrypt with, and how to write it. `None` if the
     /// decoder takes no key.
     pub key_format: Option<&'static str>,
+    /// A key written that way, such as `a=5, b=8`. `None` if the decoder takes no key.
+    pub key_example: Option<&'static str>,
 }
 
 impl DecoderInfo {
@@ -153,6 +176,9 @@ pub struct DecodeOptions {
     /// Decrypt with this key instead of cracking, in the format of
     /// [`DecoderInfo::key_format`]. `None`, the default, cracks.
     pub key: Option<String>,
+    /// Whether a cracker that rejects its own best decryptions returns the best few of them, with
+    /// their keys, instead of nothing. They are candidates that no check accepted. Default false.
+    pub best_guesses: bool,
 }
 
 impl DecodeOptions {
@@ -160,7 +186,14 @@ impl DecodeOptions {
     pub fn with_key(key: impl Into<String>) -> Self {
         DecodeOptions {
             key: Some(key.into()),
+            ..DecodeOptions::default()
         }
+    }
+
+    /// Sets [`DecodeOptions::best_guesses`].
+    pub fn best_guesses(mut self, wanted: bool) -> Self {
+        self.best_guesses = wanted;
+        self
     }
 }
 
@@ -230,7 +263,13 @@ pub fn decode_with(
         name: name.to_string(),
     })?;
     match (&options.key, &entry.key) {
-        (None, _) => Ok((entry.crack)(text)),
+        (None, _) => {
+            let mut decoded = (entry.crack)(text);
+            if options.best_guesses && decoded.plaintext().is_none() {
+                decoded.add_guesses(text);
+            }
+            Ok(decoded)
+        }
         (Some(key), Some(support)) => (support.decrypt)(text, key),
         (Some(_), None) => Err(CipheyError::KeyNotSupported { decoder: info.name }),
     }
@@ -262,12 +301,15 @@ impl Entry {
             description: about.description,
             link: about.link,
             key_format: self.key.as_ref().map(|key| key.format),
+            key_example: self.key.as_ref().map(|key| key.example),
         }
     }
 }
 
 /// How [`decode_with`] decrypts with a key.
 struct KeySupport {
+    /// A key in that format, for [`DecoderInfo::key_example`].
+    example: &'static str,
     /// How to write the key, for [`DecoderInfo::key_format`].
     format: &'static str,
     /// Decrypts a text with a key written that way.
@@ -367,24 +409,7 @@ where
     Decoded {
         decoder: name_of::<T>(),
         candidates,
+        with_key: true,
         hash_candidates: Vec::new(),
-    }
-}
-
-/// The key of each of `count` candidates: the decoder's key if it made one candidate, one
-/// key each if it listed `count` keys separated by `, ` (as the single-byte XOR cracker
-/// does), otherwise none.
-fn candidate_keys(key: Option<&str>, count: usize) -> Vec<Option<String>> {
-    match key {
-        Some(key) if count == 1 => vec![Some(key.to_string())],
-        Some(key) if count > 1 => {
-            let keys: Vec<&str> = key.split(", ").collect();
-            if keys.len() == count {
-                keys.into_iter().map(|key| Some(key.to_string())).collect()
-            } else {
-                vec![None; count]
-            }
-        }
-        _ => vec![None; count],
     }
 }

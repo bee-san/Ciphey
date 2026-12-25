@@ -7,12 +7,14 @@ import { acceptedAs, explain, type Identity, identifyByFormat, identifyLocally, 
 import { mainPath, noPicture, pictureName, pictureOf } from "../lib/picture";
 import type { Accepted, DecodeErrorKind, DecodeEvent, DecodeOptions, DecodeRequest, DecoderInfo, Decoding, SearchUpdate } from "../lib/protocol";
 import { SENSITIVITIES } from "../lib/protocol";
-import { activeWords } from "../lib/settings";
+import { activeWords, DEFAULTS } from "../lib/settings";
 import { answerOf, type Ending, Graft, isWhole, newSession, type Session, type SessionNode, Tree } from "../lib/session";
 import { choiceField, decodeHash, intField, MAX_SHARE_CHARS, shareUrl } from "../lib/share";
 import { announce, button, byId, copyButton, copyText, drawIcons, h, icon, notify, printable, readTextFile, setError, showBlocks, wireFileInput } from "../shell/dom";
 import { EngineClient } from "../shell/engine";
-import { handOff, pickUp } from "../shell/handoff";
+import { handOff, pickUp, pickUpSteps } from "../shell/handoff";
+import { initSounds } from "../shell/sounds";
+import { Clip } from "./clip";
 import { DetailsDialog } from "./details-dialog";
 import { Bench, cipheyWorker, Identifier } from "./engines";
 import { EXAMPLES } from "./examples";
@@ -23,6 +25,8 @@ import { Panel } from "./panel";
 import { type PictureHost, pictureButtons, syncPictureButtons } from "./picture-buttons";
 import { SettingsView } from "./settings-view";
 import { checkInput, CRIB_INVALID, inputLimit, MAX_INPUT_CHARS, memoryBudget, nothingFound } from "./words";
+
+initSounds();
 
 const input = byId<HTMLTextAreaElement>("input");
 const inputError = byId("input-error");
@@ -46,6 +50,7 @@ const FRESH_WORKER_ABOVE = 512 * 1024 ** 2;
 /** Other plaintexts listed under the answer. */
 const MAX_OTHERS = 20;
 
+const clip = new Clip();
 const bench = new Bench();
 const identifier = new Identifier();
 const settingsView = new SettingsView({
@@ -618,7 +623,7 @@ function decodeAs(node: SessionNode, decoder: string, made: Decoding): void {
   tree.markPath(child.id);
   if (made.checker) {
     child.plain = acceptedAs(made);
-    accepted.set(child, { checker: made.checker, checkerName: made.checkerName, description: made.description, confidence: null, elapsedMs: null });
+    accepted.set(child, { checker: made.checker, checkerName: made.checkerName, description: made.description, confidence: null, deepPass: false, elapsedMs: null });
     putFirst(session, child.id);
   }
   drawResult();
@@ -674,6 +679,8 @@ function searchFacts({ session }: Shown): SearchFacts | null {
 const engine = new EngineClient<DecodeRequest, DecodeEvent>(cipheyWorker, "Ciphey");
 let decoders: DecoderInfo[] = [];
 let ready = false;
+/** Whether Ciphey was ready before: a new worker says so again. */
+let started = false;
 let loadError: string | null = null;
 let search: Search | null = null;
 /** Whether the search waits for Ciphey to load. */
@@ -690,6 +697,8 @@ engine.on((event) => {
       loadError = null;
       decoders = event.decoders;
       performance.mark("ciphey-ready");
+      if (!started) clip.start();
+      started = true;
       if (search && waiting) {
         waiting = false;
         // The time limit starts when Ciphey starts searching, not while it downloads
@@ -761,7 +770,7 @@ function onUpdate(s: Search, update: SearchUpdate): void {
   s.graft.add(update.nodes);
   for (const r of update.results) {
     const node = s.graft.addResult(r, acceptedAs(r));
-    accepted.set(node, { checker: r.checker, checkerName: r.checkerName, description: r.description, confidence: r.confidence, elapsedMs: r.elapsedMs });
+    accepted.set(node, { checker: r.checker, checkerName: r.checkerName, description: r.description, confidence: r.confidence, deepPass: r.deepPass, elapsedMs: r.elapsedMs });
     // What the reader asked for now goes before an older answer
     if (s.found.length === 0) putFirst(s.shown.session, node.id);
     if (!s.found.includes(node)) s.found.push(node);
@@ -860,7 +869,7 @@ function shareButton(s: Shown, id?: string): HTMLElement {
         const { timeout, regex, sensitivity, topResults } = s.options;
         const answer = cardNode(s);
         shareInput.value = shareUrl(text, answer.parent === null ? null : answer.text, {
-          timeout: timeout === 5 ? null : timeout,
+          timeout: timeout === DEFAULTS.timeout ? null : timeout,
           sensitivity: sensitivity === "medium" ? null : sensitivity,
           all: topResults,
           crib: regex,
@@ -896,7 +905,7 @@ function openShared(): void {
   if (!shared) return;
   input.value = shared.slice(0, MAX_INPUT_CHARS);
   submit({
-    timeout: intField(fields, "timeout", 1, 60) ?? 5,
+    timeout: intField(fields, "timeout", 1, 60) ?? DEFAULTS.timeout,
     regex: fields.get("crib")?.slice(0, 1000) ?? "",
     sensitivity: choiceField(fields, "sensitivity", SENSITIVITIES) ?? "medium",
     topResults: fields.get("all") === "1",
@@ -904,8 +913,17 @@ function openShared(): void {
   });
 }
 
+/** Opens a text that the chat decoded, with its steps. It's in the history once, however often it's opened. */
+function openSteps(s: Session): void {
+  const kept = past.find(s.id);
+  if (!kept && settingsView.settings.keepHistory) past.add(s);
+  open(kept ?? s);
+}
+
 drawIcons();
 const handedOver = pickUp();
 if (handedOver) input.value = handedOver.slice(0, MAX_INPUT_CHARS);
 inputChanged();
-openShared();
+const steps = pickUpSteps();
+if (steps) openSteps(steps);
+else openShared();

@@ -10,11 +10,17 @@
 //! let detection = answer.detection.unwrap();
 //! assert_eq!(detection.checker, "lemmeknow");
 //! assert_eq!(detection.description, "Internet Protocol (IP) Address Version 4");
+//!
+//! let answer = DetectOutput::new("kcolc xis ta em teem", &DetectOptions::default());
+//! assert!(answer.reads_backwards);
+//! assert_eq!(answer.reversed.as_deref(), Some("meet me at six clock"));
 //! ```
 
 use serde::{Deserialize, Serialize};
 
-use crate::detection::{detect_plaintext, DetectOptions, Detection};
+use super::english::Reading;
+use super::not_found::cut;
+use crate::detection::{detect_plaintext, CheckerKind, DetectOptions, Detection};
 
 /// Result of the `detect_plaintext` tool.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -25,6 +31,13 @@ pub struct DetectOutput {
     pub is_plaintext: bool,
     /// What the checker that accepted the text found. Null if none accepted it.
     pub detection: Option<DetectionOutput>,
+    /// True if the text is English from right to left. `is_plaintext` can be true or false then:
+    /// without spaces, the English checker accepts some sentences written backwards.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reads_backwards: bool,
+    /// The text turned round, cut to 120 characters, if it `reads_backwards`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reversed: Option<String>,
     /// The checkers that ran, in order, such as
     /// `["lemmeknow", "json", "password", "english", "code"]`.
     pub checkers: Vec<String>,
@@ -34,15 +47,34 @@ impl DetectOutput {
     /// Runs the checks `options` asks for on `text`.
     pub fn new(text: &str, options: &DetectOptions) -> Self {
         let detection = detect_plaintext(text, options);
+        let reversed = turned_round(text, detection.is_some(), options);
         Self {
             is_plaintext: detection.is_some(),
             detection: detection.as_ref().map(DetectionOutput::from),
+            reads_backwards: reversed.is_some(),
+            reversed,
             checkers: options
                 .enabled_checkers()
                 .map(|kind| kind.id().to_string())
                 .collect(),
         }
     }
+}
+
+/// `text` turned round and cut to 120 characters, if `options` ask for the English checker and it
+/// accepts that. If `text` `is_plaintext` as it is, its letters have to make more sense the other
+/// way round too.
+fn turned_round(text: &str, is_plaintext: bool, options: &DetectOptions) -> Option<String> {
+    let mut checkers = options.enabled_checkers();
+    if !checkers.any(|kind| kind == CheckerKind::English) {
+        return None;
+    }
+    if is_plaintext && Reading::of(text, 0.0).reversed.is_none() {
+        return None;
+    }
+    let reversed: String = text.trim().chars().rev().collect();
+    let english = options.clone().checkers([CheckerKind::English]);
+    detect_plaintext(&reversed, &english).map(|_| cut(reversed.chars()))
 }
 
 /// What one of ciphey's plaintext checkers found.
@@ -87,7 +119,36 @@ fn tidy_confidence(confidence: f32) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use super::tidy_confidence;
+    use super::*;
+
+    #[test]
+    fn english_backwards_is_recognised() {
+        let detect = |text: &str| DetectOutput::new(text, &DetectOptions::default());
+        let reverse = |text: &str| text.chars().rev().collect::<String>();
+        for text in [
+            "whatarethenamesofkiryuschikcenandichibanscrawfish",
+            "The names of the brothers were on the door.",
+            "\"Would you not?\" \"Truly, madame, I think so.",
+        ] {
+            assert!(!detect(text).reads_backwards, "{text}");
+            let answer = detect(&reverse(text));
+            assert!(answer.reads_backwards, "{text}");
+            assert_eq!(answer.reversed.as_deref(), Some(text));
+        }
+        // Letters that say nothing, the letter pairs of English, and a format
+        for text in [
+            "qzxjvkwpfmdhgtlbnrcysa",
+            "borilearofe s me dan arom sthe and imm mancthan tosens",
+            "192.168.0.1",
+        ] {
+            let answer = detect(&reverse(text));
+            assert_eq!((answer.reads_backwards, answer.reversed), (false, None));
+        }
+        // Nobody asked for English
+        let formats = DetectOptions::new().checkers([CheckerKind::LemmeKnow]);
+        let text = reverse("The names of the brothers were on the door.");
+        assert!(!DetectOutput::new(&text, &formats).reads_backwards);
+    }
 
     #[test]
     fn confidences_keep_their_decimal_form() {

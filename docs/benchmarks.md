@@ -219,3 +219,30 @@ With `--regex 'flag\{[^}]*\}'` and a 5,000 word wordlist.
 | `startup/cli/plaintext_cache_hit` | 4.52 ms | 4.49 ms – 4.57 ms |
 | `startup/cli/plaintext_fresh_db` | 49.47 ms | 48.83 ms – 50.63 ms |
 | `startup/cli/base64_fresh_db` | 71.08 ms | 70.66 ms – 72.41 ms |
+
+## Against Python Ciphey 5.14
+
+<a href="https://cdn.jsdelivr.net/gh/bee-san/Ciphey@d41d19946234477346fede14dadf8c351cc469e6/media/tui-video/out/fast.mp4"><img src="https://cdn.jsdelivr.net/gh/bee-san/Ciphey@d41d19946234477346fede14dadf8c351cc469e6/media/tui-video/out/fast.gif" alt="A terminal runs time ciphey -d on a Base64 string. Ciphey prints 'Ciphey is very fast' and the path Base64 → Hexadecimal → caesar, and bash reports real 0m0.157s. A chart then compares Ciphey's 0.19 s (the median of 10 runs) with no answer after 60 s for Python Ciphey 5.14.0 on the same input."></a>
+
+<sub>▶ <a href="https://cdn.jsdelivr.net/gh/bee-san/Ciphey@d41d19946234477346fede14dadf8c351cc469e6/media/tui-video/out/fast.mp4">Watch the clip</a> (16 s)</sub>
+
+Three layers (ROT13, then hex, then Base64) come off in 0.16 s, measured by bash's `time` in a real recording. Here is the same comparison for more inputs, against Python Ciphey 5.14, the version Ciphey replaces:
+
+| Input | Ciphey | Python Ciphey 5.14 |
+| --- | --- | --- |
+| Base64 | 0.11 s | 0.92 s |
+| Hex → Base64 | 0.14 s | 1.02 s |
+| ROT13 → Hex → Base64 | 0.19 s | no answer within 60 s |
+| URL → Base64 → Hex | 0.24 s | 1.15 s |
+| Base64 ×4 | 0.41 s | 0.78 s |
+| Hex → Base32 → Base64 → Hex | 0.54 s | 0.72 s, wrong answer |
+| ROT13 → Hex → Base64 → Base32 | 1.15 s | no answer within 60 s |
+
+<sub>Wall-clock median of 10 runs per input (Python Ciphey: 3) on a shared 16-CPU Linux machine, Ciphey at 47bd16d6 with the y/N prompt off and a fresh <code>$HOME</code> per run so its cache can't help. Every run was capped at 60 s. The script and raw numbers are in <a href="https://github.com/bee-san/Ciphey/tree/media/readme-videos/media/tui-video/bench"><code>media/tui-video/bench</code></a> on the <code>media/readme-videos</code> branch.</sub>
+
+Where both get the right answer, Ciphey is 1.9 to 8.6 times faster. Where does the speed come from?
+
+- It's Rust.
+- An A* search tries the most promising chains of decoders first.
+- Every decoder runs in parallel with [Rayon](https://github.com/rayon-rs/rayon), on up to 10 candidate texts at a time.
+- Answers are cached in `~/.ciphey/database.sqlite`, so the same input a second time comes back in milliseconds.

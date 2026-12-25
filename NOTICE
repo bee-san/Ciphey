@@ -43,3 +43,18 @@ Fonts, in ciphey-mcp only (src/bin/ciphey-mcp/fonts)
 - DejaVu Sans Mono (https://dejavu-fonts.github.io): Bitstream Vera Fonts Copyright,
   Copyright (c) 2003 by Bitstream, Inc.; DejaVu changes are in the public domain.
 Both are subsets. Their full licenses are next to them.
+
+Button sounds, on the website only (web/src/shell/sounds/hi75.flac)
+-------------------------------------------------------------------
+The "HI-75 soft" recordings of button-sounds (https://buttons.joshwcomeau.com/), cut and joined:
+
+MIT License
+
+Copyright (c) 2026-present Josh Comeau
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

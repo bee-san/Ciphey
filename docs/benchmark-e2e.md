@@ -4,6 +4,7 @@ How well and how fast the `ciphey` binary decodes, measured on a frozen corpus, 
 corpus run through ciphey 0.12.0 (the last release before the baseline), Python Ciphey 5.14.0 and CyberChef's
 Magic. Decoder PRs use its quick subset to show they don't make Ciphey slower or worse
 ([benches/README.md](../benches/README.md#end-to-end-benchmark-the-check-for-decoder-prs)).
+[agent-benchmark.md](agent-benchmark.md) runs language models on the same corpus.
 
 | Path | What |
 |---|---|
@@ -330,19 +331,22 @@ times don't compare.
   this run, cracks them: 16 of 16.
 * `language`: German, French and Italian pass in every form, Spanish only as hex, the other eight
   languages not at all ([#1161](https://github.com/bee-san/Ciphey/issues/1161)).
-* `short`: the same six cases as in the baseline ([#1255](https://github.com/bee-san/Ciphey/issues/1255)).
+* `short`: the same six cases as in the baseline. [#1270](https://github.com/bee-san/Ciphey/pull/1270),
+  merged after this run, finds five of them: 14 of 15. The sixth is `go` in a Caesar cipher. It
+  also solves three of the encodings below, which have short plaintexts: Chuck Norris (`hi mom`),
+  Pikalang (`dog`) and Whitespace (`Run.`).
 * `flag` and `long`: a flag under Vigenère, and a long text in Base64 inside hex.
 * `chain`: 9, 10, 8 and 3 of the ten chains of 2, 3, 4 and 5 layers are solved.
-* `no_answer`: random capitals (Hill) and English-like letters (Baconian behind ROT47)
-  ([#1256](https://github.com/bee-san/Ciphey/issues/1256)).
+* `no_answer`: random capitals (Hill) and English-like letters (Baconian behind ROT47). Neither has
+  an answer since [#1256](https://github.com/bee-san/Ciphey/issues/1256), see below.
 * `encoding` and `classical`: five encodings from the expected failures (UTF-7, Chuck Norris,
   Manchester, Pikalang, Whitespace), T9 with a word outside its dictionary, two zero-width texts
   and the acrostic (the cover text is taken for the plaintext), the 26-letter Baconian (read as
   Four-square), ADFGX and ADFGVX, and one substitution, one Playfair and one Hill cipher.
 
 Four cases that the baseline solved are lost: `enc.bacon26.1`, `enc.zero_width_sep.1`,
-`lang.es.base64` and `lang.es.plain`. The corpus also doesn't show what the rule below costs on
-plain Vigenère.
+`lang.es.base64` and `lang.es.plain`. The corpus also doesn't show what the rule below cost on
+plain Vigenère in that version.
 
 ## Inputs with no answer: the release gate
 
@@ -358,12 +362,21 @@ key chosen to make the output read well). Encodings are *fixed*: their input has
 (`--regex`) or a wordlist accepted the plaintext, or `--top-results` asked for all of them:
 
 * Behind one free step, an English answer needs four letters. The checker also takes a letter or two
-  with an accent, which Base91 makes of random text.
+  with an accent, which Base91 makes of random text. Text without spaces also has to be likelier in
+  English than by chance, by more than the number of keys that were tried. So do the answers of four
+  decoders that made English of random text alone
+  ([#1256](https://github.com/bee-san/Ciphey/issues/1256)): Hill (157,248 keys of 2×2), and by a
+  margin of their own the null cipher, T9, and Baconian in the letter case of a text behind another
+  cipher.
 * Behind two, both must be transforms that people stack (Caesar, ROT47, ROT18, Atbash, Reverse,
-  Reverse each word, the rail fence). At least 60% of the words must be known, with six letters or
-  more in those of three letters and up. A CTF flag with a flag word in its prefix will do too.
-* Other paths are never searched. A final Reverse right after a key-fitting step doesn't count as a
-  step: "repeating-key XOR, then reverse" is a real layering.
+  Reverse each word, the rail fence), or Reverse or Reverse each word and then Affine, Beaufort or
+  Vigenère. The answer has to be 1,000 times likelier in English than the number of readings
+  explains. Behind two transforms, or a reversal and Vigenère, known words will do instead: at least
+  60% of them, with six letters or more in those of three letters and up. So will a CTF flag with a
+  flag word in its prefix behind two transforms.
+* Other paths are left to [the deep pass](#the-deep-pass), if there is time for it. A final Reverse
+  right after a key-fitting step doesn't count as a step: "repeating-key XOR, then reverse" is a real
+  layering.
 
 **Result** on corpus v1 (2026-12-23, `run.py` with its defaults, both builds in one run on a GitHub
 Actions runner with 4 logical CPUs; "before" is master at `4936513e`):
@@ -387,20 +400,216 @@ between (ROT13 and Reverse, ROT47 around Base64, Vigenère and Reverse, ...).
 | pairs of ciphers solved | 221/256 | 30/256 | 216/256 |
 | pairs of ciphers with a wrong answer | 18 | 9 | 5 |
 
-The middle column is an earlier version of the rule, in an earlier build. What the rule gives up is
+The middle column is an earlier version of the rule, in an earlier build. What the rule gave up was
 Vigenère under Reverse, which was found 6 times in 32 before: behind another cipher the key-fitting
-crackers make English of random letters too often. A crib (`--regex` with a word of the plaintext)
-switches the rule off, and found 3 of 10 such sentences in 10 s each.
+crackers make English of random letters too often.
 
-It also costs plain Vigenère, which these inputs don't cover. Atbash and then Beaufort undoes Vigenère
-too, and Beaufort's key search is the better one, so the search found many keys that way. Of 100
-held-out sentences of 30 to 79 letters under five keys, master found 62 before the rule (34 of them
-via Atbash and Beaufort) and finds 28 with it; with the ciphertext reversed, 62 before and none now
-([#1254](https://github.com/bee-san/Ciphey/issues/1254)).
+**Vigenère** ([#1254](https://github.com/bee-san/Ciphey/issues/1254)). The rule cost plain Vigenère too,
+which these inputs don't cover. Atbash and then Beaufort undoes Vigenère, and Beaufort's key search was
+the better one, so the search found many keys that way. Now the Vigenère cracker finds them itself: it
+looks for the key with the most English letter pairs, improves it with quadgrams, and only answers if
+the plaintext is 1,000 times likelier in English than the number of keys explains. That is enough to
+allow it behind a reversal. 100 held-out sentences of 30 to 79 letters under `KEY`, `LEMON`, `CIPHER`,
+`SECRET` and `CRYPTO` (2026-12-24, 5 s timeout, no crib):
+
+| | before the rule (`4936513e`) | with the rule (`b77524e0`) | with the new key search |
+|---|---:|---:|---:|
+| Vigenère: right | 58 | 31 | 94 |
+| ... of them via `Vigenere` / `atbash → Beaufort` | 31 / 27 | 31 / 0 | 94 / 0 |
+| Vigenère, then reversed: right | 58 | 0 | 94 |
+| wrong answers, both sets (200 inputs) | 34 | 2 | 0 |
+| inputs without a plaintext answered | | 6/390 | 6/390 |
+| pairs of ciphers solved | | 216/256 | 232/256 |
+
+The six that are missing have 30 to 41 letters, too few for a key of five or six. The corpus v1 verdicts
+are the same with the new key search as without it.
+
+**Behind one free step** (2026-12-24, both builds in one run on a GitHub Actions runner; "before" is
+master at `b77524e0`):
+
+| | before | with the evidence |
+|---|---:|---:|
+| `no_answer` answered (false positives) | 2/39 | 0/39 |
+| all cases correct | 315/376 | 317/376 |
+| the 390 inputs without a plaintext answered | 6/390 | 1/390 |
+| pairs of ciphers solved | 216/256 | 217/256 |
+| Hill, held-out text of 20 to 60 letters, right / wrong | 136 / 3 of 150 | 135 / 1 of 150 |
+| T9, first 2 to 10 words of held-out sentences, right / wrong | 80 / 52 of 150 | 77 / 52 of 150 |
+
+The answer that is left is the input itself, which the English checker accepts: `uerous am the e
+whered be s men ttomullyseasththeveve pe of`. The rule loses one Hill plaintext of 20 letters, and
+T9 pairs of three-letter words such as `288 968` (`but you`): one in five random pairs of three
+digits from 2 to 9 reads as two words as well.
+
+**Behind a reversal** (2026-12-24, both builds in one run on a GitHub Actions runner; "before" is
+master at `ed7c5a25`). The rule had also stopped the search from finding Affine and Beaufort under
+Reverse, which builds from October to December did, such as
+`zoybkgpeotgfyzeydtgtcewyzeomipywbsocugtczncpgngzk`. And its test for known words turned down
+sentences with a few names or typing mistakes in them. Now the evidence for the whole answer is
+compared with the number of readings (`src/decoders/evidence.rs`). 100 held-out sentences of 40 to 80
+letters for each row and column, right / wrong:
+
+| encrypted with | no spaces, before | no spaces, now | as written, before | as written, now |
+|---|---:|---:|---:|---:|
+| Affine, then reversed | 0 / 20 | 100 / 0 | 0 / 0 | 100 / 0 |
+| reversed, then Affine | 0 / 19 | 100 / 0 | 0 / 0 | 100 / 0 |
+| Atbash, Caesar, then reversed | 0 / 23 | 100 / 0 | 0 / 1 | 100 / 0 |
+| Beaufort, then reversed | 0 / 1 | 99 / 0 | 0 / 1 | 76 / 0 |
+| Vigenère, then reversed | 100 / 0 | 100 / 0 | 99 / 0 | 99 / 0 |
+| Caesar, then reversed | 85 / 15 | 100 / 0 | 100 / 0 | 100 / 0 |
+| Atbash, then reversed | 77 / 23 | 100 / 0 | 99 / 1 | 99 / 1 |
+| ROT47, then reversed | 87 / 13 | 100 / 0 | 100 / 0 | 100 / 0 |
+| rail fence, then reversed | 41 / 59 | 73 / 27 | 100 / 0 | 100 / 0 |
+| Affine, Caesar, Atbash or Beaufort alone | 400 / 0 | 400 / 0 | 376 / 0 | 376 / 0 |
+
+Of all 4,400 inputs of that test, which has other pairs too, 3,735 are solved instead of 2,569, with
+43 wrong answers instead of 248, and none that was right before is lost. Most of the wrong ones left are
+a rail fence read with a letter or two at the wrong end. A substitution under Reverse, and Affine under
+a rail fence, are for the deep pass.
+
+| | before | now |
+|---|---:|---:|
+| `no_answer` answered (false positives) | 0/39 | 0/39 |
+| all cases correct | 325/376 | 329/376 |
+| wrong answers | 10 | 6 |
+| the 390 inputs without a plaintext answered | 1/390 | 1/390 |
+| 2,700 others without one (patterns, few letters, shuffled letters, one-time pads, ...) answered | 416 | 154 |
+| run time per case, geometric mean | 1 | 1.02 |
 
 **Giving up early.** Most of the search space of an input without a plaintext is paths that the rule
 leaves out, so the search runs out of them and answers "not found" instead of running to the timeout:
-0.16 s at the median for the `no_answer` cases above, instead of 5.34 s.
+0.16 s at the median for the `no_answer` cases above, instead of 5.34 s (later 0.28 s, and 0.34 s with the deep pass).
+
+### The deep pass
+
+The search used to end there, a second into a budget of 5, 10 or 30. Now it goes on with the pairs of
+ciphers that people do stack and that the rule above leaves out
+([`src/searchers/deep_pass.rs`](../src/searchers/deep_pass.rs)), in three stages:
+
+1. Reverse and then a transposition or one of the quick crackers; a rail fence and then Affine,
+   Vigenère or Beaufort, and the other way round; Caesar, Atbash or Affine and then a transposition; and
+   most of these under Reverse too.
+2. A substitution by itself, for which the first pass only takes a quick look at texts of 100 letters or
+   more, and Reverse and then one of the slow crackers (substitution, Bifid, four-square, ...).
+3. A rail fence and then a substitution, Porta, Autokey, Trithemius, Hill or Bifid.
+
+It starts from the input, from what encodings make of it, and from what encodings make of the output of
+one cipher (`rot47 → Base64 → Vigenère`).
+
+So many readings need more evidence. The letters of an answer have to be 100,000 times likelier in English
+than the number of keys on its path explains (`margin_over_choices` in `freedom.rs`), however good its words
+are. The checkers also accept a sentence with a few letters at the wrong end, so a stage is searched to its
+end and its best reading is the answer, with a preference for the usual keys: a rail fence without an
+offset, a small skip. It doesn't depend on the number of threads.
+
+The Vigenère and Beaufort crackers go by letter pairs, and under a rail fence the letters aren't next to their
+neighbours. [`fenced_key.rs`](../src/decoders/fenced_key.rs) looks for the key and the fence together.
+
+**Result** (2026-12-24, both builds in one run on GitHub Actions runners with 4 logical CPUs, 30 s timeout;
+"before" is master at `7a105428`). 11,800 sentences of 40 to 80 letters from four novels that Ciphey's tables
+weren't made from, behind 59 stacks of two or three ciphers; three sentences each where a substitution is one
+of them. Right / wrong of 100:
+
+| encrypted with | no spaces, before | no spaces, now | as written, before | as written, now |
+|---|---:|---:|---:|---:|
+| rail fence, then Affine | 0 / 0 | 99 / 1 | 0 / 1 | 98 / 1 |
+| rail fence, then Vigenère | 0 / 1 | 94 / 1 | 0 / 0 | 96 / 0 |
+| Vigenère, then rail fence | 0 / 0 | 94 / 1 | 0 / 0 | 98 / 0 |
+| rail fence, Affine, then reversed | 0 / 1 | 99 / 1 | 0 / 0 | 100 / 0 |
+| substitution, then reversed | 0 / 0 | 85 / 14 | 0 / 0 | 92 / 8 |
+| columnar transposition, then reversed | 0 / 16 | 80 / 19 | 4 / 1 | 98 / 2 |
+| columnar transposition, then Caesar | 0 / 0 | 95 / 4 | 0 / 0 | 100 / 0 |
+| Porta, then reversed | 0 / 0 | 99 / 0 | 0 / 0 | 98 / 0 |
+| Bifid, then reversed | 0 / 1 | 95 / 1 | 0 / 1 | 97 / 1 |
+| Vigenère, Base64, then ROT47 | 0 / 0 | 95 / 0 | 0 / 0 | 95 / 0 |
+| rail fence, Vigenère, then Base64 | 0 / 0 | 94 / 0 | 0 / 0 | 92 / 0 |
+| skip cipher, then reversed | 0 / 99 | 1 / 99 | 93 / 6 | 93 / 7 |
+| Playfair, then rail fence | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| columnar transposition, then Vigenère | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 0 |
+
+| | before | now |
+|---|---:|---:|
+| all 11,800: right / wrong / nothing | 1,343 / 237 / 10,220 | 10,115 / 375 / 1,310 |
+| 4,430 texts without a plaintext (random, shuffled, one-time pads, patterns, ...) answered | 255 | 255 |
+| corpus v1: right / wrong of 376 | 329 / 6 | 329 / 6 |
+| `no_answer` answered (false positives) | 0/39 | 0/39 |
+| time for a short text without a plaintext, mean | 0.41 s | 0.65 s |
+| time per case of corpus v1 that both solve, geometric mean | 1 | 1.03 |
+
+Nothing that was right before is lost. The deep pass gave 9,141 of the answers, and 8,992 (98%) are the
+plaintext to the letter. Of the 149 others, 100 have six letters or fewer wrong (`fordan` for `jordan`: a
+substitution of a text with one J) and 32 have a few letters at the wrong end. None is gibberish. In these
+inputs every text has a plaintext, so the `confidence` of such an answer is a more careful 0.8.
+
+Of the texts without a plaintext, the one that came nearest had 4 times the evidence that its number of keys
+explains, not 100,000 times. Of the 1,685 wrong or missing answers, 1,000 are pairs that no stage has: Playfair
+under a rail fence, and Vigenère with a columnar transposition or a scytale, which need a key search of their
+own, as the rail fence did. A skip cipher under Reverse is found by the first pass, which starts reading at
+the wrong letter.
+
+It is on everywhere, without an option: it runs only if there is no answer yet, and it is quick. For a text
+without a plaintext it adds a quarter of a second to a sentence, and 0.3 to 0.9 s on average to 100 to 800
+letters (252 texts, the slowest search took 3.1 s). On one thread a sentence takes 1.0 s instead of 0.6 s and
+300 letters 2.5 s instead of 1.6 s. The website's WebAssembly is slower: seven answers of the deep pass took
+1.4 to 4.5 s of CPU there and nine texts without a plaintext 0.9 to 5.1 s (Node 26 on a shared server), so its
+default time limit is 10 s, not 5.
+With `--regex`, `--wordlist` or `--top-results` the first pass leaves nothing out, so there is no deep pass.
+
+### Short substitutions
+
+A substitution has 26! keys, and in 50 letters without spaces many of them make something that looks like
+English. The cracker used to go by letter quadgrams alone. It left texts under 60 letters out, and of longer
+ones it often took a wrong key for the right one. Now the words that the plaintext splits into, and which of
+them follow each other, decide between the keys
+([`src/decoders/substitution_key.rs`](../src/decoders/substitution_key.rs)). Their probability in English can
+be compared with chance and with the other keys, so the cracker knows how sure it is:
+
+* It answers if the text is 100,000 times likelier as English under this key than the number of keys and
+  chance explain, and the other keys leave less than one letter in 1,000 in doubt.
+* Otherwise the likeliest keys are near misses. `collar`, `dollar` and `follar twenty the relentless beating
+  heat was beginning to` are three readings of one text, and nothing in it says which is right.
+
+**Result** (2026-12-25, both builds on one busy 8-CPU host, 20 s timeout; "before" is master at `66261d5d`).
+Texts from three novels that Ciphey's tables weren't made from and from Simple English Wikipedia, under a random
+key each. Right / wrong in %, the rest had no answer:
+
+| letters | no spaces, before | no spaces, now | then reversed, before | then reversed, now |
+|---:|---:|---:|---:|---:|
+| 40 | 0 / 1 | 24 / 1 | 0 / 2 | 20 / 2 |
+| 50 | 0 / 1 | 39 / 2 | 0 / 0 | 36 / 2 |
+| 60 | 21 / 20 | 52 / 0 | 22 / 10 | 48 / 0 |
+| 80 | 34 / 30 | 61 / 1 | 38 / 22 | 64 / 2 |
+| 100 | 33 / 28 | 73 / 4 | 36 / 22 | 72 / 4 |
+| 150 | 53 / 25 | 77 / 2 | 56 / 22 | 74 / 2 |
+
+100 texts for each length, and 50 reversed ones. Seven of the texts without spaces ran into the timeout while
+the host was busy, and count by a second run with 60 s. The cracker was tuned on other texts from the same
+sources, and 377 of these 600 share a passage with one of them. It isn't better on those: 51% right and 2%
+wrong, and 57% and 1% on the other 223.
+
+With their spaces, 135 of 300 texts of 30 to 150 letters are right and 6 wrong, instead of 96 and 58. In all
+these sets 22 answers are wrong. Six are other decoders' and the same before. The other 16 are mostly a letter
+or two off, often in a name (`danbig` for `danzig`).
+
+Of the 262 texts without spaces that had no answer, 141 have the plaintext among the near misses (for those over
+120 letters, its start, which is what a near miss shows).
+
+| | before | now |
+|---|---:|---:|
+| 144 texts in Base64 or a rail fence as well, or in ADFGX: right / wrong | 38 / 33 | 64 / 10 |
+| 460 texts in Caesar, Affine, Vigenère, a rail fence and others: right / wrong | 419 / 2 | 419 / 2 |
+| 256 pairs of ciphers: right / wrong | 234 / 3 | 234 / 3 |
+| 390 inputs without a plaintext answered | 1 | 1 |
+| corpus v1: right / wrong of 376 | 328 / 6 | 329 / 6 |
+| CPU time for random letters without a plaintext | 1 | 1.07 |
+
+The price is that a text has no answer any more if one of its letters is in doubt. Of the 351 substitutions and
+ADFGX texts that were right before, 47 aren't now: 34 have no answer, 6 have a letter or two wrong, and 7 ran into
+the timeout on the busy host.
+
+The first pass takes a quick look at texts of 100 letters or more, 8 ms on average for one that isn't a
+substitution. Everything else waits for the second stage of the deep pass, so no other answer waits for it:
+Caesar, Affine and Vigenère take the CPU time they took before.
 
 **The gate.** Before a release is created, `.github/workflows/release.yml` builds `ciphey` and runs
 

@@ -73,6 +73,13 @@ class Decode(unittest.TestCase):
         steps = [(step["decoder"], step["key"]) for step in answer["path"]]
         self.assertEqual(steps, [("Base64", None), ("Hexadecimal", None), ("caesar", "13")])
 
+    def test_a_reversed_affine_cipher_within_the_default_timeout(self):
+        # A message of a user of the Discord bot, which has 10 seconds for it. 6.0.0 found nothing
+        answer = ciphey.decode("zoybkgpeotgfyzeydtgtcewyzeomipywbsocugtczncpgngzk", timeout_secs=10)
+        self.assertEqual(answer["plaintext"], "whatarethenamesofkiryuschikcenandichibanscrawfish")
+        steps = [(step["decoder"], step["key"]) for step in answer["path"]]
+        self.assertEqual(steps, [("Reverse", None), ("Affine", "a=25, b=6")])
+
     def test_plaintext_has_no_path(self):
         answer = ciphey.decode("192.168.0.1")
         self.assertEqual((answer["status"], answer["path"]), ("decoded", []))
@@ -129,6 +136,8 @@ class OtherTools(unittest.TestCase):
                         "truncated": False,
                         "key": "13",
                         "is_plaintext": True,
+                        "score": 0.76,
+                        "known_words": 1.0,
                         "detection": {
                             "checker": "english",
                             "description": "Words",
@@ -195,6 +204,7 @@ class OtherTools(unittest.TestCase):
         self.assertIn("b64", decoders["base64"]["aliases"])
         self.assertIsNone(decoders["base64"]["key_format"])
         self.assertIsNotNone(decoders["vigenere"]["key_format"])
+        self.assertEqual(decoders["affine"]["key_example"], "a=5, b=8")
 
     def test_identify(self):
         guesses = ciphey.identify("5f4dcc3b5aa765d61d8327deb882cf99")["guesses"]
