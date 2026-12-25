@@ -117,7 +117,7 @@ impl Crack for Decoder<ZalgoTextDecoder> {
 }
 
 /// Whether `text` has enough combining marks. Doesn't allocate.
-fn is_zalgo(text: &str) -> bool {
+pub(crate) fn is_zalgo(text: &str) -> bool {
     if text.is_ascii() {
         return false;
     }
