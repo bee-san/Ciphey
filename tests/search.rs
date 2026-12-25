@@ -34,9 +34,12 @@ fn steps(input: &str, options: SearchOptions, budget: Duration) -> (Search, Vec<
     (search, steps)
 }
 
-/// Options with a timeout long enough for unoptimised builds
+/// Long enough for unoptimised builds: WebAssembly's takes over 30 s for some searches on a slow
+/// machine
+const TIMEOUT_SECS: u32 = 60;
+
 fn options() -> SearchOptions {
-    SearchOptions::default().timeout(Duration::from_secs(30))
+    SearchOptions::default().timeout(Duration::from_secs(TIMEOUT_SECS.into()))
 }
 
 #[test]
@@ -536,7 +539,7 @@ fn the_answer_is_what_the_command_prints() {
         assert_eq!(answer.status, status, "{input:?}");
         assert_eq!(
             without_time(answer),
-            without_time(printed(input, 30)),
+            without_time(printed(input, TIMEOUT_SECS)),
             "{input:?}"
         );
     }
