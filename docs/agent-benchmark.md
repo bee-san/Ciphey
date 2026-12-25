@@ -175,3 +175,25 @@ after a Ciphey release that changes the tools or the search, run an old model ag
 
 Every session's result, with the model's answer, is in
 [`benches/data/e2e/agent-2026-12-24.tsv`](../benches/data/e2e/agent-2026-12-24.tsv).
+
+## The race in the README
+
+The film in the README is a demonstration on one message, not a benchmark. It was run on 25 December 2026:
+
+> Decode this: MQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=
+
+That is Base32 of Base64 of "we have run out of biscuits please remain calm".
+
+| | Runs | Right | Time, median |
+|---|---:|---:|---:|
+| Claude Opus 5.6 | 10 | refused all 10 | |
+| Claude Haiku 5.5 | 5 | 3 | 58.3 s |
+| Ciphey's website | 7 | 7 | 0.6 s |
+
+* **The models** ran in Claude Code 2.1.358 with no tools, no internet and a fresh session for every run. Haiku's time is from sending the question to the last word of the answer. Its two wrong answers said "remain in calm".
+* **The website** ran in Chromium with a fresh profile for every run. Its time is from pressing Identify to the answer showing.
+* **After a refusal**, Claude Code normally [tries older models](#refusals). In five of Opus's runs that was on: the older models refused too in four, and Claude Opus 4.8 got it right in the fifth, after 112 seconds. In the other five it was off.
+* **Two other messages** were tried first, both with a Caesar cipher in them. Opus 5.6 and Haiku 5.5 refused both, five times out of five each. The film has this message because Haiku answers it.
+* The machine was busy with other work. The film shows the median run of Haiku and of the website.
+
+Every run is in [`results.json`](https://github.com/bee-san/Ciphey/blob/1bf5d46fa56e3b6382cc43882c2393b768240177/media/readme-films/race/results.json).
