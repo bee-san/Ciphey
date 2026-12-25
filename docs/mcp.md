@@ -5,7 +5,8 @@
 If your AI can run commands (Claude Code, Codex, Kiro and friends), paste this to it:
 
 ```text
-Install the Ciphey MCP server for me: https://github.com/bee-san/Ciphey/blob/master/docs/mcp.md
+Install the Ciphey MCP server for me:
+https://github.com/bee-san/Ciphey/blob/master/docs/mcp.md
 ```
 
 Otherwise, find your app below:
@@ -170,7 +171,7 @@ If the tools are there but nothing answers, check that `ciphey-mcp --version` pr
 
 ## Good to know
 
-- What it can do: [the ten tools and their answers](mcp-tools.md).
+- What it can do: [the tools and their answers](mcp-tools.md). `guard` needs Ciphey 0.14 or later.
 - Some models refuse some decoding requests, with Ciphey or without. In [our agent benchmark](agent-benchmark.md#refusals), 28% of 4,476 sessions with three Claude models ended in a refusal by the provider's safeguards. [The website](https://bee-san.github.io/Ciphey/) has no model in between, so paste the text there instead.
 - Chats on a website, such as claude.ai, can't start a program on your computer, so this doesn't work there.
 - Privacy: `ciphey-mcp` makes no network connections, writes no files and collects nothing. Your assistant's provider still sees your chat. The full [privacy policy](https://bee-san.github.io/Ciphey/privacy.html) covers the rest.
