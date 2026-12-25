@@ -166,8 +166,8 @@ pub(super) fn letter_values(text: &str) -> impl Iterator<Item = u8> + '_ {
 }
 
 /// Whether `evidence` for its key (see [`periodic_key`](super::periodic_key)) and its words tell
-/// `plaintext` from what a wrong key makes.
-fn is_proven(plaintext: &str, evidence: f64) -> bool {
+/// `plaintext` from what a wrong key makes. The Beaufort decoder asks the same of its keys.
+pub(super) fn is_proven(plaintext: &str, evidence: f64) -> bool {
     if is_marked_ctf_flag(plaintext) {
         return evidence >= MIN_EVIDENCE_FOR_FLAG;
     }

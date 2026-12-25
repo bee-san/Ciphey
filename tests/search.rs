@@ -598,7 +598,7 @@ fn a_search_that_found_nothing_reports_what_it_did() {
 /// A Beaufort text that the cracker rejects and the search finds nothing for: the report says
 /// which key came nearest, so a caller can try it.
 fn a_rejected_cipher_says_how_near_it_came() {
-    let input = "skaugchrnhcgaxtnlacrxjyrqdgwoadm";
+    let input = "wxcymthtjkealaznstfbyo";
     let answer = Search::new(input, options()).unwrap().into_answer();
     assert_eq!(answer.status, DecodeStatus::NotFound);
     let miss = answer
@@ -606,8 +606,18 @@ fn a_rejected_cipher_says_how_near_it_came() {
         .iter()
         .find(|miss| miss.path.iter().any(|step| step.decoder == "Beaufort"))
         .unwrap_or_else(|| panic!("no Beaufort near miss: {:?}", answer.near_misses));
-    assert_eq!(miss.text, "whatachangeyouhavemadeinyourself");
+    assert_eq!(miss.text, "whatsallthathedemanded");
     assert_eq!(miss.path.len(), 1);
-    assert_eq!(miss.path[0].key.as_deref(), Some("ORANGE"));
-    assert!(miss.score > 0.5, "{}", miss.score);
+    assert_eq!(miss.path[0].key.as_deref(), Some("SECRET"));
+    assert!(miss.score > 0.2, "{}", miss.score);
+
+    // A short Beaufort text that the cracker rejected before the shared key search solves
+    let answer = Search::new("skaugchrnhcgaxtnlacrxjyrqdgwoadm", options())
+        .unwrap()
+        .into_answer();
+    assert_eq!(answer.status, DecodeStatus::Decoded);
+    assert_eq!(
+        answer.plaintext.as_deref(),
+        Some("whatachangeyouhavemadeinyourself")
+    );
 }
