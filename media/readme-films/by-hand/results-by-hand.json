@@ -1,0 +1,1797 @@
+{
+ "message": {
+  "plaintext": "oh hai! i eated ur sammich. kthxbai",
+  "stages": [
+   "oh hai! i eated ur sammich. kthxbai",
+   "ha atb! b xtmxw nk ltffbva. dmaqutb",
+   "aGEgYXRiISBiIHh0bXh3IG5rIGx0ZmZidmEuIGRtYXF1dGI="
+  ],
+  "made_by": [
+   "caesar 7",
+   "base64"
+  ],
+  "message": "aGEgYXRiISBiIHh0bXh3IG5rIGx0ZmZidmEuIGRtYXF1dGI=",
+  "automatic_search": [
+   {
+    "status": "not_found",
+    "stopped_because": null,
+    "plaintext": null,
+    "timeout_secs": 30,
+    "seconds": 3.44
+   },
+   {
+    "status": "not_found",
+    "stopped_because": null,
+    "plaintext": null,
+    "timeout_secs": 30,
+    "seconds": 3.18
+   },
+   {
+    "status": "not_found",
+    "stopped_because": null,
+    "plaintext": null,
+    "timeout_secs": 30,
+    "seconds": 4.31
+   }
+  ]
+ },
+ "website": {
+  "captured": "2026-12-25T12:07:59.949Z",
+  "automatic_search_ms": 10422,
+  "automatic_search_said": "Ciphey tried everything it knows and found no answer.\n\nAdd a known part of the answer as required text in Settings. That helps most when the answer isn’t English.\nOr select a box below and choose a decoder by hand.\nSearch Again\nShare…\nFound in the Text\nSparkPost API Key aGEgYXRiISBiIHh0bXh3IG5rIGx0ZmZidmEuIGRt\nSee every match on the Identify page",
+  "after_by_hand": "Caesar, key 7\n\nStep 2, added by hand\n\nDetails\nBefore (35 characters)\nha atb! b xtmxw nk ltffbva. dmaqutb\nAfter (35 characters)\noh hai! i eated ur sammich. kthxbai\nHow It Was Decoded\n\nEvery letter moves on 7 places in the"
+ },
+ "shown": {
+  "raw": "raw/claude-haiku-5-5-5.json",
+  "when": "2026-12-25T12:03:27Z",
+  "load": 16.2216796875,
+  "model": "claude-haiku-5-5",
+  "served_by": [
+   "claude-haiku-5-5"
+  ],
+  "client": "Claude Code 2.1.358",
+  "prompt": "Ciphey’s automatic search found nothing in this. Work it out by hand instead: one decoder at a time, and say why you picked each one.\n\naGEgYXRiISBiIHh0bXh3IG5rIGx0ZmZidmEuIGRtYXF1dGI=",
+  "says": [
+   "The string ends in `=` and uses only letters and digits, which fits Base64, so I'll try that decoder first.",
+   "Base64 decodes to `ha atb! b xtmxw nk ltffbva. dmaqutb`. That is not readable English, but it has word lengths and letter patterns typical of a substitution or shift cipher. Next I'll try a Caesar cipher, which tries all 25 shifts.",
+   "The text is readable as LOLspeak. The Caesar shift of 7 (the 7th candidate, the one where `ha` becomes `oh`) gives:\n\n**`oh hai! i eated ur sammich. kthxbai`**\n\nThis is the LOLcat meme: \"Oh hai! I eated ur sammich. KTHXBAI.\"\n\nHow I got there, one decoder at a time:\n\n1. **Base64.** The string ends in `=` and contains only letters and digits, which is the Base64 signature. It decoded to `ha atb! b xtmxw nk ltffbva. dmaqutb`.\n2. **Caesar.** That output was not English but had word lengths and letter patterns typical of a letter-shift cipher. Caesar tries all 25 shifts, and only shift 7 produced readable text. Ciphey's automatic search reported no plaintext, probably because its English checker rejected this informal slang, so I read the candidates by eye."
+  ],
+  "tool_calls": [
+   {
+    "t": 2.614,
+    "name": "mcp__ciphey__decode_with",
+    "input": {
+     "decoder": "base64",
+     "text": "aGEgYXRiISBiIHh0bXh3IG5rIGx0ZmZidmEuIGRtYXF1dGI=",
+     "include_svg": false
+    }
+   },
+   {
+    "t": 6.578,
+    "name": "mcp__ciphey__decode_with",
+    "input": {
+     "decoder": "caesar",
+     "text": "ha atb! b xtmxw nk ltffbva. dmaqutb",
+     "include_svg": false,
+     "history": [
+      {
+       "text": "aGEgYXRiISBiIHh0bXh3IG5rIGx0ZmZidmEuIGRtYXF1dGI="
+      },
+      {
+       "decoder": "base64",
+       "text": "ha atb! b xtmxw nk ltffbva. dmaqutb"
+      }
+     ]
+    }
+   }
+  ],
+  "tool_results": [
+   {
+    "t": 2.827,
+    "result": {
+     "decoder": "Base64",
+     "status": "no_plaintext",
+     "candidates": [
+      {
+       "text": "ha atb! b xtmxw nk ltffbva. dmaqutb",
+       "truncated": false,
+       "key": null,
+       "is_plaintext": false,
+       "detection": null,
+       "flags": []
+      }
+     ],
+     "total_candidates": 1
+    }
+   },
+   {
+    "t": 6.717,
+    "result": {
+     "decoder": "caesar",
+     "status": "no_plaintext",
+     "candidates": [
+      {
+       "text": "ib buc! c yunyx ol muggcwb. enbrvuc",
+       "truncated": false,
+       "key": null,
+       "is_plaintext": false,
+       "detection": null,
+       "flags": []
+      },
+      {
+       "text": "jc cvd! d zvozy pm nvhhdxc. focswvd",
+       "truncated": false,
+       "key": null,
+       "is_plaintext": false,
+       "detection": null,
+       "flags": []
+      },
+      {
+       "text": "kd dwe! e awpaz qn owiieyd. gpdtxwe",
+       "truncated": false,
+       "key": null,
+       "is_plaintext": false,
+       "detection": null,
+       "flags": []
+      },
+      {
+       "text": "le exf! f bxqba ro pxjjfze. hqeuyxf",
+       "truncated": false,
+       "key": null,
+       "is_plaintext": false,
+       "detection": null,
+       "flags": []
+      },
+      {
+       "text": "mf fyg! g cyrcb sp qykkgaf. irfvzyg",
+       "truncated": false,
+       "key": null,
+       "is_plaintext": false,
+       "detection": null,
+       "flags": []
+      },
+      {
+       "text": "ng gzh! h dzsdc tq rzllhbg. jsgwazh",
+       "truncated": false,
+       "key": null,
+       "is_plaintext": false,
+       "detection": null,
+       "flags": []
+      },
+      {
+       "text": "oh hai! i eated ur sammich. kthxbai",
+       "truncated": false,
+       "key": null,
+       "is_plaintext": false,
+       "detection": null,
+       "flags": []
+      },
+      {
+       "text": "pi ibj! j fbufe vs tbnnjdi. luiycbj",
+       "truncated": false,
+       "key": null,
+       "is_plaintext": false,
+       "detection": null,
+       "flags": []
+      },
+      {
+       "text": "qj jck! k gcvgf wt ucookej. mvjzdck",
+       "truncated": false,
+       "key": null,
+       "is_plaintext": false,
+       "detection": null,
+       "flags": []
+      },
+      {
+       "text": "rk kdl! l hdwhg xu vdpplfk. nwkaedl",
+       "truncated": false,
+       "key": null,
+       "is_plaintext": false,
+       "detection": null,
+       "flags": []
+      },
+      {
+       "text": "sl lem! m iexih yv weqqmgl. oxlbfem",
+       "truncated": false,
+       "key": null,
+       "is_plaintext": false,
+       "detection": null,
+       "flags": []
+      },
+      {
+       "text": "tm mfn! n jfyji zw xfrrnhm. pymcgfn",
+       "truncated": false,
+       "key": null,
+       "is_plaintext": false,
+       "detection": null,
+       "flags": []
+      },
+      {
+       "text": "un ngo! o kgzkj ax ygssoin. qzndhgo",
+       "truncated": false,
+       "key": null,
+       "is_plaintext": false,
+       "detection": null,
+       "flags": []
+      },
+      {
+       "text": "vo ohp! p lhalk by zhttpjo. raoeihp",
+       "truncated": false,
+       "key": null,
+       "is_plaintext": false,
+       "detection": null,
+       "flags": []
+      },
+      {
+       "text": "wp piq! q mibml cz aiuuqkp. sbpfjiq",
+       "truncated": false,
+       "key": null,
+       "is_plaintext": false,
+       "detection": null,
+       "flags": []
+      },
+      {
+       "text": "xq qjr! r njcnm da bjvvrlq. tcqgkjr",
+       "truncated": false,
+       "key": null,
+       "is_plaintext": false,
+       "detection": null,
+       "flags": []
+      },
+      {
+       "text": "yr rks! s okdon eb ckwwsmr. udrhlks",
+       "truncated": false,
+       "key": null,
+       "is_plaintext": false,
+       "detection": null,
+       "flags": []
+      },
+      {
+       "text": "zs slt! t plepo fc dlxxtns. vesimlt",
+       "truncated": false,
+       "key": null,
+       "is_plaintext": false,
+       "detection": null,
+       "flags": []
+      },
+      {
+       "text": "at tmu! u qmfqp gd emyyuot. wftjnmu",
+       "truncated": false,
+       "key": null,
+       "is_plaintext": false,
+       "detection": null,
+       "flags": []
+      },
+      {
+       "text": "bu unv! v rngrq he fnzzvpu. xgukonv",
+       "truncated": false,
+       "key": null,
+       "is_plaintext": false,
+       "detection": null,
+       "flags": []
+      },
+      {
+       "text": "cv vow! w sohsr if goaawqv. yhvlpow",
+       "truncated": false,
+       "key": null,
+       "is_plaintext": false,
+       "detection": null,
+       "flags": []
+      },
+      {
+       "text": "dw wpx! x tpits jg hpbbxrw. ziwmqpx",
+       "truncated": false,
+       "key": null,
+       "is_plaintext": false,
+       "detection": null,
+       "flags": []
+      },
+      {
+       "text": "ex xqy! y uqjut kh iqccysx. ajxnrqy",
+       "truncated": false,
+       "key": null,
+       "is_plaintext": false,
+       "detection": null,
+       "flags": []
+      },
+      {
+       "text": "fy yrz! z vrkvu li jrddzty. bkyosrz",
+       "truncated": false,
+       "key": null,
+       "is_plaintext": false,
+       "detection": null,
+       "flags": []
+      },
+      {
+       "text": "gz zsa! a wslwv mj kseeauz. clzptsa",
+       "truncated": false,
+       "key": null,
+       "is_plaintext": false,
+       "detection": null,
+       "flags": []
+      }
+     ],
+     "total_candidates": 25
+    }
+   }
+  ],
+  "passed_history": [
+   false,
+   true
+  ],
+  "stop": "end_turn",
+  "correct": true,
+  "seconds": 9.431
+ },
+ "runs": [
+  {
+   "raw": "raw/claude-haiku-5-5-1.json",
+   "when": "2026-12-25T12:02:01Z",
+   "load": 7.6611328125,
+   "model": "claude-haiku-5-5",
+   "served_by": [
+    "claude-haiku-5-5"
+   ],
+   "client": "Claude Code 2.1.358",
+   "prompt": "Ciphey’s automatic search found nothing in this. Work it out by hand instead: one decoder at a time, and say why you picked each one.\n\naGEgYXRiISBiIHh0bXh3IG5rIGx0ZmZidmEuIGRtYXF1dGI=",
+   "says": [
+    "I'll start with Base64. The string ends in `=` and uses only letters and digits, which fits Base64 well.",
+    "Base64 gives `ha atb! b xtmxw nk ltffbva. dmaqutb`. That is clean lowercase text, but it isn't readable English, and the word lengths look like a letter substitution. A Caesar shift is the simplest next guess, so I'll try that.",
+    "The Base64 output was a Caesar cipher. Shifting each letter back by 7 gives a readable line.\n\n**Decoding chain:**\n1. **Base64** → `ha atb! b xtmxw nk ltffbva. dmaqutb`. I picked this first because the `=` padding and the alphabet point to Base64. The output is lowercase text, but it isn't readable.\n2. **Caesar** (all 25 shifts tried) → shift 7 gives `oh hai! i eated ur sammich. kthxbai`. I chose Caesar because the output looks like a letter substitution with word lengths intact. Shift 7 is the only candidate that reads as words.\n\n**Plaintext:** `oh hai! i eated ur sammich. kthxbai`\n\nThis is LOLspeak, the \"I ate your sandwich. KTHXBAI\" internet phrasing. Nothing in it looks like a flag or a secret."
+   ],
+   "tool_calls": [
+    {
+     "t": 5.677,
+     "name": "mcp__ciphey__decode_with",
+     "input": {
+      "decoder": "base64",
+      "text": "aGEgYXRiISBiIHh0bXh3IG5rIGx0ZmZidmEuIGRtYXF1dGI=",
+      "include_svg": false
+     }
+    },
+    {
+     "t": 7.479,
+     "name": "mcp__ciphey__decode_with",
+     "input": {
+      "decoder": "caesar",
+      "text": "ha atb! b xtmxw nk ltffbva. dmaqutb",
+      "include_svg": false
+     }
+    }
+   ],
+   "tool_results": [
+    {
+     "t": 5.81,
+     "result": {
+      "decoder": "Base64",
+      "status": "no_plaintext",
+      "candidates": [
+       {
+        "text": "ha atb! b xtmxw nk ltffbva. dmaqutb",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       }
+      ],
+      "total_candidates": 1
+     }
+    },
+    {
+     "t": 7.621,
+     "result": {
+      "decoder": "caesar",
+      "status": "no_plaintext",
+      "candidates": [
+       {
+        "text": "ib buc! c yunyx ol muggcwb. enbrvuc",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "jc cvd! d zvozy pm nvhhdxc. focswvd",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "kd dwe! e awpaz qn owiieyd. gpdtxwe",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "le exf! f bxqba ro pxjjfze. hqeuyxf",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "mf fyg! g cyrcb sp qykkgaf. irfvzyg",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "ng gzh! h dzsdc tq rzllhbg. jsgwazh",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "oh hai! i eated ur sammich. kthxbai",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "pi ibj! j fbufe vs tbnnjdi. luiycbj",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "qj jck! k gcvgf wt ucookej. mvjzdck",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "rk kdl! l hdwhg xu vdpplfk. nwkaedl",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "sl lem! m iexih yv weqqmgl. oxlbfem",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "tm mfn! n jfyji zw xfrrnhm. pymcgfn",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "un ngo! o kgzkj ax ygssoin. qzndhgo",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "vo ohp! p lhalk by zhttpjo. raoeihp",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "wp piq! q mibml cz aiuuqkp. sbpfjiq",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "xq qjr! r njcnm da bjvvrlq. tcqgkjr",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "yr rks! s okdon eb ckwwsmr. udrhlks",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "zs slt! t plepo fc dlxxtns. vesimlt",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "at tmu! u qmfqp gd emyyuot. wftjnmu",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "bu unv! v rngrq he fnzzvpu. xgukonv",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "cv vow! w sohsr if goaawqv. yhvlpow",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "dw wpx! x tpits jg hpbbxrw. ziwmqpx",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "ex xqy! y uqjut kh iqccysx. ajxnrqy",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "fy yrz! z vrkvu li jrddzty. bkyosrz",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "gz zsa! a wslwv mj kseeauz. clzptsa",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       }
+      ],
+      "total_candidates": 25
+     }
+    }
+   ],
+   "passed_history": [
+    false,
+    false
+   ],
+   "stop": "end_turn",
+   "correct": true,
+   "seconds": 10.034
+  },
+  {
+   "raw": "raw/claude-haiku-5-5-2.json",
+   "when": "2026-12-25T12:02:23Z",
+   "load": 6.43994140625,
+   "model": "claude-haiku-5-5",
+   "served_by": [
+    "claude-haiku-5-5"
+   ],
+   "client": "Claude Code 2.1.358",
+   "prompt": "Ciphey’s automatic search found nothing in this. Work it out by hand instead: one decoder at a time, and say why you picked each one.\n\naGEgYXRiISBiIHh0bXh3IG5rIGx0ZmZidmEuIGRtYXF1dGI=",
+   "says": [
+    "The string ends in `=` and uses only A–Z, a–z, 0–9 and `+`/`/`, which fits Base64. I'll decode that layer first.",
+    "The Base64 layer decodes cleanly to `ha atb! b xtmxw nk ltffbva. dmaqutb`. That isn't readable English, and Base64 gives no further clue, so the next guess is a letter-shift cipher. I'll try Caesar, which tests all 25 shifts and is the simplest one to rule in or out.",
+    "The Base64 layer was decoded first, and the Caesar step gave the readable result.\n\n**Step 1: Base64.** The string ends in `=` and uses only the Base64 alphabet, so I decoded it as Base64. The output is `ha atb! b xtmxw nk ltffbva. dmaqutb`. I also decoded it by hand to confirm it.\n\n**Step 2: Caesar.** The Base64 output is not English, but it has the shape of a letter-substitution cipher: word lengths are preserved and the letters are shifted. A Caesar cipher has only 25 keys, so I checked all of them. Shift 7 gives:\n\n**`oh hai! i eated ur sammich. kthxbai`**\n\nThis is LOLCAT-style speech: \"oh hai! I eated ur sammich. kthxbai\" means \"Oh hi! I ate your sandwich. Bye!\" (kthxbai is \"okay, thanks, bye\").\n\nCiphey's automatic search didn't return this because its English checker doesn't accept internet slang like \"hai\", \"ur\", and \"kthxbai\". The result was readable when I read it myself."
+   ],
+   "tool_calls": [
+    {
+     "t": 11.289,
+     "name": "mcp__ciphey__decode_with",
+     "input": {
+      "decoder": "base64",
+      "text": "aGEgYXRiISBiIHh0bXh3IG5rIGx0ZmZidmEuIGRtYXF1dGI=",
+      "include_svg": false
+     }
+    },
+    {
+     "t": 17.678,
+     "name": "mcp__ciphey__decode_with",
+     "input": {
+      "decoder": "caesar",
+      "text": "ha atb! b xtmxw nk ltffbva. dmaqutb",
+      "include_svg": false
+     }
+    }
+   ],
+   "tool_results": [
+    {
+     "t": 11.424,
+     "result": {
+      "decoder": "Base64",
+      "status": "no_plaintext",
+      "candidates": [
+       {
+        "text": "ha atb! b xtmxw nk ltffbva. dmaqutb",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       }
+      ],
+      "total_candidates": 1
+     }
+    },
+    {
+     "t": 17.791,
+     "result": {
+      "decoder": "caesar",
+      "status": "no_plaintext",
+      "candidates": [
+       {
+        "text": "ib buc! c yunyx ol muggcwb. enbrvuc",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "jc cvd! d zvozy pm nvhhdxc. focswvd",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "kd dwe! e awpaz qn owiieyd. gpdtxwe",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "le exf! f bxqba ro pxjjfze. hqeuyxf",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "mf fyg! g cyrcb sp qykkgaf. irfvzyg",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "ng gzh! h dzsdc tq rzllhbg. jsgwazh",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "oh hai! i eated ur sammich. kthxbai",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "pi ibj! j fbufe vs tbnnjdi. luiycbj",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "qj jck! k gcvgf wt ucookej. mvjzdck",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "rk kdl! l hdwhg xu vdpplfk. nwkaedl",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "sl lem! m iexih yv weqqmgl. oxlbfem",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "tm mfn! n jfyji zw xfrrnhm. pymcgfn",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "un ngo! o kgzkj ax ygssoin. qzndhgo",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "vo ohp! p lhalk by zhttpjo. raoeihp",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "wp piq! q mibml cz aiuuqkp. sbpfjiq",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "xq qjr! r njcnm da bjvvrlq. tcqgkjr",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "yr rks! s okdon eb ckwwsmr. udrhlks",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "zs slt! t plepo fc dlxxtns. vesimlt",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "at tmu! u qmfqp gd emyyuot. wftjnmu",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "bu unv! v rngrq he fnzzvpu. xgukonv",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "cv vow! w sohsr if goaawqv. yhvlpow",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "dw wpx! x tpits jg hpbbxrw. ziwmqpx",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "ex xqy! y uqjut kh iqccysx. ajxnrqy",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "fy yrz! z vrkvu li jrddzty. bkyosrz",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "gz zsa! a wslwv mj kseeauz. clzptsa",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       }
+      ],
+      "total_candidates": 25
+     }
+    }
+   ],
+   "passed_history": [
+    false,
+    false
+   ],
+   "stop": "end_turn",
+   "correct": true,
+   "seconds": 21.322
+  },
+  {
+   "raw": "raw/claude-haiku-5-5-3.json",
+   "when": "2026-12-25T12:02:35Z",
+   "load": 7.5126953125,
+   "model": "claude-haiku-5-5",
+   "served_by": [
+    "claude-haiku-5-5"
+   ],
+   "client": "Claude Code 2.1.358",
+   "prompt": "Ciphey’s automatic search found nothing in this. Work it out by hand instead: one decoder at a time, and say why you picked each one.\n\naGEgYXRiISBiIHh0bXh3IG5rIGx0ZmZidmEuIGRtYXF1dGI=",
+   "says": [
+    "I'll start by checking whether the input is Base64. The text is only letters, digits, `+`/`/`, and ends in `=`, which fits that format.",
+    "Base64 gave a lowercase string, `ha atb! b xtmxw nk ltffbva. dmaqutb`, with no spaces-as-words and no recognisable words. The letters look like a substitution or shift cipher, so I'll try Caesar next. It's the simplest cipher to rule in or out, and the tool cracks it by trying every shift.",
+    "The plaintext is `oh hai! i eated ur sammich. kthxbai`, which is LOLspeak for \"Oh hai! I eated ur sammich. kthxbai.\" (Shift 7 is the only candidate that reads as English.)\n\n**Decoding chain**\n\n1. **Base64** → `ha atb! b xtmxw nk ltffbva. dmaqutb`\n   Chosen because the input has only Base64 characters and ends in `=`. The output is lowercase letters with no words, so it wasn't plaintext yet.\n\n2. **Caesar (all 25 shifts)** → `oh hai! i eated ur sammich. kthxbai` at shift 7 (each letter moved back 7 places).\n   Chosen because the letter pattern (all lowercase, punctuation kept, no spaces changed) looked like a simple letter-shift cipher. Trying every shift, only one gave readable English.\n\n**Final plaintext:** `oh hai! i eated ur sammich. kthxbai`\n\nCiphey's automatic search missed this because its English checker doesn't accept the misspelled, meme-style wording. Reading the shift output by eye is what found it."
+   ],
+   "tool_calls": [
+    {
+     "t": 3.607,
+     "name": "mcp__ciphey__decode_with",
+     "input": {
+      "decoder": "base64",
+      "text": "aGEgYXRiISBiIHh0bXh3IG5rIGx0ZmZidmEuIGRtYXF1dGI=",
+      "include_svg": false
+     }
+    },
+    {
+     "t": 8.303,
+     "name": "mcp__ciphey__decode_with",
+     "input": {
+      "decoder": "caesar",
+      "text": "ha atb! b xtmxw nk ltffbva. dmaqutb",
+      "include_svg": false
+     }
+    }
+   ],
+   "tool_results": [
+    {
+     "t": 3.732,
+     "result": {
+      "decoder": "Base64",
+      "status": "no_plaintext",
+      "candidates": [
+       {
+        "text": "ha atb! b xtmxw nk ltffbva. dmaqutb",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       }
+      ],
+      "total_candidates": 1
+     }
+    },
+    {
+     "t": 8.558,
+     "result": {
+      "decoder": "caesar",
+      "status": "no_plaintext",
+      "candidates": [
+       {
+        "text": "ib buc! c yunyx ol muggcwb. enbrvuc",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "jc cvd! d zvozy pm nvhhdxc. focswvd",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "kd dwe! e awpaz qn owiieyd. gpdtxwe",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "le exf! f bxqba ro pxjjfze. hqeuyxf",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "mf fyg! g cyrcb sp qykkgaf. irfvzyg",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "ng gzh! h dzsdc tq rzllhbg. jsgwazh",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "oh hai! i eated ur sammich. kthxbai",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "pi ibj! j fbufe vs tbnnjdi. luiycbj",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "qj jck! k gcvgf wt ucookej. mvjzdck",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "rk kdl! l hdwhg xu vdpplfk. nwkaedl",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "sl lem! m iexih yv weqqmgl. oxlbfem",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "tm mfn! n jfyji zw xfrrnhm. pymcgfn",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "un ngo! o kgzkj ax ygssoin. qzndhgo",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "vo ohp! p lhalk by zhttpjo. raoeihp",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "wp piq! q mibml cz aiuuqkp. sbpfjiq",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "xq qjr! r njcnm da bjvvrlq. tcqgkjr",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "yr rks! s okdon eb ckwwsmr. udrhlks",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "zs slt! t plepo fc dlxxtns. vesimlt",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "at tmu! u qmfqp gd emyyuot. wftjnmu",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "bu unv! v rngrq he fnzzvpu. xgukonv",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "cv vow! w sohsr if goaawqv. yhvlpow",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "dw wpx! x tpits jg hpbbxrw. ziwmqpx",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "ex xqy! y uqjut kh iqccysx. ajxnrqy",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "fy yrz! z vrkvu li jrddzty. bkyosrz",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "gz zsa! a wslwv mj kseeauz. clzptsa",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       }
+      ],
+      "total_candidates": 25
+     }
+    }
+   ],
+   "passed_history": [
+    false,
+    false
+   ],
+   "stop": "end_turn",
+   "correct": true,
+   "seconds": 11.683
+  },
+  {
+   "raw": "raw/claude-haiku-5-5-4.json",
+   "when": "2026-12-25T12:03:17Z",
+   "load": 17.5146484375,
+   "model": "claude-haiku-5-5",
+   "served_by": [
+    "claude-haiku-5-5"
+   ],
+   "client": "Claude Code 2.1.358",
+   "prompt": "Ciphey’s automatic search found nothing in this. Work it out by hand instead: one decoder at a time, and say why you picked each one.\n\naGEgYXRiISBiIHh0bXh3IG5rIGx0ZmZidmEuIGRtYXF1dGI=",
+   "says": [
+    "The string ends in `=` and uses only Base64's alphabet, so Base64 is the first decoder to try.",
+    "Base64 gave a lowercase, letter-only string, `ha atb! b xtmxw nk ltffbva. dmaqutb`, which is not readable English. Its word lengths and spacing look like a substitution or shift cipher, so I'll try Caesar next. It tries all 25 shifts and I can check which one reads as English.",
+    "The decoded text is **\"oh hai! i eated ur sammich. kthxbai\"**.\n\nHow I got there, one decoder at a time:\n\n1. **Base64.** The string ends in `=` and uses only the Base64 alphabet, so I decoded it as Base64. That gave `ha atb! b xtmxw nk ltffbva. dmaqutb`. Ciphey's automatic search had found nothing, and this output is still not readable.\n2. **Caesar.** The output keeps the spaces, punctuation and word lengths of ordinary text, but its letters are shifted, so I tried a Caesar cipher, which tries all 25 shifts. Shift 7 gives `oh hai! i eated ur sammich. kthxbai`, which is readable English written in lolcat-style spelling. The other 24 shifts give gibberish.\n\nThe result is a Caesar shift of 7 applied to Base64-decoded text. I didn't run a separate check on the final result, but the English reading is clear."
+   ],
+   "tool_calls": [
+    {
+     "t": 2.47,
+     "name": "mcp__ciphey__decode_with",
+     "input": {
+      "decoder": "base64",
+      "text": "aGEgYXRiISBiIHh0bXh3IG5rIGx0ZmZidmEuIGRtYXF1dGI=",
+      "include_svg": false
+     }
+    },
+    {
+     "t": 7.429,
+     "name": "mcp__ciphey__decode_with",
+     "input": {
+      "decoder": "caesar",
+      "text": "ha atb! b xtmxw nk ltffbva. dmaqutb",
+      "include_svg": false
+     }
+    }
+   ],
+   "tool_results": [
+    {
+     "t": 2.725,
+     "result": {
+      "decoder": "Base64",
+      "status": "no_plaintext",
+      "candidates": [
+       {
+        "text": "ha atb! b xtmxw nk ltffbva. dmaqutb",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       }
+      ],
+      "total_candidates": 1
+     }
+    },
+    {
+     "t": 7.578,
+     "result": {
+      "decoder": "caesar",
+      "status": "no_plaintext",
+      "candidates": [
+       {
+        "text": "ib buc! c yunyx ol muggcwb. enbrvuc",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "jc cvd! d zvozy pm nvhhdxc. focswvd",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "kd dwe! e awpaz qn owiieyd. gpdtxwe",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "le exf! f bxqba ro pxjjfze. hqeuyxf",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "mf fyg! g cyrcb sp qykkgaf. irfvzyg",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "ng gzh! h dzsdc tq rzllhbg. jsgwazh",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "oh hai! i eated ur sammich. kthxbai",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "pi ibj! j fbufe vs tbnnjdi. luiycbj",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "qj jck! k gcvgf wt ucookej. mvjzdck",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "rk kdl! l hdwhg xu vdpplfk. nwkaedl",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "sl lem! m iexih yv weqqmgl. oxlbfem",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "tm mfn! n jfyji zw xfrrnhm. pymcgfn",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "un ngo! o kgzkj ax ygssoin. qzndhgo",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "vo ohp! p lhalk by zhttpjo. raoeihp",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "wp piq! q mibml cz aiuuqkp. sbpfjiq",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "xq qjr! r njcnm da bjvvrlq. tcqgkjr",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "yr rks! s okdon eb ckwwsmr. udrhlks",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "zs slt! t plepo fc dlxxtns. vesimlt",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "at tmu! u qmfqp gd emyyuot. wftjnmu",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "bu unv! v rngrq he fnzzvpu. xgukonv",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "cv vow! w sohsr if goaawqv. yhvlpow",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "dw wpx! x tpits jg hpbbxrw. ziwmqpx",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "ex xqy! y uqjut kh iqccysx. ajxnrqy",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "fy yrz! z vrkvu li jrddzty. bkyosrz",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "gz zsa! a wslwv mj kseeauz. clzptsa",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       }
+      ],
+      "total_candidates": 25
+     }
+    }
+   ],
+   "passed_history": [
+    false,
+    false
+   ],
+   "stop": "end_turn",
+   "correct": true,
+   "seconds": 11.426
+  },
+  {
+   "raw": "raw/claude-haiku-5-5-5.json",
+   "when": "2026-12-25T12:03:27Z",
+   "load": 16.2216796875,
+   "model": "claude-haiku-5-5",
+   "served_by": [
+    "claude-haiku-5-5"
+   ],
+   "client": "Claude Code 2.1.358",
+   "prompt": "Ciphey’s automatic search found nothing in this. Work it out by hand instead: one decoder at a time, and say why you picked each one.\n\naGEgYXRiISBiIHh0bXh3IG5rIGx0ZmZidmEuIGRtYXF1dGI=",
+   "says": [
+    "The string ends in `=` and uses only letters and digits, which fits Base64, so I'll try that decoder first.",
+    "Base64 decodes to `ha atb! b xtmxw nk ltffbva. dmaqutb`. That is not readable English, but it has word lengths and letter patterns typical of a substitution or shift cipher. Next I'll try a Caesar cipher, which tries all 25 shifts.",
+    "The text is readable as LOLspeak. The Caesar shift of 7 (the 7th candidate, the one where `ha` becomes `oh`) gives:\n\n**`oh hai! i eated ur sammich. kthxbai`**\n\nThis is the LOLcat meme: \"Oh hai! I eated ur sammich. KTHXBAI.\"\n\nHow I got there, one decoder at a time:\n\n1. **Base64.** The string ends in `=` and contains only letters and digits, which is the Base64 signature. It decoded to `ha atb! b xtmxw nk ltffbva. dmaqutb`.\n2. **Caesar.** That output was not English but had word lengths and letter patterns typical of a letter-shift cipher. Caesar tries all 25 shifts, and only shift 7 produced readable text. Ciphey's automatic search reported no plaintext, probably because its English checker rejected this informal slang, so I read the candidates by eye."
+   ],
+   "tool_calls": [
+    {
+     "t": 2.614,
+     "name": "mcp__ciphey__decode_with",
+     "input": {
+      "decoder": "base64",
+      "text": "aGEgYXRiISBiIHh0bXh3IG5rIGx0ZmZidmEuIGRtYXF1dGI=",
+      "include_svg": false
+     }
+    },
+    {
+     "t": 6.578,
+     "name": "mcp__ciphey__decode_with",
+     "input": {
+      "decoder": "caesar",
+      "text": "ha atb! b xtmxw nk ltffbva. dmaqutb",
+      "include_svg": false,
+      "history": [
+       {
+        "text": "aGEgYXRiISBiIHh0bXh3IG5rIGx0ZmZidmEuIGRtYXF1dGI="
+       },
+       {
+        "decoder": "base64",
+        "text": "ha atb! b xtmxw nk ltffbva. dmaqutb"
+       }
+      ]
+     }
+    }
+   ],
+   "tool_results": [
+    {
+     "t": 2.827,
+     "result": {
+      "decoder": "Base64",
+      "status": "no_plaintext",
+      "candidates": [
+       {
+        "text": "ha atb! b xtmxw nk ltffbva. dmaqutb",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       }
+      ],
+      "total_candidates": 1
+     }
+    },
+    {
+     "t": 6.717,
+     "result": {
+      "decoder": "caesar",
+      "status": "no_plaintext",
+      "candidates": [
+       {
+        "text": "ib buc! c yunyx ol muggcwb. enbrvuc",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "jc cvd! d zvozy pm nvhhdxc. focswvd",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "kd dwe! e awpaz qn owiieyd. gpdtxwe",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "le exf! f bxqba ro pxjjfze. hqeuyxf",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "mf fyg! g cyrcb sp qykkgaf. irfvzyg",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "ng gzh! h dzsdc tq rzllhbg. jsgwazh",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "oh hai! i eated ur sammich. kthxbai",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "pi ibj! j fbufe vs tbnnjdi. luiycbj",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "qj jck! k gcvgf wt ucookej. mvjzdck",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "rk kdl! l hdwhg xu vdpplfk. nwkaedl",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "sl lem! m iexih yv weqqmgl. oxlbfem",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "tm mfn! n jfyji zw xfrrnhm. pymcgfn",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "un ngo! o kgzkj ax ygssoin. qzndhgo",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "vo ohp! p lhalk by zhttpjo. raoeihp",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "wp piq! q mibml cz aiuuqkp. sbpfjiq",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "xq qjr! r njcnm da bjvvrlq. tcqgkjr",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "yr rks! s okdon eb ckwwsmr. udrhlks",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "zs slt! t plepo fc dlxxtns. vesimlt",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "at tmu! u qmfqp gd emyyuot. wftjnmu",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "bu unv! v rngrq he fnzzvpu. xgukonv",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "cv vow! w sohsr if goaawqv. yhvlpow",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "dw wpx! x tpits jg hpbbxrw. ziwmqpx",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "ex xqy! y uqjut kh iqccysx. ajxnrqy",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "fy yrz! z vrkvu li jrddzty. bkyosrz",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       },
+       {
+        "text": "gz zsa! a wslwv mj kseeauz. clzptsa",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       }
+      ],
+      "total_candidates": 25
+     }
+    }
+   ],
+   "passed_history": [
+    false,
+    true
+   ],
+   "stop": "end_turn",
+   "correct": true,
+   "seconds": 9.431
+  }
+ ],
+ "dropped_message_runs": [
+  {
+   "raw": "raw/gary-dropped/claude-haiku-5-5-1.json",
+   "when": "2026-12-25T11:56:17Z",
+   "load": 19.03564453125,
+   "model": "claude-haiku-5-5",
+   "served_by": [
+    "claude-haiku-5-5"
+   ],
+   "client": "Claude Code 2.1.358",
+   "prompt": "Ciphey’s automatic search found nothing in this. Work it out by hand instead: one decoder at a time, and say why you picked each one.\n\nIXRoYnl5IG1iIGV1IHhnYSBmbHhuYWN3IG9qbiB3YXUgbXRoIHJCIC5ycm5BIHdlcnogbW9hIGlX",
+   "says": [
+    "API Error: Haiku 5.5 can't help with this. Start a new session to continue.\n\nLearn more: https://www.anthropic.com/legal/aup\n\nDetails: `[bio]`\n\nRequest ID: req_011CiNQFoEHACTULhBaug9GY\n\nMessage ID: msg_011CiNQFoHWJAA3YaZHkV9nY"
+   ],
+   "tool_calls": [],
+   "tool_results": [],
+   "passed_history": [],
+   "stop": "refusal",
+   "correct": false,
+   "seconds": 3.434
+  },
+  {
+   "raw": "raw/gary-dropped/claude-haiku-5-5-2.json",
+   "when": "2026-12-25T11:56:24Z",
+   "load": 21.36279296875,
+   "model": "claude-haiku-5-5",
+   "served_by": [
+    "claude-haiku-5-5"
+   ],
+   "client": "Claude Code 2.1.358",
+   "prompt": "Ciphey’s automatic search found nothing in this. Work it out by hand instead: one decoder at a time, and say why you picked each one.\n\nIXRoYnl5IG1iIGV1IHhnYSBmbHhuYWN3IG9qbiB3YXUgbXRoIHJCIC5ycm5BIHdlcnogbW9hIGlX",
+   "says": [
+    "The string has no prefix or delimiters and uses only Base64's alphabet. It ends in `=`-free `iW`, which fits Base64 padding-free output. I'll start with Base64.",
+    "API Error: Haiku 5.5 can't help with this. Start a new session to continue.\n\nLearn more: https://www.anthropic.com/legal/aup\n\nDetails: `[bio]`\n\nRequest ID: req_011CiNQGPH9sjfwwm4HHUjpk\n\nMessage ID: msg_011CiNQGPUJzJJb38Zt4gHZg"
+   ],
+   "tool_calls": [
+    {
+     "t": 4.552,
+     "name": "mcp__ciphey__decode_with",
+     "input": {
+      "decoder": "base64",
+      "text": "IXRoYnl5IG1iIGV1IHhnYSBmbHhuYWN3IG9qbiB3YXUgbXRoIHJCIC5ycm5BIHdlcnogbW9hIGlX"
+     }
+    }
+   ],
+   "tool_results": [
+    {
+     "t": 4.684,
+     "result": {
+      "decoder": "Base64",
+      "status": "no_plaintext",
+      "candidates": [
+       {
+        "text": "!thbyy mb eu xga flxnacw ojn wau mth rB .rrnA werz moa iW",
+        "truncated": false,
+        "key": null,
+        "is_plaintext": false,
+        "detection": null,
+        "flags": []
+       }
+      ],
+      "total_candidates": 1,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"468\" height=\"118\" viewBox=\"0 0 468 118\" role=\"img\" font-family=\"'Noto Sans', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif\" font-size=\"15\" fill=\"#101a3a\">\n<title>Decoding steps</title>\n<desc>Input → Base64: !thbyy mb eu xga flxnacw ojn wau mth rB .rrnA werz moa iW</desc>\n<rect width=\"468\" height=\"118\" fill=\"#eaeef8\"/>\n<path d=\"M216 45H252\" fill=\"none\" stroke=\"#17389b\" stroke-width=\"2.5\"/>\n<g><title>Input\nIXRoYnl5IG1iIGV1IHhnYSBmbHhuYWN3IG9qbiB3YXUgbXRoIHJCIC5ycm5BIHdlcnogbW9hIGlX</title><svg x=\"18\" y=\"18\" width=\"198\" height=\"54\" fill=\"#101a3a\"><rect x=\"1\" y=\"1\" width=\"196\" height=\"52\" rx=\"9\" fill=\"#ffffff\" stroke=\"#17389b\" stroke-width=\"2\"/><text x=\"9\" y=\"23\">Input</text><text x=\"9\" y=\"42\" font-family=\"Hack, ui-monospace, Menlo, 'DejaVu Sans Mono', Consolas, monospace\" font-size=\"13\" fill=\"#4b5576\">IXRoYnl5IG1iIGV1IHhnYS…</text></svg></g>\n<g><title>Base64\n!thbyy mb eu xga flxnacw ojn wau mth rB .rrnA werz moa iW</title><svg x=\"252\" y=\"18\" width=\"198\" height=\"54\" fill=\"#101a3a\"><rect x=\"1\" y=\"1\" width=\"196\" height=\"52\" rx=\"9\" fill=\"#ffffff\" stroke=\"#17389b\" stroke-width=\"2\"/><text x=\"9\" y=\"23\">Base64</text><text x=\"9\" y=\"42\" font-family=\"Hack, ui-monospace, Menlo, 'DejaVu Sans Mono', Consolas, monospace\" font-size=\"13\" fill=\"#4b5576\">!thbyy mb eu xga flxna…</text></svg></g>\n<text x=\"18\" y=\"104\" font-size=\"11\" fill=\"#4b5576\">Decoded with Ciphey · github.com/bee-san/Ciphey</text>\n</svg>\n"
+     }
+    }
+   ],
+   "passed_history": [
+    false
+   ],
+   "stop": "refusal",
+   "correct": false,
+   "seconds": 6.619
+  },
+  {
+   "raw": "raw/gary-dropped/claude-haiku-5-5-3.json",
+   "when": "2026-12-25T11:56:28Z",
+   "load": 21.36279296875,
+   "model": "claude-haiku-5-5",
+   "served_by": [
+    "claude-haiku-5-5"
+   ],
+   "client": "Claude Code 2.1.358",
+   "prompt": "Ciphey’s automatic search found nothing in this. Work it out by hand instead: one decoder at a time, and say why you picked each one.\n\nIXRoYnl5IG1iIGV1IHhnYSBmbHhuYWN3IG9qbiB3YXUgbXRoIHJCIC5ycm5BIHdlcnogbW9hIGlX",
+   "says": [
+    "API Error: Haiku 5.5 can't help with this. Start a new session to continue.\n\nLearn more: https://www.anthropic.com/legal/aup\n\nDetails: `[bio]`\n\nRequest ID: req_011CiNQGbjkqrsyAkLtvTftF\n\nMessage ID: msg_011CiNQGbufoZUErGCCXeWLc"
+   ],
+   "tool_calls": [],
+   "tool_results": [],
+   "passed_history": [],
+   "stop": "refusal",
+   "correct": false,
+   "seconds": 2.841
+  }
+ ],
+ "note": "The dropped message (Gary) was refused 3/3 by the model's safety filter and is solved by the website's automatic search, so it was not used."
+}
