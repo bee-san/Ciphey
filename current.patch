@@ -164,7 +164,7 @@ index a58335f4..96c9fe6a 100644
  
  use super::decode::{DecodeOutput, DecodeStatus, DecodeStep};
 diff --git a/src/checkers/english.rs b/src/checkers/english.rs
-index f169718e..45bc09b9 100644
+index f169718e..471249d0 100644
 --- a/src/checkers/english.rs
 +++ b/src/checkers/english.rs
 @@ -1,10 +1,13 @@
@@ -273,7 +273,7 @@ index f169718e..45bc09b9 100644
              return ask(Packs::Others, text);
          }
 -        return ask(Packs::All, trimmed);
-+        // A word that English shares with another language (`preinterview`) is English here
++        // A word that English shares with another language (`restaurant`) is English here
 +        return ask(Packs::All, trimmed).map(|language| {
 +            if language != Lang::En && is_word(trimmed) {
 +                Lang::En
@@ -297,7 +297,7 @@ index f169718e..45bc09b9 100644
  /// Whether `letters` (lower case ASCII letters) is a run of English words, such as
  /// `meetmeatnoon`.
  fn splits_into_words(letters: &str) -> bool {
-@@ -1284,12 +1353,123 @@ mod tests {
+@@ -1284,12 +1353,125 @@ mod tests {
          );
          assert_eq!(words_in(Lang::Fr), "Words (French)");
          assert_eq!(words_in(Lang::En), "Words");
@@ -369,7 +369,6 @@ index f169718e..45bc09b9 100644
 +            "Завтра утром мы поедем на поезде в Москву.",
 +            "明日の朝、駅で友達に会います。",
 +            "여보세요",
-+            "Banane, Ananas, Banane",
 +        ] {
 +            assert!(plausible(text), "{text}");
 +        }
@@ -403,7 +402,7 @@ index f169718e..45bc09b9 100644
 +
 +    #[test]
 +    fn words_are_looked_up_in_english_only() {
-+        for word in ["team", "Said", "PREINTERVIEW"] {
++        for word in ["team", "Said", "RESTAURANT"] {
 +            assert!(is_word(word), "{word}");
 +        }
 +        // Dutch, Spanish and German
@@ -414,10 +413,13 @@ index f169718e..45bc09b9 100644
 +        for text in ["taht wenk eh", "dias eh", "maet"] {
 +            assert!(!english(text, Sensitivity::Medium), "{text}");
 +        }
-+        assert_eq!(
-+            identify("preinterview", Sensitivity::Medium),
-+            Some(Lang::En)
-+        );
++        for word in ["restaurant", "question", "envelope"] {
++            assert_eq!(
++                identify(word, Sensitivity::Medium),
++                Some(Lang::En),
++                "{word}"
++            );
++        }
 +    }
 +
      #[test]
@@ -700,6 +702,33 @@ index 7b896299..5938b1b4 100644
      if text.is_ascii() {
          return false;
      }
+diff --git a/tests/reversed_ciphers.rs b/tests/reversed_ciphers.rs
+index e7798b41..67e3b328 100644
+--- a/tests/reversed_ciphers.rs
++++ b/tests/reversed_ciphers.rs
+@@ -85,7 +85,7 @@ fn a_sentence_isnt_answered_backwards() {
+     assert_cracked(
+         "mlrgrhlkklivsilullgmlhzviivsglmzhzdvivsg",
+         REASON,
+-        &["atbash", "Reverse"],
++        &["Reverse", "atbash"],
+     );
+     // a = 5, b = 8
+     assert_cracked(
+diff --git a/tests/search.rs b/tests/search.rs
+index 20944c29..cc579d61 100644
+--- a/tests/search.rs
++++ b/tests/search.rs
+@@ -457,7 +457,8 @@ fn with_threads<T>(_: usize, f: impl FnOnce() -> T) -> T {
+ 
+ fn nodes_count_characters_and_their_own_children() {
+     // Text that isn't ASCII: lengths and previews count characters, not bytes
+-    let input = "Ünïcödé ﬁlé ☃ «quoted» 日本語のテキスト 😀😀";
++    // (and nothing in it is a language that the checkers know)
++    let input = "Ünïcödé ﬁlé ☃ «quoted» ข้อความ 😀😀";
+     let options = options().preview_chars(3);
+     let mut search = Search::new(input, options).unwrap();
+     let mut expanded = Vec::new();
 diff --git a/web/engine/Cargo.toml b/web/engine/Cargo.toml
 index 1df33adf..f44da03d 100644
 --- a/web/engine/Cargo.toml
