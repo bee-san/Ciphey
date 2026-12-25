@@ -85,6 +85,20 @@ Settings has the themes (light and dark, the command line's Capptucin, Darcula a
 Genesis Evangelion, Evangelion and NERV, Hatsune Miku, Barbie, and Lumon, after Severance), the
 sounds, word lists, the search's options, and what pyWhat should leave out.
 
+### The first visit's clip
+
+Under the box, a first visit has a silent clip of 14 seconds that shows what the page is for: a text
+that makes no sense is pasted and read, and a number is identified. It goes with the rest of the
+introduction once there is a history, and for good with Hide, which has Undo.
+
+- `src/decode/clip.ts` loads it so that nothing waits for it: the picture (39 KB) after the page, and
+  the clip (278 KB as MP4; a browser that can't play that takes the WebM, 355 KB) once Ciphey is ready and
+  the clip is in view. Out of view it stops.
+- With `prefers-reduced-motion`, or when the browser is told to save data, there is only the
+  picture, which says the same, until Play is pressed.
+- What it shows are recordings of this site with real answers, enlarged. When the page's look
+  or the wording of its answers changes, it has to be made again.
+
 ### The sound of the buttons
 
 Every button of the site clicks like a key of a Hi75 keyboard: it goes down with the press and comes
@@ -637,8 +651,9 @@ design/                                                  the social card, and th
 - The production pages carry this policy (in a `<meta>` tag: GitHub Pages can't send
   headers):
   `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'`.
-  On the home page, `connect-src` also has `https://raw.githubusercontent.com`, for importing
-  word lists, and in the chat and on the AI page `https: http://localhost:* http://127.0.0.1:*`,
+  On the home page there is also `media-src 'self'`, for the first visit's clip, and
+  `connect-src` also has `https://raw.githubusercontent.com`, for importing word lists, and in the
+  chat and on the AI page `https: http://localhost:* http://127.0.0.1:*`,
   for the service the reader names. There are no inline scripts or styles (`public/theme.js`, which applies the saved
   theme before the first paint, is a file for this reason), and the pages can't send anything
   anywhere but the site itself, which only serves static files, and that one host, which gets
@@ -651,7 +666,7 @@ design/                                                  the social card, and th
   where only `http(s)` links become links. The links in pyWhat's results open in a new tab
   with `rel="noopener noreferrer"`, and every page sets `referrer: no-referrer`.
 - What the site stores, all of it in this browser: in `localStorage`, `ciphey-theme`,
-  `ciphey-button-sounds`, `ciphey-typing-sounds`, `ciphey-settings`, `ciphey-word-lists` and `ciphey-history`, from the chat `ciphey-chats`, and from the chat and the AI page `ciphey-ai`,
+  `ciphey-button-sounds`, `ciphey-typing-sounds`, `ciphey-settings`, `ciphey-word-lists`, `ciphey-history` and `ciphey-first-visit-clip` (only once the clip is hidden), from the chat `ciphey-chats`, and from the chat and the AI page `ciphey-ai`,
   their connection, with the key only if it's to be remembered; in `sessionStorage`, which is gone
   when the tab is closed, the hand-off between tools, `ciphey-chat-open`, which chat the tab shows, and `ciphey-chat`, a temporary one. The history holds the texts checked, their plaintexts and the start
   of the other texts tried, for the newest 100 texts or 2 million characters. Each can be
@@ -746,6 +761,9 @@ The target is WCAG 2.2 AA.
   button still works;
 - the default theme's two fonts are on the page and the name in flags is on the home page, not in the
   command line's themes, which have only its shapes, and none of it in a theme with its own;
+- a first visit gets the clip under the box: it plays by itself without sound, can be paused, stays
+  hidden after a reload once it's hidden, and has Undo; with less motion it isn't even fetched
+  until Play is pressed, and after the first visit it's neither shown nor fetched;
 - a Tron theme picked in Settings is on all three pages and after a reload, and its fonts,
   grid and scanlines aren't there in the other themes; the same for Evangelion and NERV, with
   their titles' font, stripes and honeycomb, and for Hatsune Miku, with its font, twin tails

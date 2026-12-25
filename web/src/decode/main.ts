@@ -14,6 +14,7 @@ import { announce, button, byId, copyButton, copyText, drawIcons, h, icon, notif
 import { EngineClient } from "../shell/engine";
 import { handOff, pickUp, pickUpSteps } from "../shell/handoff";
 import { initSounds } from "../shell/sounds";
+import { Clip } from "./clip";
 import { DetailsDialog } from "./details-dialog";
 import { Bench, cipheyWorker, Identifier } from "./engines";
 import { EXAMPLES } from "./examples";
@@ -49,6 +50,7 @@ const FRESH_WORKER_ABOVE = 512 * 1024 ** 2;
 /** Other plaintexts listed under the answer. */
 const MAX_OTHERS = 20;
 
+const clip = new Clip();
 const bench = new Bench();
 const identifier = new Identifier();
 const settingsView = new SettingsView({
@@ -677,6 +679,8 @@ function searchFacts({ session }: Shown): SearchFacts | null {
 const engine = new EngineClient<DecodeRequest, DecodeEvent>(cipheyWorker, "Ciphey");
 let decoders: DecoderInfo[] = [];
 let ready = false;
+/** Whether Ciphey was ready before: a new worker says so again. */
+let started = false;
 let loadError: string | null = null;
 let search: Search | null = null;
 /** Whether the search waits for Ciphey to load. */
@@ -693,6 +697,8 @@ engine.on((event) => {
       loadError = null;
       decoders = event.decoders;
       performance.mark("ciphey-ready");
+      if (!started) clip.start();
+      started = true;
       if (search && waiting) {
         waiting = false;
         // The time limit starts when Ciphey starts searching, not while it downloads
