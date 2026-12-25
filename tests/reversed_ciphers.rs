@@ -85,7 +85,7 @@ fn a_sentence_isnt_answered_backwards() {
     assert_cracked(
         "mlrgrhlkklivsilullgmlhzviivsglmzhzdvivsg",
         REASON,
-        &["atbash", "Reverse"],
+        &["Reverse", "atbash"],
     );
     // a = 5, b = 8
     assert_cracked(

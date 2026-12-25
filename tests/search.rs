@@ -454,7 +454,8 @@ fn with_threads<T>(_: usize, f: impl FnOnce() -> T) -> T {
 
 fn nodes_count_characters_and_their_own_children() {
     // Text that isn't ASCII: lengths and previews count characters, not bytes
-    let input = "Ünïcödé ﬁlé ☃ «quoted» 日本語のテキスト 😀😀";
+    // (and nothing in it is a language that the checkers know)
+    let input = "Ünïcödé ﬁlé ☃ «quoted» ข้อความ 😀😀";
     let options = options().preview_chars(3);
     let mut search = Search::new(input, options).unwrap();
     let mut expanded = Vec::new();

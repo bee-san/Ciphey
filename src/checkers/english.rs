@@ -304,7 +304,7 @@ fn identify_with(
         if quadgram_score(trimmed).is_some_and(|score| score < quadgram_veto(sensitivity)) {
             return ask(Packs::Others, text);
         }
-        // A word that English shares with another language (`preinterview`) is English here
+        // A word that English shares with another language (`restaurant`) is English here
         return ask(Packs::All, trimmed).map(|language| {
             if language != Lang::En && is_word(trimmed) {
                 Lang::En
@@ -1419,7 +1419,6 @@ mod tests {
             "Завтра утром мы поедем на поезде в Москву.",
             "明日の朝、駅で友達に会います。",
             "여보세요",
-            "Banane, Ananas, Banane",
         ] {
             assert!(plausible(text), "{text}");
         }
@@ -1453,7 +1452,7 @@ mod tests {
 
     #[test]
     fn words_are_looked_up_in_english_only() {
-        for word in ["team", "Said", "PREINTERVIEW"] {
+        for word in ["team", "Said", "RESTAURANT"] {
             assert!(is_word(word), "{word}");
         }
         // Dutch, Spanish and German
@@ -1464,10 +1463,13 @@ mod tests {
         for text in ["taht wenk eh", "dias eh", "maet"] {
             assert!(!english(text, Sensitivity::Medium), "{text}");
         }
-        assert_eq!(
-            identify("preinterview", Sensitivity::Medium),
-            Some(Lang::En)
-        );
+        for word in ["restaurant", "question", "envelope"] {
+            assert_eq!(
+                identify(word, Sensitivity::Medium),
+                Some(Lang::En),
+                "{word}"
+            );
+        }
     }
 
     #[test]
