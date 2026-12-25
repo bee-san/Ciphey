@@ -33,8 +33,8 @@ When in doubt, use `decode`. It peels several layers and breaks classical cipher
 
 - `status`
   - `decoded`: `plaintext` is the answer, and `path` lists the decoders that gave it, with their keys. An empty `path` means that the input already looked like plaintext.
-  - `timed_out`: try again with a larger `timeout_secs` (30 at most) or a `regex`.
-  - `not_found`: the search ended without an answer. Do the calls in `next_steps`. `near_misses` are readings that ciphey rejected, best first: read them, also backwards (`reversed`), but report one only if it is a whole sentence that you can read, and check it with `verify`. Otherwise say that there is no answer instead of guessing.
+  - `timed_out`: the time ran out before everything was tried.
+  - `not_found`: the search ended without an answer. For both, go through "When `decode` finds nothing" below.
 - `confidence`: how likely the plaintext is to be right, from 0 to 1. Answers with 0.9 are right about nine times in ten. Below 0.5, tell the user that it is uncertain.
 - `alternatives`: other plaintexts that passed the checks, best first. Read them when `confidence` is low or the plaintext makes no sense, and choose the one that fits.
 - `deep_pass`: true if the search found the answer only among many pairs of ciphers. It is right nearly always, but read it: it has to make sense as a whole.
@@ -47,6 +47,19 @@ When in doubt, use `decode`. It peels several layers and breaks classical cipher
 `guard` answers with the `flags` of the whole message, the `findings` in it as it is, and the `spans` it decoded, each with its own `findings`. With `complete: false`, a limit left something unread: say so. With `redact_secrets: true`, `redacted` is the message without its secrets.
 
 Give the user the plaintext and the steps, for example "Base64, then Caesar with key 13".
+
+## When `decode` finds nothing
+
+If it says `timed_out`, first call `decode` again with `timeout_secs: 30`. Pairs of ciphers and short substitutions come last in the search.
+
+Then go through these steps in order. Stop when you have a whole sentence that you can read.
+
+1. Read `near_misses`, the readings that Ciphey rejected, and each one backwards too (`reversed`). One that you can read as a whole sentence is very likely the answer, because chance doesn't write sentences. If two near misses differ in a letter, or a letter is off, take the reading that makes sense. Check it with `verify`, not by hand.
+2. Make the calls in `next_steps`.
+3. If you know or suspect a word of the plaintext, call `decode` again with it as `regex`. Take a name, a place or another word of five letters or more. `the` or `and` turns up in wrong readings too.
+4. Call `decode_with` with several decoders at once: `["vigenere", "beaufort", "affine"]`, then the tag `substitution`, then the tag `transposition`. Read the candidates it rejected like the near misses, backwards too.
+
+If nothing reads as a sentence, say that there is no answer instead of guessing. If you report a near miss, say that Ciphey wasn't sure of it.
 
 ## Without the tools
 
