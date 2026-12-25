@@ -236,11 +236,14 @@ numbers, where a word is often there: `.-- .` is `WE`.
 `1011 1001 1010 1100` is `B9AC`: binary in groups of four bits is a way to write hexadecimal
 digits. No checker takes such digits for a plaintext, and often they aren't one, because the bits
 are those of a text. So the search first looks for text in the bits, in every way it knows, and
-goes on from the digits too (they can be a hash). If it ends without another answer, the digits are
-the answer (`hex_reading` in `src/searchers/astar.rs`), reported as `Hexadecimal digits` by the
-checker `Hex Digits`, and `decode` gives them a confidence of 0.6. As for short words, only
-encodings may come before the Binary step, and with a crib the crib decides. `FEFF` and `FFFE` are
-never the answer: a byte order mark by itself says how a text is written that isn't there.
+goes on from 32 digits or more too, which can be a hash. If it ends without another answer, the
+digits are the answer (`is_hex_answer` in `src/searchers/astar.rs`), reported as `Hexadecimal digits`
+by the checker `Hex Digits`, and `decode` gives them a confidence of 0.6. As for short words, only
+encodings may come before the Binary step, and with a crib the crib decides.
+
+Two kinds of digits are never the answer. Six bytes or more of printable text that no checker knows,
+such as a sentence in another language, are a text, not digits. And a byte order mark by itself,
+`FEFF` or `FFFE`, says how a text is written that isn't there.
 
 Binary without groups, in groups of eight, or with a group that is longer or shorter than four bits
 isn't read as digits.

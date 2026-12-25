@@ -3,6 +3,7 @@ use crate::checkers::checker_type::Checker;
 use crate::checkers::CheckerTypes;
 use crate::config::get_config;
 use crate::decoders::interface::{bytes_to_string, check_string_success};
+use data_encoding::HEXUPPER;
 use gibberish_or_not::Sensitivity;
 use pywhat::Identifier;
 
@@ -129,6 +130,19 @@ fn hex_digit(group: &str) -> Option<char> {
     char::from_digit(value, 16).map(|digit| digit.to_ascii_uppercase())
 }
 
+/// The fewest bytes that [`are_text`] looks at. Fewer are printable by chance: two in a row are one
+/// time in seven.
+const MIN_TEXT_BYTES: usize = 6;
+
+/// Whether `digits`, [`hex_digits`] of a text, are the bytes of a text with nothing unprintable in
+/// it, so that the digits aren't what somebody wrote in binary.
+pub(crate) fn are_text(digits: &str) -> bool {
+    let bytes = HEXUPPER.decode(digits.as_bytes()).unwrap_or_default();
+    bytes.len() >= MIN_TEXT_BYTES
+        && std::str::from_utf8(&bytes)
+            .is_ok_and(|text| text.chars().all(|c| !c.is_control() || c.is_whitespace()))
+}
+
 /// What the search goes on with for binary in groups of four bits: its `digits`, and those of
 /// `decoded`, a text for each number of bits from 1, whose characters are whole groups. The others
 /// are junk that the ciphers find words in (`DEADBEEF` in characters of 6 bits, shifted, is
@@ -197,7 +211,7 @@ fn binary_to_string(binary: &str, bit: u8) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{binary_to_string, hex_digits, BinaryDecoder};
+    use super::{are_text, binary_to_string, hex_digits, BinaryDecoder};
     use crate::{
         checkers::{
             athena::Athena,
@@ -329,6 +343,25 @@ mod tests {
             "\u{661}0 1001",
         ] {
             assert_eq!(hex_digits(text), None, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn digits_can_be_the_bytes_of_a_text() {
+        // `La, la`, `Zażółć` and `a\tb\r\nc`
+        for digits in ["4C612C206C61", "5A61C5BCC3B3C582C487", "6109620D0A63"] {
+            assert!(are_text(digits), "{digits}");
+        }
+        // Too short, an odd number of them, control characters and bytes that aren't UTF-8
+        for digits in [
+            "",
+            "B9AC",
+            "4C612C206C",
+            "4C612C206C612",
+            "4C612C206C00",
+            "4C612C206CE9",
+        ] {
+            assert!(!are_text(digits), "{digits}");
         }
     }
 

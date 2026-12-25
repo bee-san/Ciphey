@@ -85,6 +85,26 @@ fn text_in_the_bits_comes_first() {
 
 #[test]
 #[serial]
+fn the_digits_are_not_searched_for_words() {
+    // `8379`, `A325` and `DEADBEEF`: ciphers and Soundex found `HEAL`, `attachment` and `namur:`
+    for (input, digits) in [
+        ("1000 0011 0111 1001", "8379"),
+        ("1010 0011 0010 0101", "A325"),
+        ("1101 1110 1010 1101 1011 1110 1110 1111", "DEADBEEF"),
+    ] {
+        assert_cracked(input, digits, &["Binary"]);
+    }
+}
+
+#[test]
+#[serial]
+fn a_text_that_no_checker_knows_is_no_number() {
+    let found = answer(&groups(b"La, la, la; La, la, la!", 4));
+    assert_ne!(found.identified_as.as_deref(), Some("Hexadecimal digits"));
+}
+
+#[test]
+#[serial]
 fn a_byte_order_mark_is_no_answer() {
     // `feff` is also what a shift by 53 characters makes of the first group, the only part of the
     // text that the bot sent

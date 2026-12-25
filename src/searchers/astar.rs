@@ -49,7 +49,7 @@ use crate::checkers::lemmeknow_checker::{
 };
 use crate::checkers::CheckerTypes;
 use crate::config::get_config;
-use crate::decoders::binary_decoder::{hex_digits, hex_digits_result, HEX_DIGITS_KEY};
+use crate::decoders::binary_decoder::{are_text, hex_digits, hex_digits_result, HEX_DIGITS_KEY};
 use crate::decoders::freedom::{
     counted_free_steps, freedom, margin_over_choices, outweighs_chance, outweighs_readings,
     too_free, Freedom, SUBSTITUTION,
@@ -564,16 +564,28 @@ fn short_plaintexts(
         .collect()
 }
 
-/// The [hexadecimal digits](hex_digits) that `input` writes as groups of four bits, if `decoder` is
-/// the one for binary and only encodings are in `path`, as for the [`short_plaintexts`].
+/// Whether `digits`, the [`hex_digits`] of a text that the decoders in `path` led to, may be the
+/// answer. Only encodings may be in the path, as for the [`short_plaintexts`], and with a crib there
+/// is no such answer.
 ///
-/// A byte order mark by itself, `FEFF` or `FFFE`, says how a text is written that isn't there.
-fn hex_reading(path: &[&str], decoder: &str, input: &str) -> Option<String> {
-    let is_candidate = decoder == "Binary"
-        && path.iter().all(|name| freedom(name) == Freedom::Fixed)
-        && get_config().regex.is_none();
-    let digits = is_candidate.then(|| hex_digits(input)).flatten()?;
-    (!matches!(digits.as_str(), "FEFF" | "FFFE")).then_some(digits)
+/// The bytes of a text that no checker knows [aren't digits](are_text), and a byte order mark by
+/// itself, `FEFF` or `FFFE`, says how a text is written that isn't there.
+fn is_hex_answer(path: &[&str], digits: &str) -> bool {
+    path.iter().all(|name| freedom(name) == Freedom::Fixed)
+        && get_config().regex.is_none()
+        && !matches!(digits, "FEFF" | "FFFE")
+        && !are_text(digits)
+}
+
+/// The fewest hexadecimal digits of a hash that Ciphey cracks, MD5.
+const MIN_HASH_DIGITS: usize = 32;
+
+/// Whether the search goes on from `text`, which a decoder made. `digits` are the [`hex_digits`]
+/// among what it made: they can be a hash, but fewer are only good for finding words in them by
+/// chance, because their bytes are there too.
+fn is_worth_following(text: &str, digits: Option<&str>) -> bool {
+    let is_too_short = digits == Some(text) && text.len() < MIN_HASH_DIGITS;
+    !text.is_empty() && !is_too_short && calculate_string_worth(text)
 }
 
 /// A decoder and its success rate before the batch, for [`edge_cost`].
@@ -605,7 +617,7 @@ struct Expansion<'a> {
     texts: Vec<Made>,
     /// The [`short_plaintexts`] among what the decoder returned.
     short_plaintexts: Vec<String>,
-    /// The [`hex_reading`] of the node's text.
+    /// The [`hex_digits`] of the node's text, if they [may be the answer](is_hex_answer).
     hex_digits: Option<String>,
     /// The [`AStarNode::id`] of the first text's node, the others follow. Set by
     /// [`AStar::keep_unseen`].
@@ -817,12 +829,13 @@ fn expand_node<'a>(current_node: &'a AStarNode, expander: &Expander<'a, '_>) -> 
             let cost = edge_cost(decoder.as_ref(), candidates.len(), *success_rate);
             let short_plaintexts =
                 short_plaintexts(&path_names, decoder.get_name(), text, &candidates);
-            let hex_digits = hex_reading(&path_names, decoder.get_name(), text);
+            let is_binary = decoder.get_name() == "Binary";
+            let digits = is_binary.then(|| hex_digits(text)).flatten();
             let followers = pass.followers(&[&path_names, &[decoder.get_name()][..]].concat());
             let texts: Vec<Made> = candidates
                 .into_iter()
                 .enumerate()
-                .filter(|(_, text)| !text.is_empty() && calculate_string_worth(text))
+                .filter(|(_, text)| is_worth_following(text, digits.as_deref()))
                 .map(|(index, text)| (index, calculate_hash(&text) ^ followers, text))
                 .filter(|(_, hash, _)| !expander.seen_strings.contains(hash))
                 .map(|(index, hash, text)| Made {
@@ -832,6 +845,7 @@ fn expand_node<'a>(current_node: &'a AStarNode, expander: &Expander<'a, '_>) -> 
                 })
                 .collect();
             step.candidate_keys = CandidateKeys::default();
+            let hex_digits = digits.filter(|digits| is_hex_answer(&path_names, digits));
             if texts.is_empty() && short_plaintexts.is_empty() && hex_digits.is_none() {
                 update_decoder_stats(decoder.get_name(), false);
                 return None;
