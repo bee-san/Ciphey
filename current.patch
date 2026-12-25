@@ -1,0 +1,127 @@
+diff --git a/.codespellrc b/.codespellrc
+index a64e5879..da1aa1e7 100644
+--- a/.codespellrc
++++ b/.codespellrc
+@@ -1,9 +1,9 @@
+ [codespell]
+ # "ue" appears in Caesar-cipher test vectors in caesar_decoder.rs.
+-# "sais", "ist" and "sie" are French and German words (english.rs);
++# "sais", "ist", "sie", "alle", "meus" and "bu" are words in other languages (english.rs);
+ # "Te" and "Nd" are tellurium and neodymium (periodic_table_decoder.rs);
+ # "fpr" is the plaintext benchmark's false-positive-rate key (benches/plaintext.rs).
+-ignore-words-list = ue,sais,ist,sie,te,nd,fpr
++ignore-words-list = ue,sais,ist,sie,alle,meus,bu,te,nd,fpr
+ # Encoded benchmark inputs and near misses are gibberish by design, and the plaintext
+ # benchmark's data has Gutenberg prose and other languages; the n-gram tables are binary
+ # counts, letter sequences and word lists (with archaic words like "fro"); and the CTF
+diff --git a/Cargo.lock b/Cargo.lock
+index 830e3893..f8d0cd81 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -1040,8 +1040,7 @@ dependencies = [
+ [[package]]
+ name = "gibberish-or-not"
+ version = "6.0.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "833a7e9f0dc442dbf115c538902f5b59ab968e6aab7b6feee06d7a176168079a"
++source = "git+https://github.com/bee-san/gibberish-or-not?rev=c03ccb60345fabd551be063b4c7b14a39ad8fd15#c03ccb60345fabd551be063b4c7b14a39ad8fd15"
+ dependencies = [
+  "once_cell",
+  "phf",
+diff --git a/Cargo.toml b/Cargo.toml
+index c1de077a..74a5f2e3 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -42,8 +42,9 @@ mcp = ["dep:memory-stats", "dep:png", "dep:resvg", "dep:rmcp", "dep:rmcp-macros"
+ chrono = "0.4.45"
+ termcolor = "1.4"
+ # Is a text natural language? One feature per language pack: Ciphey compiles in the ones
+-# measured in docs/plaintext-detection.md ("Languages"); 6.0 ships English only
+-gibberish-or-not = { version = "6", default-features = false, features = ["en"] }
++# measured in docs/plaintext-detection.md ("Languages"). A pack that this version of
++# gibberish-or-not doesn't have is a feature that does nothing
++gibberish-or-not = { git = "https://github.com/bee-san/gibberish-or-not", rev = "c03ccb60345fabd551be063b4c7b14a39ad8fd15", default-features = false, features = ["en", "es", "fr", "de", "it", "pt", "nl", "pl", "tr", "ru", "zh", "ja", "ko"] }
+ lazy-regex = "3.6.0"
+ lazy_static = "1.4.0"
+ log = "0.4"
+diff --git a/src/checkers/english.rs b/src/checkers/english.rs
+index f169718e..517b3d83 100644
+--- a/src/checkers/english.rs
++++ b/src/checkers/english.rs
+@@ -1284,12 +1284,61 @@ mod tests {
+         );
+         assert_eq!(words_in(Lang::Fr), "Words (French)");
+         assert_eq!(words_in(Lang::En), "Words");
+-        // Ciphey ships English only, so far
+-        assert!(OTHER_LANGUAGES.is_empty());
+         let english = Checker::<EnglishChecker>::new().check("hello there general");
+         assert_eq!(english.description, "Words");
+     }
+ 
++    /// The plaintexts of the `language` cases in benches/data/e2e/corpus-v1.tsv.
++    #[test]
++    fn the_packs_know_their_languages() {
++        for (language, text) in [
++            (
++                Lang::De,
++                "Das Wetter ist heute schön, deshalb gehen wir in den Park.",
++            ),
++            (Lang::De, "Wir treffen uns morgen um acht Uhr am Bahnhof."),
++            (
++                Lang::Fr,
++                "Nous allons au marché pour acheter des fruits et du pain.",
++            ),
++            (
++                Lang::Fr,
++                "Le petit chat dort sur le canapé depuis ce matin.",
++            ),
++            (Lang::Es, "La biblioteca cierra a las ocho de la noche."),
++            (Lang::Es, "Mañana vamos a la playa con nuestros amigos."),
++            (Lang::It, "Il treno per Roma parte alle nove e mezza."),
++            (Lang::It, "Questa sera andiamo a cena da mia nonna."),
++            (Lang::Pt, "Amanhã vou visitar os meus avós no campo."),
++            (Lang::Pt, "O comboio para Lisboa sai às nove horas."),
++            (Lang::Nl, "De winkel op de hoek verkoopt heerlijk brood."),
++            (Lang::Nl, "Morgen gaan we met de fiets naar het strand."),
++            (Lang::Pl, "Mój brat lubi czytać książki o historii."),
++            (Lang::Pl, "Jutro rano jedziemy pociągiem do Krakowa."),
++            (Lang::Tr, "Bu akşam arkadaşlarımla sinemaya gideceğim."),
++            (Lang::Tr, "Yarın sabah erkenden işe gitmem gerekiyor."),
++            (Lang::Ru, "Моя сестра любит читать книги по вечерам."),
++            (Lang::Ru, "Завтра утром мы поедем на поезде в Москву."),
++            (Lang::Zh, "今天天气很好，我们去公园散步吧。"),
++            (Lang::Zh, "我们明天早上八点在火车站见面。"),
++            (
++                Lang::Ja,
++                "この本はとても面白いので、毎晩少しずつ読んでいます。",
++            ),
++            (Lang::Ja, "明日の朝、駅で友達に会います。"),
++            (Lang::Ko, "오늘은 날씨가 좋아서 공원에 산책하러 갑니다."),
++            (Lang::Ko, "내일 아침에 기차역에서 친구를 만날 거예요."),
++        ] {
++            if OTHER_LANGUAGES.contains(&language) {
++                assert_eq!(
++                    identify(text, Sensitivity::Medium),
++                    Some(language),
++                    "{text}"
++                );
++            }
++        }
++    }
++
+     #[test]
+     fn every_language_reaches_its_pack() {
+         let ask = |text, sensitivity| {
+diff --git a/web/engine/Cargo.toml b/web/engine/Cargo.toml
+index 1df33adf..f44da03d 100644
+--- a/web/engine/Cargo.toml
++++ b/web/engine/Cargo.toml
+@@ -18,7 +18,7 @@ license = "MIT"
+ [workspace.dependencies]
+ wasm-bindgen = "=0.2.130"
+ pywhat = { version = "=6.0.0-alpha.2", default-features = false, features = ["wasm"] }
+-gibberish-or-not = { version = "6.0.0", features = ["wasm"] }
++gibberish-or-not = { version = "6.1.0", features = ["wasm"] }
+ 
+ # Small and fast to load: size over speed, one codegen unit, no unwinding, no debug info.
+ [profile.release]

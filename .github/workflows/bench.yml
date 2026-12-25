@@ -1,0 +1,83 @@
+name: bench
+on:
+  push:
+    branches: ["tmp/bench-*"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        bin: [master, new]
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: tmp, persist-credentials: false }
+      - uses: actions/checkout@v7
+        with: { ref: master, path: src, fetch-depth: 0, persist-credentials: false }
+      - run: git checkout -q "$(cat ../tmp/base)"
+        working-directory: src
+      - if: matrix.bin == 'new'
+        run: git apply ../tmp/current.patch
+        working-directory: src
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src/target
+          key: bench-${{ matrix.bin }}-${{ github.sha }}
+          restore-keys: bench-${{ matrix.bin }}-
+      - run: cargo build --release --locked --bin ciphey
+        working-directory: src
+      - run: mkdir -p up && cp src/target/release/ciphey "up/ciphey-${{ matrix.bin }}" && ls -l up
+      - uses: actions/upload-artifact@v7
+        with: { name: "ciphey-${{ matrix.bin }}", path: up, retention-days: 3 }
+      - run: mkdir -p ../out && cargo bench --color never --locked --bench plaintext -- --e2e=3 > "../out/plaintext-${{ matrix.bin }}.txt" 2>&1 || true
+        working-directory: src
+      - uses: actions/upload-artifact@v7
+        with: { name: "out-plaintext-${{ matrix.bin }}", path: out, retention-days: 3 }
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: tmp, persist-credentials: false }
+      - uses: actions/checkout@v7
+        with: { ref: master, path: src, fetch-depth: 0, persist-credentials: false }
+      - run: git checkout -q "$(cat ../tmp/base)" && git apply ../tmp/current.patch
+        working-directory: src
+      - run: mkdir -p ../out && cargo test --color never --locked --no-fail-fast > ../out/tests.txt 2>&1 || true
+        working-directory: src
+      - uses: actions/upload-artifact@v7
+        with: { name: out-tests, path: out, retention-days: 3 }
+  eval:
+    needs: build
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    env:
+      CLONE: ${{ github.workspace }}/src
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: tmp, persist-credentials: false }
+      - uses: actions/checkout@v7
+        with: { ref: master, path: src, persist-credentials: false }
+      - uses: actions/download-artifact@v7
+        with: { pattern: "ciphey-*", path: bin, merge-multiple: true }
+      - run: mkdir -p out && chmod +x bin/*
+      - if: matrix.shard == 0
+        working-directory: src
+        run: |
+          M=../bin/ciphey-master; N=../bin/ciphey-new
+          python3 benches/e2e/run.py --category language "master=$M" "new=$N" > ../out/language.txt 2>&1 || true
+          python3 benches/e2e/run.py --check "master=$M" "new=$N" > ../out/corpus.txt 2>&1; echo "exit $?" >> ../out/corpus.txt
+          python3 benches/e2e/run.py --category no_answer --check --allowed-failures 4 "$N" > ../out/gate.txt 2>&1; echo "exit $?" >> ../out/gate.txt
+        shell: bash {0}
+      - run: python3 tmp/deep_run.py "out/${{ matrix.shard }}.jsonl" --shard "${{ matrix.shard }}/8" --timeout 10 --bin "master=$PWD/bin/ciphey-master" --bin "new=$PWD/bin/ciphey-new" tmp/set-*.json
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "out-${{ matrix.shard }}", path: out, retention-days: 3 }
