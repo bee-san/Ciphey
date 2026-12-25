@@ -1,0 +1,5 @@
+- Music: "Bossa Nova" by Joth, CC0, https://opengameart.org/content/bossa-nova (8bit Bossa.mp3, 129 BPM). No attribution required. Cut to length, silent while Opus's refusal is read.
+- Effects: HyperFrames' bundled set, from Pixabay under the Pixabay Content License (commercial use, no attribution). Same trimmed files as the penguin film.
+- Fonts: Atkinson Hyperlegible Next and Mono (SIL OFL), the files Ciphey's website uses.
+- Logo: bee-san.github.io/Ciphey/logo.svg in yellow. Animation: GSAP 3.15.0 standard licence.
+- v2 only: Playfair Display (SIL OFL, OFL-playfair-display.txt) for our own spoof paper, The Daily Biscuit. The paper, crossword and window were drawn for this film; no real newspaper's name, logo, design or articles.

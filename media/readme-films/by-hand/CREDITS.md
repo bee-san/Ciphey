@@ -1,0 +1,5 @@
+- Music: "Funky Menu Loop" (longer version), OpenGameArt, CC0, https://opengameart.org/content/funky-menu-loop. Cut to 54 beats with one stop before the answer.
+- Effects: HyperFrames' bundled set, from Pixabay under the Pixabay Content License (commercial use, no attribution). Trimmed.
+- Fonts: Atkinson Hyperlegible Next and Mono (SIL OFL).
+- Cat: Noto Emoji 2D SVG u1f63c, googlefonts/noto-emoji v2.047 (licence in assets/brand).
+- Logo: Ciphey's own, in yellow. Animation: GSAP 3.15.0, standard licence.
