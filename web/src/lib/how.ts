@@ -1,11 +1,14 @@
 // How a decoder turned one text into the next: a one-line rule for the common ones (the
 // others use the engine's own description), and the first few pieces matched up.
 
+/** The key of a Binary step that read groups of four bits as hexadecimal digits */
+const HEX_DIGITS = "4 bits";
+
 const RULES: Readonly<Record<string, (key: string | null, given: boolean) => string>> = {
   Base64: () => "Every 4 Base64 characters hold 3 bytes of text.",
   Base32: () => "Every 8 Base32 characters hold 5 bytes of text.",
   Hexadecimal: () => "Every 2 hex digits are one byte.",
-  Binary: () => "Every 8 bits are one byte.",
+  Binary: (key) => (key === HEX_DIGITS ? "Every 4 bits are one hexadecimal digit." : "Every 8 bits are one byte."),
   "Morse Code": () => "Each group of dots and dashes is one letter. A slash is a space.",
   URL: () => "Each % and the 2 hex digits after it are one byte.",
   Decimal: () => "Each number is one character code.",
@@ -52,7 +55,7 @@ export function pairs(decoder: string, before: string, after: string): Pair[] {
       blocks(packed, 8, 5);
       break;
     case "Binary":
-      if (/^[01]+$/.test(packed)) blocks(packed, 8, 1);
+      if (/^[01]+$/.test(packed)) blocks(packed, packed.length === after.length * 4 ? 4 : 8, 1);
       break;
     case "Hexadecimal": {
       const digits = before.replace(/0x|\\x|[\s:]/gi, "");

@@ -420,7 +420,9 @@ const DEEP_PASS_CONFIDENCE: f64 = 0.8;
 ///
 /// A word too short for the English checker (`dog`), which the search only offers behind
 /// encodings and if it finds nothing else, gets 0.6. On 870 encodings of short words 799 of 801
-/// were right, but 12 of 1,410 short or random inputs without a plaintext get one too.
+/// were right, but 12 of 1,410 short or random inputs without a plaintext get one too. So do the
+/// hexadecimal digits of binary in groups of four bits, the answer if there is no text in it: they
+/// are what it says, but may be only the outer layer.
 pub fn confidence(result: &DecoderResult) -> f64 {
     let Some(text) = result.text.first() else {
         return 0.0;
@@ -460,6 +462,7 @@ pub(crate) fn confidence_for<'a>(
         Some(CheckerKind::Password) => 0.8,
         Some(CheckerKind::English) if is_strict_english(text) => 0.95,
         Some(CheckerKind::English) if is_short_plaintext(text) => 0.6,
+        Some(CheckerKind::HexDigits) => 0.6,
         Some(CheckerKind::English) => 0.85,
         _ => 0.5,
     };

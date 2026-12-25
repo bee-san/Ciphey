@@ -49,6 +49,7 @@ use crate::checkers::lemmeknow_checker::{
 };
 use crate::checkers::CheckerTypes;
 use crate::config::get_config;
+use crate::decoders::binary_decoder::{hex_digits, hex_digits_result, HEX_DIGITS_KEY};
 use crate::decoders::freedom::{
     counted_free_steps, freedom, margin_over_choices, outweighs_chance, outweighs_readings,
     too_free, Freedom, SUBSTITUTION,
@@ -563,6 +564,18 @@ fn short_plaintexts(
         .collect()
 }
 
+/// The [hexadecimal digits](hex_digits) that `input` writes as groups of four bits, if `decoder` is
+/// the one for binary and only encodings are in `path`, as for the [`short_plaintexts`].
+///
+/// A byte order mark by itself, `FEFF` or `FFFE`, says how a text is written that isn't there.
+fn hex_reading(path: &[&str], decoder: &str, input: &str) -> Option<String> {
+    let is_candidate = decoder == "Binary"
+        && path.iter().all(|name| freedom(name) == Freedom::Fixed)
+        && get_config().regex.is_none();
+    let digits = is_candidate.then(|| hex_digits(input)).flatten()?;
+    (!matches!(digits.as_str(), "FEFF" | "FFFE")).then_some(digits)
+}
+
 /// A decoder and its success rate before the batch, for [`edge_cost`].
 type RatedDecoder = (Box<dyn Crack + Sync>, f32);
 
@@ -587,10 +600,13 @@ struct Expansion<'a> {
     /// The [`edge_cost`] of the step.
     cost: f32,
     /// The result if the decoder's checker accepted one, or else the texts to search on from.
-    /// Empty only if there are `short_plaintexts`, and never after [`AStar::keep_unseen`].
+    /// Empty only if there are `short_plaintexts` or `hex_digits`, and never after
+    /// [`AStar::keep_unseen`].
     texts: Vec<Made>,
     /// The [`short_plaintexts`] among what the decoder returned.
     short_plaintexts: Vec<String>,
+    /// The [`hex_reading`] of the node's text.
+    hex_digits: Option<String>,
     /// The [`AStarNode::id`] of the first text's node, the others follow. Set by
     /// [`AStar::keep_unseen`].
     first_id: u32,
@@ -599,14 +615,29 @@ struct Expansion<'a> {
 impl Expansion<'_> {
     /// A result node for `text`, one of `short_plaintexts`.
     fn short_answer(&self, text: &str) -> AStarNode {
+        self.last_resort(&short_plaintext(text), None)
+    }
+
+    /// A result node for `hex_digits`.
+    fn hex_answer(&self) -> Option<AStarNode> {
+        let digits = self.hex_digits.as_deref()?;
+        Some(self.last_resort(&hex_digits_result(digits), Some(HEX_DIGITS_KEY)))
+    }
+
+    /// A result node for the text of `check`, which the decoder made with `key`. It is for the
+    /// end of the search.
+    fn last_resort(&self, check: &CheckResult, key: Option<&str>) -> AStarNode {
         let mut step = self.step.clone();
-        step.unencrypted_text = Some(vec![text.to_string()]);
-        step.update_checker(&short_plaintext(text));
+        step.unencrypted_text = Some(vec![check.text.clone()]);
+        step.update_checker(check);
+        if key.is_some() {
+            step.key = key.map(str::to_string);
+        }
         let mut path = self.parent.state.path.clone();
         path.push(step);
         AStarNode {
             state: DecoderResult {
-                text: vec![text.to_string()],
+                text: vec![check.text.clone()],
                 path,
             },
             depth: self.parent.depth + 1,
@@ -629,6 +660,7 @@ impl Expansion<'_> {
             cost,
             texts,
             short_plaintexts: _,
+            hex_digits: _,
             first_id,
         } = self;
         let is_result = step.success;
@@ -770,6 +802,7 @@ fn expand_node<'a>(current_node: &'a AStarNode, expander: &Expander<'a, '_>) -> 
                         key: None,
                     }],
                     short_plaintexts: Vec::new(),
+                    hex_digits: None,
                     first_id: 0,
                 });
             }
@@ -784,6 +817,7 @@ fn expand_node<'a>(current_node: &'a AStarNode, expander: &Expander<'a, '_>) -> 
             let cost = edge_cost(decoder.as_ref(), candidates.len(), *success_rate);
             let short_plaintexts =
                 short_plaintexts(&path_names, decoder.get_name(), text, &candidates);
+            let hex_digits = hex_reading(&path_names, decoder.get_name(), text);
             let followers = pass.followers(&[&path_names, &[decoder.get_name()][..]].concat());
             let texts: Vec<Made> = candidates
                 .into_iter()
@@ -798,7 +832,7 @@ fn expand_node<'a>(current_node: &'a AStarNode, expander: &Expander<'a, '_>) -> 
                 })
                 .collect();
             step.candidate_keys = CandidateKeys::default();
-            if texts.is_empty() && short_plaintexts.is_empty() {
+            if texts.is_empty() && short_plaintexts.is_empty() && hex_digits.is_none() {
                 update_decoder_stats(decoder.get_name(), false);
                 return None;
             }
@@ -809,6 +843,7 @@ fn expand_node<'a>(current_node: &'a AStarNode, expander: &Expander<'a, '_>) -> 
                 cost,
                 texts,
                 short_plaintexts,
+                hex_digits,
                 first_id: 0,
             })
         })
@@ -975,6 +1010,10 @@ pub(crate) struct AStar {
     /// at most one more than [`MAX_ALTERNATIVES`](super::MAX_ALTERNATIVES). They are the answer
     /// if the search ends without another one, see [`AStar::end`].
     short_answers: Vec<AStarNode>,
+    /// The hexadecimal digits of binary in groups of four bits, the first that encodings alone led
+    /// to. They come after every other answer. The deep pass runs in spite of them, because the bits
+    /// may be of a text that it can read.
+    hex_answer: Option<AStarNode>,
     /// What is being searched.
     pass: Pass,
     /// The nodes that the deep pass starts from, at most [`MAX_STARTS`].
@@ -1031,6 +1070,7 @@ impl AStar {
             seen_strings: HashSet::new(),
             seen_results: HashSet::new(),
             short_answers: Vec::new(),
+            hex_answer: None,
             pass: Pass::First,
             starts: Vec::new(),
             deep_answers: Vec::new(),
@@ -1152,6 +1192,9 @@ impl AStar {
             .collect();
         self.near_misses.extend(watched.in_order());
         self.keep_short_answers(&expansions);
+        if self.hex_answer.is_none() {
+            self.hex_answer = expansions.iter().find_map(Expansion::hex_answer);
+        }
         self.keep_unseen(&mut expansions);
         let (found, expansions): (Vec<Expansion>, Vec<Expansion>) =
             expansions.into_iter().partition(|e| e.step.success);
@@ -1390,10 +1433,10 @@ impl AStar {
 
     /// Ends the search, which ran into `end`, and frees what it leaves behind.
     ///
-    /// Any [`AStar::short_answers`] or [`AStar::deep_answers`] are sent now, and the search ends with
-    /// [`StepEnd::Found`]: the best one with the others as its alternatives, or in `top_results`
-    /// mode each by itself, after the other results. Otherwise there are no other results, or the
-    /// search would have ended with them.
+    /// Any [`AStar::short_answers`], [`AStar::deep_answers`] or [`AStar::hex_answer`] are sent now,
+    /// in this order, and the search ends with [`StepEnd::Found`]: the best one with the others as
+    /// its alternatives, or in `top_results` mode each by itself, after the other results. Otherwise
+    /// there are no other results, or the search would have ended with them.
     fn end(&mut self, mut end: StepEnd, send: Sender<'_>) -> StepEnd {
         let mut answers = std::mem::take(&mut self.short_answers);
         // Once the user has agreed to one, the others aren't asked about
@@ -1401,6 +1444,8 @@ impl AStar {
         let mut deep_answers = std::mem::take(&mut self.deep_answers);
         deep_answers.retain(|(_, node)| human_checker(&check_of(node)));
         answers.extend(deep_answers.into_iter().map(|(_, node)| node));
+        let hex_answer = self.hex_answer.take();
+        answers.extend(hex_answer.filter(|node| human_checker(&check_of(node))));
         if answers.is_empty() {
             if end == StepEnd::Exhausted {
                 send(None, None);

@@ -86,6 +86,7 @@ describe("identity", () => {
     expect(acceptedAs({ checker: "english", checkerName: "English Checker", description: "Words" })).toBe("English words");
     expect(acceptedAs({ checker: "regex", checkerName: "Regex Checker", description: "Regex matched: x" })).toBe("matches the required text");
     expect(acceptedAs({ checker: "hash_match", checkerName: "Hash Match", description: "A wordlist entry whose hash equals the input hash" })).toBe("the text behind the hash");
+    expect(acceptedAs({ checker: "hex_digits", checkerName: "Hex Digits", description: "Hexadecimal digits" })).toBe("Hexadecimal digits");
     expect(acceptedAs({ checker: "lemmeknow", checkerName: "LemmeKnow Checker", description: "Email Address" })).toBe("Email Address");
     expect(acceptedAs({ checker: null, checkerName: "Shiny Checker", description: null })).toBe("Shiny");
   });
@@ -96,11 +97,15 @@ describe("how a step was decoded", () => {
     expect(rule("caesar", "13")).toMatch(/on 13 places in the alphabet\. Ciphey tried/);
     expect(rule("caesar", "13", true)).not.toMatch(/tried/);
     expect(rule("caesar", "1")).toMatch(/on 1 place /);
+    expect(rule("Binary", null)).toMatch(/8 bits are one byte/);
+    expect(rule("Binary", "4 bits")).toMatch(/4 bits are one hexadecimal digit/);
     expect(rule("Hill", null)).toBeNull();
   });
   it("matches up the first pieces", () => {
     expect(pairs("Base64", "Q2lwaGV5", "Ciphey")).toEqual([{ from: "Q2lw", to: "Cip" }, { from: "aGV5", to: "hey" }]);
     expect(pairs("Hexadecimal", "0x68 0x69", "hi")).toEqual([{ from: "68", to: "h" }, { from: "69", to: "i" }]);
+    expect(pairs("Binary", "01101000 01101001", "hi")).toEqual([{ from: "01101000", to: "h" }, { from: "01101001", to: "i" }]);
+    expect(pairs("Binary", "1011 1001 1010", "B9A")).toEqual([{ from: "1011", to: "B" }, { from: "1001", to: "9" }, { from: "1010", to: "A" }]);
     expect(pairs("Morse Code", ".... .. / ....", "HI H")).toEqual([{ from: "....", to: "H" }, { from: "..", to: "I" }]);
     expect(pairs("caesar", "uryyb", "hello").slice(0, 2)).toEqual([{ from: "u", to: "h" }, { from: "r", to: "e" }]);
     expect(pairs("URL", "a%20b%C3%A9", "a bé")).toEqual([{ from: "%20", to: "space" }, { from: "%C3%A9", to: "é" }]);
