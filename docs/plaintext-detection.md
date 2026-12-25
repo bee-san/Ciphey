@@ -221,9 +221,8 @@ about 8 letters or more only and isn't sure of the shorter ones. So six or more 
 spaces also pass if they split into known words with no letter left over (`is_run_of_words`).
 Random letters do that too (`soexpo`), so they must be likelier as English than by chance as
 well, by the `evidence` of `src/decoders/evidence.rs`: 8 times at Medium and High, and 300 times
-at Low, for the ciphers that show the checker many readings of a text. Caesar only shows it one
-of 25, so it asks about such a text at Medium, and the search then wants 25 times. That is why
-`dontpanic` (13 times) is found in Base64 but not behind Caesar.
+at Low, for the ciphers that show the checker many readings of a text. Caesar has 25, so 25 times
+is enough there: that is why `dontpanic` (13 times) is found in Base64 but not behind Caesar.
 
 Accepted by the English checker, on phrases that the numbers weren't chosen on:
 
@@ -234,6 +233,17 @@ Accepted by the English checker, on phrases that the numbers weren't chosen on:
 | the same, 8 to 20 letters | 4,515 | 97.0% | 98.2% | 97.9% | 99.1% |
 | the same phrases with their letters shuffled | 5,206 | 0.40% | 0.46% | 0.67% | 0.98% |
 | random letters, 6 to 60 | 80,000 | 0.00% | 0.00% | 0.00% | 0.01% |
+
+And what Caesar makes of them:
+
+| texts | right before | right now | wrong before | wrong now |
+|---|---:|---:|---:|---:|
+| short messages | 76% | 100% | 0% | 0% |
+| 2 to 4 words of a novel, 6 or 7 letters | 1.2% | 88.3% | 0% | 0% |
+| the same, 8 to 20 letters | 95.3% | 98.6% | 0% | 0% |
+| 6 or 7 random letters | | | 0.04% | 0.44% |
+| 8 to 10 random letters | | | 0.03% | 0.07% |
+| 11 to 60 random letters | | | 0.02% | 0.02% |
 
 #### Short words
 
@@ -344,7 +354,9 @@ The checkers can't tell junk that is shaped like plaintext from plaintext, so th
 decoders that make most of it are careful about what they ask:
 
 - **Caesar** ranks its 25 shifts by letter-pair fitness and asks about the best one (after
-  any shift giving a flag with a flag word). **ROT47** asks about shift 47 and then the
+  any shift giving a flag with a flag word). If that is rejected, it asks about the likeliest
+  shift that is [words run together](#words-run-together): letter pairs rank `etcemog` above
+  `crackme`. **ROT47** asks about shift 47 and then the
   best-ranked shift; **railfence** about its best-ranked key. With a crib they ask about
   every key.
 - **Vigenère** only tries keys of 3 letters up to a fifth of the text's letters

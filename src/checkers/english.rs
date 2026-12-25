@@ -1273,11 +1273,10 @@ mod tests {
         for text in ["cr\u{e4}ckme", "crack me", "crackme1", "\u{1F600}\u{1F600}"] {
             assert!(!is_run_of_words(text, Sensitivity::High), "{text}");
         }
-        assert!(is_run_of_words(
-            &"meetmeatnoon".repeat(500),
-            Sensitivity::Low
-        ));
-        assert!(!is_run_of_words(&"zq".repeat(5000), Sensitivity::High));
+        // Repeated words are a pattern, however long
+        for text in ["meetmeatnoon".repeat(500), "zq".repeat(5000)] {
+            assert!(!is_run_of_words(&text, Sensitivity::High));
+        }
     }
 
     #[test]

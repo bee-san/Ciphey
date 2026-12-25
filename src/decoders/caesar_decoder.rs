@@ -3,14 +3,16 @@
 //! Call caesar_decoder.crack to use. It returns `Option<String>` and check with
 //! `result.is_some()` to see if it returned okay.
 //! Ranks all 25 shifts by English letter-pair fitness and only asks the checker (at Low
-//! sensitivity, or Medium if it is words run together) about the best one. With a `--regex`
-//! crib every shift is checked.
+//! sensitivity) about the best one, and then about the best one that is words run together
+//! (`crackme`), whose letter pairs often rank below a wrong shift's. With a `--regex` crib every
+//! shift is checked.
 
 use crate::checkers::english::is_run_of_words;
 use crate::checkers::json_checker::is_json_object_or_array;
 use crate::checkers::lemmeknow_checker::{is_marked_ctf_flag, is_unmarked_ctf_flag};
 use crate::checkers::CheckerTypes;
 use crate::config::get_config;
+use crate::decoders::evidence::evidence;
 use crate::decoders::interface::{best_ranked, check_string_success};
 use gibberish_or_not::Sensitivity;
 
@@ -61,7 +63,7 @@ impl Crack for Decoder<CaesarDecoder> {
     /// Asking the checker about every shift and taking the first it accepts found wrong
     /// shifts that happen to look like words (`BYFFIQILFX` for `HELLOWORLD`). Only the
     /// most English-looking shift is checked now, so a wrong one is only returned if the
-    /// right one isn't the best ranked.
+    /// right one isn't the best ranked. If the checker rejects it, [`best_run_of_words`] is next.
     fn crack(&self, text: &str, checker: &CheckerTypes) -> CrackResult {
         trace!("Trying Caesar Cipher with text {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
@@ -98,20 +100,20 @@ impl Crack for Decoder<CaesarDecoder> {
                 to_check.retain(|&index| !is_unmarked_ctf_flag(&decoded_strings[index]));
                 to_check
             };
-            to_check.into_iter().find_map(|index| {
-                // Low asks for more evidence of `crackme` than one shift out of 25 has to give
-                let is_run = is_run_of_words(&decoded_strings[index], Sensitivity::Medium);
-                let checker_result = if is_run {
-                    checker
-                        .with_sensitivity(Sensitivity::Medium)
-                        .check(&decoded_strings[index])
-                } else {
-                    checker_with_sensitivity.check(&decoded_strings[index])
-                };
+            let check = |index: usize, checker: &CheckerTypes| {
+                let checker_result = checker.check(&decoded_strings[index]);
                 checker_result
                     .is_identified
                     .then_some((index, checker_result))
-            })
+            };
+            to_check
+                .into_iter()
+                .find_map(|index| check(index, &checker_with_sensitivity))
+                .or_else(|| {
+                    // It has the evidence that Low would ask for if a cipher had 25 keys
+                    let index = best_run_of_words(&decoded_strings)?;
+                    check(index, &checker.with_sensitivity(Sensitivity::Medium))
+                })
         };
         if let Some((index, checker_result)) = hit {
             let shift = index + 1;
@@ -145,6 +147,21 @@ impl Crack for Decoder<CaesarDecoder> {
     fn get_link(&self) -> &str {
         self.link
     }
+}
+
+/// The index of the text in `shifts` that is likeliest to be English words run together, if that
+/// is likelier than that one of 25 shifts is by chance.
+fn best_run_of_words(shifts: &[String]) -> Option<usize> {
+    // The checker takes `crackme!` and a line break after it as well
+    let around = |c: char| c.is_whitespace() || c.is_ascii_punctuation();
+    shifts
+        .iter()
+        .enumerate()
+        .filter(|(_, text)| is_run_of_words(text.trim_matches(around), Sensitivity::Medium))
+        .map(|(index, text)| (index, evidence(text)))
+        .filter(|&(_, evidence)| evidence >= 25f64.log10())
+        .max_by(|(_, a), (_, b)| a.total_cmp(b))
+        .map(|(index, _)| index)
 }
 
 /// Caesar cipher to rotate cipher text by shift and return an owned String.
@@ -351,14 +368,22 @@ mod tests {
             ("pfltirtbvudv", "youcrackedme", "9"),
             ("PFLTIRTBVUDV", "YOUCRACKEDME", "9"),
             // The checker rejected these
+            ("psprljhaz", "ilikecats", "19"),
+            // Another shift has more English letter pairs, such as `etcemog`
             ("jyhjrtl", "crackme", "19"),
             ("nvvkqvi", "goodjob", "19"),
-            ("psprljhaz", "ilikecats", "19"),
+            ("Nvvkqvi!\n", "Goodjob!\n", "19"),
         ] {
             let result = caesar_decoder.crack(encoded, &get_athena_checker());
             assert!(result.success, "{encoded}");
             assert_eq!(result.unencrypted_text.unwrap(), [plaintext]);
             assert_eq!(result.key.as_deref(), Some(key));
+        }
+        // `decodeme` and `monkam`: one of 25 shifts gets that far by chance
+        for encoded in ["kljvkltl", "tvurht"] {
+            let result = caesar_decoder.crack(encoded, &get_athena_checker());
+            assert!(!result.success, "{encoded}");
+            assert_eq!(result.unencrypted_text.unwrap().len(), 25);
         }
     }
 
