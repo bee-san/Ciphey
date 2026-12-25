@@ -21,7 +21,9 @@
 //!    Vigenère decoder,
 //! 2. the shared key search ([`KeySearch::ranked`]) ranks the keys of 2 to 29 letters (and
 //!    at most a third of the text): for every length it finds the key that gives the most
-//!    English letter pairs, and improves the best three with letter quadgrams,
+//!    English letter pairs, and improves the best three with letter quadgrams. When none of
+//!    those three has any evidence, every key length is refined as well: letter pairs alone
+//!    rank a short text's right key below wrong ones,
 //! 3. the checker sees each key's decryption, best first, if its key has enough evidence
 //!    ([`is_proven`]): how many times likelier the plaintext is in English than as random
 //!    letters, less the number of keys there are to choose from. A key of one letter is
@@ -143,7 +145,8 @@ const GATE_LETTERS_PER_KEY_LETTER: usize = 6;
 const GATE_KEY_LENGTHS: usize = 6;
 
 /// How many of the best keys are refined. Refining is most of the cost of a search that finds
-/// nothing, as on short Vigenère ciphertexts, which pass the gates.
+/// nothing, as on short Vigenère ciphertexts, which pass the gates. When the best of them has
+/// no evidence, [`search_keys`] refines every key length too.
 const KEYS_REFINED: usize = 3;
 
 /// The 26 alphabets.
@@ -352,10 +355,17 @@ fn search_keys(text: &str) -> Vec<Candidate> {
     let repetition = repetition(sample);
     // With a crib, the crib alone decides
     let crib = get_config().regex.is_some();
-    let keys = search.ranked(
+    let mut keys = search.ranked(
         MIN_KEY_LENGTH..=longest,
         if crib { MAX_KEY_LENGTH } else { KEYS_REFINED },
     );
+    // When the best of the keys refined has no evidence at all, letter pairs have not told
+    // the key lengths apart: refine every one of them, as a crib does. A short text's right
+    // key can be ranked well below wrong ones by letter pairs alone (the 41-letter WINTER
+    // text: its rough key ranks 5th of 12 lengths at -23.6, and refines to 10.0).
+    if !crib && keys.first().is_some_and(|key| key.evidence < 0.0) {
+        keys = search.ranked(MIN_KEY_LENGTH..=longest, MAX_KEY_LENGTH);
+    }
     trace!(
         "Beaufort keys: {:?}",
         keys.iter()
@@ -812,6 +822,19 @@ mod tests {
     }
 
     #[test]
+    fn cracks_a_short_text_whose_rough_key_ranks_below_the_best() {
+        // 41 letters, key WINTER. Letter pairs alone rank its rough key (WJNTEP, -23.6) 5th
+        // of the 12 key lengths, below three wrong ones (-17.4, -20.3, -23.2) that refine to
+        // -10.7, -15.4 and -13.0; refining every length finds WINTER at 10.0.
+        let ciphertext = "owhljjjczzllfejgtdiyncqxjfvzylsqupblwpvsg";
+        let plaintext = "imgivingoutgreenlookaroundsuggestedgatsby";
+        let result = crack(ciphertext);
+        assert!(result.success, "{:?}", result.unencrypted_text);
+        assert_eq!(result.unencrypted_text, Some(vec![plaintext.to_string()]));
+        assert_eq!(result.key.as_deref(), Some("WINTER"));
+    }
+
+    #[test]
     fn rejects_short_text_that_is_not_beaufort() {
         // Random letters, shuffled English and Vigenère ciphertexts of 20 to 39 letters
         // without spaces. A key of up to a third of the text can fit any of them, and
@@ -1018,7 +1041,9 @@ mod tests {
 
     #[test]
     fn checks_at_most_three_decryptions() {
-        // Even when the checker accepts nothing, it is asked at most KEYS_REFINED times
+        // Even when the checker accepts nothing, it is asked at most KEYS_REFINED times, and
+        // no more than KEYS_REFINED keys are refined unless the best of them has no evidence:
+        // then every key length is refined (see `search_keys`).
         let texts = [
             LEMON_CIPHERTEXT,
             SECRET_CIPHERTEXT,
@@ -1030,13 +1055,16 @@ mod tests {
             ISSUE_CIPHERTEXT,
         ];
         for text in texts {
+            let keys = rank_keys(text);
             let mut calls = 0;
-            let outcome = solve(text, rank_keys(text), false, &mut |_| -> Option<()> {
+            let outcome = solve(text, keys.clone(), false, &mut |_| -> Option<()> {
                 calls += 1;
                 None
             });
             assert!(calls <= KEYS_REFINED, "{calls} calls for {text:?}");
-            assert!(rank_keys(text).len() <= KEYS_REFINED, "{text:?}");
+            if keys.first().is_some_and(|key| key.evidence >= 0.0) {
+                assert!(keys.len() <= KEYS_REFINED, "{text:?}");
+            }
             assert!(!matches!(outcome, Outcome::Confirmed { .. }));
         }
     }
