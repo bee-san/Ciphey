@@ -34,9 +34,8 @@ fn steps(input: &str, options: SearchOptions, budget: Duration) -> (Search, Vec<
     (search, steps)
 }
 
-/// Options with a timeout long enough for unoptimised builds
-/// Searches that have to end by themselves. WebAssembly's debug build takes more than 30 s for some
-/// of them on a slow machine.
+/// Options with a timeout long enough for unoptimised builds: WebAssembly's takes over 30 s for
+/// some searches on a slow machine
 fn options() -> SearchOptions {
     SearchOptions::default().timeout(Duration::from_secs(60))
 }
