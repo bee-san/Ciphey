@@ -153,6 +153,16 @@ const REVERSALS: &[&str] = &["Reverse", "Reverse each word"];
 /// right way round looks like English to a cracker.
 const AFTER_REVERSAL: &[&str] = &["Affine", "Beaufort", "Vigenere"];
 
+/// The cracker of simple substitutions, the ones of Caesar and Affine among them.
+///
+/// It only answers if the plaintext is so much likelier in English than by chance that the number of
+/// its keys is no explanation, by a better model of English than [`evidence`] has: see
+/// [`substitution_key`](super::substitution_key).
+pub(crate) const SUBSTITUTION: &str = "Monoalphabetic Substitution";
+
+/// What it leaves open is which of the keys is right that differ in two letters.
+const SUBSTITUTIONS_LEFT: f64 = 325.0;
+
 /// Whether a path of `decoders` (by name) is too free to follow: two or more steps count as
 /// free (see [`counted_free_steps`]), except two [`STACKED`] transforms, or one of the
 /// [`REVERSALS`] and a cracker that may be [after it](AFTER_REVERSAL), with the second one last.
@@ -205,7 +215,7 @@ fn log10_readings(step: &CrackResult) -> f64 {
         "Affine" => 285f64.log10(),
         "Hill" => hill_decoder::log10_keys(key),
         "Beaufort" | "Vigenere" | "Vigenere Autokey" => periodic_key::log10_keys::<26>(key.len()),
-        "Monoalphabetic Substitution" => {
+        SUBSTITUTION => {
             // Alphabets that only differ in letters that the text doesn't have give the same reading
             let letters = step.encrypted_text.bytes().filter(u8::is_ascii_alphabetic);
             let different: HashSet<u8> = letters.map(|b| b.to_ascii_lowercase()).collect();
@@ -222,10 +232,10 @@ fn log10_readings(step: &CrackResult) -> f64 {
 /// junk, and these show it so many readings that some pass:
 ///
 /// * **Text without spaces**, with any free step. The checker only has its letters to go by, and
-///   accepts sentences written backwards (`noitisopporehrofootnosaerrehtonasawereht`), pieces of
-///   sentences from a wrong rail fence and what the substitution cracker makes of random letters.
-///   They have less evidence than there are keys. Of 599 sentences of 40 to 80 letters behind Affine,
-///   Caesar, Atbash, Beaufort and Vigenère all had more.
+///   accepts sentences written backwards (`noitisopporehrofootnosaerrehtonasawereht`) and pieces of
+///   sentences from a wrong rail fence. They have less evidence than there are keys. Of 599
+///   sentences of 40 to 80 letters behind Affine, Caesar, Atbash, Beaufort and Vigenère all had
+///   more. The substitution cracker asks for more [itself](SUBSTITUTION).
 /// * **Hill** tries 157,248 keys of 2×2. Of random strings of 20 letters 5% had one that made
 ///   English of them (`WRONSOTOWEHAWGHETHEF`), and 1 in 6,000 with this rule, which loses 5% of
 ///   the plaintexts of 20 letters and under 1% from 30 on.
@@ -253,6 +263,7 @@ pub(crate) fn outweighs_chance(path: &[CrackResult], text: &str) -> bool {
             .is_none_or(|sentence| {
                 t9_decoder::evidence(&step.encrypted_text, sentence) >= MIN_T9_EVIDENCE
             }),
+        SUBSTITUTION => true,
         name if name == "Hill" || is_unspaced && freedom(name) != Freedom::Fixed => {
             evidence(text) >= log10_readings(step)
         }
@@ -328,6 +339,7 @@ fn log10_choices(step: &CrackResult) -> f64 {
             .filter_map(|rest| rest.split(',').next()?.parse::<u32>().ok())
             .map(|columns| (1..=columns).map(|n| f64::from(n).log10()).sum::<f64>())
             .sum(),
+        SUBSTITUTION => SUBSTITUTIONS_LEFT.log10(),
         "Redefence" => 34_404f64.log10(),
         "Route Transposition" => 150f64.log10(),
         "Trithemius" => 1_300f64.log10(),
@@ -372,6 +384,7 @@ pub(crate) fn margin_over_choices(path: &[CrackResult], text: &str) -> f64 {
 pub(crate) fn log10_keys(step: &CrackResult) -> f64 {
     let known = log10_readings(step);
     match freedom(step.decoder) {
+        _ if step.decoder == SUBSTITUTION => SUBSTITUTIONS_LEFT.log10(),
         _ if known > 0.0 => known,
         Freedom::Fixed => 0.0,
         Freedom::Transform => 1.2,
@@ -379,10 +392,11 @@ pub(crate) fn log10_keys(step: &CrackResult) -> f64 {
     }
 }
 
-/// Whether every step after a path of `decoders` (by name) would make it [`too_free`].
+/// Whether every step after a path of `decoders` (by name) would make it [`too_free`], or can't lead
+/// anywhere: the substitution cracker's guesses are the likeliest plaintexts, not another cipher.
 pub fn is_dead_end(decoders: &[&str]) -> bool {
     // An encoding is the least free step there is
-    too_free(&[decoders, &["Base64"]].concat())
+    decoders.last() == Some(&SUBSTITUTION) || too_free(&[decoders, &["Base64"]].concat())
 }
 
 #[cfg(test)]
@@ -537,19 +551,6 @@ mod tests {
         assert!(passes(
             "caesar",
             "noitisoppo rehrofootnosaer rehtona sawereht"
-        ));
-
-        // What the substitution cracker made of another cipher. With 17 different letters, 10^21
-        // of its alphabets differ
-        let substitution = |text: &str| {
-            let step = step("Monoalphabetic Substitution", text, text, "");
-            outweighs_chance(&[step], text)
-        };
-        assert!(!substitution(
-            "derelivemydiferthanoldabledisuninethaveitdowevertatecapsagal"
-        ));
-        assert!(substitution(
-            "hiscountenancerathergainedinausterityandhescarcelyopenedhislips"
         ));
     }
 

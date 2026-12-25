@@ -388,6 +388,8 @@ pub mod zero_width_decoder;
 
 /// The monoalphabetic_substitution_decoder module cracks simple substitution ciphers
 pub mod monoalphabetic_substitution_decoder;
+/// Finds the keys of simple substitutions
+mod substitution_key;
 
 /// The t9_decoder module decodes T9 predictive text (phone keypad digits)
 pub mod t9_decoder;

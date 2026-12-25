@@ -19,7 +19,9 @@
 use crate::checkers::checker_type::{Check, Checker};
 use crate::checkers::{default_checker::DefaultChecker, CheckerTypes};
 use crate::decoders::fenced_key;
-use crate::decoders::freedom::{freedom, is_dead_end, margin_over_choices, too_free, Freedom};
+use crate::decoders::freedom::{
+    freedom, is_dead_end, margin_over_choices, too_free, Freedom, SUBSTITUTION,
+};
 use crate::decoders::interface::Crack;
 use crate::detection::CheckerKind;
 use crate::CrackResult;
@@ -71,7 +73,7 @@ const QUICK: &[&str] = &[
 
 /// The slow ones, up to a third of a second each.
 const SLOW: &[&str] = &[
-    "Monoalphabetic Substitution",
+    SUBSTITUTION,
     "Playfair",
     "Bifid",
     "Trifid",
@@ -87,7 +89,7 @@ const SLOW: &[&str] = &[
 /// The crackers besides [`LETTER_CIPHERS`] that are tried on each of the 72 readings of a rail
 /// fence.
 const UNDER_FENCE: &[&str] = &[
-    "Monoalphabetic Substitution",
+    SUBSTITUTION,
     "Porta",
     "Vigenere Autokey",
     "Trithemius",
@@ -126,7 +128,11 @@ const STAGES: &[Stage] = &[
         behind_encodings: &[LETTER_CIPHERS, TRANSPOSITIONS, QUICK],
     },
     Stage {
-        chains: &[&[REVERSALS, SLOW]],
+        chains: &[
+            // The first pass only has a quick look for these
+            &[&[SUBSTITUTION]],
+            &[REVERSALS, SLOW],
+        ],
         behind_encodings: &[SLOW],
     },
     Stage {
@@ -235,7 +241,13 @@ fn is_behind_encoding(path: &[&str]) -> bool {
 
 /// Whether the deep pass starts from `text`, which the first pass got to by `path`: the input, what
 /// encodings make of it, and what they make of the output of one cipher.
+///
+/// Pig Latin has one reading like an encoding, but it makes words of words. What it makes of the
+/// letters of another cipher is the same text with a few of them moved.
 pub(super) fn is_start(path: &[&str], text: &str) -> bool {
+    if path.last() == Some(&"Pig Latin") {
+        return false;
+    }
     let ciphers = path.iter().filter(|name| freedom(name) != Freedom::Fixed);
     let is_one = match ciphers.count() {
         0 => true,
@@ -422,6 +434,8 @@ mod tests {
             &["caesar"][..],
             &["Base64", "caesar"],
             &["Reverse", "Base64", "caesar", "Base64"],
+            &["Pig Latin"],
+            &["caesar", "Pig Latin"],
         ] {
             assert!(!is_start(path, text), "{path:?}");
         }

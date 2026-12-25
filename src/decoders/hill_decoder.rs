@@ -32,7 +32,7 @@
 use super::affine_decoder::{inverse_mod_26, BIGRAM_LOG_PROBS};
 use super::crack_results::CrackResult;
 use super::interface::{Crack, Decoder};
-use super::monoalphabetic_substitution_decoder::QUADGRAMS;
+use super::vigenere_autokey_decoder::QUADGRAMS;
 use crate::checkers::CheckerTypes;
 use crate::storage::ENGLISH_FREQS;
 use gibberish_or_not::Sensitivity;

@@ -18,6 +18,7 @@ use serde_json::{json, Value};
 
 use super::round2;
 use crate::checkers::english::known_share;
+use crate::decoders::freedom::SUBSTITUTION;
 use crate::searchers::near_misses::{self, Ending};
 use crate::SearchReport;
 
@@ -142,6 +143,11 @@ fn rejected_because(miss: &near_misses::NearMiss) -> String {
         known_share(&miss.text)
     };
     let known = (known * 100.0).round();
+    let last = miss.path.last().map(|step| step.decoder);
+    if last == Some(SUBSTITUTION) && !miss.evidence.backwards {
+        return "it is a guess: other substitution keys make as much sense of so few letters"
+            .to_string();
+    }
     match (miss.evidence.backwards, known < 100.0) {
         (true, true) => {
             format!("it reads backwards, and known English words are only {known}% of `reversed`")
@@ -306,6 +312,8 @@ mod tests {
         let reason = |text| rejected_because(&miss(text, "caesar", "3"));
         assert_eq!(reason(&backwards), "it reads backwards");
         assert!(reason(sentence).starts_with("so many readings"));
+        let guess = rejected_because(&miss(sentence, SUBSTITUTION, "ZEBRASCDFGHIJKLMNOPQTUVWXY"));
+        assert!(guess.starts_with("it is a guess"), "{guess}");
     }
 
     #[test]

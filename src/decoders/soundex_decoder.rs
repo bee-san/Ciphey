@@ -65,7 +65,7 @@ const CODES: f64 = 26.0 * 259.0;
 const MIN_EVIDENCE: f64 = -2.0;
 
 /// The share that the rarest pair in the file has of all pairs, which `gen_word_pairs.py` prints
-const RAREST_PAIR: f64 = 3.28e-6;
+pub(super) const RAREST_PAIR: f64 = 3.28e-6;
 
 /// The probability of a word that isn't in the file. Every word in it is likelier.
 const UNKNOWN_WORD: f64 = 1e-7;
@@ -81,7 +81,7 @@ const SENTENCE_ENDS: [char; 5] = ['.', '!', '?', ':', ';'];
 const NO_WORD: usize = 0;
 
 /// Words and the words that often follow them. `gen_word_pairs.py` writes it.
-const WORDS_FILE: &str = include_str!("../storage/ngrams/english_word_pairs.txt");
+pub(super) const WORDS_FILE: &str = include_str!("../storage/ngrams/english_word_pairs.txt");
 
 /// [`WORDS_FILE`], read when the first Soundex text comes in
 static MODEL: Lazy<Model> = Lazy::new(|| Model::parse(WORDS_FILE));
@@ -348,7 +348,7 @@ pub(super) fn frequent_word(word: &str) -> Option<f64> {
 }
 
 /// How frequent the word with this index is, by Zipf's law. One in ten words starts a sentence.
-fn probability(word: usize) -> f64 {
+pub(super) fn probability(word: usize) -> f64 {
     match word {
         NO_WORD => 0.1,
         rank => 0.105 / (rank as f64 + 1.7),

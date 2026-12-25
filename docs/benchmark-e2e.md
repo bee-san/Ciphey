@@ -489,7 +489,8 @@ ciphers that people do stack and that the rule above leaves out
 1. Reverse and then a transposition or one of the quick crackers; a rail fence and then Affine,
    Vigenère or Beaufort, and the other way round; Caesar, Atbash or Affine and then a transposition; and
    most of these under Reverse too.
-2. Reverse and then one of the slow crackers (substitution, Bifid, four-square, ...).
+2. A substitution by itself, for which the first pass only takes a quick look at texts of 100 letters or
+   more, and Reverse and then one of the slow crackers (substitution, Bifid, four-square, ...).
 3. A rail fence and then a substitution, Porta, Autokey, Trithemius, Hill or Bifid.
 
 It starts from the input, from what encodings make of it, and from what encodings make of the output of
@@ -553,6 +554,62 @@ letters (252 texts, the slowest search took 3.1 s). On one thread a sentence tak
 1.4 to 4.5 s of CPU there and nine texts without a plaintext 0.9 to 5.1 s (Node 26 on a shared server), so its
 default time limit is 10 s, not 5.
 With `--regex`, `--wordlist` or `--top-results` the first pass leaves nothing out, so there is no deep pass.
+
+### Short substitutions
+
+A substitution has 26! keys, and in 50 letters without spaces many of them make something that looks like
+English. The cracker used to go by letter quadgrams alone. It left texts under 60 letters out, and of longer
+ones it often took a wrong key for the right one. Now the words that the plaintext splits into, and which of
+them follow each other, decide between the keys
+([`src/decoders/substitution_key.rs`](../src/decoders/substitution_key.rs)). Their probability in English can
+be compared with chance and with the other keys, so the cracker knows how sure it is:
+
+* It answers if the text is 100,000 times likelier as English under this key than the number of keys and
+  chance explain, and the other keys leave less than one letter in 1,000 in doubt.
+* Otherwise the likeliest keys are near misses. `collar`, `dollar` and `follar twenty the relentless beating
+  heat was beginning to` are three readings of one text, and nothing in it says which is right.
+
+**Result** (2026-12-25, both builds on one busy 8-CPU host, 20 s timeout; "before" is master at `66261d5d`).
+Texts from three novels that Ciphey's tables weren't made from and from Simple English Wikipedia, under a random
+key each. Right / wrong in %, the rest had no answer:
+
+| letters | no spaces, before | no spaces, now | then reversed, before | then reversed, now |
+|---:|---:|---:|---:|---:|
+| 40 | 0 / 1 | 24 / 1 | 0 / 2 | 20 / 2 |
+| 50 | 0 / 1 | 39 / 2 | 0 / 0 | 36 / 2 |
+| 60 | 21 / 20 | 52 / 0 | 22 / 10 | 48 / 0 |
+| 80 | 34 / 30 | 61 / 1 | 38 / 22 | 64 / 2 |
+| 100 | 33 / 28 | 73 / 4 | 36 / 22 | 72 / 4 |
+| 150 | 53 / 25 | 77 / 2 | 56 / 22 | 74 / 2 |
+
+100 texts for each length, and 50 reversed ones. Seven of the texts without spaces ran into the timeout while
+the host was busy, and count by a second run with 60 s. The cracker was tuned on other texts from the same
+sources, and 377 of these 600 share a passage with one of them. It isn't better on those: 51% right and 2%
+wrong, and 57% and 1% on the other 223.
+
+With their spaces, 135 of 300 texts of 30 to 150 letters are right and 6 wrong, instead of 96 and 58. In all
+these sets 22 answers are wrong. Six are other decoders' and the same before. The other 16 are mostly a letter
+or two off, often in a name (`danbig` for `danzig`).
+
+Of the 262 texts without spaces that had no answer, 141 have the plaintext among the near misses (for those over
+120 letters, its start, which is what a near miss shows).
+
+| | before | now |
+|---|---:|---:|
+| 144 texts in Base64 or a rail fence as well, or in ADFGX: right / wrong | 38 / 33 | 64 / 10 |
+| 460 texts in Caesar, Affine, Vigenère, a rail fence and others: right / wrong | 419 / 2 | 419 / 2 |
+| 256 pairs of ciphers: right / wrong | 234 / 3 | 234 / 3 |
+| 390 inputs without a plaintext answered | 1 | 1 |
+| corpus v1: right / wrong of 376 | 328 / 6 | 329 / 6 |
+| CPU time for random letters without a plaintext | 1 | 1.07 |
+
+The price is that a text has no answer any more if one of its letters is in doubt. Of the 351 substitutions and
+ADFGX texts that were right before, 47 aren't now: 34 have no answer, 6 have a letter or two wrong, and 7 ran into
+the timeout on the busy host.
+
+The first pass takes a quick look at texts of 100 letters or more, 8 ms on average for one that isn't a
+substitution. Everything else waits for the second stage of the deep pass, so no other answer waits for it:
+Caesar, Affine and Vigenère take the CPU time they took before.
 
 **The gate.** Before a release is created, `.github/workflows/release.yml` builds `ciphey` and runs
 

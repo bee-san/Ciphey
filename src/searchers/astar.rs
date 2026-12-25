@@ -24,6 +24,7 @@ use crate::decoders::crack_results::CandidateKeys;
 use crate::decoders::hash_decoder::crack_listed;
 use crate::decoders::interface::Crack;
 use crate::decoders::modhex_decoder::is_modhex;
+use crate::decoders::monoalphabetic_substitution_decoder::crack_quickly;
 use crate::decoders::reverse_each_word_decoder::reads_backwards;
 use crate::decoders::xxencode_decoder::is_xxencoded_file;
 use crate::decoders::DECODER_MAP;
@@ -50,7 +51,7 @@ use crate::checkers::CheckerTypes;
 use crate::config::get_config;
 use crate::decoders::freedom::{
     counted_free_steps, freedom, margin_over_choices, outweighs_chance, outweighs_readings,
-    too_free, Freedom,
+    too_free, Freedom, SUBSTITUTION,
 };
 use crate::detection::{for_accepted_decoding, CheckerKind};
 use crate::searchers::helper_functions::{
@@ -324,8 +325,9 @@ fn should_try_decoder(decoder: &(dyn Crack + Sync), last: Option<&crate::CrackRe
     is_common_sequence(last.decoder, name)
 }
 
-/// Runs `decoder` on `text`. `None` if it is the hash cracker and no word in the lists has the
-/// hash `text`: the types a hash can be are no use to the search.
+/// Runs `decoder` on `text`, which `path` led to. `None` if that is no use to the search: the hash
+/// cracker found no word in the lists with the hash `text`, and only knows the types it can be, or
+/// the text is for a [later pass](crack_substitution).
 ///
 /// In the deep pass, the first of two ciphers has no plaintext to check (`is_last` is false). What
 /// the last one finds isn't shown to the user yet, because most of it is rejected later.
@@ -333,14 +335,47 @@ fn run_decoder(
     decoder: &(dyn Crack + Sync),
     text: &str,
     checker: &CheckerTypes,
+    path: &[&str],
     pass: Pass,
     is_last: bool,
 ) -> Option<crate::CrackResult> {
+    let crack = || match decoder.get_name() {
+        "Hash" => crack_listed(text, checker),
+        SUBSTITUTION => crack_substitution(decoder, text, checker, path, pass),
+        _ => Some(decoder.crack(text, checker)),
+    };
     match pass {
-        Pass::First if decoder.get_name() == "Hash" => crack_listed(text, checker),
-        Pass::First => Some(decoder.crack(text, checker)),
-        Pass::Deep(_) if is_last => Some(without_prompts(|| decoder.crack(text, checker))),
+        Pass::First => crack(),
+        Pass::Deep(_) if is_last => without_prompts(crack),
         Pass::Deep(_) => Some(first_layer(decoder, text)),
+    }
+}
+
+/// The fewest letters of a substitution that the first pass looks at. A shorter one takes up to a
+/// quarter of a second, and the other decoders of a batch would have to wait for it.
+const MIN_LETTERS_IN_FIRST_PASS: usize = 100;
+
+/// The fewest letters of a substitution under a rail fence, which has 72 readings to try.
+const MIN_LETTERS_UNDER_FENCE: usize = 60;
+
+/// Runs `decoder`, the [`SUBSTITUTION`] cracker, on `text`, which `path` led to. It is thorough in
+/// the deep pass and quick in the first one, unless a crib or a wordlist means that no other
+/// follows. `None` if the text is too short to be quick.
+fn crack_substitution(
+    decoder: &(dyn Crack + Sync),
+    text: &str,
+    checker: &CheckerTypes,
+    path: &[&str],
+    pass: Pass,
+) -> Option<crate::CrackResult> {
+    let is_encoding = |name: &&str| *name == "Reverse" || freedom(name) == Freedom::Fixed;
+    let is_only_look = !prunes_free_paths() && path.iter().all(is_encoding);
+    match pass {
+        Pass::First if !is_only_look => crack_quickly(text, checker, MIN_LETTERS_IN_FIRST_PASS),
+        Pass::Deep(_) if path.contains(&"railfence") => {
+            crack_quickly(text, checker, MIN_LETTERS_UNDER_FENCE)
+        }
+        _ => Some(decoder.crack(text, checker)),
     }
 }
 
@@ -708,7 +743,8 @@ fn expand_node<'a>(current_node: &'a AStarNode, expander: &Expander<'a, '_>) -> 
             let checker = CheckerTypes::CheckAthena(athena);
             let is_last =
                 prune_free && pass.is_dead_end(&[&path_names, &[decoder.get_name()][..]].concat());
-            let mut step = run_decoder(decoder.as_ref(), text, &checker, pass, is_last)?;
+            let mut step =
+                run_decoder(decoder.as_ref(), text, &checker, &path_names, pass, is_last)?;
 
             // Taken out so the per-candidate clones of the step don't copy every candidate.
             let Some(candidates) = step.unencrypted_text.take() else {
@@ -790,17 +826,23 @@ struct Watched {
 impl Watched {
     /// Keeps the English ones of `texts`, which the decoder of `step` made of `node`.
     fn look_at(&self, node: &AStarNode, step: &crate::CrackResult, texts: &[String]) {
-        for (index, text) in texts.iter().enumerate() {
+        let misses = texts.iter().enumerate().filter_map(|(index, text)| {
             let last = || crate::CrackResult {
                 key: step.key_of(index, texts.len()),
                 candidate_keys: CandidateKeys::default(),
                 ..step.clone()
             };
-            if let Some(miss) = NearMiss::new(text, &node.state.path, last, self.floor) {
-                let mut found = self.found.lock().unwrap();
-                found.push((node.id, step.decoder, miss));
-            }
+            NearMiss::new(text, &node.state.path, last, self.floor)
+        });
+        let mut misses: Vec<NearMiss> = misses.collect();
+        if misses.is_empty() {
+            return;
         }
+        if step.decoder == SUBSTITUTION {
+            NearMiss::level(&mut misses);
+        }
+        let misses = misses.into_iter().map(|miss| (node.id, step.decoder, miss));
+        self.found.lock().unwrap().extend(misses);
     }
 
     /// What was found, in an order that doesn't depend on which thread was first.
@@ -1514,6 +1556,26 @@ mod tests {
             .collect();
         assert_eq!(keys.len(), 25, "{keys:?}");
         assert!(keys.contains(&"13") && !keys.iter().any(|key| key.contains(',')));
+    }
+
+    #[test]
+    fn short_substitutions_are_for_the_deep_pass() {
+        let input = "twthqfhrmqblwlhprntoyxpirmfrhqrfvlxnkprtqqlnylytny".to_string();
+        let mut search = AStar::new(input, Sensitivity::Medium);
+        let stop = Arc::new(AtomicBool::new(false));
+        let mut answers = Vec::new();
+        let mut send = |found: Option<Found>, _: Option<u64>| answers.push(found);
+        while search.step(&stop, Deadline::NEVER, &mut send, None) == StepEnd::Running {}
+        assert_eq!(search.ended, Some(StepEnd::Found));
+        assert_ne!(search.pass, Pass::First);
+        let [Some((answer, _))] = &answers[..] else {
+            panic!("{answers:?}");
+        };
+        assert_eq!(answer.path[0].decoder, SUBSTITUTION);
+        assert_eq!(
+            answer.text,
+            ["apartfromthepersonaldiscomfortofbeingsoattendedand"]
+        );
     }
 
     #[test]

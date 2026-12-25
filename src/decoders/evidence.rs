@@ -104,7 +104,7 @@ fn word_probability(word: &str) -> Option<f64> {
 /// log10 of the probability of `letters` if each is one that already followed the `before` letters
 /// in front of it, the more often the likelier. It doesn't matter which letters they are, so it is
 /// the same for a text and its encryption with any alphabet.
-fn repeated(letters: &[u8], before: usize) -> f64 {
+pub(super) fn repeated(letters: &[u8], before: usize) -> f64 {
     let mut followers: HashMap<&[u8], HashMap<u8, f64>> = HashMap::new();
     let mut score = 0.0;
     for (index, letter) in letters.iter().enumerate() {

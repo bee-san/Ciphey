@@ -602,8 +602,7 @@ fn quadgram_index(quadgram: &str) -> Option<usize> {
 }
 
 /// Turns `ABCD count` lines (and `#` comments) into log10 probabilities. Quadgrams that
-/// aren't listed get log10(0.5 / total), as if they had been seen half a time. The same
-/// as the Monoalphabetic Substitution cracker's table.
+/// aren't listed get log10(0.5 / total), as if they had been seen half a time.
 fn parse_quadgrams(data: &str) -> Box<[f32]> {
     let mut counts = vec![0u64; QUADGRAM_COUNT];
     let mut total = 0u64;
