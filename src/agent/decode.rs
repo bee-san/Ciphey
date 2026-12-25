@@ -118,7 +118,8 @@ pub struct DecodeOutput {
     pub elapsed_secs: Option<f64>,
     /// Only if nothing was found: up to five readings that Ciphey REJECTED, the most English
     /// first. They are clues, not answers: don't report one as the plaintext unless you can read
-    /// it as a whole sentence yourself.
+    /// it as a whole sentence yourself. A path of one keyed cipher is that cracker's best guess
+    /// at the key, for a text it accepted nothing for.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub near_misses: Vec<NearMiss>,
     /// Only if nothing was found: the kinds of paths that weren't searched.

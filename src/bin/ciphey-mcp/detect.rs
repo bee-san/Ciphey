@@ -11,28 +11,22 @@ use crate::server::{check_length, check_regex, MAX_INPUT_CHARS, MAX_REGEX_CHARS}
 /// Arguments of the `detect_plaintext` tool.
 #[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
 pub struct DetectParams {
-    /// The text to check (at most 65536 characters). It is checked as it is: nothing is
-    /// decoded first.
+    /// The text to check.
     #[schemars(length(min = 1, max = MAX_INPUT_CHARS))]
     pub text: String,
-    /// The checkers to run, by default all five. `lemmeknow` recognises over 350 formats
-    /// (IP and email addresses, URLs, API keys and tokens, crypto wallets, CTF flags in any
-    /// format, ...), `json` accepts JSON objects and arrays, `password` matches common
-    /// passwords, `english` accepts English text and `code` source code and shell
-    /// commands. They run in that order, and the first to accept the text answers.
+    /// The checkers to run, default all five. `lemmeknow` recognises the formats. The first to
+    /// accept the text answers.
     pub checkers: Option<Vec<CheckerChoice>>,
-    /// How readily the English checker takes text for English: `low` is the strictest,
-    /// `medium` the default, and `high` the most lenient (it accepts English with typos,
-    /// names or other noise in it, and more gibberish). The other checkers ignore it.
+    /// How readily text is taken for English, default `medium`. `high` accepts typos and names,
+    /// and more gibberish.
     pub sensitivity: Option<SensitivityChoice>,
-    /// A regex or crib, such as `^flag\{` (at most 1000 characters). On its own it is the
-    /// only check, as in `decode`: text it matches is plaintext. Pass `checkers` as well to
-    /// run them after it.
+    /// A regex or crib, such as `^flag\{`. It is the only check then, unless you pass `checkers`
+    /// too.
     #[schemars(length(max = MAX_REGEX_CHARS))]
     pub regex: Option<String>,
 }
 
-/// A checker `detect_plaintext` can be asked to run.
+/// A checker.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 #[schemars(inline)]

@@ -53,7 +53,7 @@ const UNSEEN: f64 = 0.2;
 
 /// How much likelier the ASCII letters of `text` are in English than by chance, as a power of ten,
 /// see the [module docs](self). Spaces and everything else that isn't a letter are left out.
-pub(super) fn evidence(text: &str) -> f64 {
+pub(crate) fn evidence(text: &str) -> f64 {
     let letters: String = text
         .chars()
         .filter(char::is_ascii_alphabetic)

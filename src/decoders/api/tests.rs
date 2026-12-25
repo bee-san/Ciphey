@@ -2084,6 +2084,19 @@ fn decode_with_reports_unknown_decoders_and_keys() {
 }
 
 #[test]
+fn every_example_of_a_key_is_one() {
+    for info in list_decoders() {
+        let Some(example) = info.key_example else {
+            assert!(!info.accepts_key(), "{}", info.name);
+            continue;
+        };
+        // Letters, in pairs, for every cipher that takes only those
+        let decoded = decode_with(info.function, "ABCDEFGH", &DecodeOptions::with_key(example));
+        assert!(decoded.is_ok(), "{}: {decoded:?}", info.name);
+    }
+}
+
+#[test]
 fn decode_with_reads_every_key_format() {
     // Caesar and ROT47: whole numbers
     assert_plaintext(&with_key("caesar", "Uryyb jbeyq", "13"), "Hello world");

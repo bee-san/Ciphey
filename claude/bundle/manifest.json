@@ -38,7 +38,7 @@
     },
     {
       "name": "decode_with",
-      "description": "Run one decoder or cipher chosen by name, with a key or without one."
+      "description": "Run one or more decoders or ciphers chosen by name, with a key or without one."
     },
     {
       "name": "detect_plaintext",

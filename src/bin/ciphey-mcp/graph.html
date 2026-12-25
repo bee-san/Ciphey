@@ -91,8 +91,12 @@ const ESCAPED = new Map([
   ["&#13;", " "],
 ]);
 
-/** The SVG file, and the size of its graph, which is null while none is shown. */
+const SVG_TYPE = "image/svg+xml";
+
+/** The SVG file, and the PNG for when the host can't read it. */
 let file = "";
+let png = "";
+/** The size of the graph, which is null while none is shown. */
 let graph = null;
 /** The graph's point at the top left of the view, and the pixels per unit of the graph. */
 let camera = { x: 0, y: 0, scale: 1 };
@@ -106,26 +110,45 @@ function say(text) {
   byId("status").textContent = text;
 }
 
-/** Shows the graph in a tool's result. */
-function show(result) {
-  const attached = result.content?.find((block) => block.resource?.mimeType === "image/svg+xml");
-  file = result.structuredContent?.svg ?? attached?.resource.text ?? "";
+/** Shows the graph in a tool's result: the SVG that is in it or that it links to, or its PNG. */
+async function show(result) {
+  const blocks = result.content ?? [];
+  const attached = blocks.find((block) => block.resource?.mimeType === SVG_TYPE);
+  const link = blocks.find((block) => block.type === "resource_link" && block.mimeType === SVG_TYPE);
+  const image = blocks.find((block) => block.type === "image");
   graph = null;
   byId("graph").hidden = true;
-  if (!file) {
+  file = attached?.resource.text ?? (await read(link?.uri));
+  png = image ? `data:image/png;base64,${image.data}` : "";
+  if (!file && !png) {
     say(result.isError ? "Ciphey couldn’t decode this." : "This answer has no graph.");
     return;
   }
+  byId("download").hidden = !file;
   const description = /<desc>([^<]*)/.exec(file)?.[1] ?? "The decode graph";
   picture.alt = description.replace(/&#?\w+;/g, (code) => ESCAPED.get(code) ?? code);
   paint();
 }
 
+/** The text of a resource of the server, or nothing if the host can't read it. */
+async function read(uri) {
+  if (!uri || !canRead) return "";
+  try {
+    const { contents } = await request("resources/read", { uri });
+    return contents[0].text;
+  } catch {
+    return "";
+  }
+}
+
 /** Loads the SVG in the colors of the theme. As an image, because those can't run scripts. */
 function paint() {
-  if (!file) return;
+  if (!file) {
+    if (png) picture.src = png;
+    return;
+  }
   const isDark = theme ? theme === "dark" : systemIsDark.matches;
-  picture.src = `data:image/svg+xml,${encodeURIComponent(isDark ? darken(file) : file)}`;
+  picture.src = `data:${SVG_TYPE},${encodeURIComponent(isDark ? darken(file) : file)}`;
 }
 
 /** The SVG in dark colors. Texts stay as they are: their quotes are escaped. */
@@ -270,6 +293,7 @@ const host = globalThis.parent;
 /** Unknown until the host's first message. Nothing before that has any content. */
 let hostOrigin = "*";
 let canDownload = false;
+let canRead = false;
 let nextId = 1;
 /** The requests to the host that it hasn't answered. */
 const pending = new Map();
@@ -338,7 +362,7 @@ globalThis.addEventListener("message", (event) => {
 
 byId("download").addEventListener("click", async () => {
   const name = "ciphey-graph.svg";
-  const mimeType = "image/svg+xml";
+  const mimeType = SVG_TYPE;
   if (!canDownload) {
     // Most hosts that can't save files block this as well, without saying so
     const link = document.createElement("a");
@@ -365,6 +389,7 @@ async function connect() {
     appCapabilities: { availableDisplayModes: ["inline"] },
   });
   canDownload = Boolean(hostCapabilities?.downloadFile);
+  canRead = Boolean(hostCapabilities?.serverResources);
   adapt(hostContext ?? {});
   send({ method: "ui/notifications/initialized" });
   new ResizeObserver(() => {
