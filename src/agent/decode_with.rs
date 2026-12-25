@@ -501,7 +501,7 @@ mod tests {
         assert_eq!(alone.status, DecodeWithStatus::PlaintextFound, "{alone:?}");
         let output = run(&["null_cipher", "base64"], text, &options, false);
         assert_eq!(output.status, DecodeWithStatus::NoPlaintext);
-        assert_eq!(output.candidates[0].text, "YTIETINTAR", "{output:?}");
+        assert_eq!(output.candidates[0].text, alone.candidates[0].text);
         assert_eq!(output.candidates[0].detection, None);
     }
 
