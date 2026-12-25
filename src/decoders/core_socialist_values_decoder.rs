@@ -209,6 +209,11 @@ fn decode_core_socialist_values(text: &str) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
+/// Whether `text` is Core Socialist Values code. The twelve values are words of Chinese.
+pub(crate) fn is_core_socialist_values(text: &str) -> bool {
+    decode_core_socialist_values(text).is_some()
+}
+
 /// Where `c` is in 富强民主文明和谐自由平等公正法治爱国敬业诚信友善 (0 to 23), so the value
 /// for digit `d` is the characters at `2d` and `2d + 1`. `None` for any other character.
 fn char_index(c: char) -> Option<u8> {

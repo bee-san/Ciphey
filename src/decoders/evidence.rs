@@ -25,9 +25,10 @@
 //! `noitisopporehrofootnosaerrehtonasawereht`.
 
 use super::soundex_decoder::frequent_word;
+use crate::checkers::english::is_word;
 use crate::storage::ngrams::LetterRun;
-use gibberish_or_not::is_word;
 use std::collections::HashMap;
+use std::hash::Hash;
 
 /// Only this many letters at the start are looked at. They are plenty.
 const MAX_LETTERS: usize = 1000;
@@ -74,6 +75,23 @@ fn at_random(count: usize) -> f64 {
     -26f64.log10() * count as f64
 }
 
+/// How much likelier each letter of `text`, in any alphabet, is as a repetition of what came before
+/// it than at random, as a power of ten. It is near 0 for writing: of 13,000 texts in 12 languages
+/// the highest had 0.31. Patterns (`lezepnmalezepnma`) and texts of two or three different letters
+/// have 0.6 or more.
+pub(crate) fn repetition_per_letter(text: &str) -> f64 {
+    let letters: Vec<char> = text
+        .chars()
+        .filter(|c| c.is_alphabetic())
+        .flat_map(char::to_lowercase)
+        .take(MAX_LETTERS)
+        .collect();
+    let likeliest = (0..=2)
+        .map(|before| repeated(&letters, before))
+        .fold(f64::NEG_INFINITY, f64::max);
+    (likeliest - at_random(letters.len())) / letters.len().max(1) as f64
+}
+
 /// log10 of the probability of the likeliest way to divide `letters` (lower case) into words and
 /// runs of unknown letters.
 fn as_words(letters: &str) -> f64 {
@@ -104,8 +122,8 @@ fn word_probability(word: &str) -> Option<f64> {
 /// log10 of the probability of `letters` if each is one that already followed the `before` letters
 /// in front of it, the more often the likelier. It doesn't matter which letters they are, so it is
 /// the same for a text and its encryption with any alphabet.
-pub(super) fn repeated(letters: &[u8], before: usize) -> f64 {
-    let mut followers: HashMap<&[u8], HashMap<u8, f64>> = HashMap::new();
+pub(super) fn repeated<T: Copy + Eq + Hash>(letters: &[T], before: usize) -> f64 {
+    let mut followers: HashMap<&[T], HashMap<T, f64>> = HashMap::new();
     let mut score = 0.0;
     for (index, letter) in letters.iter().enumerate() {
         let seen = followers

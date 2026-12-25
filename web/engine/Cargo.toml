@@ -18,7 +18,7 @@ license = "MIT"
 [workspace.dependencies]
 wasm-bindgen = "=0.2.130"
 pywhat = { version = "=6.0.0-alpha.2", default-features = false, features = ["wasm"] }
-gibberish-or-not = { version = "6.0.0", features = ["wasm"] }
+gibberish-or-not = { version = "6.1.0", features = ["wasm"] }
 
 # Small and fast to load: size over speed, one codegen unit, no unwinding, no debug info.
 [profile.release]

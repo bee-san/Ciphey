@@ -626,25 +626,27 @@ Base64, the other as hex (2026-12-23, `run.py` with its defaults on a GitHub Act
 "Perfect packs" is a build whose checker accepts exactly these 24 sentences, so it shows how
 many of the cases Ciphey's own rules let a language pack answer.
 
-| language | baseline (2026-11-04) | 0.13.0 | 0.13.0, perfect packs | now, perfect packs |
-|---|---:|---:|---:|---:|
-| German | 1/3 | 3/3 | 3/3 | 3/3 |
-| French | 3/3 | 3/3 | 3/3 | 3/3 |
-| Spanish | 3/3 | 1/3 | 3/3 | 3/3 |
-| Italian | 1/3 | 3/3 | 3/3 | 3/3 |
-| Portuguese | 0/3 | 0/3 | 3/3 | 3/3 |
-| Dutch | 0/3 | 0/3 | 3/3 | 3/3 |
-| Polish | 0/3 | 0/3 | 0/3 | 3/3 |
-| Turkish | 0/3 | 0/3 | 3/3 | 3/3 |
-| Russian | 0/3 | 0/3 | 1/3 | 3/3 |
-| Chinese | 0/3 | 0/3 | 1/3 | 3/3 |
-| Japanese | 0/3 | 0/3 | 1/3 | 3/3 |
-| Korean | 0/3 | 0/3 | 2/3 | 3/3 |
-| **all** | **8/36** | **10/36** | **26/36** | **36/36** |
+| language | baseline (2026-11-04) | 0.13.0 | 0.13.0, perfect packs | now, perfect packs | now, gibberish-or-not's packs |
+|---|---:|---:|---:|---:|---:|
+| German | 1/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+| French | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+| Spanish | 3/3 | 1/3 | 3/3 | 3/3 | 3/3 |
+| Italian | 1/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+| Portuguese | 0/3 | 0/3 | 3/3 | 3/3 | 3/3 |
+| Dutch | 0/3 | 0/3 | 3/3 | 3/3 | 3/3 |
+| Polish | 0/3 | 0/3 | 0/3 | 3/3 | 3/3 |
+| Turkish | 0/3 | 0/3 | 3/3 | 3/3 | 3/3 |
+| Russian | 0/3 | 0/3 | 1/3 | 3/3 | 3/3 |
+| Chinese | 0/3 | 0/3 | 1/3 | 3/3 | 3/3 |
+| Japanese | 0/3 | 0/3 | 1/3 | 3/3 | 3/3 |
+| Korean | 0/3 | 0/3 | 2/3 | 3/3 | 3/3 |
+| **all** | **8/36** | **10/36** | **26/36** | **36/36** | **36/36** |
 
 Without packs the answers are 0.13.0's: gibberish-or-not 6.0 has only an English one, which
-takes some French, German, Italian and Spanish text. What a new pack has to show is in
-[plaintext-detection.md](plaintext-detection.md#adding-a-pack).
+takes some French, German, Italian and Spanish text. With the 12 packs (2026-12-25) the whole
+corpus went from 330 to 356 of 376 right, and no other case changed. Results on more text, and
+what a new pack has to show, are in
+[plaintext-detection.md](plaintext-detection.md#what-the-packs-change).
 
 ## Limitations
 
