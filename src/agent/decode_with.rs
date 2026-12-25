@@ -22,7 +22,7 @@ use super::english::Reading;
 use super::flags::{flags, Flag};
 use super::DetectionOutput;
 use crate::decoders::evidence::evidence;
-use crate::decoders::freedom::log10_keys;
+use crate::decoders::freedom::{log10_keys, outweighs_chance};
 use crate::decoders::porta_decoder;
 use crate::detection::CheckerKind;
 use crate::{Candidate, CrackResult, Decoded, Decoder, HashCandidate};
@@ -201,7 +201,9 @@ pub struct CandidateOutput {
 pub struct DecoderRun {
     /// The decoder's name.
     pub decoder: String,
-    /// Whether it ran on the text turned round.
+    /// The text it ran on.
+    pub text: String,
+    /// Whether that is the caller's text turned round.
     pub input_reversed: bool,
     /// What it made of it, or why it couldn't run.
     pub result: Result<Decoded, String>,
@@ -213,6 +215,7 @@ impl DecodeWithOutput {
         let decoder = decoded.decoder.to_string();
         let mut output = Self::from_runs(vec![DecoderRun {
             decoder: decoder.clone(),
+            text: String::new(),
             input_reversed: false,
             result: Ok(decoded),
         }]);
@@ -227,6 +230,10 @@ impl DecodeWithOutput {
     /// One answer for several decoders, or one text read in both directions: every candidate of
     /// all `runs`, uncut, the best first, and each text only once.
     ///
+    /// With several runs there are more chances to find English where there is none, so a
+    /// plaintext also has to pass the search's rule for that: what a Null cipher picks out of any
+    /// text, for example, is only a rejected candidate then.
+    ///
     /// ```
     /// use ciphey::agent::{DecodeWithOutput, DecoderRun};
     /// use ciphey::{decode_with, DecodeOptions};
@@ -235,6 +242,7 @@ impl DecodeWithOutput {
     ///     let decoded = decode_with(decoder, "Uryyb jbeyq", &DecodeOptions::default());
     ///     DecoderRun {
     ///         decoder: decoder.to_string(),
+    ///         text: "Uryyb jbeyq".to_string(),
     ///         input_reversed: false,
     ///         result: decoded.map_err(|error| error.to_string()),
     ///     }
@@ -246,11 +254,15 @@ impl DecodeWithOutput {
     pub fn from_runs(runs: Vec<DecoderRun>) -> Self {
         // Every run is another chance for letters to look like English
         let log10_runs = (runs.len().max(1) as f64).log10();
+        let is_one_of_several = runs.len() > 1;
         let (mut candidates, mut hash_candidates) = (Vec::new(), Vec::new());
         let (mut failed, mut silent) = (Vec::new(), Vec::new());
         for run in runs {
             match run.result {
-                Ok(decoded) => {
+                Ok(mut decoded) => {
+                    if is_one_of_several && !decoded.with_key {
+                        reject_chance_finds(&mut decoded, &run.text, run.input_reversed);
+                    }
                     if decoded.is_empty() {
                         silent.push(decoded.decoder.to_string());
                     }
@@ -293,6 +305,33 @@ impl DecodeWithOutput {
             no_candidates_from: silent,
             failed,
             hash_candidates,
+        }
+    }
+}
+
+/// Takes the detection from the candidates of `decoded` that chance explains, as the search does
+/// (see [`outweighs_chance`]). `text` is what the decoder ran on.
+fn reject_chance_finds(decoded: &mut Decoded, text: &str, input_reversed: bool) {
+    let step = |decoder: &'static str, text: &str, output: &str, key: Option<&String>| {
+        let mut step = CrackResult::new(&Decoder::default(), text.to_string());
+        step.decoder = decoder;
+        step.unencrypted_text = Some(vec![output.to_string()]);
+        step.key = key.cloned();
+        step
+    };
+    for candidate in &mut decoded.candidates {
+        let found = candidate.detection.as_ref();
+        if found.is_none_or(|found| found.checker != CheckerKind::English) {
+            continue;
+        }
+        let mut path = Vec::new();
+        if input_reversed {
+            path.push(step("Reverse", "", text, None));
+        }
+        let key = candidate.key.as_ref();
+        path.push(step(decoded.decoder, text, &candidate.text, key));
+        if !outweighs_chance(&path, &candidate.text) {
+            candidate.detection = None;
         }
     }
 }
@@ -394,6 +433,7 @@ mod tests {
         let runs = decoders.iter().flat_map(|decoder| {
             inputs.iter().map(|&(input_reversed, text)| DecoderRun {
                 decoder: decoder.to_string(),
+                text: text.to_string(),
                 input_reversed,
                 result: decode_with(decoder, text, options).map_err(|error| error.to_string()),
             })
@@ -450,6 +490,19 @@ mod tests {
             output.failed[0].error.contains("whole number"),
             "{output:?}"
         );
+    }
+
+    #[test]
+    fn what_chance_explains_is_no_plaintext_of_several_decoders() {
+        // Letters that a Null cipher picks out of words that hide nothing
+        let text = "yes these ideas evoke the ironic new temporary alarm reports";
+        let options = DecodeOptions::default();
+        let alone = run(&["null_cipher"], text, &options, false);
+        assert_eq!(alone.status, DecodeWithStatus::PlaintextFound, "{alone:?}");
+        let output = run(&["null_cipher", "base64"], text, &options, false);
+        assert_eq!(output.status, DecodeWithStatus::NoPlaintext);
+        assert_eq!(output.candidates[0].text, "YTIETINTAR", "{output:?}");
+        assert_eq!(output.candidates[0].detection, None);
     }
 
     #[test]

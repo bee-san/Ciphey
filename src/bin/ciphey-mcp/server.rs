@@ -873,6 +873,7 @@ mod tests {
             runner.jobs(),
             vec![Job::DecodeWith(DecodeWithRequest {
                 decoders: vec!["caesar".to_string()],
+                left_out: Vec::new(),
                 text: "Uryyb".to_string(),
                 key: Some("13".to_string()),
                 try_reversed: false,

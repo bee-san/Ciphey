@@ -4,7 +4,9 @@
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use ciphey::agent::{CandidateOutput, DecodeWithOutput, DecodeWithStatus, DecoderRun};
+use ciphey::agent::{
+    CandidateOutput, DecodeWithOutput, DecodeWithStatus, DecoderRun, FailedDecoder,
+};
 use ciphey::graph_svg::DecodeGraph;
 use ciphey::{DecodeOptions, Decoded};
 use rmcp::schemars;
@@ -53,7 +55,7 @@ pub struct DecodeWithParams {
     pub key: Option<String>,
     /// Also run them on the text from right to left. Default: true for several decoders.
     pub try_reversed: Option<bool>,
-    /// A regex or crib that the plaintext has to match, such as `flag\{`.
+    /// A regex or crib that the plaintext has to match, such as `flag\{`. Common words match junk.
     #[schemars(length(max = MAX_REGEX_CHARS))]
     pub regex: Option<String>,
     /// How many rejected candidates to list, 1 to 100, default 5.
@@ -85,6 +87,7 @@ fn names<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<String>, D::E
     let list = match &value {
         Value::String(text) => match serde_json::from_str(text) {
             Ok(Value::Array(names)) => names,
+            Ok(Value::String(name)) => vec![Value::String(name)],
             _ if ciphey::decoder_info(text).is_some() => vec![value],
             _ => text.split(',').map(Value::from).collect(),
         },
@@ -122,7 +125,7 @@ impl DecodeWithParams {
     pub fn into_request(self) -> Result<DecodeWithRequest, String> {
         // Clients often send "" for an optional argument they don't use.
         let key = self.key.filter(|key| !key.is_empty());
-        let decoders = find_decoders(&self.decoder, key.is_some())?;
+        let (decoders, left_out) = find_decoders(&self.decoder, key.is_some())?;
         if self.text.is_empty() {
             return Err("`text` is empty: pass the text to decode".to_string());
         }
@@ -141,6 +144,7 @@ impl DecodeWithParams {
         Ok(DecodeWithRequest {
             try_reversed: self.try_reversed.unwrap_or(decoders.len() > 1),
             decoders,
+            left_out,
             text: self.text,
             key,
             regex: check_regex(self.regex)?,
@@ -151,29 +155,37 @@ impl DecodeWithParams {
     }
 }
 
-/// The ids of the decoders that `names` stand for: ids, names, aliases and tags. If there is a
-/// key, only those that take one.
-fn find_decoders(names: &[String], has_key: bool) -> Result<Vec<String>, String> {
+/// The ids of the decoders that `names` stand for (ids, names, aliases and tags), and the names
+/// that can't run: those that no decoder has and, if there is a key, decoders that take none. If
+/// that is all of them, the first one's error.
+fn find_decoders(
+    names: &[String],
+    has_key: bool,
+) -> Result<(Vec<String>, Vec<FailedDecoder>), String> {
     let mut ids: Vec<&'static str> = Vec::new();
-    let mut keyless = None;
-    for name in names {
-        let name = name.trim();
-        if name.is_empty() {
-            continue;
-        }
+    let mut left_out = Vec::new();
+    let names = names.iter().map(|name| name.trim());
+    for name in names.filter(|name| !name.is_empty()) {
         check_length("decoder", name, MAX_DECODER_NAME_CHARS)?;
-        let found: Vec<&ciphey::DecoderInfo> = match ciphey::decoder_info(name) {
+        let one = ciphey::decoder_info(name);
+        let found: Vec<&ciphey::DecoderInfo> = match one {
             Some(info) => vec![info],
             None => tagged(name).collect(),
         };
-        if found.is_empty() {
-            return Err(unknown_decoder(name));
+        let usable = found.iter().filter(|info| !has_key || info.accepts_key());
+        let usable: Vec<&str> = usable.map(|info| info.function).collect();
+        if usable.is_empty() {
+            left_out.push(FailedDecoder {
+                decoder: name.to_string(),
+                error: match found.first() {
+                    Some(info) => takes_no_key(info),
+                    None => unknown_decoder(name),
+                },
+            });
         }
-        for info in found {
-            if has_key && !info.accepts_key() {
-                keyless = Some(info);
-            } else if !ids.contains(&info.function) {
-                ids.push(info.function);
+        for id in usable {
+            if !ids.contains(&id) {
+                ids.push(id);
             }
         }
     }
@@ -184,16 +196,24 @@ fn find_decoders(names: &[String], has_key: bool) -> Result<Vec<String>, String>
             ids.len()
         ));
     }
-    match keyless {
-        _ if !ids.is_empty() => Ok(ids.into_iter().map(str::to_string).collect()),
-        Some(info) => Err(format!(
-            "{} doesn't take a key: leave `key` out to decode or crack the text. These decoders \
-             take one: {}",
-            info.name,
-            ids_of(ciphey::list_decoders().iter().filter(|i| i.accepts_key()))
-        )),
-        None => Err("`decoder` is empty: pass a decoder, such as `base64` or `caesar`".to_string()),
+    if !ids.is_empty() {
+        return Ok((ids.into_iter().map(str::to_string).collect(), left_out));
     }
+    Err(match left_out.into_iter().next() {
+        Some(failed) => failed.error,
+        None => "`decoder` is empty: pass a decoder, such as `base64` or `caesar`".to_string(),
+    })
+}
+
+/// The error for a key passed to `info`, which takes none.
+fn takes_no_key(info: &ciphey::DecoderInfo) -> String {
+    let keyed = ciphey::list_decoders().iter().filter(|i| i.accepts_key());
+    format!(
+        "{} doesn't take a key: leave `key` out to decode or crack the text. These decoders take \
+         one: {}",
+        info.name,
+        ids_of(keyed)
+    )
 }
 
 /// The error for a `name` that no decoder has, with those that it may stand for.
@@ -222,6 +242,8 @@ fn ids_of(decoders: impl Iterator<Item = &'static ciphey::DecoderInfo>) -> Strin
 pub struct DecodeWithRequest {
     /// The ids of the decoders, as [`ciphey::decode_with`] takes them.
     pub decoders: Vec<String>,
+    /// What the caller asked for as well, but can't run.
+    pub left_out: Vec<FailedDecoder>,
     /// The text to decode.
     pub text: String,
     /// Decrypt with this key instead of cracking.
@@ -256,6 +278,7 @@ pub fn run(request: DecodeWithRequest) -> Result<(DecodeWithOutput, Option<Decod
     } else {
         DecodeWithOutput::from_runs(runs)
     };
+    output.failed.extend(request.left_out);
     let found = output.status == DecodeWithStatus::PlaintextFound;
     if found {
         output.no_candidates_from.clear();
@@ -300,6 +323,7 @@ fn run_all(request: &DecodeWithRequest) -> Vec<DecoderRun> {
     if let [(decoder, input_reversed, text)] = jobs[..] {
         return vec![DecoderRun {
             decoder: decoder.clone(),
+            text: text.clone(),
             input_reversed,
             result: decode(decoder, text, &options),
         }];
@@ -327,8 +351,9 @@ fn run_all(request: &DecodeWithRequest) -> Vec<DecoderRun> {
             .to_string()
     };
     let runs = jobs.iter().zip(results);
-    runs.map(|((decoder, input_reversed, _), result)| DecoderRun {
+    runs.map(|((decoder, input_reversed, text), result)| DecoderRun {
         decoder: named(decoder),
+        text: text.to_string(),
         input_reversed: *input_reversed,
         result: result.unwrap_or_else(|| {
             Err(format!(
@@ -475,13 +500,16 @@ mod tests {
             list.clone(),
             json!(list.to_string()),
             json!("vigenere, beaufort"),
+            json!("vigenere, beaufort, gronsfeld"),
         ] {
             let request = request(decoder);
             assert_eq!(request.decoders, ["vigenere", "beaufort"]);
             assert!(request.try_reversed);
         }
 
-        // A tag stands for its decoders. `polybius` is an alias too, which goes first
+        assert_eq!(request(json!("\"base64\"")).decoders, ["base64"]);
+
+        // A tag stands for its decoders
         let request = request(json!(["base64", "transposition"]));
         assert_eq!(request.decoders[0], "base64");
         for id in ["railfence", "columnar_transposition", "skip"] {
@@ -493,6 +521,20 @@ mod tests {
         // With a key, only those that take one
         let keyed = with_key("transposition", "x", "3").into_request().unwrap();
         assert_eq!(keyed.decoders, ["railfence"]);
+
+        assert!(keyed.left_out.is_empty(), "{:?}", keyed.left_out);
+
+        // One that can't run doesn't stop the others
+        let some = DecodeWithParams {
+            decoder: ["base64", "caesar", "gronsfeld"].map(str::to_string).into(),
+            ..with_key("", "x", "3")
+        };
+        let some = some.into_request().unwrap();
+        assert_eq!(some.decoders, ["caesar"]);
+        assert_eq!(some.left_out.len(), 2);
+        assert!(some.left_out[0].error.contains("doesn't take a key"));
+        assert!(some.left_out[1].error.contains("no decoder is called"));
+        assert_eq!(run(some).unwrap().0.failed.len(), 2);
 
         let error = params("decoder", "x").into_request().unwrap_err();
         assert!(error.contains("the limit is 40"), "{error}");

@@ -599,6 +599,7 @@ mod tests {
 
         let runs = ["base64", "atbash"].map(|decoder| DecoderRun {
             decoder: decoder.to_string(),
+            text: "svool gsviv".to_string(),
             input_reversed: true,
             result: Ok(decode_with(decoder, "svool gsviv", &DecodeOptions::default()).unwrap()),
         });

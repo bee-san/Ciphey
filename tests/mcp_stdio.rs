@@ -933,6 +933,7 @@ fn worker_stops_a_call_at_its_time_limit() {
         "job": {
             "tool": "decode_with",
             "decoders": ["railfence"],
+            "left_out": [],
             "text": random_looking_text(65_536),
             "key": null,
             "try_reversed": false,
