@@ -196,4 +196,12 @@ That is Base32 of Base64 of "we have run out of biscuits please remain calm".
 * **Two other messages** were tried first, both with a Caesar cipher in them. Opus 5.6 and Haiku 5.5 refused both, five times out of five each. The film has this message because Haiku answers it.
 * The machine was busy with other work. The film shows the median run of Haiku and of the website.
 
-Every run is in [`results.json`](https://github.com/bee-san/Ciphey/blob/1bf5d46fa56e3b6382cc43882c2393b768240177/media/readme-films/race/results.json).
+Every run is in [`results.json`](https://github.com/bee-san/Ciphey/blob/93663b089490fd169693d3355fcdd38fd2e16086/media/readme-films/race/results.json).
+
+## The by-hand film in the README
+
+The message is Base64 of a Caesar shift of "oh hai! i eated ur sammich. kthxbai". Ciphey's search finds no answer, because that isn't quite English. On the website, a person picks Base64, then Caesar, and reads the 25 shifts.
+
+Claude Haiku 5.5 then does the same through `ciphey-mcp` 0.13.0, on 25 December 2026. It was told that the search had found nothing, and to work one decoder at a time. It was right in all 5 runs, in 9.4 to 21.3 seconds. The film shows the fastest one, trimmed. With another message, it refused 3 times out of 3.
+
+Every run is in [`results-by-hand.json`](https://github.com/bee-san/Ciphey/blob/93663b089490fd169693d3355fcdd38fd2e16086/media/readme-films/by-hand/results-by-hand.json).
