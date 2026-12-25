@@ -193,7 +193,7 @@ mod tests {
 
     #[test]
     fn what_looks_like_an_object_before_it_is_skipped() {
-        let bytes = [b"\xff{\"\x80{\"a\":2}\x00", JSON.as_bytes()].concat();
+        let bytes = [b"\xff\x93\x00{\"\x80\x9d{\"a\":2}\x00\x01", JSON.as_bytes()].concat();
         assert_eq!(json_after_binary(&bytes), Some(JSON));
         // But not for ever
         let bytes = [&b"{\"\xff".repeat(1_000), JSON.as_bytes()].concat();
