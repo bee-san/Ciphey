@@ -241,7 +241,13 @@ fn is_behind_encoding(path: &[&str]) -> bool {
 
 /// Whether the deep pass starts from `text`, which the first pass got to by `path`: the input, what
 /// encodings make of it, and what they make of the output of one cipher.
+///
+/// Pig Latin has one reading like an encoding, but it makes words of words. What it makes of the
+/// letters of another cipher is the same text with a few of them moved.
 pub(super) fn is_start(path: &[&str], text: &str) -> bool {
+    if path.last() == Some(&"Pig Latin") {
+        return false;
+    }
     let ciphers = path.iter().filter(|name| freedom(name) != Freedom::Fixed);
     let is_one = match ciphers.count() {
         0 => true,
@@ -428,6 +434,8 @@ mod tests {
             &["caesar"][..],
             &["Base64", "caesar"],
             &["Reverse", "Base64", "caesar", "Base64"],
+            &["Pig Latin"],
+            &["caesar", "Pig Latin"],
         ] {
             assert!(!is_start(path, text), "{path:?}");
         }
