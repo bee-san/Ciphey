@@ -2,8 +2,8 @@
 //! text, drawn by [`ciphey::graph_svg`] as an SVG, and as a PNG for the many clients that
 //! show images but not SVGs. The interactive view of the same SVG is in [`crate::app`].
 //!
-//! Models read what is in an answer. The PNG costs them about 300 tokens, the SVG 1,000 and more,
-//! and some clients pass it on twice. So an answer has the PNG and a link to the SVG, which
+//! Models read what is in an answer. With one to three steps, the PNG costs them 350 to 500 tokens
+//! and the SVG another 800 to 1,300. So an answer has the PNG and a link to the SVG, which
 //! [`Graphs`] keeps for a while, and the SVG itself only if the caller asks for it.
 
 use std::collections::hash_map::DefaultHasher;
@@ -614,7 +614,7 @@ mod tests {
             ("atbash", "hello world"),
         ];
         assert_eq!(steps(&graph), expected);
-        assert!(svg(&graph).contains("Input → Reverse → atbash"));
+        assert!(svg(&graph).contains("Input → Reverse → Atbash"));
     }
 
     /// An answer with a picture.

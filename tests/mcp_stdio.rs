@@ -214,12 +214,10 @@ fn initialize_list_tools_and_decode() {
 }
 
 /// Checks that clients without structured output support can read the same JSON from the text
-/// block, except for the SVG, which is in a block of its own.
+/// block. Clients that read both leave out one if they are the same.
 fn assert_text_matches(result: &Value) {
-    let mut output = result["structuredContent"].clone();
-    output.as_object_mut().unwrap().remove("svg");
     let text: Value = serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
-    assert_eq!(text, output);
+    assert_eq!(text, result["structuredContent"]);
 }
 
 /// The Morse code example from Ciphey's website, and its plaintext.
@@ -229,25 +227,28 @@ const MORSE: (&str, &str) = (
     "CIPHEY DECODES MORSE CODE AS WELL",
 );
 
-/// Checks that `result` has the picture of the graph in every form: the SVG, as a field and as
-/// a file, and a PNG that isn't larger than chat apps show. Returns the SVG.
-fn assert_picture(result: &Value) -> String {
-    let svg = result["structuredContent"]["svg"].as_str().unwrap();
+/// Checks that `result` has the picture of the graph: a PNG that isn't larger than chat apps show,
+/// and a link to the SVG, which `client` can read. Returns the SVG.
+fn assert_picture(client: &mut McpClient, result: &Value) -> String {
     let content = result["content"].as_array().unwrap();
-    let [_, note, image, file] = &content[..] else {
+    let [_, image, link] = &content[..] else {
         panic!("{} blocks in {result}", content.len());
     };
 
-    assert_eq!(file["type"], "resource", "{file}");
-    let resource = &file["resource"];
-    assert_eq!(resource["mimeType"], "image/svg+xml", "{file}");
-    assert_eq!(resource["text"], svg, "{file}");
-    let uri = resource["uri"].as_str().unwrap();
+    assert_eq!(link["type"], "resource_link", "{link}");
+    assert_eq!(link["mimeType"], "image/svg+xml", "{link}");
+    let uri = link["uri"].as_str().unwrap();
     assert!(
         uri.starts_with("ciphey://graph/") && uri.ends_with(".svg"),
         "{uri}"
     );
-    assert!(note["text"].as_str().unwrap().contains(uri), "{note}");
+    let read = client.request("resources/read", json!({ "uri": uri }));
+    let file = &read["result"]["contents"][0];
+    assert_eq!(file["uri"], uri, "{read}");
+    assert_eq!(file["mimeType"], "image/svg+xml", "{read}");
+    // It costs a model several times what the rest does, so it isn't in the answer
+    let svg = file["text"].as_str().unwrap();
+    assert!(!result.to_string().contains("<svg"), "{result}");
 
     assert_eq!(image["type"], "image");
     assert_eq!(image["mimeType"], "image/png");
@@ -283,11 +284,18 @@ fn decode_shows_the_graph() {
     assert_eq!(result["structuredContent"]["status"], "decoded", "{result}");
     assert_eq!(result["structuredContent"]["plaintext"], plaintext);
     assert_text_matches(&result);
-    assert_eq!(boxes(&assert_picture(&result)), [text, plaintext]);
+    let svg = assert_picture(&mut client, &result);
+    assert_eq!(boxes(&svg), [text, plaintext]);
+
+    // The same SVG in the answer, for callers that ask for it
+    let with_file = client.call_tool("decode", json!({ "text": text, "include_svg": true }));
+    assert_eq!(with_file["content"][1], result["content"][1]);
+    let file = &with_file["content"][2];
+    assert_eq!(file["type"], "resource", "{file}");
+    assert_eq!(file["resource"]["text"], svg, "{file}");
 
     let without = client.call_tool("decode", json!({ "text": text, "include_svg": false }));
     assert_eq!(without["structuredContent"]["plaintext"], plaintext);
-    assert_eq!(without["structuredContent"].get("svg"), None, "{without}");
     assert_eq!(without["content"].as_array().unwrap().len(), 1);
 
     // Nothing was found, so there is no graph
@@ -296,7 +304,6 @@ fn decode_shows_the_graph() {
         json!({ "text": "aGk=", "regex": "^impossible$", "timeout_secs": 1 }),
     );
     assert_ne!(nothing["structuredContent"]["status"], "decoded");
-    assert_eq!(nothing["structuredContent"].get("svg"), None, "{nothing}");
     assert_eq!(nothing["content"].as_array().unwrap().len(), 1);
 
     assert_eq!(client.shut_down().code(), Some(0));
@@ -316,14 +323,13 @@ fn decode_with_shows_the_steps_so_far() {
     let result = client.call_tool("decode_with", arguments.clone());
     assert_eq!(result["structuredContent"]["status"], "plaintext_found");
     assert_text_matches(&result);
-    let svg = assert_picture(&result);
+    let svg = assert_picture(&mut client, &result);
     assert_eq!(boxes(&svg), [base64.as_str(), text, plaintext]);
     assert!(svg.contains("Input → Base64 → Morse Code"), "{svg}");
 
     let mut without = arguments.clone();
     without["include_svg"] = json!(false);
     let result = client.call_tool("decode_with", without);
-    assert_eq!(result["structuredContent"].get("svg"), None, "{result}");
     assert_eq!(result["content"].as_array().unwrap().len(), 1);
 
     let step = |text: &str| json!({ "decoder": "hex", "text": text });
@@ -450,43 +456,39 @@ fn invalid_arguments_are_tool_errors() {
 }
 
 #[test]
-fn list_decoders_describes_each_decoder() {
+fn list_decoders_is_short_and_has_details_on_request() {
     let mut client = initialized_client();
 
     let result = client.call_tool("list_decoders", json!({}));
     assert_eq!(result["isError"], false, "{result}");
-    let decoders = result["structuredContent"]["decoders"]
-        .as_array()
-        .unwrap_or_else(|| panic!("no decoders in {result}"));
+    assert_text_matches(&result);
+    // A list of 60,000 characters was too long for some clients
+    let length = result["content"][0]["text"].as_str().unwrap().len();
+    assert!(length < 8_000, "{length} characters");
+    let decoders = result["structuredContent"]["decoders"].as_array().unwrap();
     let find = |id: &str| {
         decoders
             .iter()
             .find(|decoder| decoder["id"] == id)
             .unwrap_or_else(|| panic!("{id} missing from {result}"))
     };
-    for (id, name) in [
-        ("base64", "Base64"),
-        ("caesar", "caesar"),
-        ("vigenere", "Vigenere"),
-        ("morse", "Morse Code"),
-    ] {
-        let decoder = find(id);
-        assert_eq!(decoder["name"], name, "{decoder}");
-        assert!(decoder["description"].is_string(), "{decoder}");
-        assert!(decoder["tags"].is_array(), "{decoder}");
-        assert!(decoder["aliases"].is_array(), "{decoder}");
+    // What decode_with needs to know: names, and a key of each cipher that takes one
+    let caesar = json!({ "id": "caesar", "aliases": ["rot13"], "key": "13" });
+    assert_eq!(find("caesar"), &caesar);
+    assert_eq!(find("morse"), &json!({ "id": "morse" }));
+
+    let arguments = json!({ "query": "railfence", "details": true });
+    let output = successful_call(&mut client, "list_decoders", arguments);
+    let railfence = &output["decoders"][0];
+    assert_eq!(railfence["id"], "railfence", "{output}");
+    assert!(output["decoders"].as_array().unwrap().len() < 5, "{output}");
+    for field in ["name", "description", "key_format", "link"] {
+        assert!(railfence[field].is_string(), "{field}: {railfence}");
     }
-    // What decode_with needs to know: other names, and the key a cipher takes.
-    let caesar = find("caesar");
-    assert!(
-        caesar["aliases"]
-            .as_array()
-            .unwrap()
-            .contains(&json!("rot13")),
-        "{caesar}"
-    );
-    assert!(caesar["key_format"].is_string(), "{caesar}");
-    assert_eq!(find("base64")["key_format"], Value::Null);
+    assert!(railfence["tags"].is_array(), "{railfence}");
+
+    let result = client.call_tool("list_decoders", json!({ "query": "enigma machine" }));
+    assert_eq!(result["isError"], true, "{result}");
 
     assert_eq!(client.shut_down().code(), Some(0));
 }
@@ -501,15 +503,12 @@ fn detect(client: &mut McpClient, arguments: Value) -> Value {
     successful_call(client, "detect_plaintext", arguments)
 }
 
-/// Calls `tool`, checks that it succeeded, and returns its structured result, without the
-/// picture.
+/// Calls `tool`, checks that it succeeded, and returns its structured result.
 fn successful_call(client: &mut McpClient, tool: &str, arguments: Value) -> Value {
     let result = client.call_tool(tool, arguments);
     assert_eq!(result["isError"], false, "{result}");
     assert_text_matches(&result);
-    let mut output = result["structuredContent"].clone();
-    output.as_object_mut().unwrap().remove("svg");
-    output
+    result["structuredContent"].clone()
 }
 
 #[test]
@@ -528,13 +527,11 @@ fn decode_with_cracks_decodes_and_decrypts() {
             "status": "plaintext_found",
             "candidates": [{
                 "text": "Hello world",
-                "truncated": false,
                 "key": "13",
                 "is_plaintext": true,
                 "score": 0.76,
                 "known_words": 1.0,
                 "detection": { "checker": "english", "description": "Words", "confidence": null },
-                "flags": [],
             }],
             "total_candidates": 1,
         })
@@ -612,18 +609,21 @@ fn uncracked_hashes_come_back_with_their_types() {
 fn decode_with_says_whether_each_candidate_is_plaintext() {
     let mut client = initialized_client();
 
-    // No shift reads as English, so all 25 come back for the caller to judge.
-    let output = decode_with(
-        &mut client,
-        json!({ "decoder": "caesar", "text": "xqzjv kplmw" }),
-    );
-    assert_eq!(output["status"], "no_plaintext", "{output}");
-    assert_eq!(output["total_candidates"], 25, "{output}");
-    let candidates = output["candidates"].as_array().unwrap();
-    assert_eq!(candidates.len(), 25);
-    for candidate in candidates {
-        assert_eq!(candidate["is_plaintext"], false, "{candidate}");
-        assert_eq!(candidate["detection"], Value::Null, "{candidate}");
+    // No shift reads as English, so the caller can judge the best of them, or all 25.
+    for (max_candidates, expected) in [(None, 5), (Some(100), 25)] {
+        let mut arguments = json!({ "decoder": "caesar", "text": "xqzjv kplmw" });
+        if let Some(max_candidates) = max_candidates {
+            arguments["max_candidates"] = json!(max_candidates);
+        }
+        let output = decode_with(&mut client, arguments);
+        assert_eq!(output["status"], "no_plaintext", "{output}");
+        assert_eq!(output["total_candidates"], 25, "{output}");
+        let candidates = output["candidates"].as_array().unwrap();
+        assert_eq!(candidates.len(), expected);
+        for candidate in candidates {
+            assert_eq!(candidate["is_plaintext"], false, "{candidate}");
+            assert_eq!(candidate.get("detection"), None, "{candidate}");
+        }
     }
 
     // The right key, but the text was reversed first
@@ -681,6 +681,49 @@ fn decode_with_says_whether_each_candidate_is_plaintext() {
 }
 
 #[test]
+fn decode_with_runs_several_decoders() {
+    let mut client = initialized_client();
+
+    // Reversed, then Affine: one call finds it, whatever else is in the list
+    let arguments = json!({
+        "decoder": ["vigenere", "beaufort", "affine", "base64"],
+        "text": "zoybkgpeotgfyzeydtgtcewyzeomipywbsocugtczncpgngzk",
+    });
+    let result = client.call_tool("decode_with", arguments);
+    assert_text_matches(&result);
+    let output = &result["structuredContent"];
+    assert_eq!(output["status"], "plaintext_found", "{output}");
+    assert_eq!(output.get("decoder"), None, "{output}");
+    let candidate = &output["candidates"][0];
+    assert_eq!(
+        candidate["text"],
+        "whatarethenamesofkiryuschikcenandichibanscrawfish"
+    );
+    assert_eq!(candidate["decoder"], "Affine", "{output}");
+    assert_eq!(candidate["key"], "a=25, b=6", "{output}");
+    assert_eq!(candidate["input_reversed"], true, "{output}");
+    let svg = assert_picture(&mut client, &result);
+    assert!(svg.contains("Input → Reverse → Affine"), "{svg}");
+
+    // A key goes to those that take one, and errors of some don't stop the others
+    let output = decode_with(
+        &mut client,
+        json!({ "decoder": "caesar, vigenere", "text": "Rijvs uyvjn", "key": "key" }),
+    );
+    assert_eq!(output["candidates"][0]["text"], "Hello world", "{output}");
+    assert_eq!(output["failed"][0]["decoder"], "caesar", "{output}");
+
+    // A tag stands for its decoders
+    let output = decode_with(
+        &mut client,
+        json!({ "decoder": "transposition", "text": "1234567890" }),
+    );
+    assert_ne!(output["status"], "plaintext_found", "{output}");
+
+    assert_eq!(client.shut_down().code(), Some(0));
+}
+
+#[test]
 fn decode_with_keeps_results_small() {
     let mut client = initialized_client();
 
@@ -692,14 +735,17 @@ fn decode_with_keeps_results_small() {
         .cycle()
         .take(1_000)
         .collect();
-    let output = decode_with(&mut client, json!({ "decoder": "rot47", "text": text }));
+    let output = decode_with(
+        &mut client,
+        json!({ "decoder": "rot47", "text": text, "max_candidates": 100 }),
+    );
     assert_eq!(output["total_candidates"], 93, "{}", output["status"]);
     let candidates = output["candidates"].as_array().unwrap();
     let (last, whole) = candidates.split_last().unwrap();
     assert!(whole.len() > 60, "{}", whole.len());
     assert!(whole
         .iter()
-        .all(|candidate| candidate["truncated"] == false));
+        .all(|candidate| candidate.get("truncated").is_none()));
     assert_eq!(last["truncated"], true);
     // Counted as JSON writes the text: some rotations contain `"` and `\`, which take two
     // characters each. The text is ASCII, so this counts bytes.
@@ -886,10 +932,14 @@ fn worker_stops_a_call_at_its_time_limit() {
     let request = json!({
         "job": {
             "tool": "decode_with",
-            "decoder": "railfence",
+            "decoders": ["railfence"],
             "text": random_looking_text(65_536),
             "key": null,
+            "try_reversed": false,
             "regex": null,
+            "max_candidates": 5,
+            "graph": null,
+            "draws_rejected": false,
         },
         "max_memory_bytes": 1u64 << 30,
         "time_limit_ms": 200,
@@ -921,7 +971,7 @@ fn worker_stops_when_over_its_memory_budget() {
             "tool": "decode",
             "text": random_looking_text(512),
             "timeout_secs": 20,
-            "include_svg": true,
+            "has_picture": true,
             "regex": "^impossible crib [0-9]{40}$",
         },
         "max_memory_bytes": 1,
@@ -971,7 +1021,7 @@ fn worker_exits_when_the_server_goes_away() {
             "tool": "decode",
             "text": random_looking_text(512),
             "timeout_secs": 30,
-            "include_svg": true,
+            "has_picture": true,
             "regex": "^impossible crib [0-9]{40}$",
         },
         "max_memory_bytes": 1u64 << 30,

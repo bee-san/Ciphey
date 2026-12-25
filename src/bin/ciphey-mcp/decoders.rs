@@ -225,6 +225,10 @@ mod tests {
         for id in ["vigenere", "playfair", "railfence"] {
             assert!(classic.contains(&id), "{id} in {classic:?}");
         }
+        let polyalphabetic: Vec<&str> = tagged("polyalphabetic").map(|i| i.function).collect();
+        for id in ["vigenere", "beaufort", "vigenere_autokey", "porta"] {
+            assert!(polyalphabetic.contains(&id), "{id} in {polyalphabetic:?}");
+        }
         assert_eq!(tagged("no such tag").count(), 0);
     }
 }

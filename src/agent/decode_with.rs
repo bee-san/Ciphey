@@ -124,7 +124,8 @@ pub struct DecodeWithOutput {
     pub candidates: Vec<CandidateOutput>,
     /// How many candidates there were. More than are listed if some were left out.
     pub total_candidates: usize,
-    /// If several decoders ran, those that gave no candidates.
+    /// If several decoders ran, those that gave no candidates. The MCP tool leaves them out of an
+    /// answer with a plaintext.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub no_candidates_from: Vec<String>,
     /// If several decoders ran, those that couldn't, and why.

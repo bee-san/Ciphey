@@ -4,7 +4,7 @@
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use ciphey::agent::{CandidateOutput, DecodeWithOutput, DecoderRun};
+use ciphey::agent::{CandidateOutput, DecodeWithOutput, DecodeWithStatus, DecoderRun};
 use ciphey::graph_svg::DecodeGraph;
 use ciphey::{DecodeOptions, Decoded};
 use rmcp::schemars;
@@ -37,8 +37,8 @@ const SEVERAL_TIME_LIMIT: Duration = Duration::from_secs(20);
 #[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
 pub struct DecodeWithParams {
     /// The decoder, by id, name or alias: `base64`, `rot13`, `vigenere`, `railfence`, ... Or
-    /// several, which run at once: a list, or a tag such as `transposition`, `polybius` or `base`
-    /// for every decoder with it.
+    /// several, which run at once: a list, or a tag such as `transposition`, `polyalphabetic` or
+    /// `base` for every decoder with it.
     #[serde(deserialize_with = "names")]
     #[schemars(with = "Names")]
     pub decoder: Vec<String>,
@@ -250,12 +250,21 @@ impl DecodeWithRequest {
 /// Runs the decoders `request` asks for. Called in a worker, which has put `request.regex`
 /// in the library's config. Returns the graph with the new step as well, if there is one.
 pub fn run(request: DecodeWithRequest) -> Result<(DecodeWithOutput, Option<DecodeGraph>), String> {
-    let mut output = DecodeWithOutput::from_runs(run_all(&request));
-    // The caller can fix a key that none of them takes
-    if output.failed.len() == request.decoders.len() {
-        return Err(output.failed.swap_remove(0).error);
+    let mut runs = run_all(&request);
+    let mut output = if runs.len() == 1 {
+        DecodeWithOutput::from_decoded(runs.remove(0).result?)
+    } else {
+        DecodeWithOutput::from_runs(runs)
+    };
+    let found = output.status == DecodeWithStatus::PlaintextFound;
+    if found {
+        output.no_candidates_from.clear();
+    } else if output.candidates.is_empty() && output.no_candidates_from.is_empty() {
+        // None of them could run: the caller can fix a key that none of them takes
+        if !output.failed.is_empty() {
+            return Err(output.failed.swap_remove(0).error);
+        }
     }
-    let found = output.candidates.first().is_some_and(|c| c.is_plaintext);
     output.candidates = limit_candidates(output.candidates, request.max_candidates);
     let is_drawn = found || request.draws_rejected && !output.candidates.is_empty();
     let graph = request.graph.filter(|_| is_drawn).map(|mut graph| {
@@ -397,7 +406,6 @@ pub fn compact(output: &DecodeWithOutput) -> serde_json::Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ciphey::agent::DecodeWithStatus;
     use serde_json::json;
 
     fn params(decoder: &str, text: &str) -> DecodeWithParams {
@@ -691,7 +699,7 @@ mod tests {
         assert!(output.candidates.iter().all(|c| c.is_plaintext));
         assert!(output.total_candidates > output.candidates.len());
 
-        let output = several("vhflsvsg ulkvghillw vsg ml vivd hivsgliy vsg");
+        let output = several("vhfls vsg ul kvghillw vsg ml vivd hivsgliy vsg");
         let best = &output.candidates[0];
         assert_eq!(best.text, "the brothers were on the doorstep of the house");
         assert_eq!(best.decoder.as_deref(), Some("atbash"), "{output:?}");
@@ -708,10 +716,11 @@ mod tests {
         assert_eq!(output.failed.len(), 1, "{:?}", output.failed);
         assert_eq!(output.failed[0].decoder, "caesar");
 
-        let error = run(with_key("caesar, rot47", "Rijvs", "key")
-            .into_request()
-            .unwrap())
-        .unwrap_err();
+        let shifts = DecodeWithParams {
+            decoder: vec!["caesar".to_string(), "rot47".to_string()],
+            ..with_key("", "Rijvs", "key")
+        };
+        let error = run(shifts.into_request().unwrap()).unwrap_err();
         assert!(error.contains("isn't a whole number"), "{error}");
     }
 
