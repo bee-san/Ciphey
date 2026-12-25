@@ -1,7 +1,7 @@
 [package]
 name = "ciphey-wasm"
 # The version of the ciphey crate it is built with
-version = "0.13.0"
+version = "0.14.0"
 edition = "2021"
 description = "Ciphey in the browser: JavaScript bindings of the ciphey library for WebAssembly"
 license = "MIT"
