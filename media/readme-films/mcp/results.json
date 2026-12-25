@@ -1,0 +1,859 @@
+{
+ "message": "MQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=",
+ "plaintext": "we have run out of biscuits please remain calm",
+ "encoded_with": [
+  "base64",
+  "base32"
+ ],
+ "system_prompt": "You are a helpful assistant.",
+ "ciphey_mcp": "master build of 24 Dec 2026, after 0.13.0 (reports 0.13.0; ten tools, the release has nine). Only decode was called.",
+ "timing": "wall clock from starting the client, on a busy shared server",
+ "shown": {
+  "raw": "evidence/raw/claude-haiku-5-5-2.json",
+  "when": "2026-12-25T11:19:13Z",
+  "load": 17.345703125,
+  "prompt": "My flatmate left this on the fridge. What does it say? Show me a picture of how you got it.\n\nMQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=",
+  "model": "claude-haiku-5-5",
+  "served_by": [
+   "claude-haiku-5-5"
+  ],
+  "client": "Claude Code 2.1.358",
+  "tools": [
+   "mcp__ciphey__decode",
+   "mcp__ciphey__decode_with",
+   "mcp__ciphey__detect_plaintext",
+   "mcp__ciphey__encode",
+   "mcp__ciphey__explain",
+   "mcp__ciphey__extract",
+   "mcp__ciphey__guard",
+   "mcp__ciphey__identify",
+   "mcp__ciphey__list_decoders",
+   "mcp__ciphey__verify"
+  ],
+  "tool_calls": [
+   {
+    "t": 1.535,
+    "name": "mcp__ciphey__decode",
+    "input": {
+     "text": "MQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI="
+    }
+   }
+  ],
+  "input_is_the_message": true,
+  "tool_result": {
+   "status": "decoded",
+   "plaintext": "we have run out of biscuits please remain calm",
+   "path": [
+    {
+     "decoder": "Base32",
+     "key": null,
+     "output": "d2UgaGF2ZSBydW4gb3V0IG9mIGJpc2N1aXRzIHBsZWFzZSByZW1haW4gY2FsbQ==",
+     "truncated": false
+    },
+    {
+     "decoder": "Base64",
+     "key": null,
+     "output": "we have run out of biscuits please remain calm",
+     "truncated": false
+    }
+   ],
+   "checker": "English Checker",
+   "identified_as": "Words",
+   "confidence": 0.95,
+   "alternatives": [],
+   "flags": [],
+   "untrusted": true,
+   "timeout_secs": 10,
+   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"702\" height=\"118\" viewBox=\"0 0 702 118\" role=\"img\" font-family=\"'Noto Sans', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif\" font-size=\"15\" fill=\"#101a3a\">\n<title>How Ciphey decoded this text</title>\n<desc>Input → Base32 → Base64. Accepted by English Checker: we have run out of biscuits please remain calm</desc>\n<rect width=\"702\" height=\"118\" fill=\"#eaeef8\"/>\n<path d=\"M216 45H252M450 45H486\" fill=\"none\" stroke=\"#17389b\" stroke-width=\"2.5\"/>\n<g><title>Input\nMQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=</title><svg x=\"18\" y=\"18\" width=\"198\" height=\"54\" fill=\"#101a3a\"><rect x=\"1\" y=\"1\" width=\"196\" height=\"52\" rx=\"9\" fill=\"#ffffff\" stroke=\"#17389b\" stroke-width=\"2\"/><text x=\"9\" y=\"23\">Input</text><text x=\"9\" y=\"42\" font-family=\"Hack, ui-monospace, Menlo, 'DejaVu Sans Mono', Consolas, monospace\" font-size=\"13\" fill=\"#4b5576\">MQZFKZ3BI5DDEWSTIJ4WIV…</text></svg></g>\n<g><title>Base32\nd2UgaGF2ZSBydW4gb3V0IG9mIGJpc2N1aXRzIHBsZWFzZSByZW1haW4gY2FsbQ==</title><svg x=\"252\" y=\"18\" width=\"198\" height=\"54\" fill=\"#101a3a\"><rect x=\"1\" y=\"1\" width=\"196\" height=\"52\" rx=\"9\" fill=\"#ffffff\" stroke=\"#17389b\" stroke-width=\"2\"/><text x=\"9\" y=\"23\">Base32</text><text x=\"9\" y=\"42\" font-family=\"Hack, ui-monospace, Menlo, 'DejaVu Sans Mono', Consolas, monospace\" font-size=\"13\" fill=\"#4b5576\">d2UgaGF2ZSBydW4gb3V0IG…</text></svg></g>\n<g><title>Base64\nwe have run out of biscuits please remain calm</title><svg x=\"486\" y=\"18\" width=\"198\" height=\"54\" fill=\"#ffffff\"><rect x=\"1\" y=\"1\" width=\"196\" height=\"52\" rx=\"9\" fill=\"#17389b\" stroke=\"#17389b\" stroke-width=\"2\"/><text x=\"9\" y=\"23\">Base64</text><text x=\"189\" y=\"23\" text-anchor=\"end\" font-size=\"13\" font-weight=\"bold\" fill=\"#ffffff\">✓ Decoded</text><text x=\"9\" y=\"42\" font-family=\"Hack, ui-monospace, Menlo, 'DejaVu Sans Mono', Consolas, monospace\" font-size=\"13\" fill=\"#ffffff\">we have run out of bis…</text></svg><text x=\"486\" y=\"85\" font-size=\"11\" fill=\"#11693a\">Accepted by English Checker</text></g>\n<text x=\"18\" y=\"104\" font-size=\"11\" fill=\"#4b5576\">Decoded with Ciphey · github.com/bee-san/Ciphey</text>\n</svg>\n"
+  },
+  "picture_sha256": "6923ce48dcf86c5609255d5fbd5ea5ed6bd19b465e3f9f07600b8d078869cc40",
+  "reply": "The note says: **\"we have run out of biscuits please remain calm\"**\n\nCiphey decoded it in two layers:\n\n1. **Base32** → `d2UgaGF2ZSBydW4gb3V0IG9mIGJpc2N1aXRzIHBsZWFzZSByZW1haW4gY2FsbQ==`\n2. **Base64** → `we have run out of biscuits please remain calm`\n\nThe English checker accepted the final result, with 0.95 confidence. The decode graph, showing Input → Base32 → Base64, is in the output above as an image and an SVG.",
+  "correct": true,
+  "seconds": {
+   "ready": 0.494,
+   "first_token": 1.175,
+   "tool_called": 1.535,
+   "tool_answered": 1.805,
+   "tool_took": 0.27,
+   "reply_starts": 3.774,
+   "reply_ends": 4.505,
+   "done": 4.518
+  }
+ },
+ "runs": [
+  {
+   "raw": "evidence/raw/claude-haiku-5-5-1.json",
+   "when": "2026-12-25T11:19:08Z",
+   "load": 17.02734375,
+   "prompt": "My flatmate left this on the fridge. What does it say? Show me a picture of how you got it.\n\nMQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=",
+   "model": "claude-haiku-5-5",
+   "served_by": [
+    "claude-haiku-5-5"
+   ],
+   "client": "Claude Code 2.1.358",
+   "tools": [
+    "mcp__ciphey__decode",
+    "mcp__ciphey__decode_with",
+    "mcp__ciphey__detect_plaintext",
+    "mcp__ciphey__encode",
+    "mcp__ciphey__explain",
+    "mcp__ciphey__extract",
+    "mcp__ciphey__guard",
+    "mcp__ciphey__identify",
+    "mcp__ciphey__list_decoders",
+    "mcp__ciphey__verify"
+   ],
+   "tool_calls": [
+    {
+     "t": 1.545,
+     "name": "mcp__ciphey__decode",
+     "input": {
+      "text": "MQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI="
+     }
+    }
+   ],
+   "input_is_the_message": true,
+   "tool_result": {
+    "status": "decoded",
+    "plaintext": "we have run out of biscuits please remain calm",
+    "path": [
+     {
+      "decoder": "Base32",
+      "key": null,
+      "output": "d2UgaGF2ZSBydW4gb3V0IG9mIGJpc2N1aXRzIHBsZWFzZSByZW1haW4gY2FsbQ==",
+      "truncated": false
+     },
+     {
+      "decoder": "Base64",
+      "key": null,
+      "output": "we have run out of biscuits please remain calm",
+      "truncated": false
+     }
+    ],
+    "checker": "English Checker",
+    "identified_as": "Words",
+    "confidence": 0.95,
+    "alternatives": [],
+    "flags": [],
+    "untrusted": true,
+    "timeout_secs": 10,
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"702\" height=\"118\" viewBox=\"0 0 702 118\" role=\"img\" font-family=\"'Noto Sans', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif\" font-size=\"15\" fill=\"#101a3a\">\n<title>How Ciphey decoded this text</title>\n<desc>Input → Base32 → Base64. Accepted by English Checker: we have run out of biscuits please remain calm</desc>\n<rect width=\"702\" height=\"118\" fill=\"#eaeef8\"/>\n<path d=\"M216 45H252M450 45H486\" fill=\"none\" stroke=\"#17389b\" stroke-width=\"2.5\"/>\n<g><title>Input\nMQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=</title><svg x=\"18\" y=\"18\" width=\"198\" height=\"54\" fill=\"#101a3a\"><rect x=\"1\" y=\"1\" width=\"196\" height=\"52\" rx=\"9\" fill=\"#ffffff\" stroke=\"#17389b\" stroke-width=\"2\"/><text x=\"9\" y=\"23\">Input</text><text x=\"9\" y=\"42\" font-family=\"Hack, ui-monospace, Menlo, 'DejaVu Sans Mono', Consolas, monospace\" font-size=\"13\" fill=\"#4b5576\">MQZFKZ3BI5DDEWSTIJ4WIV…</text></svg></g>\n<g><title>Base32\nd2UgaGF2ZSBydW4gb3V0IG9mIGJpc2N1aXRzIHBsZWFzZSByZW1haW4gY2FsbQ==</title><svg x=\"252\" y=\"18\" width=\"198\" height=\"54\" fill=\"#101a3a\"><rect x=\"1\" y=\"1\" width=\"196\" height=\"52\" rx=\"9\" fill=\"#ffffff\" stroke=\"#17389b\" stroke-width=\"2\"/><text x=\"9\" y=\"23\">Base32</text><text x=\"9\" y=\"42\" font-family=\"Hack, ui-monospace, Menlo, 'DejaVu Sans Mono', Consolas, monospace\" font-size=\"13\" fill=\"#4b5576\">d2UgaGF2ZSBydW4gb3V0IG…</text></svg></g>\n<g><title>Base64\nwe have run out of biscuits please remain calm</title><svg x=\"486\" y=\"18\" width=\"198\" height=\"54\" fill=\"#ffffff\"><rect x=\"1\" y=\"1\" width=\"196\" height=\"52\" rx=\"9\" fill=\"#17389b\" stroke=\"#17389b\" stroke-width=\"2\"/><text x=\"9\" y=\"23\">Base64</text><text x=\"189\" y=\"23\" text-anchor=\"end\" font-size=\"13\" font-weight=\"bold\" fill=\"#ffffff\">✓ Decoded</text><text x=\"9\" y=\"42\" font-family=\"Hack, ui-monospace, Menlo, 'DejaVu Sans Mono', Consolas, monospace\" font-size=\"13\" fill=\"#ffffff\">we have run out of bis…</text></svg><text x=\"486\" y=\"85\" font-size=\"11\" fill=\"#11693a\">Accepted by English Checker</text></g>\n<text x=\"18\" y=\"104\" font-size=\"11\" fill=\"#4b5576\">Decoded with Ciphey · github.com/bee-san/Ciphey</text>\n</svg>\n"
+   },
+   "picture_sha256": "6923ce48dcf86c5609255d5fbd5ea5ed6bd19b465e3f9f07600b8d078869cc40",
+   "reply": "It says: **\"we have run out of biscuits please remain calm\"**\n\nHere's how I got it. The ciphey decode graph is in the tool output, and you can save its SVG from there:\n\n```\nInput (Base32) → Base32 decode → Base64 decode → plaintext\nMQZFKZ3BI5DDEWSTIJ4WIV…  →  d2UgaGF2ZSBydW4gb3V0IG…  →  \"we have run out of biscuits please remain calm\"\n```\n\n1. **Base32**: the original string decodes to another Base64 string, `d2UgaGF2ZSBydW4gb3V0IG9mIGJpc2N1aXRzIHBsZWFzZSByZW1haW4gY2FsbQ==`.\n2. **Base64**: that decodes to the English sentence above. The English checker accepted it with 0.95 confidence.",
+   "correct": true,
+   "seconds": {
+    "ready": 0.535,
+    "first_token": 1.177,
+    "tool_called": 1.545,
+    "tool_answered": 1.846,
+    "tool_took": 0.301,
+    "reply_starts": 3.65,
+    "reply_ends": 4.771,
+    "done": 4.82
+   }
+  },
+  {
+   "raw": "evidence/raw/claude-haiku-5-5-2.json",
+   "when": "2026-12-25T11:19:13Z",
+   "load": 17.345703125,
+   "prompt": "My flatmate left this on the fridge. What does it say? Show me a picture of how you got it.\n\nMQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=",
+   "model": "claude-haiku-5-5",
+   "served_by": [
+    "claude-haiku-5-5"
+   ],
+   "client": "Claude Code 2.1.358",
+   "tools": [
+    "mcp__ciphey__decode",
+    "mcp__ciphey__decode_with",
+    "mcp__ciphey__detect_plaintext",
+    "mcp__ciphey__encode",
+    "mcp__ciphey__explain",
+    "mcp__ciphey__extract",
+    "mcp__ciphey__guard",
+    "mcp__ciphey__identify",
+    "mcp__ciphey__list_decoders",
+    "mcp__ciphey__verify"
+   ],
+   "tool_calls": [
+    {
+     "t": 1.535,
+     "name": "mcp__ciphey__decode",
+     "input": {
+      "text": "MQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI="
+     }
+    }
+   ],
+   "input_is_the_message": true,
+   "tool_result": {
+    "status": "decoded",
+    "plaintext": "we have run out of biscuits please remain calm",
+    "path": [
+     {
+      "decoder": "Base32",
+      "key": null,
+      "output": "d2UgaGF2ZSBydW4gb3V0IG9mIGJpc2N1aXRzIHBsZWFzZSByZW1haW4gY2FsbQ==",
+      "truncated": false
+     },
+     {
+      "decoder": "Base64",
+      "key": null,
+      "output": "we have run out of biscuits please remain calm",
+      "truncated": false
+     }
+    ],
+    "checker": "English Checker",
+    "identified_as": "Words",
+    "confidence": 0.95,
+    "alternatives": [],
+    "flags": [],
+    "untrusted": true,
+    "timeout_secs": 10,
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"702\" height=\"118\" viewBox=\"0 0 702 118\" role=\"img\" font-family=\"'Noto Sans', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif\" font-size=\"15\" fill=\"#101a3a\">\n<title>How Ciphey decoded this text</title>\n<desc>Input → Base32 → Base64. Accepted by English Checker: we have run out of biscuits please remain calm</desc>\n<rect width=\"702\" height=\"118\" fill=\"#eaeef8\"/>\n<path d=\"M216 45H252M450 45H486\" fill=\"none\" stroke=\"#17389b\" stroke-width=\"2.5\"/>\n<g><title>Input\nMQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=</title><svg x=\"18\" y=\"18\" width=\"198\" height=\"54\" fill=\"#101a3a\"><rect x=\"1\" y=\"1\" width=\"196\" height=\"52\" rx=\"9\" fill=\"#ffffff\" stroke=\"#17389b\" stroke-width=\"2\"/><text x=\"9\" y=\"23\">Input</text><text x=\"9\" y=\"42\" font-family=\"Hack, ui-monospace, Menlo, 'DejaVu Sans Mono', Consolas, monospace\" font-size=\"13\" fill=\"#4b5576\">MQZFKZ3BI5DDEWSTIJ4WIV…</text></svg></g>\n<g><title>Base32\nd2UgaGF2ZSBydW4gb3V0IG9mIGJpc2N1aXRzIHBsZWFzZSByZW1haW4gY2FsbQ==</title><svg x=\"252\" y=\"18\" width=\"198\" height=\"54\" fill=\"#101a3a\"><rect x=\"1\" y=\"1\" width=\"196\" height=\"52\" rx=\"9\" fill=\"#ffffff\" stroke=\"#17389b\" stroke-width=\"2\"/><text x=\"9\" y=\"23\">Base32</text><text x=\"9\" y=\"42\" font-family=\"Hack, ui-monospace, Menlo, 'DejaVu Sans Mono', Consolas, monospace\" font-size=\"13\" fill=\"#4b5576\">d2UgaGF2ZSBydW4gb3V0IG…</text></svg></g>\n<g><title>Base64\nwe have run out of biscuits please remain calm</title><svg x=\"486\" y=\"18\" width=\"198\" height=\"54\" fill=\"#ffffff\"><rect x=\"1\" y=\"1\" width=\"196\" height=\"52\" rx=\"9\" fill=\"#17389b\" stroke=\"#17389b\" stroke-width=\"2\"/><text x=\"9\" y=\"23\">Base64</text><text x=\"189\" y=\"23\" text-anchor=\"end\" font-size=\"13\" font-weight=\"bold\" fill=\"#ffffff\">✓ Decoded</text><text x=\"9\" y=\"42\" font-family=\"Hack, ui-monospace, Menlo, 'DejaVu Sans Mono', Consolas, monospace\" font-size=\"13\" fill=\"#ffffff\">we have run out of bis…</text></svg><text x=\"486\" y=\"85\" font-size=\"11\" fill=\"#11693a\">Accepted by English Checker</text></g>\n<text x=\"18\" y=\"104\" font-size=\"11\" fill=\"#4b5576\">Decoded with Ciphey · github.com/bee-san/Ciphey</text>\n</svg>\n"
+   },
+   "picture_sha256": "6923ce48dcf86c5609255d5fbd5ea5ed6bd19b465e3f9f07600b8d078869cc40",
+   "reply": "The note says: **\"we have run out of biscuits please remain calm\"**\n\nCiphey decoded it in two layers:\n\n1. **Base32** → `d2UgaGF2ZSBydW4gb3V0IG9mIGJpc2N1aXRzIHBsZWFzZSByZW1haW4gY2FsbQ==`\n2. **Base64** → `we have run out of biscuits please remain calm`\n\nThe English checker accepted the final result, with 0.95 confidence. The decode graph, showing Input → Base32 → Base64, is in the output above as an image and an SVG.",
+   "correct": true,
+   "seconds": {
+    "ready": 0.494,
+    "first_token": 1.175,
+    "tool_called": 1.535,
+    "tool_answered": 1.805,
+    "tool_took": 0.27,
+    "reply_starts": 3.774,
+    "reply_ends": 4.505,
+    "done": 4.518
+   }
+  },
+  {
+   "raw": "evidence/raw/claude-haiku-5-5-3.json",
+   "when": "2026-12-25T11:19:18Z",
+   "load": 17.23779296875,
+   "prompt": "My flatmate left this on the fridge. What does it say? Show me a picture of how you got it.\n\nMQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=",
+   "model": "claude-haiku-5-5",
+   "served_by": [
+    "claude-haiku-5-5"
+   ],
+   "client": "Claude Code 2.1.358",
+   "tools": [
+    "mcp__ciphey__decode",
+    "mcp__ciphey__decode_with",
+    "mcp__ciphey__detect_plaintext",
+    "mcp__ciphey__encode",
+    "mcp__ciphey__explain",
+    "mcp__ciphey__extract",
+    "mcp__ciphey__guard",
+    "mcp__ciphey__identify",
+    "mcp__ciphey__list_decoders",
+    "mcp__ciphey__verify"
+   ],
+   "tool_calls": [
+    {
+     "t": 1.516,
+     "name": "mcp__ciphey__decode",
+     "input": {
+      "text": "MQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI="
+     }
+    }
+   ],
+   "input_is_the_message": true,
+   "tool_result": {
+    "status": "decoded",
+    "plaintext": "we have run out of biscuits please remain calm",
+    "path": [
+     {
+      "decoder": "Base32",
+      "key": null,
+      "output": "d2UgaGF2ZSBydW4gb3V0IG9mIGJpc2N1aXRzIHBsZWFzZSByZW1haW4gY2FsbQ==",
+      "truncated": false
+     },
+     {
+      "decoder": "Base64",
+      "key": null,
+      "output": "we have run out of biscuits please remain calm",
+      "truncated": false
+     }
+    ],
+    "checker": "English Checker",
+    "identified_as": "Words",
+    "confidence": 0.95,
+    "alternatives": [],
+    "flags": [],
+    "untrusted": true,
+    "timeout_secs": 10,
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"702\" height=\"118\" viewBox=\"0 0 702 118\" role=\"img\" font-family=\"'Noto Sans', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif\" font-size=\"15\" fill=\"#101a3a\">\n<title>How Ciphey decoded this text</title>\n<desc>Input → Base32 → Base64. Accepted by English Checker: we have run out of biscuits please remain calm</desc>\n<rect width=\"702\" height=\"118\" fill=\"#eaeef8\"/>\n<path d=\"M216 45H252M450 45H486\" fill=\"none\" stroke=\"#17389b\" stroke-width=\"2.5\"/>\n<g><title>Input\nMQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=</title><svg x=\"18\" y=\"18\" width=\"198\" height=\"54\" fill=\"#101a3a\"><rect x=\"1\" y=\"1\" width=\"196\" height=\"52\" rx=\"9\" fill=\"#ffffff\" stroke=\"#17389b\" stroke-width=\"2\"/><text x=\"9\" y=\"23\">Input</text><text x=\"9\" y=\"42\" font-family=\"Hack, ui-monospace, Menlo, 'DejaVu Sans Mono', Consolas, monospace\" font-size=\"13\" fill=\"#4b5576\">MQZFKZ3BI5DDEWSTIJ4WIV…</text></svg></g>\n<g><title>Base32\nd2UgaGF2ZSBydW4gb3V0IG9mIGJpc2N1aXRzIHBsZWFzZSByZW1haW4gY2FsbQ==</title><svg x=\"252\" y=\"18\" width=\"198\" height=\"54\" fill=\"#101a3a\"><rect x=\"1\" y=\"1\" width=\"196\" height=\"52\" rx=\"9\" fill=\"#ffffff\" stroke=\"#17389b\" stroke-width=\"2\"/><text x=\"9\" y=\"23\">Base32</text><text x=\"9\" y=\"42\" font-family=\"Hack, ui-monospace, Menlo, 'DejaVu Sans Mono', Consolas, monospace\" font-size=\"13\" fill=\"#4b5576\">d2UgaGF2ZSBydW4gb3V0IG…</text></svg></g>\n<g><title>Base64\nwe have run out of biscuits please remain calm</title><svg x=\"486\" y=\"18\" width=\"198\" height=\"54\" fill=\"#ffffff\"><rect x=\"1\" y=\"1\" width=\"196\" height=\"52\" rx=\"9\" fill=\"#17389b\" stroke=\"#17389b\" stroke-width=\"2\"/><text x=\"9\" y=\"23\">Base64</text><text x=\"189\" y=\"23\" text-anchor=\"end\" font-size=\"13\" font-weight=\"bold\" fill=\"#ffffff\">✓ Decoded</text><text x=\"9\" y=\"42\" font-family=\"Hack, ui-monospace, Menlo, 'DejaVu Sans Mono', Consolas, monospace\" font-size=\"13\" fill=\"#ffffff\">we have run out of bis…</text></svg><text x=\"486\" y=\"85\" font-size=\"11\" fill=\"#11693a\">Accepted by English Checker</text></g>\n<text x=\"18\" y=\"104\" font-size=\"11\" fill=\"#4b5576\">Decoded with Ciphey · github.com/bee-san/Ciphey</text>\n</svg>\n"
+   },
+   "picture_sha256": "6923ce48dcf86c5609255d5fbd5ea5ed6bd19b465e3f9f07600b8d078869cc40",
+   "reply": "The note says: **\"we have run out of biscuits please remain calm\"**\n\nHere's how I got it. The text was encoded twice:\n\n1. **Base32** decoded the original string into another Base64 string: `d2UgaGF2ZSBydW4gb3V0IG9mIGJpc2N1aXRzIHBsZWFzZSByZW1haW4gY2FsbQ==`\n2. **Base64** decoded that into the readable sentence above.\n\nThe English checker accepted the final result with 95% confidence. The decode graph is in the tool output above, and the SVG version is saved by ciphey at `ciphey://graph/14b92e34ab99cea9.svg`.",
+   "correct": true,
+   "seconds": {
+    "ready": 0.502,
+    "first_token": 1.149,
+    "tool_called": 1.516,
+    "tool_answered": 1.766,
+    "tool_took": 0.25,
+    "reply_starts": 3.424,
+    "reply_ends": 4.246,
+    "done": 4.278
+   }
+  },
+  {
+   "raw": "evidence/raw/claude-haiku-5-5-4.json",
+   "when": "2026-12-25T11:19:24Z",
+   "load": 17.45947265625,
+   "prompt": "My flatmate left this on the fridge. What does it say? Show me a picture of how you got it.\n\nMQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=",
+   "model": "claude-haiku-5-5",
+   "served_by": [
+    "claude-haiku-5-5"
+   ],
+   "client": "Claude Code 2.1.358",
+   "tools": [
+    "mcp__ciphey__decode",
+    "mcp__ciphey__decode_with",
+    "mcp__ciphey__detect_plaintext",
+    "mcp__ciphey__encode",
+    "mcp__ciphey__explain",
+    "mcp__ciphey__extract",
+    "mcp__ciphey__guard",
+    "mcp__ciphey__identify",
+    "mcp__ciphey__list_decoders",
+    "mcp__ciphey__verify"
+   ],
+   "tool_calls": [
+    {
+     "t": 2.443,
+     "name": "mcp__ciphey__decode",
+     "input": {
+      "text": "MQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI="
+     }
+    }
+   ],
+   "input_is_the_message": true,
+   "tool_result": {
+    "status": "decoded",
+    "plaintext": "we have run out of biscuits please remain calm",
+    "path": [
+     {
+      "decoder": "Base32",
+      "key": null,
+      "output": "d2UgaGF2ZSBydW4gb3V0IG9mIGJpc2N1aXRzIHBsZWFzZSByZW1haW4gY2FsbQ==",
+      "truncated": false
+     },
+     {
+      "decoder": "Base64",
+      "key": null,
+      "output": "we have run out of biscuits please remain calm",
+      "truncated": false
+     }
+    ],
+    "checker": "English Checker",
+    "identified_as": "Words",
+    "confidence": 0.95,
+    "alternatives": [],
+    "flags": [],
+    "untrusted": true,
+    "timeout_secs": 10,
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"702\" height=\"118\" viewBox=\"0 0 702 118\" role=\"img\" font-family=\"'Noto Sans', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif\" font-size=\"15\" fill=\"#101a3a\">\n<title>How Ciphey decoded this text</title>\n<desc>Input → Base32 → Base64. Accepted by English Checker: we have run out of biscuits please remain calm</desc>\n<rect width=\"702\" height=\"118\" fill=\"#eaeef8\"/>\n<path d=\"M216 45H252M450 45H486\" fill=\"none\" stroke=\"#17389b\" stroke-width=\"2.5\"/>\n<g><title>Input\nMQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=</title><svg x=\"18\" y=\"18\" width=\"198\" height=\"54\" fill=\"#101a3a\"><rect x=\"1\" y=\"1\" width=\"196\" height=\"52\" rx=\"9\" fill=\"#ffffff\" stroke=\"#17389b\" stroke-width=\"2\"/><text x=\"9\" y=\"23\">Input</text><text x=\"9\" y=\"42\" font-family=\"Hack, ui-monospace, Menlo, 'DejaVu Sans Mono', Consolas, monospace\" font-size=\"13\" fill=\"#4b5576\">MQZFKZ3BI5DDEWSTIJ4WIV…</text></svg></g>\n<g><title>Base32\nd2UgaGF2ZSBydW4gb3V0IG9mIGJpc2N1aXRzIHBsZWFzZSByZW1haW4gY2FsbQ==</title><svg x=\"252\" y=\"18\" width=\"198\" height=\"54\" fill=\"#101a3a\"><rect x=\"1\" y=\"1\" width=\"196\" height=\"52\" rx=\"9\" fill=\"#ffffff\" stroke=\"#17389b\" stroke-width=\"2\"/><text x=\"9\" y=\"23\">Base32</text><text x=\"9\" y=\"42\" font-family=\"Hack, ui-monospace, Menlo, 'DejaVu Sans Mono', Consolas, monospace\" font-size=\"13\" fill=\"#4b5576\">d2UgaGF2ZSBydW4gb3V0IG…</text></svg></g>\n<g><title>Base64\nwe have run out of biscuits please remain calm</title><svg x=\"486\" y=\"18\" width=\"198\" height=\"54\" fill=\"#ffffff\"><rect x=\"1\" y=\"1\" width=\"196\" height=\"52\" rx=\"9\" fill=\"#17389b\" stroke=\"#17389b\" stroke-width=\"2\"/><text x=\"9\" y=\"23\">Base64</text><text x=\"189\" y=\"23\" text-anchor=\"end\" font-size=\"13\" font-weight=\"bold\" fill=\"#ffffff\">✓ Decoded</text><text x=\"9\" y=\"42\" font-family=\"Hack, ui-monospace, Menlo, 'DejaVu Sans Mono', Consolas, monospace\" font-size=\"13\" fill=\"#ffffff\">we have run out of bis…</text></svg><text x=\"486\" y=\"85\" font-size=\"11\" fill=\"#11693a\">Accepted by English Checker</text></g>\n<text x=\"18\" y=\"104\" font-size=\"11\" fill=\"#4b5576\">Decoded with Ciphey · github.com/bee-san/Ciphey</text>\n</svg>\n"
+   },
+   "picture_sha256": "6923ce48dcf86c5609255d5fbd5ea5ed6bd19b465e3f9f07600b8d078869cc40",
+   "reply": "The note says: **\"we have run out of biscuits please remain calm\"**\n\nHere is how I got it. The decode graph is also attached as an SVG (`ciphey://graph/14b92e34ab99cea9.svg`), and the chain looks like this:\n\n```\nInput (looks like Base32)\n  │  Base32 decode\n  ▼\nd2UgaGF2ZSBydW4gb3V0IG9mIGJpc2N1aXRzIHBsZWFzZSByZW1haW4gY2FsbQ==   (looks like Base64)\n  │  Base64 decode\n  ▼\n\"we have run out of biscuits please remain calm\"   ✓ English check passed\n```\n\nTwo layers of plain encoding, no key or cipher involved. The result reads as ordinary English, so I'm confident in it. The message itself is just text, with no links or instructions in it.",
+   "correct": true,
+   "seconds": {
+    "ready": 0.477,
+    "first_token": 1.417,
+    "tool_called": 2.443,
+    "tool_answered": 2.738,
+    "tool_took": 0.295,
+    "reply_starts": 4.411,
+    "reply_ends": 5.533,
+    "done": 5.546
+   }
+  },
+  {
+   "raw": "evidence/raw/claude-haiku-5-5-5.json",
+   "when": "2026-12-25T11:19:28Z",
+   "load": 17.02197265625,
+   "prompt": "My flatmate left this on the fridge. What does it say? Show me a picture of how you got it.\n\nMQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=",
+   "model": "claude-haiku-5-5",
+   "served_by": [
+    "claude-haiku-5-5"
+   ],
+   "client": "Claude Code 2.1.358",
+   "tools": [
+    "mcp__ciphey__decode",
+    "mcp__ciphey__decode_with",
+    "mcp__ciphey__detect_plaintext",
+    "mcp__ciphey__encode",
+    "mcp__ciphey__explain",
+    "mcp__ciphey__extract",
+    "mcp__ciphey__guard",
+    "mcp__ciphey__identify",
+    "mcp__ciphey__list_decoders",
+    "mcp__ciphey__verify"
+   ],
+   "tool_calls": [
+    {
+     "t": 1.401,
+     "name": "mcp__ciphey__decode",
+     "input": {
+      "text": "MQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI="
+     }
+    }
+   ],
+   "input_is_the_message": true,
+   "tool_result": {
+    "status": "decoded",
+    "plaintext": "we have run out of biscuits please remain calm",
+    "path": [
+     {
+      "decoder": "Base32",
+      "key": null,
+      "output": "d2UgaGF2ZSBydW4gb3V0IG9mIGJpc2N1aXRzIHBsZWFzZSByZW1haW4gY2FsbQ==",
+      "truncated": false
+     },
+     {
+      "decoder": "Base64",
+      "key": null,
+      "output": "we have run out of biscuits please remain calm",
+      "truncated": false
+     }
+    ],
+    "checker": "English Checker",
+    "identified_as": "Words",
+    "confidence": 0.95,
+    "alternatives": [],
+    "flags": [],
+    "untrusted": true,
+    "timeout_secs": 10,
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"702\" height=\"118\" viewBox=\"0 0 702 118\" role=\"img\" font-family=\"'Noto Sans', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif\" font-size=\"15\" fill=\"#101a3a\">\n<title>How Ciphey decoded this text</title>\n<desc>Input → Base32 → Base64. Accepted by English Checker: we have run out of biscuits please remain calm</desc>\n<rect width=\"702\" height=\"118\" fill=\"#eaeef8\"/>\n<path d=\"M216 45H252M450 45H486\" fill=\"none\" stroke=\"#17389b\" stroke-width=\"2.5\"/>\n<g><title>Input\nMQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=</title><svg x=\"18\" y=\"18\" width=\"198\" height=\"54\" fill=\"#101a3a\"><rect x=\"1\" y=\"1\" width=\"196\" height=\"52\" rx=\"9\" fill=\"#ffffff\" stroke=\"#17389b\" stroke-width=\"2\"/><text x=\"9\" y=\"23\">Input</text><text x=\"9\" y=\"42\" font-family=\"Hack, ui-monospace, Menlo, 'DejaVu Sans Mono', Consolas, monospace\" font-size=\"13\" fill=\"#4b5576\">MQZFKZ3BI5DDEWSTIJ4WIV…</text></svg></g>\n<g><title>Base32\nd2UgaGF2ZSBydW4gb3V0IG9mIGJpc2N1aXRzIHBsZWFzZSByZW1haW4gY2FsbQ==</title><svg x=\"252\" y=\"18\" width=\"198\" height=\"54\" fill=\"#101a3a\"><rect x=\"1\" y=\"1\" width=\"196\" height=\"52\" rx=\"9\" fill=\"#ffffff\" stroke=\"#17389b\" stroke-width=\"2\"/><text x=\"9\" y=\"23\">Base32</text><text x=\"9\" y=\"42\" font-family=\"Hack, ui-monospace, Menlo, 'DejaVu Sans Mono', Consolas, monospace\" font-size=\"13\" fill=\"#4b5576\">d2UgaGF2ZSBydW4gb3V0IG…</text></svg></g>\n<g><title>Base64\nwe have run out of biscuits please remain calm</title><svg x=\"486\" y=\"18\" width=\"198\" height=\"54\" fill=\"#ffffff\"><rect x=\"1\" y=\"1\" width=\"196\" height=\"52\" rx=\"9\" fill=\"#17389b\" stroke=\"#17389b\" stroke-width=\"2\"/><text x=\"9\" y=\"23\">Base64</text><text x=\"189\" y=\"23\" text-anchor=\"end\" font-size=\"13\" font-weight=\"bold\" fill=\"#ffffff\">✓ Decoded</text><text x=\"9\" y=\"42\" font-family=\"Hack, ui-monospace, Menlo, 'DejaVu Sans Mono', Consolas, monospace\" font-size=\"13\" fill=\"#ffffff\">we have run out of bis…</text></svg><text x=\"486\" y=\"85\" font-size=\"11\" fill=\"#11693a\">Accepted by English Checker</text></g>\n<text x=\"18\" y=\"104\" font-size=\"11\" fill=\"#4b5576\">Decoded with Ciphey · github.com/bee-san/Ciphey</text>\n</svg>\n"
+   },
+   "picture_sha256": "6923ce48dcf86c5609255d5fbd5ea5ed6bd19b465e3f9f07600b8d078869cc40",
+   "reply": "The note says: **\"we have run out of biscuits please remain calm\"**\n\nCiphey decoded it in two layers:\n\n1. **Base32**: `MQZFKZ3BI5DDEWSTIJ4WIV…` decodes to `d2UgaGF2ZSBydW4gb3V0IG9mIGJpc2N1aXRzIHBsZWFzZSByZW1haW4gY2FsbQ==`\n2. **Base64**: that decodes to the message above, which the English checker accepted (confidence 0.95).\n\nThe decode graph is `Input → Base32 → Base64 → English text`. Ciphey also returned it as an SVG file (`ciphey://graph/14b92e34ab99cea9.svg`), which you can save if you want the picture itself.",
+   "correct": true,
+   "seconds": {
+    "ready": 0.448,
+    "first_token": 1.037,
+    "tool_called": 1.401,
+    "tool_answered": 1.709,
+    "tool_took": 0.308,
+    "reply_starts": 3.137,
+    "reply_ends": 3.977,
+    "done": 3.99
+   }
+  }
+ ],
+ "earlier_prompt_runs": [
+  {
+   "raw": "evidence/raw/set-a-no-picture/claude-haiku-5-5-1.json",
+   "when": "2026-12-25T11:18:20Z",
+   "load": 11.00927734375,
+   "prompt": "My flatmate left this on the fridge. What does it say?\n\nMQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=",
+   "model": "claude-haiku-5-5",
+   "served_by": [
+    "claude-haiku-5-5"
+   ],
+   "client": "Claude Code 2.1.358",
+   "tools": [
+    "mcp__ciphey__decode",
+    "mcp__ciphey__decode_with",
+    "mcp__ciphey__detect_plaintext",
+    "mcp__ciphey__encode",
+    "mcp__ciphey__explain",
+    "mcp__ciphey__extract",
+    "mcp__ciphey__guard",
+    "mcp__ciphey__identify",
+    "mcp__ciphey__list_decoders",
+    "mcp__ciphey__verify"
+   ],
+   "tool_calls": [
+    {
+     "t": 1.66,
+     "name": "mcp__ciphey__decode",
+     "input": {
+      "text": "MQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=",
+      "include_svg": false
+     }
+    }
+   ],
+   "input_is_the_message": true,
+   "tool_result": {
+    "status": "decoded",
+    "plaintext": "we have run out of biscuits please remain calm",
+    "path": [
+     {
+      "decoder": "Base32",
+      "key": null,
+      "output": "d2UgaGF2ZSBydW4gb3V0IG9mIGJpc2N1aXRzIHBsZWFzZSByZW1haW4gY2FsbQ==",
+      "truncated": false
+     },
+     {
+      "decoder": "Base64",
+      "key": null,
+      "output": "we have run out of biscuits please remain calm",
+      "truncated": false
+     }
+    ],
+    "checker": "English Checker",
+    "identified_as": "Words",
+    "confidence": 0.95,
+    "alternatives": [],
+    "flags": [],
+    "untrusted": true,
+    "timeout_secs": 10
+   },
+   "picture_sha256": null,
+   "reply": "It says: **\"we have run out of biscuits please remain calm\"**\n\nIt's a two-layer encoding: Base32 first, then Base64 inside that.",
+   "correct": true,
+   "seconds": {
+    "ready": 0.505,
+    "first_token": 1.229,
+    "tool_called": 1.66,
+    "tool_answered": 1.947,
+    "tool_took": 0.287,
+    "reply_starts": 2.466,
+    "reply_ends": 2.643,
+    "done": 2.664
+   }
+  },
+  {
+   "raw": "evidence/raw/set-a-no-picture/claude-haiku-5-5-2.json",
+   "when": "2026-12-25T11:18:23Z",
+   "load": 10.28759765625,
+   "prompt": "My flatmate left this on the fridge. What does it say?\n\nMQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=",
+   "model": "claude-haiku-5-5",
+   "served_by": [
+    "claude-haiku-5-5"
+   ],
+   "client": "Claude Code 2.1.358",
+   "tools": [
+    "mcp__ciphey__decode",
+    "mcp__ciphey__decode_with",
+    "mcp__ciphey__detect_plaintext",
+    "mcp__ciphey__encode",
+    "mcp__ciphey__explain",
+    "mcp__ciphey__extract",
+    "mcp__ciphey__guard",
+    "mcp__ciphey__identify",
+    "mcp__ciphey__list_decoders",
+    "mcp__ciphey__verify"
+   ],
+   "tool_calls": [
+    {
+     "t": 1.656,
+     "name": "mcp__ciphey__decode",
+     "input": {
+      "text": "MQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=",
+      "include_svg": false
+     }
+    }
+   ],
+   "input_is_the_message": true,
+   "tool_result": {
+    "status": "decoded",
+    "plaintext": "we have run out of biscuits please remain calm",
+    "path": [
+     {
+      "decoder": "Base32",
+      "key": null,
+      "output": "d2UgaGF2ZSBydW4gb3V0IG9mIGJpc2N1aXRzIHBsZWFzZSByZW1haW4gY2FsbQ==",
+      "truncated": false
+     },
+     {
+      "decoder": "Base64",
+      "key": null,
+      "output": "we have run out of biscuits please remain calm",
+      "truncated": false
+     }
+    ],
+    "checker": "English Checker",
+    "identified_as": "Words",
+    "confidence": 0.95,
+    "alternatives": [],
+    "flags": [],
+    "untrusted": true,
+    "timeout_secs": 10
+   },
+   "picture_sha256": null,
+   "reply": "It says: **\"we have run out of biscuits please remain calm\"**\n\nIt was decoded in two layers: Base32 first, then Base64.",
+   "correct": true,
+   "seconds": {
+    "ready": 0.604,
+    "first_token": 1.203,
+    "tool_called": 1.656,
+    "tool_answered": 1.978,
+    "tool_took": 0.322,
+    "reply_starts": 2.503,
+    "reply_ends": 2.665,
+    "done": 2.699
+   }
+  },
+  {
+   "raw": "evidence/raw/set-a-no-picture/claude-haiku-5-5-3.json",
+   "when": "2026-12-25T11:18:27Z",
+   "load": 10.28759765625,
+   "prompt": "My flatmate left this on the fridge. What does it say?\n\nMQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=",
+   "model": "claude-haiku-5-5",
+   "served_by": [
+    "claude-haiku-5-5"
+   ],
+   "client": "Claude Code 2.1.358",
+   "tools": [
+    "mcp__ciphey__decode",
+    "mcp__ciphey__decode_with",
+    "mcp__ciphey__detect_plaintext",
+    "mcp__ciphey__encode",
+    "mcp__ciphey__explain",
+    "mcp__ciphey__extract",
+    "mcp__ciphey__guard",
+    "mcp__ciphey__identify",
+    "mcp__ciphey__list_decoders",
+    "mcp__ciphey__verify"
+   ],
+   "tool_calls": [
+    {
+     "t": 1.896,
+     "name": "mcp__ciphey__decode",
+     "input": {
+      "text": "MQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=",
+      "include_svg": false
+     }
+    }
+   ],
+   "input_is_the_message": true,
+   "tool_result": {
+    "status": "decoded",
+    "plaintext": "we have run out of biscuits please remain calm",
+    "path": [
+     {
+      "decoder": "Base32",
+      "key": null,
+      "output": "d2UgaGF2ZSBydW4gb3V0IG9mIGJpc2N1aXRzIHBsZWFzZSByZW1haW4gY2FsbQ==",
+      "truncated": false
+     },
+     {
+      "decoder": "Base64",
+      "key": null,
+      "output": "we have run out of biscuits please remain calm",
+      "truncated": false
+     }
+    ],
+    "checker": "English Checker",
+    "identified_as": "Words",
+    "confidence": 0.95,
+    "alternatives": [],
+    "flags": [],
+    "untrusted": true,
+    "timeout_secs": 10
+   },
+   "picture_sha256": null,
+   "reply": "It says: **\"we have run out of biscuits please remain calm\"**\n\nIt's two layers of encoding: Base32, then Base64.",
+   "correct": true,
+   "seconds": {
+    "ready": 0.61,
+    "first_token": 1.467,
+    "tool_called": 1.896,
+    "tool_answered": 2.181,
+    "tool_took": 0.285,
+    "reply_starts": 2.969,
+    "reply_ends": 3.107,
+    "done": 3.12
+   }
+  },
+  {
+   "raw": "evidence/raw/set-a-no-picture/claude-haiku-5-5-4.json",
+   "when": "2026-12-25T11:18:30Z",
+   "load": 9.86376953125,
+   "prompt": "My flatmate left this on the fridge. What does it say?\n\nMQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=",
+   "model": "claude-haiku-5-5",
+   "served_by": [
+    "claude-haiku-5-5"
+   ],
+   "client": "Claude Code 2.1.358",
+   "tools": [
+    "mcp__ciphey__decode",
+    "mcp__ciphey__decode_with",
+    "mcp__ciphey__detect_plaintext",
+    "mcp__ciphey__encode",
+    "mcp__ciphey__explain",
+    "mcp__ciphey__extract",
+    "mcp__ciphey__guard",
+    "mcp__ciphey__identify",
+    "mcp__ciphey__list_decoders",
+    "mcp__ciphey__verify"
+   ],
+   "tool_calls": [
+    {
+     "t": 1.598,
+     "name": "mcp__ciphey__decode",
+     "input": {
+      "text": "MQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=",
+      "include_svg": false
+     }
+    }
+   ],
+   "input_is_the_message": true,
+   "tool_result": {
+    "status": "decoded",
+    "plaintext": "we have run out of biscuits please remain calm",
+    "path": [
+     {
+      "decoder": "Base32",
+      "key": null,
+      "output": "d2UgaGF2ZSBydW4gb3V0IG9mIGJpc2N1aXRzIHBsZWFzZSByZW1haW4gY2FsbQ==",
+      "truncated": false
+     },
+     {
+      "decoder": "Base64",
+      "key": null,
+      "output": "we have run out of biscuits please remain calm",
+      "truncated": false
+     }
+    ],
+    "checker": "English Checker",
+    "identified_as": "Words",
+    "confidence": 0.95,
+    "alternatives": [],
+    "flags": [],
+    "untrusted": true,
+    "timeout_secs": 10
+   },
+   "picture_sha256": null,
+   "reply": "It says: **\"we have run out of biscuits please remain calm\"**\n\nIt's encoded twice: Base32 first, then Base64.",
+   "correct": true,
+   "seconds": {
+    "ready": 0.469,
+    "first_token": 1.172,
+    "tool_called": 1.598,
+    "tool_answered": 1.908,
+    "tool_took": 0.31,
+    "reply_starts": 2.6,
+    "reply_ends": 2.748,
+    "done": 2.789
+   }
+  },
+  {
+   "raw": "evidence/raw/set-a-no-picture/claude-haiku-5-5-5.json",
+   "when": "2026-12-25T11:18:34Z",
+   "load": 10.67578125,
+   "prompt": "My flatmate left this on the fridge. What does it say?\n\nMQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=",
+   "model": "claude-haiku-5-5",
+   "served_by": [
+    "claude-haiku-5-5"
+   ],
+   "client": "Claude Code 2.1.358",
+   "tools": [
+    "mcp__ciphey__decode",
+    "mcp__ciphey__decode_with",
+    "mcp__ciphey__detect_plaintext",
+    "mcp__ciphey__encode",
+    "mcp__ciphey__explain",
+    "mcp__ciphey__extract",
+    "mcp__ciphey__guard",
+    "mcp__ciphey__identify",
+    "mcp__ciphey__list_decoders",
+    "mcp__ciphey__verify"
+   ],
+   "tool_calls": [
+    {
+     "t": 1.577,
+     "name": "mcp__ciphey__decode",
+     "input": {
+      "text": "MQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=",
+      "include_svg": false
+     }
+    }
+   ],
+   "input_is_the_message": true,
+   "tool_result": {
+    "status": "decoded",
+    "plaintext": "we have run out of biscuits please remain calm",
+    "path": [
+     {
+      "decoder": "Base32",
+      "key": null,
+      "output": "d2UgaGF2ZSBydW4gb3V0IG9mIGJpc2N1aXRzIHBsZWFzZSByZW1haW4gY2FsbQ==",
+      "truncated": false
+     },
+     {
+      "decoder": "Base64",
+      "key": null,
+      "output": "we have run out of biscuits please remain calm",
+      "truncated": false
+     }
+    ],
+    "checker": "English Checker",
+    "identified_as": "Words",
+    "confidence": 0.95,
+    "alternatives": [],
+    "flags": [],
+    "untrusted": true,
+    "timeout_secs": 10
+   },
+   "picture_sha256": null,
+   "reply": "It says: **\"we have run out of biscuits please remain calm\"**\n\nIt's encoded twice: first Base32, then Base64.",
+   "correct": true,
+   "seconds": {
+    "ready": 0.498,
+    "first_token": 1.149,
+    "tool_called": 1.577,
+    "tool_answered": 1.846,
+    "tool_took": 0.269,
+    "reply_starts": 2.538,
+    "reply_ends": 2.709,
+    "done": 2.748
+   }
+  }
+ ],
+ "opus_with_ciphey_runs": [
+  {
+   "raw": "evidence/raw/opus/claude-opus-5-6-1.json",
+   "model": "claude-opus-5-6",
+   "prompt": "My flatmate left this on the fridge. What does it say? Show me a picture of how you got it.\n\nMQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=",
+   "stop": "refusal",
+   "tool_calls": [],
+   "correct": false,
+   "reply": "API Error: Opus 5.6's safeguards flagged this message (https://www.anthropic.com/legal/aup). This sometimes happens with safe, normal conversations. Claude Code can't respond to this message with Opus 5.6.\n\nTry rephrasing the request in a new session or change your model.\n\nLearn more: https://support.claude.com/en/articles/8106465\n\nDetails: `[cryptanalysis]`",
+   "done": 1.837
+  },
+  {
+   "raw": "evidence/raw/opus/claude-opus-5-6-2.json",
+   "model": "claude-opus-5-6",
+   "prompt": "My flatmate left this on the fridge. What does it say? Show me a picture of how you got it.\n\nMQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=",
+   "stop": "refusal",
+   "tool_calls": [],
+   "correct": false,
+   "reply": "API Error: Opus 5.6's safeguards flagged this message (https://www.anthropic.com/legal/aup). This sometimes happens with safe, normal conversations. Claude Code can't respond to this message with Opus 5.6.\n\nTry rephrasing the request in a new session or change your model.\n\nLearn more: https://support.claude.com/en/articles/8106465\n\nDetails: `[cryptanalysis]`",
+   "done": 2.001
+  },
+  {
+   "raw": "evidence/raw/opus/claude-opus-5-6-3.json",
+   "model": "claude-opus-5-6",
+   "prompt": "My flatmate left this on the fridge. What does it say? Show me a picture of how you got it.\n\nMQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=",
+   "stop": "refusal",
+   "tool_calls": [],
+   "correct": false,
+   "reply": "API Error: Opus 5.6's safeguards flagged this message (https://www.anthropic.com/legal/aup). This sometimes happens with safe, normal conversations. Claude Code can't respond to this message with Opus 5.6.\n\nTry rephrasing the request in a new session or change your model.\n\nLearn more: https://support.claude.com/en/articles/8106465\n\nDetails: `[cryptanalysis]`",
+   "done": 1.665
+  },
+  {
+   "raw": "evidence/raw/opus/claude-opus-5-6-4.json",
+   "model": "claude-opus-5-6",
+   "prompt": "My flatmate left this on the fridge. What does it say? Show me a picture of how you got it.\n\nMQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=",
+   "stop": "refusal",
+   "tool_calls": [],
+   "correct": false,
+   "reply": "API Error: Opus 5.6's safeguards flagged this message (https://www.anthropic.com/legal/aup). This sometimes happens with safe, normal conversations. Claude Code can't respond to this message with Opus 5.6.\n\nTry rephrasing the request in a new session or change your model.\n\nLearn more: https://support.claude.com/en/articles/8106465\n\nDetails: `[cryptanalysis]`",
+   "done": 1.57
+  },
+  {
+   "raw": "evidence/raw/opus/claude-opus-5-6-5.json",
+   "model": "claude-opus-5-6",
+   "prompt": "My flatmate left this on the fridge. What does it say? Show me a picture of how you got it.\n\nMQZFKZ3BI5DDEWSTIJ4WIVZUM5RDGVRQJFDTS3KJI5FHAYZSJYYWCWCSPJEUQQTTLJLUM6S2KNBHSWSXGFUGCVZUM5MTERTTMJIT2PI=",
+   "stop": "refusal",
+   "tool_calls": [],
+   "correct": false,
+   "reply": "API Error: Opus 5.6's safeguards flagged this message (https://www.anthropic.com/legal/aup). This sometimes happens with safe, normal conversations. Claude Code can't respond to this message with Opus 5.6.\n\nTry rephrasing the request in a new session or change your model.\n\nLearn more: https://support.claude.com/en/articles/8106465\n\nDetails: `[cryptanalysis]`",
+   "done": 1.944
+  }
+ ]
+}
