@@ -229,6 +229,8 @@ mod tests {
         for id in ["vigenere", "beaufort", "vigenere_autokey", "porta"] {
             assert!(polyalphabetic.contains(&id), "{id} in {polyalphabetic:?}");
         }
+        // A Caesar text under this tag without Caesar came back as nearly right ASCII shifts
+        assert!(tagged("substitution").any(|info| info.function == "caesar"));
         assert_eq!(tagged("no such tag").count(), 0);
     }
 }

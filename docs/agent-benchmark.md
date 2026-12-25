@@ -72,6 +72,10 @@ Opus and Sonnet, because they refused those, so 97% isn't how well they decode t
 
 * The input tokens with Ciphey are mostly the descriptions of its ten tools: about 7,300 tokens, which
   every reply reads again. The four tools of 0.12.1 took about 3,600.
+  [#1286](https://github.com/bee-san/Ciphey/pull/1286) cut the ten to about 4,300 and made
+  `decode_with` answer with less. In one run of 89 other sessions per build with Haiku 5.5 (44 cases of
+  this corpus, 25 short ciphertexts that `decode` can't solve and 20 texts without a plaintext) the mean
+  went from 40,900 to 32,600 input tokens, with 47 and 50 right and 3 and 4 wrong answers.
 * Haiku writes about half as many tokens with Ciphey, because it doesn't work ciphers out by hand.
 * The time is a whole session, with 8 at a time on a busy 8-core machine. Compare the arms, which ran
   in turns, not the seconds with those of another machine. The median includes
