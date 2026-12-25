@@ -21,6 +21,7 @@
 //! print more than 10,000 bytes or don't stop within the instruction limit are not decoded.
 
 use crate::checkers::CheckerTypes;
+use crate::decoders::brainfuck::brackets_balanced_in_order;
 use crate::decoders::brainfuck_interpreter::BRAINFUCK_INSTRUCTION_LIMIT;
 use crate::decoders::interface::{bytes_to_string, check_string_success};
 
@@ -92,6 +93,16 @@ impl Crack for Decoder<OokDecoder> {
             return results;
         };
 
+        // brainfuck-exe only compares the numbers of `[` and `]`: a `]` before its `[` makes
+        // it look for the partner past the end of the program for ever
+        if !brackets_balanced_in_order(&program) {
+            debug!(
+                "Failed to decode Ook! because its translated brackets are out of order: {:?}",
+                program
+            );
+            return results;
+        }
+
         let mut output = Vec::new();
         if let Err(e) = Brainfuck::new(&program)
             .with_instructions_limit(BRAINFUCK_INSTRUCTION_LIMIT)
@@ -156,8 +167,9 @@ impl Crack for Decoder<OokDecoder> {
 }
 
 /// Translates an Ook! program into Brainfuck. `None` if `text` isn't a program this
-/// decoder runs: it isn't made of Ook! tokens, is too short, reads input, has an unmatched
-/// loop or never prints.
+/// decoder runs: it isn't made of Ook! tokens, is too short, reads input or never prints.
+/// The brackets of the program it returns are checked by the caller, with the same
+/// [`brackets_balanced_in_order`] the Brainfuck decoders use.
 fn to_brainfuck(text: &str) -> Option<String> {
     let bytes = text.as_bytes();
     let count = count_symbols(bytes)?;
@@ -172,7 +184,6 @@ fn to_brainfuck(text: &str) -> Option<String> {
         .copied()
         .filter(|&b| matches!(b, b'.' | b'?' | b'!'));
     let mut program = String::with_capacity(count / 2);
-    let mut depth: usize = 0;
     let mut prints = false;
     while let (Some(first), Some(second)) = (symbols.next(), symbols.next()) {
         let instruction = match (first, second) {
@@ -184,16 +195,8 @@ fn to_brainfuck(text: &str) -> Option<String> {
                 prints = true;
                 '.'
             }
-            (b'!', b'?') => {
-                depth += 1;
-                '['
-            }
-            (b'?', b'!') => {
-                // A `]` before its `[`. brainfuck-exe only checks that the counts match, and
-                // would step back past the start of the program looking for the `[`.
-                depth = depth.checked_sub(1)?;
-                ']'
-            }
+            (b'!', b'?') => '[',
+            (b'?', b'!') => ']',
             (b'?', b'?') => continue,
             // `Ook. Ook!`, `,`, reads input, which there is none of. The Brainfuck decoder
             // doesn't run such programs either.
@@ -201,7 +204,7 @@ fn to_brainfuck(text: &str) -> Option<String> {
         };
         program.push(instruction);
     }
-    (depth == 0 && prints).then_some(program)
+    prints.then_some(program)
 }
 
 /// Counts the symbols (`.`, `?` and `!`) in `text`, written as long tokens (`Ook.`), short
@@ -245,6 +248,7 @@ mod tests {
         decoders::{DecoderType, DECODER_MAP},
         filtration_system::get_decoder_by_name,
     };
+    use std::time::{Duration, Instant};
 
     /// The example in issue #984: `++++++++[>+++++++++++++<-]>.+.`, which prints `hi`
     const ISSUE_EXAMPLE: &str = "\
@@ -627,6 +631,33 @@ mod tests {
         // A `[` that is never closed
         assert_not_decoded(&from_brainfuck("[+++++++++++++.", false));
         assert_not_decoded(&from_brainfuck("++++++++[[>+++++++++++++<-]>.+.", true));
+    }
+
+    #[test]
+    fn a_closing_bracket_before_its_opening_bracket_is_not_decoded() {
+        // `][` then 66 `+` and `.`, which prints `B` when the brackets are in order
+        let prints_b = format!("{}.", "+".repeat(66));
+        let program = format!("][{prints_b}");
+        let out_of_order = from_brainfuck(&program, false);
+        assert!(out_of_order.starts_with("Ook? Ook! Ook! Ook? "));
+        assert_eq!(
+            to_brainfuck(&out_of_order).as_deref(),
+            Some(program.as_str())
+        );
+        // brainfuck-exe 0.2.4 looks for the `[` of that `]` past the end of the program for
+        // ever, and its instruction limit isn't checked there, so the search would never end
+        let started = Instant::now();
+        assert_not_decoded(&out_of_order);
+        assert!(
+            started.elapsed() < Duration::from_secs(1),
+            "took {:?}",
+            started.elapsed()
+        );
+        // The same program with its brackets the other way round prints `B`
+        assert_eq!(
+            decode(&from_brainfuck(&format!("[]{prints_b}"), false)).as_deref(),
+            Some("B")
+        );
     }
 
     #[test]
