@@ -75,7 +75,7 @@ fn a_blank_input_is_no_answer() {
 #[serial]
 fn a_crib_that_matches_whitespace_finds_the_text_behind_it() {
     // The program itself is only whitespace, so it was the answer
-    let found = answer(PROGRAM, options().regex(r"\s").unwrap());
+    let found = answer(PROGRAM, options().regex(r"^[a-z\s]+$").unwrap());
     assert_eq!(found.plaintext.as_deref(), Some("hello world"));
     let path: Vec<&str> = found.path.iter().map(|s| s.decoder.as_str()).collect();
     assert_eq!(path, ["Base64", "Whitespace"]);
