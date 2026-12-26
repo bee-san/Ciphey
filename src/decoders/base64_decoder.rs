@@ -161,9 +161,9 @@ fn is_unreadable(rest: &str) -> bool {
         length += 1;
         run = if in_word(c) { run + 1 } else { 0 };
         in_words += match run {
+            0..WORD => 0,
             WORD => WORD,
-            WORD.. => 1,
-            _ => 0,
+            _ => 1,
         };
     }
     in_words * 10 <= length
