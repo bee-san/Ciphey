@@ -456,6 +456,7 @@ pub(crate) fn confidence_for<'a>(
         Some(CheckerKind::LemmeKnow) => 0.95,
         Some(CheckerKind::Json) => 0.9,
         Some(CheckerKind::JwtStructure) => 0.95,
+        Some(CheckerKind::HashShape) => 0.95,
         Some(CheckerKind::Code) => 0.8,
         Some(CheckerKind::Password) => 0.8,
         Some(CheckerKind::English) if is_strict_english(text) => 0.95,

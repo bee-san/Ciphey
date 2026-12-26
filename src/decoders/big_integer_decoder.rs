@@ -58,8 +58,7 @@ pub struct BigIntegerDecoder;
 const MIN_DIGITS: usize = 12;
 
 /// Numbers with more digits than this are rejected. 2000 digits decode to at most 831
-/// bytes, and the search drops results and candidates of 821 to 5000 bytes anyway (see
-/// `calculate_string_quality`). The cap bounds the big-integer work on long runs of digits.
+/// bytes. The cap bounds the big-integer work on long runs of digits.
 const MAX_DIGITS: usize = 2000;
 
 /// The longest name accepted before the `=` or `:`, as in `m = …` or `flag = …`.
