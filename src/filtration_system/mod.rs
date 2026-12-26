@@ -80,6 +80,7 @@ use crate::decoders::hill_decoder::HillDecoder;
 use crate::decoders::interface::{Crack, Decoder};
 use crate::decoders::jjencode_decoder::JJEncodeDecoder;
 use crate::decoders::jsfuck_decoder::JsFuckDecoder;
+use crate::decoders::json_after_binary_decoder::JsonAfterBinaryDecoder;
 use crate::decoders::jwt_decoder::JwtDecoder;
 use crate::decoders::kenny_code_decoder::KennyCodeDecoder;
 use crate::decoders::keyboard_layout_decoder::KeyboardLayoutDecoder;
@@ -99,6 +100,7 @@ use crate::decoders::multi_tap_decoder::MultiTapDecoder;
 use crate::decoders::nato_phonetic_decoder::NatoPhoneticDecoder;
 use crate::decoders::nihilist_substitution_decoder::NihilistSubstitutionDecoder;
 use crate::decoders::null_cipher_decoder::NullCipherDecoder;
+use crate::decoders::origin_trial_decoder::OriginTrialDecoder;
 use crate::decoders::punycode_decoder::PunycodeDecoder;
 use crate::decoders::quoted_printable_decoder::QuotedPrintableDecoder;
 use crate::decoders::railfence_decoder::RailfenceDecoder;
@@ -345,6 +347,8 @@ pub fn get_all_decoders() -> Decoders {
 pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     trace!("Filtering and getting all decoders");
     let jwt = Decoder::<JwtDecoder>::new();
+    let origin_trial = Decoder::<OriginTrialDecoder>::new();
+    let json_after_binary = Decoder::<JsonAfterBinaryDecoder>::new();
     let zero_width = Decoder::<ZeroWidthDecoder>::new();
     let leetspeak = Decoder::<LeetspeakDecoder>::new();
     let ook = Decoder::<OokDecoder>::new();
@@ -486,6 +490,11 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             // path cost, then keeps this order. Railfence rearranges a JWT into strings the
             // LemmeKnow checker takes for URLs, which must not beat the decoded JWT.
             Box::new(jwt),
+            // Up here for the same reason: nothing else has a whole JSON object at its end by
+            // chance. An origin trial token is JSON after binary data too, so its own decoder
+            // comes first.
+            Box::new(origin_trial),
+            Box::new(json_after_binary),
             // Before the number and hex decoders: a cracked hash is the word itself, and no
             // other decoder produces a real plaintext from a hash's hex digits, so this only
             // settles a tie if one ever reads those digits as something the checker accepts.

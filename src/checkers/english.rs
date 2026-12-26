@@ -1,7 +1,8 @@
 use crate::checkers::checker_result::CheckResult;
+use crate::checkers::failure_message::is_failure_message;
 use crate::checkers::lemmeknow_checker::{has_control_characters, is_ctf_flag_shaped};
 use crate::decoders::core_socialist_values_decoder::is_core_socialist_values;
-use crate::decoders::evidence::repetition_per_letter;
+use crate::decoders::evidence::{evidence, repetition_per_letter};
 use crate::decoders::nato_phonetic_decoder::decode_nato;
 use crate::decoders::pig_latin_decoder::is_pig_latin;
 use crate::decoders::xxencode_decoder::is_xxencoded_file;
@@ -29,7 +30,8 @@ use crate::checkers::checker_type::{Check, Checker};
 /// 2. **Space-less letters** (no whitespace, at least [`SPACELESS_MIN_LETTERS`] letters, at
 ///    least 90% letters), the usual output of Caesar, railfence and other classical
 ///    ciphers: gibberish-or-not decides, unless the quadgram score is far from English
-///    ([`quadgram_veto`]).
+///    ([`quadgram_veto`]). It is unsure of short ones, so what it rejects still passes if it
+///    is words run together, like `ilikecats` ([`is_run_of_words`]).
 /// 3. **Mostly known words**: two or more words, at least one of three or more letters, of
 ///    which more than 80% are English words, counting the common one to three letter
 ///    words (`a`, `is`, `me` ...) and leaving numbers out. So `call me` and `meet me at
@@ -37,7 +39,7 @@ use crate::checkers::checker_type::{Check, Checker};
 ///    separated by writing's punctuation.
 /// 4. **Other text without whitespace** (digits or symbols mixed in, like
 ///    `ThI2THAtThE2THe0`), **one or two words**: only a single dictionary word passes, of
-///    five or more letters at Low.
+///    five or more letters at Low, or without spaces words run together, like `crackme`.
 /// 5. **Everything else**: rejected if its letters' quadgram score is below
 ///    `quadgram_veto`, far from English (wrong Caesar shifts such as
 ///    `Max mkxtlnkx bl unkbxw ngwxk`), if no word is English, or if fewer than
@@ -260,11 +262,13 @@ impl Check for Checker<EnglishChecker> {
 }
 
 /// The language `text` is written in at `sensitivity`, if it is natural language: see
-/// [`EnglishChecker`].
+/// [`EnglishChecker`]. What Ciphey says when it finds nothing isn't an answer, however English
+/// it is.
 pub(crate) fn identify(text: &str, sensitivity: Sensitivity) -> Option<Lang> {
     identify_with(text, sensitivity, |packs, text| {
         ask_packs(packs, text, sensitivity)
     })
+    .filter(|_| !is_failure_message(text))
 }
 
 /// [`identify`], with `ask` for what the language packs say of a text.
@@ -305,13 +309,11 @@ fn identify_with(
             return ask(Packs::Others, text);
         }
         // A word that English shares with another language (`restaurant`) is English here
-        return ask(Packs::All, trimmed).map(|language| {
-            if language != Lang::En && is_word(trimmed) {
-                Lang::En
-            } else {
-                language
-            }
-        });
+        return match ask(Packs::All, trimmed) {
+            Some(language) if language != Lang::En && is_word(trimmed) => Some(Lang::En),
+            None if is_run_of_words(trimmed, sensitivity) => Some(Lang::En),
+            language => language,
+        };
     }
 
     let words: Vec<&str> = normalised.split(' ').collect();
@@ -352,7 +354,11 @@ fn identify_with(
         }
     };
     if spaceless {
-        return english(words.len() == 1 && is_single_word(words[0], sensitivity));
+        return english(
+            words.len() == 1
+                && (is_single_word(words[0], sensitivity)
+                    || is_run_of_words(words[0], sensitivity)),
+        );
     }
     // Two words that aren't both words, like `terces pot` (reversed) or `peg knioge` (a
     // wrong railfence key). One word passes on its own, but not as the label of a number
@@ -676,6 +682,44 @@ fn is_single_word(word: &str, sensitivity: Sensitivity) -> bool {
 
 /// See [`is_single_word`].
 const LOW_MIN_WORD_LETTERS: usize = 5;
+
+/// Whether `text` is English words run together, like `crackme` or `ilikecats`: nothing but
+/// ASCII letters, [`RUN_OF_WORDS_MIN_LETTERS`] or more, that split into known words without a
+/// letter left over.
+///
+/// gibberish-or-not isn't asked about texts under [`SPACELESS_MIN_LETTERS`] and rejects a few of
+/// the others. Random letters split into words too (`soexpo`), so these must also be likelier as
+/// English than by chance, see [`evidence`], and by more at Low: the ciphers that check with it
+/// show the checker many readings of one text. One short word over and over (`andandanda`) is what
+/// they make of any pattern, so it doesn't count.
+pub(crate) fn is_run_of_words(text: &str, sensitivity: Sensitivity) -> bool {
+    if text.len() < RUN_OF_WORDS_MIN_LETTERS || !text.bytes().all(|b| b.is_ascii_alphabetic()) {
+        return false;
+    }
+    let least = match sensitivity {
+        Sensitivity::Low => RUN_OF_WORDS_MIN_EVIDENCE_LOW,
+        Sensitivity::Medium | Sensitivity::High => RUN_OF_WORDS_MIN_EVIDENCE,
+    };
+    // Cheapest first
+    quadgram_score(text).is_some_and(|score| score >= quadgram_veto(sensitivity))
+        && !is_repetition(text.as_bytes())
+        && splits_into_words(&text.to_ascii_lowercase())
+        && evidence(text) >= least
+}
+
+/// Whether `text` is its first half or less over and over, the last time maybe cut off.
+fn is_repetition(text: &[u8]) -> bool {
+    (1..=text.len() / 2).any(|period| text[period..] == text[..text.len() - period])
+}
+
+/// See [`is_run_of_words`].
+const RUN_OF_WORDS_MIN_LETTERS: usize = 6;
+
+/// See [`is_run_of_words`]: 8 times likelier than by chance.
+const RUN_OF_WORDS_MIN_EVIDENCE: f64 = 0.9;
+
+/// See [`is_run_of_words`]: 300 times, about as many as Affine has keys.
+const RUN_OF_WORDS_MIN_EVIDENCE_LOW: f64 = 2.5;
 
 /// At least [`SPACELESS_MIN_LETTERS`] ASCII letters, at least 90% of the characters, and
 /// nothing but ASCII. A non-ASCII character among ASCII letters is a decoder's: ROT47
@@ -1197,6 +1241,54 @@ mod tests {
             !english("ECNOTAEELFDEREVOCSIDERAEW", Sensitivity::Low),
             "reversed"
         );
+    }
+
+    #[test]
+    fn words_run_together_are_english() {
+        for text in [
+            "youcrackedme",
+            "goodjob",
+            "ilikecats",
+            "SolveMe",
+            "youhave",
+            "YOUWIN",
+            "youwin!",
+        ] {
+            assert!(english(text, Sensitivity::Low), "{text}");
+            assert!(english(text, Sensitivity::Medium), "{text}");
+        }
+        // Too little evidence for a cipher with many keys, but enough for an encoding
+        for text in ["crackme", "decodeme", "dontpanic", "tooeasy"] {
+            assert!(!english(text, Sensitivity::Low), "{text}");
+            assert!(english(text, Sensitivity::Medium), "{text}");
+        }
+        for junk in [
+            "",
+            "tobe",   // too short
+            "soexpq", // a letter left over
+            // Random letters and patterns that split into words
+            "monkam",
+            "ongrog",
+            "ourourour",
+            "athathathathath",
+            "thethethethe",
+            "andanda",
+            // Caesar +9 and backwards
+            "pfltirtbvudv",
+            "emdekcarcuoy",
+        ] {
+            for sensitivity in [Sensitivity::Low, Sensitivity::Medium, Sensitivity::High] {
+                assert!(!english(junk, sensitivity), "{junk}");
+            }
+        }
+        // Only ASCII letters are looked at
+        for text in ["cr\u{e4}ckme", "crack me", "crackme1", "\u{1F600}\u{1F600}"] {
+            assert!(!is_run_of_words(text, Sensitivity::High), "{text}");
+        }
+        // Repeated words are a pattern, however long
+        for text in ["meetmeatnoon".repeat(500), "zq".repeat(5000)] {
+            assert!(!is_run_of_words(&text, Sensitivity::High));
+        }
     }
 
     #[test]

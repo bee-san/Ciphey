@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::checkers::checker_type::{Check, Checker};
 use crate::checkers::english::{is_short_plaintext, EnglishChecker};
+use crate::checkers::is_blank;
 use crate::config::get_config;
 use crate::decoders::crack_results::CrackResult;
 use crate::decoders::freedom::{counted_free_steps, too_free, Freedom};
@@ -34,6 +35,7 @@ use crate::searchers::near_misses::Ending;
 use crate::{CipheyError, DecoderResult, SearchReport};
 use gibberish_or_not::Sensitivity;
 
+use super::alphabet::{encoding_alphabet, EncodingAlphabet};
 use super::flags::{flags, Flag};
 use super::not_found::{self, NearMiss, NextStep, StoppedBecause};
 use super::{capped, round2, MAX_STEP_OUTPUT_CHARS};
@@ -110,6 +112,10 @@ pub struct DecodeOutput {
     /// hash type the input can be. The common ones come first; left out if there are none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hash_candidates: Vec<HashCandidate>,
+    /// Only if nothing was found: the input is the alphabet of an encoding, in this order. It is
+    /// the key to other texts and has no plaintext, so there is nothing else to try.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alphabet: Option<EncodingAlphabet>,
     /// Only if nothing was found: why the search stopped, `search_finished` or `timeout`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stopped_because: Option<StoppedBecause>,
@@ -183,6 +189,7 @@ impl DecodeOutput {
             untrusted: true,
             timeout_secs,
             hash_candidates: Vec::new(),
+            alphabet: None,
             stopped_because: None,
             elapsed_secs: None,
             near_misses: Vec::new(),
@@ -201,7 +208,7 @@ impl DecodeOutput {
     }
 
     /// Adds what `report` says about the search for the plaintext of `text`, if it found none: why
-    /// it stopped, what came near and what to try next. Call it after
+    /// it stopped, what came near and what to try next, or that `text` is an alphabet. Call it after
     /// [`or_hash_types`](Self::or_hash_types), and while the config of the search is in use.
     pub fn or_report(mut self, report: &SearchReport, text: &str) -> Self {
         let Some(ending) = report
@@ -215,6 +222,10 @@ impl DecodeOutput {
             Ending::TimedOut => StoppedBecause::Timeout,
         });
         self.elapsed_secs = Some((report.elapsed.as_secs_f64() * 10.0).round() / 10.0);
+        self.alphabet = encoding_alphabet(text);
+        if self.alphabet.is_some() {
+            return self;
+        }
         self.near_misses = not_found::near_misses(report);
         self.skipped = not_found::skipped(report, text);
         self.next_steps = not_found::next_steps(
@@ -315,13 +326,13 @@ struct Reading<'a> {
 }
 
 impl<'a> Reading<'a> {
-    /// `result` as an answer, if it has a text that one of Ciphey's checkers accepted.
+    /// `result` as an answer, if it has a text to read that one of Ciphey's checkers accepted.
     ///
     /// A decoder that reports success without asking a checker (as `simplesubstitution`
     /// did before #1033) would otherwise have its guesses returned as plaintext, even ones
     /// that don't match the crib.
     fn of(result: &'a DecoderResult) -> Option<Self> {
-        let plaintext = result.text.first()?.clone();
+        let plaintext = result.text.first().filter(|text| !is_blank(text))?.clone();
         let checker = result
             .path
             .last()
@@ -421,6 +432,9 @@ const DEEP_PASS_CONFIDENCE: f64 = 0.8;
 /// A word too short for the English checker (`dog`), which the search only offers behind
 /// encodings and if it finds nothing else, gets 0.6. On 870 encodings of short words 799 of 801
 /// were right, but 12 of 1,410 short or random inputs without a plaintext get one too.
+///
+/// A hash that encodings led to gets 0.95. Of 266 hashes behind one to five layers 265 were found, and
+/// none of 2,398 texts without one was read as a hash.
 pub fn confidence(result: &DecoderResult) -> f64 {
     let Some(text) = result.text.first() else {
         return 0.0;
@@ -456,6 +470,7 @@ pub(crate) fn confidence_for<'a>(
         Some(CheckerKind::LemmeKnow) => 0.95,
         Some(CheckerKind::Json) => 0.9,
         Some(CheckerKind::JwtStructure) => 0.95,
+        Some(CheckerKind::HashShape) => 0.95,
         Some(CheckerKind::Code) => 0.8,
         Some(CheckerKind::Password) => 0.8,
         Some(CheckerKind::English) if is_strict_english(text) => 0.95,
@@ -600,6 +615,19 @@ mod tests {
             DecodeOutput::from_crack(Ok(Some((result, vec![]))), 5),
             Ok(DecodeOutput::without_plaintext(DecodeStatus::NotFound, 5))
         );
+    }
+
+    #[test]
+    fn from_crack_ignores_blank_results() {
+        for blank in ["", " ", "\r\n\t"] {
+            let step = step(&Decoder::<Base64Decoder>::new(), blank, "Regex Checker");
+            let result = found(blank, vec![step]);
+            assert_eq!(
+                DecodeOutput::from_crack(Ok(Some((result, vec![]))), 5),
+                Ok(DecodeOutput::without_plaintext(DecodeStatus::NotFound, 5)),
+                "{blank:?}"
+            );
+        }
     }
 
     #[test]

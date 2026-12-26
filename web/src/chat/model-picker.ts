@@ -57,12 +57,12 @@ export class ModelPicker {
     });
   }
 
-  /** Shows which model is asked. */
+  /** Shows which model is asked. Without one, the full "Set Up Connection" is the button over the box. */
   sync(): void {
     const { model } = this.connection.settings;
     const ready = !this.connection.missing().length;
-    byId("model-name").textContent = ready ? short(model) : "Set Up Connection";
-    this.button.setAttribute("aria-label", ready ? `Model: ${model}` : "Set Up Connection");
+    byId("model-name").textContent = ready ? short(model) : "Connection";
+    this.button.setAttribute("aria-label", ready ? `Model: ${model}` : "Connection: not set up");
     this.button.setAttribute("aria-haspopup", "dialog");
   }
 

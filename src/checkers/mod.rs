@@ -30,6 +30,8 @@ pub mod code_checker;
 pub mod default_checker;
 /// The English Checker is a checker that checks if the input is English
 pub mod english;
+/// The messages with which Ciphey says that it found nothing, which are no plaintext
+pub(crate) mod failure_message;
 /// The Human Checker asks humans if the expected plaintext is real plaintext
 pub mod human_checker;
 /// The JSON Checker checks if the text is a JSON object or array
@@ -44,6 +46,12 @@ pub mod regex_checker;
 pub mod wait_athena;
 /// The Wordlist checker checks if the text exactly matches any word in a user-provided wordlist
 pub mod wordlist;
+
+/// Whether `text` is empty or only whitespace. Nobody can read such a text, so no checker takes
+/// it for a plaintext, whatever a crib or a wordlist says.
+pub(crate) fn is_blank(text: &str) -> bool {
+    text.chars().all(char::is_whitespace)
+}
 
 /// What one of the plaintext checkers identified a text as.
 pub(crate) struct Identification {
@@ -365,6 +373,11 @@ pub static CHECKER_MAP: Lazy<HashMap<&str, CheckerBox>> = Lazy::new(|| {
         (
             "Hash Match",
             CheckerBox::new(crate::decoders::hash_decoder::hash_match_checker()),
+        ),
+        // Names hashes that weren't cracked but were decoded, see the hash decoder
+        (
+            "Hash Shape",
+            CheckerBox::new(crate::decoders::hash_decoder::hash_shape_checker()),
         ),
     ])
 });

@@ -71,7 +71,9 @@
 //!   look like ordinary numbers; the cracker can't know. In the search this doesn't happen,
 //!   because such text is identified before any decoder runs on it.
 
+use crate::checkers::lemmeknow_checker::is_unmarked_hex_flag;
 use crate::checkers::CheckerTypes;
+use crate::config::get_config;
 use crate::decoders::interface::check_string_success;
 use crate::storage::ENGLISH_FREQS;
 use gibberish_or_not::Sensitivity;
@@ -189,6 +191,11 @@ impl Crack for Decoder<Rot18Decoder> {
             let decoded_text = rot(text, (26 - shift) % 26, DIGIT_SHIFT);
             // A digit always changes, so this only guards against surprises
             if !check_string_success(&decoded_text, text) {
+                continue;
+            }
+            // The digits of a hash are random, so `CLV{<hash>}` doesn't show that they were
+            // rotated. A crib decides by itself
+            if get_config().regex.is_none() && is_unmarked_hex_flag(&decoded_text) {
                 continue;
             }
             let checker_result = checker_with_sensitivity.check(&decoded_text);
@@ -435,6 +442,18 @@ mod tests {
             Some(&[plaintext.to_string()][..])
         );
         assert_eq!(result.key.as_deref(), Some(key));
+    }
+
+    #[test]
+    fn a_flag_with_a_hash_says_nothing_about_its_digits() {
+        // ROT13 of bbb{7b6d4b1b-e9c8-d131-671d-dc409349e136}. The digits of the
+        // UUID's short groups look rotated by chance
+        let text = "ooo{7o6q4o1o-r9p8-q131-671q-qp409349r136}";
+        assert!(scan(text).unwrap().digit_evidence >= MIN_DIGIT_EVIDENCE);
+        let checker = CheckerTypes::CheckAthena(Checker::<Athena>::new());
+        let result = Decoder::<Rot18Decoder>::new().crack(text, &checker);
+        assert!(!result.success, "{result:?}");
+        assert!(result.unencrypted_text.is_none());
     }
 
     #[test]

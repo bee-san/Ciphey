@@ -153,15 +153,17 @@ pub fn calculate_string_quality(s: &str) -> f32 {
     }
 
     // Factors to consider:
-    // 1. Length (not too short, not too long
+    // 1. Length (not too short, not too long)
     if s.len() < 3 {
         0.1
-    } else if s.len() > 5000 {
-        0.3
     } else {
-        1.0 - (s.len() as f32 - 100.0).abs() / 900.0
+        (1.0 - (s.len() as f32 - 100.0).abs() / 900.0).max(LONG_TEXT_QUALITY)
     }
 }
+
+/// The least quality of a printable text of 3 or more bytes, which those over 730 bytes have.
+/// Without it, texts of 821 to 5,000 bytes weren't [worth](calculate_string_worth) decoding.
+const LONG_TEXT_QUALITY: f32 = 0.3;
 
 /// Check if string is worth being decoded
 pub fn calculate_string_worth(s: &str) -> bool {
@@ -276,10 +278,7 @@ pub fn generate_heuristic(
 /// [`calculate_non_printable_ratio`]. While they weren't, nothing written in Cyrillic, Chinese
 /// or Japanese was ever an answer, not even if a crib matched it.
 ///
-/// Length is not held against it. This used to also require a
-/// [`calculate_string_quality`] of 0.2, which past the two checks above only fails for
-/// text of 821 to 5,000 characters (the length score drops below 0.2 at 821 characters,
-/// and text over 5,000 gets 0.3), so a correct answer that long was always rejected.
+/// Length is not held against it.
 ///
 /// ## Rationale
 ///
@@ -372,8 +371,23 @@ mod tests {
     }
 
     #[test]
+    fn long_text_is_worth_decoding() {
+        // The length score went below the limit from 821 bytes on, and back over it at 5,001
+        for length in [3, 100, 820, 821, 1_259, 3_776, 5_000, 5_001, 100_000] {
+            let text = "a".repeat(length);
+            assert!(calculate_string_worth(&text), "{length}");
+        }
+        let quality = |length: usize| calculate_string_quality(&"a".repeat(length));
+        assert!(quality(100) > quality(500) && quality(500) > quality(1_000));
+        assert_eq!(quality(1_000), quality(10_000));
+        // Too short, or binary data
+        for text in ["", "ab", &"\u{1}".repeat(1_000)] {
+            assert!(!calculate_string_worth(text), "{text:?}");
+        }
+    }
+
+    #[test]
     fn long_text_can_be_a_result() {
-        // The quality check used to reject every text of 821 to 5,000 characters
         let sentence = "The quick brown fox jumps over the lazy dog. ";
         for repeats in [17, 19, 25, 60, 110, 120] {
             let text = sentence.repeat(repeats);
