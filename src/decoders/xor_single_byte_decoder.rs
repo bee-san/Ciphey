@@ -841,7 +841,9 @@ mod tests {
             is_printable_utf8(&output)
         };
         let expected: Vec<u8> = (1..=u8::MAX).filter(is_text).collect();
-        let mut keys: Vec<u8> = every_key(&[view.clone()]).map(|c| c.key).collect();
+        let mut keys: Vec<u8> = every_key(std::slice::from_ref(&view))
+            .map(|c| c.key)
+            .collect();
         assert_eq!(keys[0], 0x2a, "the best comes first");
         keys.sort_unstable();
         assert_eq!(keys, expected);
