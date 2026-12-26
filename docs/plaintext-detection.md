@@ -126,7 +126,8 @@ are flags too. Caesar shifts, Atbash and Vigenère keep a flag's shape, so:
   `SEKAI{y0u_f0und_m3}` were accepted (`NZFVD{t0p_a0piy_h3}`). Such a flag is also not
   taken as the input itself, from Caesar, Atbash or Vigenère, or when the input was
   flag-shaped (see the A\* sanity check). Use a crib (`-r 'SEKAI\{'`) for flags with random
-  contents.
+  contents. With punctuation in the prefix these ciphers do ask the checkers: `note:{come at once}`
+  is a sentence more often than a flag, and the English checker knows it.
 - Such a prefix may also have a **long hex number** in its braces, like an MD5 hash or a UUID
   (`CLV{43b4acdcbb71c75d1b69fbb80279732b}`): 16 or more hex digits in one case, at least four
   of them letters. Atbash or a Caesar shift of it would have letters after `f`. The exception

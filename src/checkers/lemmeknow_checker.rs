@@ -54,6 +54,9 @@ const CTF_FLAG: &str = "Capture The Flag (CTF) Flag";
 /// letter: `AXO-{...}`, `flag:{...}`, `n00b_ctf{...}`.
 const FLAG_PREFIX_SYMBOLS: &str = "_-.:";
 
+/// Those that aren't part of a word.
+const FLAG_PREFIX_PUNCTUATION: [char; 3] = ['-', '.', ':'];
+
 /// Whether `text` is a flag in any CTF's format, such as `picoCTF{...}` or `AXO-{...}`:
 /// `^[A-Za-z][A-Za-z0-9_.:-]{1,19}\{[^{}\n]{1,200}\}$`. pyWhat only knows the
 /// formats of some CTFs.
@@ -100,9 +103,27 @@ pub(crate) fn is_marked_ctf_flag(text: &str) -> bool {
 /// one (`FRXNV{...}` is ROT13 of `SEKAI{...}`), since those keep a flag's shape. So the
 /// input itself, and the output of those ciphers, isn't taken as a flag on its shape
 /// alone; a crib (`--regex 'SEKAI\{'`) finds these.
+///
+/// A prefix with punctuation only counts if there is a [hash](flag_contents_are_hex) behind it. A
+/// text like `note:{come at once}` is often a sentence, which the English checker knows, and
+/// `AXO-{CIPHER_TITAN}` is only taken for its [words](flag_contents_are_words), which no other shift
+/// has.
 pub fn is_unmarked_ctf_flag(text: &str) -> bool {
     let text = text.trim();
-    matches_flag_pattern(text) && !flag_prefix_has_marker(&flag_prefix(text))
+    matches_flag_pattern(text)
+        && !flag_prefix_has_marker(&flag_prefix(text))
+        && (!has_punctuated_prefix(text) || has_hex_in_braces(text))
+}
+
+/// Whether the prefix of the flag `text` has punctuation in it, like `AXO-{...}`.
+pub(crate) fn has_punctuated_prefix(text: &str) -> bool {
+    flag_prefix(text).contains(FLAG_PREFIX_PUNCTUATION)
+}
+
+/// Whether the [contents](flag_contents_are_hex) of the flag `text` are a long hex number.
+fn has_hex_in_braces(text: &str) -> bool {
+    text.split_once('{')
+        .is_some_and(|(_, rest)| flag_contents_are_hex(rest.trim_end_matches('}')))
 }
 
 /// Whether `text` is a flag without a flag word in its prefix that only passes because of the
@@ -110,10 +131,7 @@ pub fn is_unmarked_ctf_flag(text: &str) -> bool {
 /// that changes digits can't tell from it that it is right.
 pub(crate) fn is_unmarked_hex_flag(text: &str) -> bool {
     let text = text.trim();
-    is_unmarked_ctf_flag(text)
-        && text
-            .split_once('{')
-            .is_some_and(|(_, rest)| flag_contents_are_hex(rest.trim_end_matches('}')))
+    is_unmarked_ctf_flag(text) && has_hex_in_braces(text)
 }
 
 /// Symbols, besides ASCII letters and digits, that a flag without a flag word in its
@@ -296,9 +314,8 @@ fn flag_prefix(flag: &str) -> String {
 /// junk: 6 of 400 texts like `muv-{4RVdGwjd1wzP}` had a key that made `thm-`, `htb-` or `ctf-` of
 /// them, and a transposition gave `xhJnaMlJqqCj-cTf{...}`.
 fn flag_prefix_has_marker(prefix: &str) -> bool {
-    const PUNCTUATION: [char; 3] = ['-', '.', ':'];
-    if prefix.contains(PUNCTUATION) {
-        return prefix.trim_end_matches(PUNCTUATION) == "flag";
+    if prefix.contains(FLAG_PREFIX_PUNCTUATION) {
+        return prefix.trim_end_matches(FLAG_PREFIX_PUNCTUATION) == "flag";
     }
     let word = prefix.trim_end_matches(|c: char| c.is_ascii_digit() || c == '_');
     word.ends_with("ctf")
@@ -923,7 +940,12 @@ mod tests {
         assert!(!is_marked_ctf_flag("HTB-{x}"));
         assert!(!is_marked_ctf_flag("my-ctf{x}"));
         assert!(!is_marked_ctf_flag("AXO-{x}"));
-        assert!(is_unmarked_ctf_flag("AXO-{x}"));
+        // The ciphers that keep the shape leave these to the checkers
+        assert!(!is_unmarked_ctf_flag("AXO-{x}"));
+        assert!(!is_unmarked_ctf_flag("note:{come at once}"));
+        // but not a hash, which a small shift can leave one
+        assert!(is_unmarked_ctf_flag("SEKAI-{9cad68386d070c41}"));
+        assert!(is_unmarked_hex_flag("SEKAI-{9cad68386d070c41}"));
     }
 
     #[test]

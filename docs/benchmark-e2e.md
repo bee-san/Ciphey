@@ -369,11 +369,12 @@ key chosen to make the output read well). Encodings are *fixed*: their input has
   margin of their own the null cipher, T9, and Baconian in the letter case of a text behind another
   cipher.
 * Behind two, both must be transforms that people stack (Caesar, ROT47, ROT18, Atbash, Reverse,
-  Reverse each word, the rail fence), or Reverse or Reverse each word and then Affine, Beaufort or
-  Vigenère. The answer has to be 1,000 times likelier in English than the number of readings
-  explains. Behind two transforms, or a reversal and Vigenère, known words will do instead: at least
-  60% of them, with six letters or more in those of three letters and up. So will a CTF flag with a
-  flag word in its prefix behind two transforms.
+  Reverse each word, the rail fence), or Reverse or Reverse each word and then Affine, Beaufort,
+  Vigenère or single-byte XOR. The answer has to be 1,000 times likelier in English than the number
+  of readings explains. Behind two transforms, or a reversal and Vigenère, known words will do
+  instead: at least 60% of them, with six letters or more in those of three letters and up. So will a
+  CTF flag with a flag word in its prefix behind two transforms, and any CTF flag that the flag
+  checker takes behind a reversal and single-byte XOR, which changes the braces too.
 * Other paths are left to [the deep pass](#the-deep-pass), if there is time for it. A final Reverse
   right after a key-fitting step doesn't count as a step: "repeating-key XOR, then reverse" is a real
   layering.

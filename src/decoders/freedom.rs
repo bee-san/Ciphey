@@ -311,6 +311,7 @@ pub(crate) fn outweighs_readings(path: &[CrackResult], text: &str) -> bool {
     if path.last().is_some_and(is_xored) && is_ctf_flag(text) {
         return true;
     }
+    // Not in `log10_readings`, which would ask more of XOR by itself: `helloworld` might not do
     let keys = |step| {
         if is_xored(step) {
             log10_bytes()
