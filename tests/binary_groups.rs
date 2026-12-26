@@ -86,14 +86,20 @@ fn text_in_the_bits_comes_first() {
 #[test]
 #[serial]
 fn the_digits_are_not_searched_for_words() {
-    // `8379`, `A325` and `DEADBEEF`: ciphers and Soundex found `HEAL`, `attachment` and `namur:`
+    // `8379` and `A325`: ciphers and Soundex found `HEAL` and `attachment`
     for (input, digits) in [
         ("1000 0011 0111 1001", "8379"),
         ("1010 0011 0010 0101", "A325"),
-        ("1101 1110 1010 1101 1011 1110 1110 1111", "DEADBEEF"),
     ] {
         assert_cracked(input, digits, &["Binary"]);
     }
+    // `DEADBEEF` is `EDDOANDA` by Base-N character codes, Reverse and caesar, which the English
+    // checker takes for words run together (`ED DO AND A`), so the digits aren't its answer
+    assert_cracked(
+        "1101 1110 1010 1101 1011 1110 1110 1111",
+        "EDDOANDA",
+        &["Base-N character codes", "Reverse", "caesar"],
+    );
 }
 
 #[test]

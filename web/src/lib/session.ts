@@ -190,13 +190,16 @@ export function answerOf(s: Session): SessionNode | null {
   return s.nodes.find((n) => n.id === s.answers[0]) ?? null;
 }
 
-/** The decoders on the way to node `id`, as one line: `Hexadecimal → Base64 → Caesar`. */
+/** The decoders on the way to node `id`, as one line: `Hexadecimal → Base64 ×5 → Caesar`. */
 export function chainTo(s: Session, id: number): string {
-  return new Tree(s)
-    .pathTo(id)
-    .slice(1)
-    .map((n) => decoderName(n.decoder ?? ""))
-    .join(" → ");
+  const runs: Array<{ name: string; times: number }> = [];
+  for (const n of new Tree(s).pathTo(id).slice(1)) {
+    const name = decoderName(n.decoder ?? "");
+    const last = runs.at(-1);
+    if (last?.name === name) last.times++;
+    else runs.push({ name, times: 1 });
+  }
+  return runs.map((r) => (r.times > 1 ? `${r.name} ×${r.times}` : r.name)).join(" → ");
 }
 
 /** A session's line in the history. */

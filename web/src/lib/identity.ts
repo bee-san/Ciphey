@@ -1,6 +1,7 @@
 // What a text is, for the answer at the top of the page: a hash, a token, a format pyWhat
 // knows, or what Ciphey's own checkers accepted, with a sentence that explains it.
 
+import { aboutAlphabet, nameAlphabet } from "./alphabets";
 import { nameHash } from "./hashes";
 import type { DecodeResult, IdentifyMatch } from "./protocol";
 
@@ -22,6 +23,7 @@ const SURE = 0.9;
 export const LIKELY = 0.5;
 
 const CTF = "Capture The Flag (CTF) is a hacking competition. The flag is the hidden text handed in to prove a challenge was solved.";
+const HASH = "A hash is a fingerprint of some text. It can’t be decoded, only cracked: by hashing guesses until one matches.";
 /** For pyWhat's formats that come without a description. */
 const ABOUT: Readonly<Record<string, string>> = {
   "Capture The Flag (CTF) Flag": CTF,
@@ -31,6 +33,8 @@ const ABOUT: Readonly<Record<string, string>> = {
   "Internet Protocol (IP) Address Version 6": "The number that identifies a device or server on a network.",
   "JSON Web Token":
     "A signed token that a site gives out at login. Anyone who has it may be able to use the account until it expires, so don’t share it.",
+  "Origin Trial Token":
+    "A pass that lets a site use a Chrome feature that is still being tested. Sites send it to every visitor, so it isn’t a secret.",
   "Amazon Web Services Access Key":
     "The public half of a key pair for Amazon Web Services. The secret half is stored separately.",
   "Google Cloud Platform API Key":
@@ -41,6 +45,7 @@ const ABOUT: Readonly<Record<string, string>> = {
 export function explain(label: string, description: string | null = null): string {
   const own = ABOUT[label];
   if (own) return own;
+  if (label.startsWith("Hash with ")) return HASH;
   if (/\bflag\b/i.test(label) && !/country/i.test(label)) return description ? `${CTF} ${description}${/[.!?]$/.test(description) ? "" : "."}` : CTF;
   return description ?? "";
 }
@@ -57,18 +62,47 @@ export function isJwt(text: string): boolean {
   }
 }
 
+/**
+ * When a Chrome origin trial token expires, or null if `text` isn't one: Base64 of a version (2 or 3),
+ * a signature of 64 bytes, the length of the rest and a JSON object. Ciphey reads the JSON, with
+ * more checks (src/decoders/origin_trial_decoder.rs).
+ */
+export function originTrialExpiry(text: string): Date | null {
+  const token = text.trim();
+  if (!/^A[g-z\d+/_-][\w+/-]{90,}={0,2}$/.test(token) || token.length > 6144) return null;
+  try {
+    const bytes = Uint8Array.from(atob(token.replace(/=+$/, "").replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+    if (new DataView(bytes.buffer).getUint32(65) !== bytes.length - 69) return null;
+    const json: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(69)));
+    if (typeof json !== "object" || json === null || !("origin" in json && "feature" in json && "expiry" in json)) return null;
+    const { origin, feature, expiry } = json;
+    if (typeof origin !== "string" || typeof feature !== "string" || !Number.isInteger(expiry)) return null;
+    const seconds = expiry as number;
+    return seconds > 0 && seconds < 2 ** 31 ? new Date(seconds * 1000) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** What the page can tell about a text without an engine: a token or a hash. */
 export function identifyLocally(text: string): Identity | null {
   if (isJwt(text)) return { label: "JSON Web Token", kind: "text", about: explain("JSON Web Token") };
+  const expiry = originTrialExpiry(text);
+  if (expiry) {
+    const label = "Origin Trial Token";
+    const day = expiry.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+    return { label, kind: "text", about: `${explain(label)} This one ${expiry.getTime() <= Date.now() ? "expired on" : "is valid until"} ${day}.` };
+  }
   const hash = nameHash(text)[0];
   if (hash) {
     return {
       label: `Possible ${hash.name} hash`,
       kind: "hash",
-      about: "A hash is a fingerprint of some text. It can’t be decoded, only cracked: by hashing guesses until one matches.",
+      about: HASH,
     };
   }
-  return null;
+  const alphabet = nameAlphabet(text);
+  return alphabet && { label: alphabet.name, kind: "sure", about: aboutAlphabet(alphabet) };
 }
 
 /** pyWhat's matches that are the whole of `text`, the most specific first. */

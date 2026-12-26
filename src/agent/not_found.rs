@@ -365,6 +365,23 @@ mod tests {
     }
 
     #[test]
+    fn an_alphabet_leaves_nothing_to_try() {
+        let near = report(vec![miss(BACKWARDS, "Affine", "a=25, b=6")]);
+        let empty = DecodeOutput::without_plaintext(DecodeStatus::NotFound, 10);
+        // From Discord
+        let text = "Jf2Pk7UqCZvHe1Nj6TpBYuGdzMi5SoAXtFcyLh4Rn9WsEbxKg3Qm8VrDaw";
+        let answer = empty.clone().or_report(&near, text);
+        assert_eq!(answer.alphabet.as_ref().unwrap().encoding, "Base58");
+        assert_eq!(answer.stopped_because, Some(StoppedBecause::SearchFinished));
+        assert!(answer.near_misses.is_empty() && answer.next_steps.is_empty());
+        assert_eq!(answer.skipped, None);
+        assert_eq!(empty.or_report(&near, INPUT).alphabet, None);
+        // A plaintext that was found is the answer
+        let decoded = DecodeOutput::without_plaintext(DecodeStatus::Decoded, 10);
+        assert_eq!(decoded.or_report(&near, text).alphabet, None);
+    }
+
+    #[test]
     fn a_report_is_short_and_only_for_answers_without_a_plaintext() {
         let near = [
             miss(BACKWARDS, "Affine", "a=25, b=6"),

@@ -20,6 +20,9 @@ const RULES: Readonly<Record<string, (key: string | null, given: boolean) => str
   atbash: () => "The alphabet is flipped, so A swaps with Z and B with Y.",
   Reverse: () => "The text is read backwards, so the last character comes first.",
   rot47: () => "Every printable character moves the same number of places along the ASCII table.",
+  "Origin Trial Token": () =>
+    "Every 4 Base64 characters hold 3 bytes. The first 69 bytes are the version, a signature, which isn’t checked here, and a length. The rest is this text.",
+  "JSON after binary": () => "The first bytes aren’t text, such as a signature or a length, so they’re left out. The rest is this text.",
   JWT: () => "The middle part of the token is Base64 for its contents. The last part is a signature, which isn’t checked here.",
 };
 

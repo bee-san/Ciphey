@@ -427,7 +427,8 @@ fn a_repeated_search_explores_the_same_tree() {
         nodes
     };
     for input in [
-        "VGhlIHF1aWNrIGJyb3duIGZveA==X",
+        // More Base64 behind the padding, so it isn't cut off there
+        "VGhlIHF1aWNrIGJyb3duIGZveA==XXXX",
         // The benchmark's input whose search ended in a different way from run to run
         "éèêëàâäôöûüçéèêëàâäôöûüçéèêëàâäôöûüçéèêëàâäôöûüç",
     ] {

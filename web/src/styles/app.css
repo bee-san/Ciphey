@@ -82,6 +82,11 @@
 /* --- Result --- */
 
 .view--result { display: grid; gap: var(--large); grid-template-columns: minmax(0, 1fr); }
+/* Whatever can be pressed here is big enough for a finger, on a phone and on any touch screen */
+@media (max-width: 640px), (pointer: coarse) {
+  .view--result { --control: 44px; }
+  .view--result .link-button { min-height: var(--control); padding-inline: var(--large); }
+}
 .answer { display: grid; gap: var(--large); }
 .answer:empty { display: none; }
 /* Inline messages: the answer in the colour of success, the rest plain */
@@ -94,8 +99,11 @@
 .answer__main { flex: 1 1 280px; min-width: 0; display: grid; gap: var(--small); }
 .answer__main p { max-width: 85ch; }
 .answer__title { font-weight: 700; }
+.answer__chain { overflow-wrap: anywhere; }
 .answer__text { margin: 0; font-size: 1.1rem; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow: auto; unicode-bidi: plaintext; }
 .answer__actions { display: flex; flex-wrap: wrap; gap: var(--medium); }
+/* The buttons of an answer are as tall for a mouse as for a finger */
+.answer__actions > .button { min-height: 44px; }
 .answer__none ul { margin: 0; padding-left: 1.2em; display: grid; gap: var(--small); }
 
 .others, .inside { display: grid; gap: var(--small); }
@@ -115,13 +123,18 @@
 /* --- Decoding path --- */
 
 .graph-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--medium) var(--large); margin-bottom: var(--medium); }
-.graph-head p { font-size: 0.8125rem; display: flex; flex-wrap: wrap; align-items: center; gap: var(--small) var(--medium); }
-/* A toolbar: flat buttons, a line between its groups */
+.graph-head p { font-size: 0.9375rem; display: flex; flex-wrap: wrap; align-items: center; gap: var(--small) var(--medium); }
+/* A toolbar: buttons in frames, a line between its groups */
 .graph-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--medium); }
+/* The id is for the themes that take the frames off their buttons */
+#view-result .graph-tools [data-picture] { border-color: var(--border-strong); }
+/* What is shown, then what can be saved */
+@media (max-width: 480px) { .graph-tools #path-only { flex: 1 0 100%; } }
 .graph-tools .zoom { display: flex; align-items: center; gap: var(--medium); }
 /* The line between the two groups, where they are on one row */
 @media (min-width: 481px) { .graph-tools .zoom { padding-left: var(--medium); border-left: 1px solid var(--border); } }
-#zoom-reset { min-width: calc(3 * var(--grid)); font-variant-numeric: tabular-nums; }
+/* It shows a number, and sets it back to 100%: a frame says that it's a button */
+#zoom-reset { min-width: calc(3 * var(--grid)); border-color: var(--border-strong); font-variant-numeric: tabular-nums; }
 
 /* A view without a frame of its own would have no padding; this one scrolls both ways */
 .graph { height: clamp(calc(15 * var(--grid)), 56vh, calc(36 * var(--grid))); overflow: auto; overscroll-behavior: contain; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--grid); cursor: grab; }
@@ -150,6 +163,24 @@
 .box[aria-pressed="true"] .box__text, .box[aria-pressed="true"] .box__tag { color: var(--text); }
 .graph--far .box__text, .graph--far .box__tag { display: none; }
 .graph--far .box__head { font-size: 1.35rem; }
+
+/* On a narrow window (decode/graph.ts) the same boxes are a list, as wide as the page and as long as
+   it needs to be. The id is for the themes that give a box its size in the tree */
+.step-list { --apart: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--apart); }
+.step-list :is(ol, ul) { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--apart); }
+.step-list h3 { margin-top: var(--large); }
+.step-list li { position: relative; }
+.step-list .is-next::before { content: ""; position: absolute; bottom: 100%; left: calc(1.5 * var(--grid)); height: var(--apart); border-left: 2px solid var(--line-strong); }
+#graph.step-list .box { position: relative; width: 100%; height: auto; min-height: calc(3 * var(--grid)); padding: var(--large); grid-template-columns: auto minmax(0, 1fr) auto; column-gap: var(--large); align-items: center; }
+.step-list .box > * { grid-column: 2; }
+.step-list .box__head { flex-wrap: wrap; gap: 0 var(--large); }
+.step-list .box__tag { max-width: 100%; }
+.step-list .box__text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+.step-list .box > .box__number { grid-area: 1 / 1 / span 2; align-self: center; min-width: calc(1.5 * var(--grid)); text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.step-list .box > .box__number:empty { display: none; }
+/* It opens what is known about the step; a group opens in its place */
+.step-list .box > .box__go { grid-area: 1 / 3 / span 2; width: 8px; height: 8px; margin-right: var(--small); border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+.step-list .box--group > .box__go { transform: rotate(45deg); }
 
 /* --- Panel: what the selected box is, at the trailing side --- */
 
