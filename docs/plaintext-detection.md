@@ -33,7 +33,7 @@ microseconds.
    rejects answers behind too many decoders that can bend any text into words
    (`src/decoders/freedom.rs`; [benchmark-e2e.md](benchmark-e2e.md#inputs-with-no-answer-the-release-gate)
    has the rule and what it costs). Short words behind encodings are kept for the end
-   ([Short words](#short-words)).
+   ([Short words](#short-words)), and so are hashes ([Hashes](#hashes)).
 5. **The human checker** (`src/checkers/human_checker.rs`) has the last word: Ciphey shows
    the candidate and asks y/N. `-d` (and API mode) turns it off, so the first candidate the
    checkers accept is the answer. A candidate the human rejected is never asked about again.
@@ -274,6 +274,37 @@ before (`LACE` through ROT47 and the periodic table), and two are read as octal 
 decimal, with the right word as the alternative. Of 1,410 inputs without a
 plaintext, 1,020 of them short, 12 get a short word, most of them from Morse code and small
 numbers, where a word is often there: `.-- .` is `WE`.
+
+#### Hashes
+
+No checker can read `9bc33b88eb5e31f11417ed34210798aa...`, but behind Base64 it says something:
+32, 40, 56, 64, 96 or 128 hexadecimal digits don't come out of a wrong decoder. So once an encoding
+leads to such digits, the search drops everything else that is queued (`follow_hash` in
+`src/searchers/astar.rs`) and only goes on from them. The hash cracker tries its words, and other
+decoders may find another layer, because the bytes of a cipher or a compressed text can look like a
+hash too. If nothing comes of it, the hash is the answer: `Hash with 64 digits, like SHA-256`, from
+the checker `Hash Shape`.
+
+`look_of_a_hash` in `src/decoders/hash_decoder.rs` has the rules: one case, letters and numerals, eight
+different digits or more, and not the bytes of a printable text. The last step has to be an encoding
+(`Freedom::Fixed` in `src/decoders/freedom.rs`), with no key-fitting cracker before it. A hash that is
+the input itself is no answer, since nothing was decoded: `ciphey --json` lists the types it can be. With a
+crib, the crib decides.
+
+Of 266 random hashes behind one to five layers (14 encodings, some with ROT13, Atbash or Reverse on the
+outside) none was found before this, and 265 are now. None of 2,398 texts without a hash gets one:
+random letters, digits and bytes as long as hashes, in groups and behind encodings, and the 390 inputs
+without a plaintext of `benches/e2e/corpus.py` with other seeds. Modhex is left out for them: it makes
+hexadecimal digits of any text in its letters, such as 40 random numerals behind ROT47.
+
+#### Long texts in between
+
+The layers of a deep chain are long: 64 digits behind five of them were 5,036 characters. The search
+follows a text of any length that encodings (or Reverse) led to. It doesn't follow texts of 821 to
+5,000 bytes that a cipher made or that have control characters in them, which are garbage from Base91,
+and the ciphers of any text over 820 bytes come after its encodings
+(`is_worth_following` and `LONG_DETOUR` in `src/searchers/astar.rs`), because each cipher makes up to 93
+texts that are as long. So ROT47 of 1,300 characters of Base64 isn't found, but Base64 of ROT47 is.
 
 #### What the English rules do
 

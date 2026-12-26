@@ -42,7 +42,7 @@ const DEFAULT_TIMEOUT_SECS: u32 = 10;
 
 // Why the entries below fail. Most are named after the decoder that would crack them.
 const DETECTION: &str = "plaintext detection accepts a wrong decoding first (#1031)";
-const LONG_TEXT: &str = "texts over 820 bytes are dropped by calculate_string_quality";
+const SENTENCE_FIRST: &str = "a layer in between starts with a sentence, which is accepted";
 const SHORT_VIGENERE: &str = "Vigenère: too few letters to recover the key";
 const SHORT_SUBSTITUTION: &str = "substitution too short to break by frequency analysis";
 const SUBSTITUTION_CRACKER: &str = "the substitution cracker doesn't find the exact key";
@@ -135,10 +135,7 @@ const KNOWN_FAILURES: &[(&str, &str)] = &[
     ("wolvctf-2023-switcharoo", DETECTION),
     ("wolvctf-2023-switcharoo-2", DETECTION),
     ("picoctf-2025-cookie-monster-secret-recipe", DETECTION),
-    // `calculate_string_quality` scores a text 1 - |len - 100| / 900, below the 0.2 cut-off from
-    // 821 to 5000 bytes, so longer results and intermediate texts are thrown away.
-    ("ctflearn-encryption-master", LONG_TEXT),
-    ("davincictf-2021-substitution", LONG_TEXT),
+    ("ctflearn-encryption-master", SENTENCE_FIRST),
     ("otw-krypton-level4", SHORT_VIGENERE),
     ("otw-krypton-level5", SHORT_VIGENERE),
     ("picoctf-2018-crypto-warmup-1", SHORT_VIGENERE),

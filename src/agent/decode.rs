@@ -422,6 +422,9 @@ const DEEP_PASS_CONFIDENCE: f64 = 0.8;
 /// A word too short for the English checker (`dog`), which the search only offers behind
 /// encodings and if it finds nothing else, gets 0.6. On 870 encodings of short words 799 of 801
 /// were right, but 12 of 1,410 short or random inputs without a plaintext get one too.
+///
+/// A hash that encodings led to gets 0.95. Of 266 hashes behind one to five layers 265 were found, and
+/// none of 2,398 texts without one was read as a hash.
 pub fn confidence(result: &DecoderResult) -> f64 {
     let Some(text) = result.text.first() else {
         return 0.0;
@@ -457,6 +460,7 @@ pub(crate) fn confidence_for<'a>(
         Some(CheckerKind::LemmeKnow) => 0.95,
         Some(CheckerKind::Json) => 0.9,
         Some(CheckerKind::JwtStructure) => 0.95,
+        Some(CheckerKind::HashShape) => 0.95,
         Some(CheckerKind::Code) => 0.8,
         Some(CheckerKind::Password) => 0.8,
         Some(CheckerKind::English) if is_strict_english(text) => 0.95,

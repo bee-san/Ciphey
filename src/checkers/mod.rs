@@ -374,6 +374,11 @@ pub static CHECKER_MAP: Lazy<HashMap<&str, CheckerBox>> = Lazy::new(|| {
             "Hash Match",
             CheckerBox::new(crate::decoders::hash_decoder::hash_match_checker()),
         ),
+        // Names hashes that weren't cracked but were decoded, see the hash decoder
+        (
+            "Hash Shape",
+            CheckerBox::new(crate::decoders::hash_decoder::hash_shape_checker()),
+        ),
     ])
 });
 

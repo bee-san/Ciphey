@@ -22,6 +22,7 @@ const SURE = 0.9;
 export const LIKELY = 0.5;
 
 const CTF = "Capture The Flag (CTF) is a hacking competition. The flag is the hidden text handed in to prove a challenge was solved.";
+const HASH = "A hash is a fingerprint of some text. It can’t be decoded, only cracked: by hashing guesses until one matches.";
 /** For pyWhat's formats that come without a description. */
 const ABOUT: Readonly<Record<string, string>> = {
   "Capture The Flag (CTF) Flag": CTF,
@@ -43,6 +44,7 @@ const ABOUT: Readonly<Record<string, string>> = {
 export function explain(label: string, description: string | null = null): string {
   const own = ABOUT[label];
   if (own) return own;
+  if (label.startsWith("Hash with ")) return HASH;
   if (/\bflag\b/i.test(label) && !/country/i.test(label)) return description ? `${CTF} ${description}${/[.!?]$/.test(description) ? "" : "."}` : CTF;
   return description ?? "";
 }
@@ -95,7 +97,7 @@ export function identifyLocally(text: string): Identity | null {
     return {
       label: `Possible ${hash.name} hash`,
       kind: "hash",
-      about: "A hash is a fingerprint of some text. It can’t be decoded, only cracked: by hashing guesses until one matches.",
+      about: HASH,
     };
   }
   return null;
