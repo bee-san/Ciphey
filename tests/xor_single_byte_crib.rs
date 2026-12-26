@@ -26,7 +26,7 @@ fn search(input: &str, crib: &str) -> DecodeOutput {
 #[serial]
 fn cribs_find_the_flag() {
     // The loose ones match other decoders' junk too: `CIPHER` gave `AXO\r;CIPHER_TITAN=`
-    for crib in [r"^AXO-\{", "CIPHER", "(?i)cipher", "TITAN", r"\{.*\}$"] {
+    for crib in [r"^AXO-\{", "CIPHER", "(?i)cipher", "TITAN", r"_TITAN\}$"] {
         for (input, path) in [
             (PUZZLE, &["Reverse", "Single-byte XOR"][..]),
             (REVERSED_PUZZLE, &["Single-byte XOR"]),
