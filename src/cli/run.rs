@@ -4,8 +4,11 @@
 use std::ffi::OsString;
 
 use super::{exit_with_json_error, parse_cli_from, print_json_line, AgentTool};
+use crate::agent::decode::hash_types;
 use crate::agent::{explain, extract, guard, identify, DecodeOutput};
-use crate::cli_pretty_printing::{failed_to_decode, program_exiting_successful_decoding, success};
+use crate::cli_pretty_printing::{
+    failed_to_decode, failed_to_decode_hash, program_exiting_successful_decoding, success,
+};
 use crate::config::{set_global_config, Config};
 use crate::{perform_cracking, perform_cracking_with_report, CipheyError, SearchReport};
 
@@ -44,11 +47,11 @@ pub fn run(args: impl IntoIterator<Item = OsString>) -> i32 {
             program_exiting_successful_decoding(result);
         }
         Ok(None) => {
-            success("DEBUG: run.rs - Got None result, calling failed_to_decode");
-            failed_to_decode()
+            success("DEBUG: run.rs - Got None result, calling nothing_found");
+            nothing_found(&text, api_mode);
         }
         Err(CipheyError::Timeout { secs }) => {
-            failed_to_decode();
+            nothing_found(&text, api_mode);
             if !api_mode {
                 eprintln!("Timed out after {secs}s, try a longer --cracking-timeout");
             }
@@ -62,6 +65,20 @@ pub fn run(args: impl IntoIterator<Item = OsString>) -> i32 {
         crate::cli_pretty_printing::name_alphabet(&text);
     }
     0
+}
+
+/// Says that no plaintext was found for `text`, and which hash it could be if it has the form of
+/// one. Prints nothing in API mode.
+fn nothing_found(text: &str, api_mode: bool) {
+    if api_mode {
+        return;
+    }
+    let hashes = hash_types(text);
+    if hashes.is_empty() {
+        failed_to_decode();
+    } else {
+        failed_to_decode_hash(&hashes);
+    }
 }
 
 /// `ciphey --json`: decodes `text`, prints the answer as one line of JSON and returns the

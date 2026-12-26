@@ -108,6 +108,17 @@ class Decode(unittest.TestCase):
         self.assertNotEqual(answer["status"], "decoded")
         self.assertIn("MD5", [found["name"] for found in answer["hash_candidates"]])
 
+    def test_hashes_from_discord_are_named_after_a_whole_search(self):
+        for text, best in [
+            ("1e743ed952f1091ef677b8ffad29ef46", ("MD5", 0, "raw-md5")),
+            ("lbyjpfdh38hec", ("DES(Unix)", 1500, "descrypt")),
+        ]:
+            answer = ciphey.decode(text, timeout_secs=10)
+            self.assertNotEqual(answer["status"], "decoded", answer)
+            self.assertIsNone(answer["plaintext"])
+            first = answer["hash_candidates"][0]
+            self.assertEqual((first["name"], first["hashcat"], first["john"]), best)
+
     def test_unicode(self):
         text = "naïve café, 你好, 🎉 and the rest of this sentence"
         encoded = base64.b64encode(text.encode()).decode()

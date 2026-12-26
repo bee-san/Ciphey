@@ -712,6 +712,21 @@ await check("home: the tree grows while searching, then advice when nothing is f
   return `${midway.nodes} boxes drawn at 1.5 s; "${r.title}"`;
 });
 
+await check("home: a hash that can’t be cracked is named", async () => {
+  // Both from Discord. Hex is known by its form; a DES hash looks like any other word until nothing is found
+  await settings(decode, { timeout: 10, crib: "" });
+  await submit(decode, "1e743ed952f1091ef677b8ffad29ef46");
+  const md5 = await decodeResult(decode);
+  assert(md5.title === "Possible MD5 hash", `got ${md5.title}`);
+  await submit(decode, "lbyjpfdh38hec");
+  const des = await decodeResult(decode);
+  assert(/This could be a hash: DES \(Unix\)\.$/.test(des.title ?? ""), `got ${des.title}`);
+  const tips = (await texts(decode, "#answer li")).join(" ");
+  assert(/hashcat 1500/.test(tips), `no hashcat mode: ${tips}`);
+  await settings(decode, { timeout: 3, crib: NEVER });
+  return `"${md5.title}"; "${des.title}"`;
+});
+
 await check("home: the tree draws at most 60 boxes, and more when asked", async () => {
   // Leetspeak and hex digits: many decoders can read it
   await submit(decode, "5f4dcc3b5aa765d61d8327deb882cf99zz!!");

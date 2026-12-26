@@ -108,6 +108,19 @@ impl From<&HashInfo> for HashCandidate {
     }
 }
 
+/// The name and what cracks it: `MD5 (hashcat mode 0, john format raw-md5)`.
+impl std::fmt::Display for HashCandidate {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.name)?;
+        match (self.hashcat, &self.john) {
+            (Some(mode), Some(john)) => write!(f, " (hashcat mode {mode}, john format {john})"),
+            (Some(mode), None) => write!(f, " (hashcat mode {mode})"),
+            (None, Some(john)) => write!(f, " (john format {john})"),
+            (None, None) => Ok(()),
+        }
+    }
+}
+
 /// Every hash type `text` can be, the popular ones first, or none if it doesn't look like a
 /// hash. Nothing is cracked: many types share a format (32 hex digits are an MD5, an NTLM
 /// or 80 other hashes), so these are possibilities to choose from.
