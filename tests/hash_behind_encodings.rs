@@ -197,6 +197,24 @@ fn damaged_chains_give_no_hash() {
 
 #[test]
 #[serial]
+fn long_garbage_is_not_followed() {
+    // ROT47 of the Base64 of a text that repeats itself, which isn't found. Base91 twice made garbage
+    // of it, and in that was `Gore\rGore\rGore\r`.
+    let sentence =
+        "It was the best of times, it was the worst of times, it was the age of wisdom, it was \
+        the age of foolishness. ";
+    let encoded = BASE64.encode(sentence.repeat(9).as_bytes());
+    let input: String = encoded
+        .bytes()
+        .map(|byte| char::from(33 + (byte - 33 + 47) % 94))
+        .collect();
+    let options = SearchOptions::default().timeout(Duration::from_secs(20));
+    let found = answer_with(&input, options);
+    assert_eq!(found.plaintext, None, "{found:?}");
+}
+
+#[test]
+#[serial]
 fn long_texts_between_encodings_are_followed() {
     // The Base64 step makes 1,199 characters of hexadecimal codes, which used to be dropped
     let plaintext =

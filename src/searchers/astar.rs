@@ -610,11 +610,16 @@ const SHORT_TEXT: usize = 820;
 const MIDDLE_TEXT: usize = 5_000;
 
 /// Whether the search goes on from `text`, which the last of `decoders` made after the others.
+///
 /// The layers of a deep chain are easily long, so length is only held against a text behind a
-/// cipher.
+/// cipher, or one with bytes in it that aren't text. An encoding has none. Base91 makes some of
+/// nearly any input, and long enough garbage has something in it that a cracker reads as English.
 fn is_worth_following(decoders: &[&str], text: &str) -> bool {
     let is_middle = (SHORT_TEXT + 1..=MIDDLE_TEXT).contains(&text.len());
-    calculate_string_worth(text) && (!is_middle || have_one_reading(decoders))
+    let is_garbage =
+        |c: char| c == char::REPLACEMENT_CHARACTER || c.is_control() && !c.is_whitespace();
+    calculate_string_worth(text)
+        && (!is_middle || have_one_reading(decoders) && !text.contains(is_garbage))
 }
 
 /// What the first cipher of a long text costs more, about as much as four encodings. Its texts would
@@ -1718,6 +1723,19 @@ mod tests {
         assert!(follows(&["caesar"], 800) && !follows(&["caesar"], 1_200));
         assert!(!follows(&["Base64", "caesar", "Base64"], 1_200));
         assert!(!follows(&["Base64"], 0));
+
+        // Lines, and letters of any script, but no garbage
+        let lines = "MzAgMzEg\r\n".repeat(200);
+        for text in [&lines, &"\u{1f602}\u{e9}".repeat(200)] {
+            assert!(is_worth_following(&["Base91"], text));
+        }
+        for garbage in ["\u{fffd}", "\u{1}", "\0"] {
+            assert!(!is_worth_following(
+                &["Base91"],
+                &format!("{lines}{garbage}")
+            ));
+            assert!(is_worth_following(&["Base91"], &format!("MzAg{garbage}")));
+        }
     }
 
     #[test]
