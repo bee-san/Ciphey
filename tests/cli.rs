@@ -154,7 +154,9 @@ fn a_hash_is_named_when_nothing_decodes() {
     ] {
         let output = run(&home, &["-d", "-t", hash]);
         assert_eq!(output.code, Some(0), "{output}");
-        assert!(output.stdout.contains("could be a hash:"), "{output}");
+        // Scripts know a failure by this line, so the hash comes after it
+        let failed = "ciphey has failed to decode the text.\nIt could be a hash:\n";
+        assert!(output.stdout.contains(failed), "{output}");
         assert!(output.stdout.contains(best), "{output}");
         assert!(!output.stdout.contains("The plaintext is"), "{output}");
 

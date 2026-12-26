@@ -34,7 +34,8 @@ If nothing decodes and the text has the form of a hash, Ciphey says which one it
 
 ```console
 $ ciphey -t lbyjpfdh38hec
-⛔️ ciphey found no plaintext, but the text could be a hash:
+⛔️ ciphey has failed to decode the text.
+It could be a hash:
   DES(Unix) (hashcat mode 1500, john format descrypt)
   BigCrypt (john format bcrypt)
   crypt (john format crypt)

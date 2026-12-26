@@ -518,13 +518,11 @@ pub fn failed_to_decode() {
         return;
     }
 
-    println!(
-        "{}",
-        warning(&format!(
-            "⛔️ ciphey has failed to decode the text.\n{MORE_HELP}"
-        ))
-    );
+    println!("{}", warning(&format!("{FAILED}\n{MORE_HELP}")));
 }
+
+/// What a search without a plaintext ends with.
+const FAILED: &str = "⛔️ ciphey has failed to decode the text.";
 
 /// Where to ask when nothing was found.
 const MORE_HELP: &str = "If you want more help, please ask in #coded-messages in our Discord http://discord.skerritt.blog";
@@ -532,8 +530,8 @@ const MORE_HELP: &str = "If you want more help, please ask in #coded-messages in
 /// How many hash types [`failed_to_decode_hash`] names.
 const NAMED_HASHES: usize = 3;
 
-/// Prints which hash the text could be, instead of the message of [`failed_to_decode`], when
-/// nothing was decoded. `hashes` are its types, the likeliest first, as
+/// Prints the message of [`failed_to_decode`] and which hash the text could be, when nothing was
+/// decoded. `hashes` are its types, the likeliest first, as
 /// [`identify_hash`](crate::identify_hash) lists them.
 ///
 /// # Note
@@ -559,7 +557,8 @@ fn hash_message(hashes: &[HashCandidate]) -> String {
             types.push(hash);
         }
     }
-    let mut lines = vec!["⛔️ ciphey found no plaintext, but the text could be a hash:".to_string()];
+    // Scripts, and benches/e2e/run.py, know a failure by the first line
+    let mut lines = vec![FAILED.to_string(), "It could be a hash:".to_string()];
     let named = types.iter().take(NAMED_HASHES);
     lines.extend(named.map(|hash| format!("  {hash}")));
     match types.len().saturating_sub(NAMED_HASHES) {
