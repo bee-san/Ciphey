@@ -74,7 +74,10 @@ EXAMPLES = {
 
 if __name__ == "__main__":
     source = (pathlib.Path(__file__).parent.parent / "src/decode/examples.ts").read_text()
-    found = dict(re.findall(r'id: "([^"]+)",\s*label: "[^"]*",\s*input:\s*"([^"]*)"', source))
+    # A value can be in two parts (see the Google Cloud key)
+    value = r'"([^"]*)"(?: \+ "([^"]*)")?'
+    entry = r'id: "([^"]+)",\s*label: "[^"]*",\s*input:\s*' + value
+    found = {key: first + rest for key, first, rest in re.findall(entry, source)}
     bad = [k for k, v in EXAMPLES.items() if found.get(k) != v]
     print(json.dumps(EXAMPLES, indent=2, ensure_ascii=False))
     if bad:
