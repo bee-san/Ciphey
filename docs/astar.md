@@ -71,8 +71,7 @@ For a string with quality q:
 Where q is calculated based on string length l:
 \[q = \begin{cases}
 0.1 & \text{if } l < 3 \\
-0.3 & \text{if } l > 5000 \\
-1.0 - \frac{|l - 100|}{900} & \text{otherwise}
+\max(0.3, 1.0 - \frac{|l - 100|}{900}) & \text{otherwise}
 \end{cases}\]
 
 ### Character Set Penalty (p_c)

@@ -1,7 +1,10 @@
 use gibberish_or_not::Sensitivity;
 use pywhat::Identifier;
 
-use super::checker_type::{Check, Checker};
+use super::{
+    checker_type::{Check, Checker},
+    is_blank,
+};
 use crate::{checkers::checker_result::CheckResult, config::get_config};
 use log::trace;
 use regex::Regex;
@@ -78,16 +81,36 @@ impl Check for Checker<RegexChecker> {
 }
 
 impl Checker<RegexChecker> {
-    /// Checks whether `re` matches `text`. [`Check::check`] does this with the crib from
-    /// the config; [`crate::detection`] passes its own.
+    /// Checks whether `re` matches `text`, which mustn't be blank: `.*` matches nothing at all
+    /// too. [`Check::check`] does this with the crib from the config; [`crate::detection`]
+    /// passes its own.
     pub(crate) fn check_regex(&self, re: &Regex, text: &str) -> CheckResult {
         CheckResult {
-            is_identified: re.is_match(text),
+            is_identified: !is_blank(text) && re.is_match(text),
             text: text.to_string(),
             checker_name: self.name,
             checker_description: self.description,
             description: format!("Regex matched: {re}"),
             link: self.link,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_crib_does_not_match_a_blank_text() {
+        let checker = Checker::<RegexChecker>::new();
+        for pattern in ["", ".*", r"^\s*$", " ", r"(?s)^.*$"] {
+            let crib = Regex::new(pattern).unwrap();
+            for blank in ["", " ", "\n", " \t\r\n", "\u{a0}\u{3000}"] {
+                let result = checker.check_regex(&crib, blank);
+                assert!(!result.is_identified, "{pattern:?} {blank:?}");
+            }
+        }
+        let crib = Regex::new(r"\s").unwrap();
+        assert!(checker.check_regex(&crib, " x ").is_identified);
     }
 }

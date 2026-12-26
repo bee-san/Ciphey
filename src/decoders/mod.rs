@@ -226,6 +226,8 @@ pub mod fractionated_morse_decoder;
 pub mod gzip_decoder;
 /// The hill_decoder module cracks the Hill cipher (2×2 and 3×3 key matrices)
 pub mod hill_decoder;
+/// The json_after_binary_decoder module finds a JSON object behind binary data in Base64 or hex
+pub mod json_after_binary_decoder;
 /// The jwt_decoder module decodes JSON Web Tokens (JWT)
 pub mod jwt_decoder;
 /// The keyboard_shift_decoder module cracks the keyboard shift cipher (`jr;;p` for `hello`)
@@ -248,6 +250,8 @@ pub mod mime_encoded_word_decoder;
 pub mod modhex_decoder;
 /// The multi_tap_decoder module decodes Multi-tap phone keypad text like `44 33 555`
 pub mod multi_tap_decoder;
+/// The origin_trial_decoder module decodes Chrome origin trial tokens
+pub mod origin_trial_decoder;
 /// The punycode_decoder module decodes Punycode and IDNA `xn--` labels
 pub mod punycode_decoder;
 /// The quoted_printable_decoder module decodes Quoted-Printable (RFC 2045)
@@ -472,6 +476,7 @@ use hash_decoder::HashDecoder;
 use hill_decoder::HillDecoder;
 use jjencode_decoder::JJEncodeDecoder;
 use jsfuck_decoder::JsFuckDecoder;
+use json_after_binary_decoder::JsonAfterBinaryDecoder;
 use jwt_decoder::JwtDecoder;
 use kenny_code_decoder::KennyCodeDecoder;
 use keyboard_layout_decoder::KeyboardLayoutDecoder;
@@ -493,6 +498,7 @@ use nihilist_substitution_decoder::NihilistSubstitutionDecoder;
 use null_cipher_decoder::NullCipherDecoder;
 use octal_decoder::OctalDecoder;
 use ook_decoder::OokDecoder;
+use origin_trial_decoder::OriginTrialDecoder;
 use periodic_table_decoder::PeriodicTableDecoder;
 use pig_latin_decoder::PigLatinDecoder;
 use playfair_decoder::PlayfairDecoder;
@@ -662,8 +668,12 @@ pub enum DecoderType {
     CitrixCtx1Decoder(citrix_ctx1_decoder::CitrixCTX1Decoder),
     /// core socialist values decoder
     CoreSocialistValuesDecoder(core_socialist_values_decoder::CoreSocialistValuesDecoder),
+    /// JSON after binary data decoder
+    JsonAfterBinaryDecoder(json_after_binary_decoder::JsonAfterBinaryDecoder),
     /// jwt decoder
     JwtDecoder(jwt_decoder::JwtDecoder),
+    /// Chrome origin trial token decoder
+    OriginTrialDecoder(origin_trial_decoder::OriginTrialDecoder),
     /// keyboard layout decoder
     KeyboardLayoutDecoder(keyboard_layout_decoder::KeyboardLayoutDecoder),
     /// keyboard shift cracker
@@ -964,6 +974,14 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             DecoderBox::new(Decoder::<CoreSocialistValuesDecoder>::new()),
         ),
         ("JWT", DecoderBox::new(Decoder::<JwtDecoder>::new())),
+        (
+            "Origin Trial Token",
+            DecoderBox::new(Decoder::<OriginTrialDecoder>::new()),
+        ),
+        (
+            "JSON after binary",
+            DecoderBox::new(Decoder::<JsonAfterBinaryDecoder>::new()),
+        ),
         (
             "Leetspeak",
             DecoderBox::new(Decoder::<LeetspeakDecoder>::new()),

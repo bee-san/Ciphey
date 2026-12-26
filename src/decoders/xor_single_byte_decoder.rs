@@ -4,7 +4,8 @@
 //! is usually written out as hex or Base64. It is the first "crypto" step of many CTFs
 //! (Cryptopals set 1 challenge 3) and common in malware string obfuscation.
 //! There are only 255 keys, so the cracker tries all of them, ranks each output by
-//! English byte frequency and sends the best 5 to the checker.
+//! English byte frequency and sends the best 5 to the checker. A CTF flag full of digits
+//! doesn't rank well, so a key that gives the shape of one is checked as well.
 //!
 //! Ciphey passes text between decoders as `String`s, and the Base64 decoder drops output
 //! that isn't UTF-8, so XORed bytes rarely survive an earlier decoder. Like CyberChef's
@@ -14,6 +15,7 @@
 //! Uses Low sensitivity for gibberish detection.
 
 use crate::checkers::checker_result::CheckResult;
+use crate::checkers::lemmeknow_checker::is_ctf_flag_shaped;
 use crate::checkers::CheckerTypes;
 use crate::decoders::interface::check_string_success;
 use base64::{engine::general_purpose, Engine as _};
@@ -42,7 +44,7 @@ const RANK_BYTES: usize = 512;
 /// A key whose output scores below this is not a candidate.
 const MIN_SCORE: f32 = -6.5;
 
-/// How many candidates are sent to the checker.
+/// How many of the best scoring candidates are sent to the checker.
 const MAX_CHECKED: usize = 5;
 
 /// When the checker identifies no candidate, the best one is still handed to the search if
@@ -112,7 +114,7 @@ impl Crack for Decoder<XorSingleByteDecoder> {
     fn new() -> Decoder<XorSingleByteDecoder> {
         Decoder {
             name: "Single-byte XOR",
-            description: "The XOR cipher combines every byte of the plaintext with a key using the exclusive or operation. With a single-byte key there are only 255 keys, so the cracker reads hex, Base64 or raw bytes, tries every key, ranks the outputs by English byte frequency and checks the best 5. Uses Low sensitivity for gibberish detection.",
+            description: "The XOR cipher combines every byte of the plaintext with a key using the exclusive or operation. With a single-byte key there are only 255 keys, so the cracker reads hex, Base64 or raw bytes, tries every key, ranks the outputs by English byte frequency and checks the best 5, and any that has the shape of a CTF flag. Uses Low sensitivity for gibberish detection.",
             link: "https://en.wikipedia.org/wiki/XOR_cipher",
             tags: vec!["xor", "xor_single_byte", "bitwise", "crypto"],
             popularity: 0.5,
@@ -120,9 +122,9 @@ impl Crack for Decoder<XorSingleByteDecoder> {
         }
     }
 
-    /// Checks the 5 best candidates and returns the first one the checker identifies.
-    /// If none is identified, returns the candidates worth searching further (see
-    /// [`unconfirmed`]), or no text at all.
+    /// Checks the 5 best candidates, and those shaped like a CTF flag, and returns the first
+    /// one the checker identifies. If none is identified, returns the candidates worth
+    /// searching further (see [`unconfirmed`]), or no text at all.
     fn crack(&self, text: &str, checker: &CheckerTypes) -> CrackResult {
         trace!("Trying single-byte XOR with text {:?}", text);
         let candidates = best_candidates(text);
@@ -207,10 +209,11 @@ fn check_candidates(
     results
 }
 
-/// The best [`MAX_CHECKED`] candidates from every byte view of `text`, best first, with
-/// no text twice.
+/// The best [`MAX_CHECKED`] candidates from every byte view of `text`, best first, and after
+/// them those [shaped like a flag](flag_candidates), with no text twice.
 fn best_candidates(text: &str) -> Vec<Candidate> {
-    let mut all: Vec<Candidate> = byte_views(text)
+    let views = byte_views(text);
+    let mut all: Vec<Candidate> = views
         .iter()
         .flat_map(|view| crack_bytes(view))
         .map(|(key, score, text)| Candidate { key, score, text })
@@ -226,7 +229,38 @@ fn best_candidates(text: &str) -> Vec<Candidate> {
             best.push(candidate);
         }
     }
+    for flag in views.iter().flat_map(|view| flag_candidates(view)) {
+        if !best.iter().any(|kept| kept.text == flag.text) {
+            best.push(flag);
+        }
+    }
     best
+}
+
+/// The keys that turn `bytes` into text shaped like a CTF flag, `prefix{...}`.
+///
+/// English byte frequencies are the wrong measure for a flag: braces are rare, and a hash
+/// inside them is mostly digits, so half of the flags like `flag{<MD5 hash>}` aren't among the
+/// best [`MAX_CHECKED`]. A flag ends in `}`, with a line break after it at most, so its last
+/// byte leaves two keys to try.
+fn flag_candidates(bytes: &[u8]) -> Vec<Candidate> {
+    let Some(last) = bytes.last() else {
+        return Vec::new();
+    };
+    b"}\n"
+        .iter()
+        .map(|end| last ^ end)
+        // Key 0 leaves the bytes as they are. The prefix has at most 20 characters
+        .filter(|key| *key != 0 && bytes.iter().take(21).any(|byte| byte ^ key == b'{'))
+        .filter_map(|key| {
+            let text = String::from_utf8(bytes.iter().map(|byte| byte ^ key).collect()).ok()?;
+            (is_ctf_flag_shaped(&text) && is_printable(&text)).then(|| Candidate {
+                key,
+                score: Histogram::new(&bytes[..bytes.len().min(RANK_BYTES)]).score(key),
+                text,
+            })
+        })
+        .collect()
 }
 
 /// The candidates handed to the search when the checker identified none of them, at most 2:
@@ -668,6 +702,69 @@ mod tests {
             result.unencrypted_text.unwrap()[0],
             "flag{x0r_1s_n0t_3ncrypt10n}"
         );
+    }
+
+    /// Asserts that `flag` is found under every key, in hex and in Base64
+    fn assert_flag_under_every_key(flag: &str) {
+        for key in 1..=u8::MAX {
+            let bytes: Vec<u8> = flag.bytes().map(|byte| byte ^ key).collect();
+            let hex: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+            for text in [hex, general_purpose::STANDARD.encode(&bytes)] {
+                let result = crack(&text);
+                assert!(result.success, "{flag:?} under key {key:#04x}: {text}");
+                assert_eq!(result.unencrypted_text.unwrap()[0], flag);
+                assert_eq!(result.key, Some(format_key(key)));
+            }
+        }
+    }
+
+    #[test]
+    fn flag_with_a_hash_and_no_flag_word() {
+        // Asked on Discord. No English, and no flag word in front of the braces
+        let result =
+            crack("1f100a27686f3e683d3f383f3e3e6b6d3f6b69386d3e6a653a3e3e646c6e6b656b6f6e3e21");
+        assert!(result.success);
+        assert_eq!(result.key.as_deref(), Some("0x5c"));
+        assert_eq!(
+            result.unencrypted_text.unwrap()[0],
+            "CLV{43b4acdcbb71c75d1b69fbb80279732b}"
+        );
+    }
+
+    #[test]
+    fn flags_are_checked_however_low_they_score() {
+        for flag in [
+            "CLV{43b4acdcbb71c75d1b69fbb80279732b}",
+            "flag{43b4acdcbb71c75d1b69fbb80279732b}",
+            "flag{43b4acdcbb71c75d1b69fbb80279732b}\n",
+            "HTB{7e1b9e3a}",
+            "flag{1234567890}",
+        ] {
+            assert_flag_under_every_key(flag);
+        }
+    }
+
+    #[test]
+    fn only_flag_shaped_text_is_an_extra_candidate() {
+        let keys = |plaintext: &[u8], key: u8| -> Vec<u8> {
+            let bytes: Vec<u8> = plaintext.iter().map(|byte| byte ^ key).collect();
+            flag_candidates(&bytes).iter().map(|c| c.key).collect()
+        };
+        assert_eq!(keys(b"flag{1234567890}", 0x5c), [0x5c]);
+        assert_eq!(keys(b"flag{1234567890}\n", 0x5c), [0x5c]);
+        for (plaintext, key) in [
+            (&b"flag{1234567890}"[..], 0), // not encrypted
+            (b"flag{1234567890", 0x5c),
+            (b"1234567890}", 0x5c),
+            (b"flag{12}34{567890}", 0x5c),
+            (b"flag{12\x0034567890}", 0x5c),
+            (b"flag{12\xff34567890}", 0x5c), // not UTF-8
+            (b"}", 0x5c),
+            (b"\n", 0x5c),
+            (b"", 0x5c),
+        ] {
+            assert!(keys(plaintext, key).is_empty(), "{plaintext:?}");
+        }
     }
 
     #[test]

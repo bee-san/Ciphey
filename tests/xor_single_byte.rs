@@ -77,3 +77,31 @@ fn base64_xor_base64() {
     assert_eq!(decoders(&result), ["Single-byte XOR", "Base64"]);
     assert_eq!(xor_key(&result), Some("0x42"));
 }
+
+/// The flag behind a message that the Discord bot was asked to decode. `CLV` is no word that
+/// flags usually start with, and an MD5 hash isn't English.
+const HASH_FLAG: &str = "CLV{43b4acdcbb71c75d1b69fbb80279732b}";
+
+#[test]
+fn flag_with_a_hash_from_discord() {
+    let result =
+        crack("1f100a27686f3e683d3f383f3e3e6b6d3f6b69386d3e6a653a3e3e646c6e6b656b6f6e3e21");
+    assert_eq!(result.text[0], HASH_FLAG);
+    assert_eq!(decoders(&result), ["Single-byte XOR"]);
+    assert_eq!(xor_key(&result), Some("0x5c"));
+}
+
+#[test]
+fn flag_with_a_hash_in_encodings() {
+    for (input, decoder) in [
+        (
+            "Q0xWezQzYjRhY2RjYmI3MWM3NWQxYjY5ZmJiODAyNzk3MzJifQ==",
+            "Base64",
+        ),
+        ("}b23797208bbf96b1d57c17bbcdca4b34{VLC", "Reverse"),
+    ] {
+        let result = crack(input);
+        assert_eq!(result.text[0], HASH_FLAG);
+        assert_eq!(decoders(&result), [decoder]);
+    }
+}

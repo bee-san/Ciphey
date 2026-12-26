@@ -50,7 +50,7 @@
     },
     {
       "name": "explain",
-      "description": "Take a JWT, URL, UUID, Unix timestamp or IP address apart."
+      "description": "Take a JWT, Chrome origin trial token, URL, UUID, Unix timestamp or IP address apart."
     },
     {
       "name": "extract",
