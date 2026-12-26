@@ -2,8 +2,10 @@
 
 mod common;
 
+use ciphey::search::{Search, SearchOptions};
 use common::assert_cracked;
 use serial_test::serial;
+use std::time::Duration;
 
 /// Caesar, Atbash and the rail fence keep the shape, so they don't take a flag without a flag word.
 /// With punctuation it can be a sentence, which they found before `AXO-{...}` was a flag.
@@ -28,6 +30,19 @@ fn sentences_in_braces_are_still_found() {
         ),
     ] {
         assert_cracked(text, plaintext, &[decoder]);
+    }
+}
+
+/// A key of Affine made `cdf-xif{Ifal1eRTH4iM}` of the first one, and Caesar `cgo-{boh4NEa1In9o}` of the
+/// other: words by chance, in a text that had the shape before.
+#[test]
+#[serial]
+fn no_flag_is_made_of_random_letters() {
+    for text in ["fma-wva{Varq1tGUO4vX}", "aGx0LXtndG00U0pmMU5zOXR9"] {
+        ciphey::reset_decoder_stats();
+        let options = SearchOptions::new().timeout(Duration::from_secs(60));
+        let answer = Search::new(text, options).unwrap().into_answer();
+        assert_eq!(answer.plaintext, None, "{text}");
     }
 }
 
