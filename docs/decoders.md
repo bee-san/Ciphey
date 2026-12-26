@@ -4,9 +4,9 @@
 
 Ciphey doesn't need to be told what it's looking at. It searches chains of decoders (Base64 inside hex inside ROT13, four layers of Base64, and so on) and stops at the first candidate that looks like plaintext. By default it shows you that candidate and asks before accepting it (`-d` turns this off).
 
-There is also a timer: if Ciphey hasn't found anything after 5 seconds, it stops and says so (`-c` changes the limit).
-
 Binary data behind Base64 doesn't stop it: `aGVsbG8=]ÒC` gives `hello`. What follows the Base64 is left out of the answer, but only if it isn't readable: with a word of four or more letters or more Base64 in it, the text counts as something else.
+
+There is also a timer: if Ciphey hasn't found anything after 5 seconds, it stops and says so (`-c` changes the limit).
 
 It knows 133 decoders and crackers:
 
