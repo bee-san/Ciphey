@@ -85,7 +85,8 @@ export class Graph {
     pane.addEventListener(
       "wheel",
       (e) => {
-        if (!e.ctrlKey && !e.metaKey) return;
+        // Over the list it's the browser's own zoom
+        if ((!e.ctrlKey && !e.metaKey) || narrow.matches) return;
         e.preventDefault();
         const at = pane.getBoundingClientRect();
         this.zoomTo(this.zoom * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.006), e.clientX - at.left, e.clientY - at.top);
@@ -366,7 +367,7 @@ export class Graph {
 
   private drag(e: PointerEvent): void {
     // A finger already scrolls the pane
-    if (e.button !== 0 || e.pointerType === "touch" || (e.target as Element).closest("button")) return;
+    if (narrow.matches || e.button !== 0 || e.pointerType === "touch" || (e.target as Element).closest("button")) return;
     // The scroll bars are the pane's own
     const box = this.pane.getBoundingClientRect();
     if (e.clientX - box.left > this.pane.clientWidth || e.clientY - box.top > this.pane.clientHeight) return;

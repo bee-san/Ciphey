@@ -766,6 +766,10 @@ await check("home: on a phone the steps are a list that shows every one, and all
     assert(all.rows.length > 6 && all.rows.slice(0, 6).join() === path.rows.join() && all.rows.slice(6).every((r) => /from (the input|step \d|\S)/.test(r)), `with the others: ${all.rows}`);
     assert(all.out === 0 && !all.scrolls && all.pressed === "false", JSON.stringify(all));
 
+    // Zooming the browser over the list doesn't zoom the tree that isn't there
+    const zooms = await page.$eval("#graph", (el) => !el.dispatchEvent(new WheelEvent("wheel", { deltaY: 400, ctrlKey: true, bubbles: true, cancelable: true })) || el.className !== "step-list");
+    assert(!zooms, "Ctrl and the wheel zoom the list");
+
     // One Tab stop, and the arrow keys go down the list
     await page.focus('#graph .box[tabindex="0"]');
     for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowDown");
