@@ -265,6 +265,10 @@ when the model has written its answer, so `give_up` isn't offered. In `src/chat/
 - Editing, deleting and answering again don't ask: a toast has Undo.
 - Open on Home Page leaves the tree of the run for the home page (`src/shell/handoff.ts`), which
   shows it as one of its own and keeps it in the history once.
+- The box is under the title of a new chat, and at the bottom of the window from the first message
+  on. Up to 640 px it's at the bottom from the start, over the keyboard and clear of the bar an
+  iPhone draws there. The notice and the examples are then before it in the page (`arrange()` in
+  `main.ts`), so the Tab key goes the way the eye does.
 - The page scrolls along with an answer until its start is under the bar at the top, and then
   stays, so that it can be read while it's written. Jump to Latest follows its end.
 - The conversation is a `role="log"` whose turns are `aria-live="off"`: what is said is a line for
@@ -278,6 +282,8 @@ look like themselves:
 
 - **Looks.** [The default theme](#the-default-theme)'s are its own, and so are the other themes'.
   Line icons are on a 16-unit grid, and controls are 44 px tall on touch screens in every theme.
+  The buttons of a page's header and the chat's bar are 44 px with a mouse too, and so is what is
+  in the chat's box in a window up to 640 px wide.
 - **Layout.** History in a sidebar at the left, the content in the middle, and the panel of
   the selected box at the right; on a narrow window the sidebar becomes a toolbar, and up to 640 px
   the tree of steps a list. Settings
@@ -815,7 +821,8 @@ The target is WCAG 2.2 AA.
   message can be edited, deleted and answered again, with Undo; the chats can be opened, found,
   renamed, pinned and deleted, and survive a reload; a temporary one isn't kept, a link opens a copy
   and a file has it all; the box takes a file, a long paste and commands, grows and sends with
-  Enter; the model and its thinking are chosen at the top; on a phone the chats are a drawer; every
+  Enter; the model and its thinking are chosen at the top; on a phone the chats are a drawer, the box
+  is at the bottom from the start, and the bar's buttons are 44 px with their whole labels; every
   error of a service is explained in the conversation; and hostile Markdown stays text;
 - every page has its tags for link previews, and the picture they name is on the site;
 - and the accessibility and privacy checks above pass.
