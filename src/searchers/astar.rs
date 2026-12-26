@@ -577,7 +577,9 @@ fn short_plaintexts(
 /// `path`, see [`hash_behind_encoding`].
 ///
 /// Only an encoding can lead to one, and no cracker may come before it: a key that turns text into
-/// hexadecimal digits could be fitted. With a crib there is none, because the crib decides.
+/// hexadecimal digits could be fitted. Modhex doesn't count, because it makes such digits of any of
+/// its letters: of 40 random numerals behind ROT47, for example. With a crib there is none, because
+/// the crib decides.
 fn decoded_hash(
     path: &[&str],
     decoder: &str,
@@ -585,25 +587,49 @@ fn decoded_hash(
     candidates: &[String],
 ) -> Option<String> {
     let is_fitted = path.iter().any(|name| freedom(name) == Freedom::Fitting);
-    if is_fitted || freedom(decoder) != Freedom::Fixed || get_config().regex.is_some() {
+    let is_encoding = freedom(decoder) == Freedom::Fixed && decoder != "Modhex";
+    if is_fitted || !is_encoding || get_config().regex.is_some() {
         return None;
     }
     hash_behind_encoding(input, candidates).map(str::to_string)
 }
 
-/// The lengths, in bytes, of the texts that the search only goes on from if encodings alone led to
-/// them.
-const LONG_TEXT: std::ops::RangeInclusive<usize> = 821..=5_000;
+/// Whether each of `decoders` has one reading of a text: the encodings, and Reverse.
+fn have_one_reading(decoders: &[&str]) -> bool {
+    decoders
+        .iter()
+        .all(|name| *name == "Reverse" || freedom(name) == Freedom::Fixed)
+}
+
+/// The most bytes of a text that isn't long. The search is careful with ciphers of longer ones:
+/// each makes up to 93 texts, and to expand one of those takes a while.
+const SHORT_TEXT: usize = 820;
+
+/// Texts up to this many bytes, if they are longer than [`SHORT_TEXT`], aren't followed behind a
+/// cipher. Longer ones always were, but come [late](LONG_DETOUR).
+const MIDDLE_TEXT: usize = 5_000;
 
 /// Whether the search goes on from `text`, which the last of `decoders` made after the others.
-///
-/// The layers of a deep chain are easily [long](LONG_TEXT). An encoding makes one of them, and so does
-/// Reverse, but a cipher one for each of up to 93 keys, and expanding them takes longer than the
-/// search has.
+/// The layers of a deep chain are easily long, so length is only held against a text behind a
+/// cipher.
 fn is_worth_following(decoders: &[&str], text: &str) -> bool {
-    let has_one_reading = |name: &&str| *name == "Reverse" || freedom(name) == Freedom::Fixed;
-    calculate_string_worth(text)
-        && (!LONG_TEXT.contains(&text.len()) || decoders.iter().all(has_one_reading))
+    let is_middle = (SHORT_TEXT + 1..=MIDDLE_TEXT).contains(&text.len());
+    calculate_string_worth(text) && (!is_middle || have_one_reading(decoders))
+}
+
+/// What a step costs more if it decodes a long text and a cipher is in the path or is the step. A
+/// chain of five encodings costs less than that, so the search tries those first.
+const LONG_DETOUR: f32 = 5.0;
+
+/// What `decoder` costs more than its [`edge_cost`] on `text`, which the decoders in `path` led to:
+/// the [`LONG_DETOUR`] or nothing.
+fn detour_cost(path: &[&str], decoder: &str, text: &str) -> f32 {
+    let is_first_cipher = have_one_reading(path) && !have_one_reading(&[decoder]);
+    if is_first_cipher && text.len() > SHORT_TEXT {
+        LONG_DETOUR
+    } else {
+        0.0
+    }
 }
 
 /// A decoder and its success rate before the batch, for [`edge_cost`].
@@ -840,11 +866,12 @@ fn expand_node<'a>(current_node: &'a AStarNode, expander: &Expander<'a, '_>) -> 
                 return None;
             }
 
-            let cost = edge_cost(decoder.as_ref(), candidates.len(), *success_rate);
+            let names = [&path_names, &[decoder.get_name()][..]].concat();
+            let cost = edge_cost(decoder.as_ref(), candidates.len(), *success_rate)
+                + detour_cost(&path_names, decoder.get_name(), text);
             let short_plaintexts =
                 short_plaintexts(&path_names, decoder.get_name(), text, &candidates);
             let hash = decoded_hash(&path_names, decoder.get_name(), text, &candidates);
-            let names = [&path_names, &[decoder.get_name()][..]].concat();
             let followers = pass.followers(&names);
             let texts: Vec<Made> = candidates
                 .into_iter()
@@ -1693,6 +1720,21 @@ mod tests {
     }
 
     #[test]
+    fn ciphers_of_a_long_text_come_after_its_encodings() {
+        let cost = |path: &[&str], decoder: &str, length: usize| {
+            detour_cost(path, decoder, &"MzAg".repeat(length / 4))
+        };
+        assert_eq!(cost(&[], "caesar", 5_036), LONG_DETOUR);
+        assert_eq!(cost(&["Base64", "Reverse"], "rot47", 1_200), LONG_DETOUR);
+        assert_eq!(cost(&[], "caesar", 820), 0.0);
+        assert_eq!(cost(&[], "Base64", 5_036), 0.0);
+        assert_eq!(cost(&["Base64"], "Reverse", 5_036), 0.0);
+        // The first cipher has paid for the steps after it
+        assert_eq!(cost(&["caesar"], "Base64", 5_036), 0.0);
+        assert_eq!(cost(&["caesar"], "atbash", 5_036), 0.0);
+    }
+
+    #[test]
     fn a_hash_ends_the_other_paths() {
         // Base64 of a hash in Base32
         let hash = "9bc33b88eb5e31f11417ed34210798aa";
@@ -1731,6 +1773,7 @@ mod tests {
         assert_eq!(found(&["caesar"], "Base64"), Some(hash.clone()));
         assert_eq!(found(&["Base64"], "Reverse"), None);
         assert_eq!(found(&["Vigenere"], "Base64"), None);
+        assert_eq!(found(&["rot47"], "Modhex"), None);
         assert_eq!(decoded_hash(&[], "URL", &hash, &candidates), None);
     }
 
