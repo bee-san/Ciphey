@@ -121,6 +121,7 @@ use crate::decoders::t9_decoder::T9Decoder;
 use crate::decoders::tap_code_decoder::TapCodeDecoder;
 use crate::decoders::trifid_decoder::TrifidDecoder;
 use crate::decoders::trithemius_decoder::TrithemiusDecoder;
+use crate::decoders::twin_hex_decoder::TwinHexDecoder;
 use crate::decoders::two_square_decoder::TwoSquareDecoder;
 use crate::decoders::unicode_escape_decoder::UnicodeEscapeDecoder;
 use crate::decoders::unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
@@ -132,6 +133,7 @@ use crate::decoders::uuencode_decoder::UuencodeDecoder;
 use crate::decoders::vigenere_autokey_decoder::VigenereAutokeyDecoder;
 use crate::decoders::vigenere_decoder::VigenereDecoder;
 use crate::decoders::whitespace_decoder::WhitespaceDecoder;
+use crate::decoders::word_search_decoder::WordSearchDecoder;
 use crate::decoders::xor_repeating_key_decoder::XorRepeatingKeyDecoder;
 use crate::decoders::xor_single_byte_decoder::XorSingleByteDecoder;
 use crate::decoders::xxencode_decoder::XxencodeDecoder;
@@ -428,6 +430,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let uuencode = Decoder::<UuencodeDecoder>::new();
     let xxencode = Decoder::<XxencodeDecoder>::new();
     let yenc = Decoder::<YencDecoder>::new();
+    let twin_hex = Decoder::<TwinHexDecoder>::new();
     let bubble_babble = Decoder::<BubbleBabbleDecoder>::new();
     let reversedecoder = Decoder::<ReverseDecoder>::new();
     let reverse_each_word = Decoder::<ReverseEachWordDecoder>::new();
@@ -480,6 +483,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let keyboard_layout = Decoder::<KeyboardLayoutDecoder>::new();
     let keyboard_shift = Decoder::<KeyboardShiftDecoder>::new();
     let null_cipher = Decoder::<NullCipherDecoder>::new();
+    let word_search = Decoder::<WordSearchDecoder>::new();
     let hash = Decoder::<HashDecoder>::new();
 
     Decoders {
@@ -683,6 +687,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             Box::new(base32),
             Box::new(base32_variants),
             Box::new(base36),
+            Box::new(twin_hex),
             Box::new(base45),
             Box::new(uuencode),
             Box::new(xxencode),
@@ -796,8 +801,9 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             Box::new(keyboard_shift),
             Box::new(keyboard_layout),
             // Last: a hidden message is a rarer answer than any other decoder's, so the
-            // others win ties within a search batch.
+            // others win ties within a search batch. So are the words in a grid of letters.
             Box::new(null_cipher),
+            Box::new(word_search),
         ],
     }
 }

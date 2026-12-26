@@ -37,7 +37,8 @@ A text is identified first, and decoded only if nobody knows what it is:
    hash formats and hashcat modes are written from
    [hashcat's list](https://hashcat.net/wiki/doku.php?id=example_hashes): it does what
    Name That Hash (GPL-3.0) does, but has none of its code or data. Ciphey's hash cracker, in
-   step 3, does use the name-that-hash crate.
+   step 3, does use the name-that-hash crate. A DES hash is 13 letters and digits, as many a text
+   is, so it's only named once step 3 has found nothing (`nameHash(text, true)`).
 2. **pyWhat** names formats. A match of the whole text with a rarity of 0.9 or more settles
    what the text is, and Ciphey is never asked: an AWS access key is an AWS access key, even
    if some decoder can turn it into letters that look like words. (With a required text set

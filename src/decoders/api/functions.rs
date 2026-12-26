@@ -118,6 +118,7 @@ use crate::decoders::t9_decoder::T9Decoder;
 use crate::decoders::tap_code_decoder::TapCodeDecoder;
 use crate::decoders::trifid_decoder::TrifidDecoder;
 use crate::decoders::trithemius_decoder::TrithemiusDecoder;
+use crate::decoders::twin_hex_decoder::TwinHexDecoder;
 use crate::decoders::two_square_decoder::TwoSquareDecoder;
 use crate::decoders::unicode_escape_decoder::UnicodeEscapeDecoder;
 use crate::decoders::unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
@@ -129,6 +130,7 @@ use crate::decoders::uuencode_decoder::UuencodeDecoder;
 use crate::decoders::vigenere_autokey_decoder::VigenereAutokeyDecoder;
 use crate::decoders::vigenere_decoder::VigenereDecoder;
 use crate::decoders::whitespace_decoder::WhitespaceDecoder;
+use crate::decoders::word_search_decoder::WordSearchDecoder;
 use crate::decoders::xor_repeating_key_decoder::XorRepeatingKeyDecoder;
 use crate::decoders::xor_single_byte_decoder::XorSingleByteDecoder;
 use crate::decoders::xxencode_decoder::XxencodeDecoder;
@@ -1519,6 +1521,15 @@ decoder_functions! {
     /// ```
     trithemius: TrithemiusDecoder, aliases ["progressive_caesar"], key None;
 
+    /// Decodes Twin Hex, which writes every pair of characters as a base-36 number of up to three
+    /// digits. It isn't hexadecimal.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::twin_hex("5dx5os5uo6i764s51c");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    /// ```
+    twin_hex: TwinHexDecoder, aliases [], key None;
+
     /// Cracks the two-square cipher, or double Playfair, which encrypts pairs of letters with
     /// two keyed 5×5 squares, one above the other or side by side. It tries well-known
     /// keywords from 18 letters, dictionary words from 40, and any squares from 200, which can
@@ -1648,6 +1659,22 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "hi");
     /// ```
     whitespace: WhitespaceDecoder, aliases [], key None;
+
+    /// Finds the words hidden in a word search: a grid of letters with English words in straight
+    /// lines, in any of the eight directions. The rows can be on lines of their own or run
+    /// together. Short words that a grid of random letters has as well are left out. The key is
+    /// the number of columns.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::word_search(
+    ///     "GIASFCLFUBREHBERNPBCUWCJJCSOEMERIWLSNOTELEKSTMYY\
+    ///      RLXEPMONSTERMPTOPMDITMIEMAIOJHITSCIGARSUXRCOCDCW",
+    /// );
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "SPRING SKELETONS MONSTER CIGARS");
+    /// assert_eq!(plaintext.key.as_deref(), Some("columns=16"));
+    /// ```
+    word_search: WordSearchDecoder, aliases ["wordsearch", "word_find", "word_puzzle"], key None;
 
     /// Cracks XOR with a repeating key of 2 to 40 bytes, given as hex, Base64 or raw bytes.
     /// To decrypt with a known key, use

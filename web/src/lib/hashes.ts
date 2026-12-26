@@ -32,6 +32,12 @@ const TABLE: ReadonlyArray<readonly [RegExp, ReadonlyArray<readonly [string, num
   [/^[^\s:$]{1,64}::[^\s:]{0,64}:[0-9a-fA-F]{16}:[0-9a-fA-F]{32}:[0-9a-fA-F]+$/, [["NetNTLMv2", 5600]]],
 ];
 
+/** Hashes without a prefix or an alphabet of their own: one in four words of 13 letters and digits has the form of a DES one. */
+const LOOSE: typeof TABLE = [
+  // Two characters of salt, and 64 bits in eleven of 6 bits: the last one ends in two zero bits
+  [/^[./0-9A-Za-z]{12}[.26AEIMQUYcgkosw]$/, [["DES (Unix)", 1500]]],
+];
+
 /** Whether hex digits are the bytes of ordinary ASCII text, so encoded text and not a digest. */
 function isHexText(text: string): boolean {
   if (!/^(?:[0-9a-fA-F]{2})+$/.test(text)) return false;
@@ -41,12 +47,15 @@ function isHexText(text: string): boolean {
   });
 }
 
-/** The hashes `text` could be, the likeliest first; none if it doesn't look like one. */
-export function nameHash(text: string): HashName[] {
+/**
+ * The hashes `text` could be, the likeliest first; none if it doesn't look like one. With
+ * `unsolved`, for a text nothing was found in, also those whose form ordinary text can have.
+ */
+export function nameHash(text: string, unsolved = false): HashName[] {
   const t = text.trim();
   // Hex of readable text is an encoding, and one repeated character is padding
   if (t.length > 1024 || isHexText(t) || /^(.)\1*$/.test(t)) return [];
-  const found = TABLE.find(([shape]) => shape.test(t));
+  const found = (unsolved ? [...TABLE, ...LOOSE] : TABLE).find(([shape]) => shape.test(t));
   return found ? found[1].map(([name, mode]) => ({ name, mode })) : [];
 }
 

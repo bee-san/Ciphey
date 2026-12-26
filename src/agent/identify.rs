@@ -378,6 +378,7 @@ const PRIORS: &[(f64, &[&str])] = &[
             "Upside-down Text",
             "Zalgo Text",
             "Runic",
+            "Twin Hex",
             "JSON after binary",
         ],
     ),
@@ -733,6 +734,12 @@ const CRACKERS: &[(&str, &str, f64, bool)] = &[
         "Null cipher",
         "Null cipher (hidden in the first letters)",
         0.45,
+        false,
+    ),
+    (
+        "Word search",
+        "Word search (words hidden in a grid of letters)",
+        0.75,
         false,
     ),
 ];

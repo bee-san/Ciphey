@@ -311,6 +311,8 @@ pub mod porta_decoder;
 pub mod trifid_decoder;
 /// The trithemius_decoder module cracks the Trithemius cipher (progressive Caesar)
 pub mod trithemius_decoder;
+/// The twin_hex_decoder module decodes Twin Hex (pairs of characters as base-36 numbers)
+pub mod twin_hex_decoder;
 /// The two_square_decoder module cracks the two-square cipher
 pub mod two_square_decoder;
 
@@ -408,8 +410,11 @@ pub mod yunying_decoder;
 pub mod morbit_decoder;
 /// The null_cipher_decoder module finds messages hidden in null ciphers such as acrostics
 pub mod null_cipher_decoder;
+
 /// The pollux_decoder module cracks the Pollux cipher (Morse encoded with digits)
 pub mod pollux_decoder;
+/// The word_search_decoder module finds the words hidden in a grid of letters
+pub mod word_search_decoder;
 
 use atbash_decoder::AtbashDecoder;
 use backslash_escape_decoder::BackslashEscapeDecoder;
@@ -522,6 +527,7 @@ use t9_decoder::T9Decoder;
 use tap_code_decoder::TapCodeDecoder;
 use trifid_decoder::TrifidDecoder;
 use trithemius_decoder::TrithemiusDecoder;
+use twin_hex_decoder::TwinHexDecoder;
 use two_square_decoder::TwoSquareDecoder;
 use unicode_escape_decoder::UnicodeEscapeDecoder;
 use unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
@@ -533,6 +539,7 @@ use uuencode_decoder::UuencodeDecoder;
 use vigenere_autokey_decoder::VigenereAutokeyDecoder;
 use vigenere_decoder::VigenereDecoder;
 use whitespace_decoder::WhitespaceDecoder;
+use word_search_decoder::WordSearchDecoder;
 use xor_repeating_key_decoder::XorRepeatingKeyDecoder;
 use xor_single_byte_decoder::XorSingleByteDecoder;
 use xxencode_decoder::XxencodeDecoder;
@@ -718,6 +725,8 @@ pub enum DecoderType {
     Utf7Decoder(utf7_decoder::Utf7Decoder),
     /// Bubble Babble decoder
     BubbleBabbleDecoder(bubble_babble_decoder::BubbleBabbleDecoder),
+    /// Twin Hex decoder
+    TwinHexDecoder(twin_hex_decoder::TwinHexDecoder),
     /// yEnc decoder
     YencDecoder(yenc_decoder::YencDecoder),
     /// uuencode decoder
@@ -824,6 +833,8 @@ pub enum DecoderType {
     T9Decoder(t9_decoder::T9Decoder),
     /// null cipher (acrostic) decoder
     NullCipherDecoder(null_cipher_decoder::NullCipherDecoder),
+    /// word search decoder
+    WordSearchDecoder(word_search_decoder::WordSearchDecoder),
     /// Pollux (Morse with digits) decoder
     PolluxDecoder(pollux_decoder::PolluxDecoder),
     /// Morbit (pairs of Morse symbols as digits) decoder
@@ -1043,6 +1054,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
             "Bubble Babble",
             DecoderBox::new(Decoder::<BubbleBabbleDecoder>::new()),
         ),
+        (
+            "Twin Hex",
+            DecoderBox::new(Decoder::<TwinHexDecoder>::new()),
+        ),
         ("yEnc", DecoderBox::new(Decoder::<YencDecoder>::new())),
         (
             "Uuencode",
@@ -1234,6 +1249,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "Null cipher",
             DecoderBox::new(Decoder::<NullCipherDecoder>::new()),
+        ),
+        (
+            "Word search",
+            DecoderBox::new(Decoder::<WordSearchDecoder>::new()),
         ),
         ("Pollux", DecoderBox::new(Decoder::<PolluxDecoder>::new())),
         ("Morbit", DecoderBox::new(Decoder::<MorbitDecoder>::new())),

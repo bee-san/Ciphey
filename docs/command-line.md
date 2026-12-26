@@ -30,6 +30,20 @@ ciphey --wordlist words.txt -t '...'    # also accept any exact match from a wor
 
 `ciphey --help` lists every option.
 
+If nothing decodes and the text has the form of a hash, Ciphey says which one it could be, with the hashcat mode and the John the Ripper format to crack it with:
+
+```console
+$ ciphey -t lbyjpfdh38hec
+⛔️ ciphey has failed to decode the text.
+It could be a hash:
+  DES(Unix) (hashcat mode 1500, john format descrypt)
+  BigCrypt (john format bcrypt)
+  crypt (john format crypt)
+A hash can't be decoded, only cracked: by hashing guesses until one matches.
+```
+
+Some hashes have no form of their own (a DES hash is 13 letters and digits), so this is a possibility and not a finding.
+
 ## For scripts and AI agents
 
 `--json` prints the answer as one line of JSON, the same answer the [MCP server](mcp.md)'s `decode` tool gives, and nothing else: no colours, no prompts, no first-run setup, and `~/.ciphey` is neither read nor written. The exit code says how it went: 0 decoded, 1 nothing found, 2 error, 3 timed out. Errors, including a mistyped option, are JSON too: `{"error": "..."}`.
