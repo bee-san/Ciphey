@@ -5,12 +5,12 @@ use std::ffi::OsString;
 
 use super::{exit_with_json_error, parse_cli_from, print_json_line, AgentTool};
 use crate::agent::decode::hash_types;
-use crate::agent::{explain, extract, guard, identify, DecodeOutput};
+use crate::agent::{explain, extract, guard, identify, DecodeOutput, DecodeStatus};
 use crate::cli_pretty_printing::{
     failed_to_decode, failed_to_decode_hash, program_exiting_successful_decoding, success,
 };
 use crate::config::{set_global_config, Config};
-use crate::{perform_cracking, perform_cracking_with_report, CipheyError, SearchReport};
+use crate::{perform_cracking_with_report, CipheyError, SearchReport};
 
 /// Runs the `ciphey` command with `args`, the program's name first, and returns its exit code.
 ///
@@ -30,7 +30,9 @@ pub fn run(args: impl IntoIterator<Item = OsString>) -> i32 {
     }
     let (text, config) = (request.text, request.config);
     let api_mode = config.api_mode;
-    let result = perform_cracking(&text, config);
+    let timeout = config.timeout;
+    let mut report = SearchReport::default();
+    let result = perform_cracking_with_report(&text, config, &mut report);
     let is_unsolved = matches!(result, Ok(None) | Err(CipheyError::Timeout { .. }));
     success(&format!(
         "DEBUG: run.rs - Result from perform_cracking: {:?}",
@@ -39,7 +41,7 @@ pub fn run(args: impl IntoIterator<Item = OsString>) -> i32 {
     match result {
         // TODO: As result have array of CrackResult used,
         // we can print in better way with more info
-        Ok(Some(result)) => {
+        Ok(Some((result, _))) => {
             success(&format!(
                 "DEBUG: run.rs - Got successful result with {} decoders in path",
                 result.path.len()
@@ -63,6 +65,8 @@ pub fn run(args: impl IntoIterator<Item = OsString>) -> i32 {
     }
     if is_unsolved {
         crate::cli_pretty_printing::name_alphabet(&text);
+        let answer = DecodeOutput::without_plaintext(DecodeStatus::NotFound, timeout);
+        crate::cli_pretty_printing::what_was_found(&answer.or_report(&report, &text));
     }
     0
 }

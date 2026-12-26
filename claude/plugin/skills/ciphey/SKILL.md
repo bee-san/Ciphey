@@ -25,7 +25,7 @@ Ciphey's MCP server finds out how a text was encoded and decodes it. Call it rat
 When in doubt, use `decode`. It peels several layers and breaks classical ciphers without the key in one call.
 
 - Pass the text exactly as you got it, with its spaces and line breaks.
-- If you know part of the plaintext, pass it as `regex`, for example `flag\{`. Only text that matches is accepted then.
+- If you know part of the plaintext, pass it as `regex`, for example `flag\{`. Only text that matches is accepted then. If the answer has `only_crib`, nothing but the crib speaks for it: say so.
 - To try several decoders, pass them to `decode_with` as a list in one call, such as `["vigenere", "beaufort", "affine"]`, or by a tag such as `transposition` (Ciphey 0.14 or later). It also reads the text from right to left then.
 - A plaintext comes with a small picture of the steps, which the user may see. If they ask for it as a file, pass `include_svg: true` (it costs many tokens).
 
@@ -57,7 +57,7 @@ If the answer has `alphabet`, stop there: the input is the alphabet of an encodi
 
 Then go through these steps in order. Stop when you have a whole sentence that you can read.
 
-1. Read `near_misses`, the readings that Ciphey rejected, and each one backwards too (`reversed`). One that you can read as a whole sentence is very likely the answer, because chance doesn't write sentences. If two near misses differ in a letter, or a letter is off, take the reading that makes sense. Check it with `verify`, not by hand.
+1. Read `near_misses`, the readings that Ciphey rejected, and each one backwards too (`reversed`). One that you can read as a whole sentence is very likely the answer, because chance doesn't write sentences. If two near misses differ in a letter, or a letter is off, take the reading that makes sense. Check it with `verify`, not by hand. Those with `matches_crib` match your `regex` by chance, unless you can read them. If there are `outer_layers`, tell the user: those layers are certain, and only what is inside is unsolved.
 2. Make the calls in `next_steps`.
 3. If you know or suspect a word of the plaintext, call `decode` again with it as `regex`. Take a name, a place or another word of five letters or more. `the` or `and` turns up in wrong readings too.
 4. Call `decode_with` with several decoders at once: `["vigenere", "beaufort", "affine"]`, then the tag `substitution`, then the tag `transposition`. Read the candidates it rejected like the near misses, backwards too.

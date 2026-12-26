@@ -23,10 +23,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::checkers::checker_type::{Check, Checker};
 use crate::checkers::english::{is_short_plaintext, EnglishChecker};
-use crate::checkers::is_blank;
+use crate::checkers::regex_checker::weigh;
+use crate::checkers::{identify_plaintext, is_blank};
 use crate::config::get_config;
 use crate::decoders::crack_results::CrackResult;
-use crate::decoders::freedom::{counted_free_steps, too_free, Freedom};
+use crate::decoders::freedom::{counted_free_steps, stakes, too_free, Freedom};
 use crate::decoders::interface::{Decoder, DefaultDecoder};
 use crate::decoders::{identify_hash, HashCandidate};
 use crate::detection::CheckerKind;
@@ -37,7 +38,7 @@ use gibberish_or_not::Sensitivity;
 
 use super::alphabet::{encoding_alphabet, EncodingAlphabet};
 use super::flags::{flags, Flag};
-use super::not_found::{self, NearMiss, NextStep, StoppedBecause};
+use super::not_found::{self, NearMiss, NextStep, OuterLayers, StoppedBecause};
 use super::{capped, round2, MAX_STEP_OUTPUT_CHARS};
 
 /// How a decode ended.
@@ -89,6 +90,11 @@ pub struct DecodeOutput {
     /// `status` is `decoded`. Below 0.5, check the answer or its `alternatives` before
     /// relying on it.
     pub confidence: Option<f64>,
+    /// True if only the `regex` crib speaks for the plaintext: it reads as nothing Ciphey knows, and
+    /// a crib this short or common could be in it by chance. `confidence` is lower then: say so, and
+    /// check that the plaintext makes sense.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub only_crib: bool,
     /// True if only the deep pass found it: the search had tried everything else and went on with
     /// pairs of ciphers, such as a rail fence and then Vigenère. So many readings were tried that
     /// `confidence` is lower: check that the plaintext makes sense.
@@ -122,8 +128,12 @@ pub struct DecodeOutput {
     /// Only if nothing was found: how long the search ran, in seconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub elapsed_secs: Option<f64>,
-    /// Only if nothing was found: up to five readings that Ciphey REJECTED, the most English
-    /// first. They are clues, not answers: don't report one as the plaintext unless you can read
+    /// Only if nothing was found: layers that are certainly right, though what is inside couldn't
+    /// be read. Tell the user about them: it is a part of the way.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outer_layers: Option<OuterLayers>,
+    /// Only if nothing was found: readings that Ciphey REJECTED. Those that only the `regex` speaks
+    /// for come first (`matches_crib`), then up to five others, the most English first. They are clues, not answers: don't report one as the plaintext unless you can read
     /// it as a whole sentence yourself. A path of one keyed cipher is that cracker's best guess
     /// at the key, for a text it accepted nothing for.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -183,6 +193,7 @@ impl DecodeOutput {
             checker: None,
             identified_as: None,
             confidence: None,
+            only_crib: false,
             deep_pass: false,
             alternatives: Vec::new(),
             flags: Vec::new(),
@@ -192,6 +203,7 @@ impl DecodeOutput {
             alphabet: None,
             stopped_because: None,
             elapsed_secs: None,
+            outer_layers: None,
             near_misses: Vec::new(),
             skipped: None,
             next_steps: Vec::new(),
@@ -225,6 +237,7 @@ impl DecodeOutput {
         if self.alphabet.is_some() {
             return self;
         }
+        self.outer_layers = not_found::outer_layers(report);
         self.near_misses = not_found::near_misses(report);
         self.skipped = not_found::skipped(report, text);
         self.next_steps = not_found::next_steps(
@@ -294,6 +307,7 @@ impl DecodeOutput {
             status: DecodeStatus::Decoded,
             identified_as: identified_as(answer.result),
             confidence: Some(round2(confidence(answer.result))),
+            only_crib: rests_on_crib(answer.result),
             deep_pass: deep_pass::found(&answer.result.path, &answer.plaintext),
             flags: flags(&answer.plaintext),
             plaintext: Some(answer.plaintext),
@@ -406,6 +420,28 @@ pub(crate) fn is_strict_english(text: &str) -> bool {
         .is_identified
 }
 
+/// How much more than chance, as a power of ten, a match of the crib has to be to need nothing else.
+const CERTAIN_MATCH: f64 = 3.0;
+
+/// What the [`confidence`] of an answer is multiplied by that [`rests_on_crib`].
+const ONLY_CRIB: f64 = 0.65;
+
+/// What the [`confidence`] is multiplied by if characters of the input were missing. They may have been
+/// others than the ones put back.
+const REPAIRED: f64 = 0.85;
+
+/// Whether the crib is all that speaks for `result`, and chance could still explain the match: the
+/// text reads as nothing that Ciphey knows, and other texts that the search made could have had it.
+fn rests_on_crib(result: &DecoderResult) -> bool {
+    let Some(text) = result.text.first() else {
+        return false;
+    };
+    checker_of(&result.path) == Some(CheckerKind::Regex)
+        && weigh(text, &stakes(&result.path, None))
+            .is_some_and(|weight| weight.surplus < CERTAIN_MATCH)
+        && identify_plaintext(text, Sensitivity::Low).is_none()
+}
+
 /// The [`confidence`] of an answer that the deep pass found.
 const DEEP_PASS_CONFIDENCE: f64 = 0.8;
 
@@ -444,6 +480,8 @@ const DEEP_PASS_CONFIDENCE: f64 = 0.8;
 /// are what it says, but may be only the outer layer.
 /// were right, but 12 of 1,410 short or random inputs without a plaintext get one too.
 ///
+/// A crib is only as good as it is rare: see `only_crib` in [`DecodeOutput`].
+///
 /// A hash that encodings led to gets 0.95. Of 266 hashes behind one to five layers 265 were found, and
 /// none of 2,398 texts without one was read as a hash.
 pub fn confidence(result: &DecoderResult) -> f64 {
@@ -453,11 +491,20 @@ pub fn confidence(result: &DecoderResult) -> f64 {
     if deep_pass::found(&result.path, text) {
         return DEEP_PASS_CONFIDENCE;
     }
-    confidence_for(
+    let confidence = confidence_for(
         checker_of(&result.path),
         text,
         result.path.iter().map(|step| step.decoder),
-    )
+    );
+    // Base85 has no key: it says which characters it put back
+    let is_repaired = |step: &CrackResult| step.decoder == "Base85" && step.key.is_some();
+    if rests_on_crib(result) {
+        confidence * ONLY_CRIB
+    } else if result.path.iter().any(is_repaired) {
+        confidence * REPAIRED
+    } else {
+        confidence
+    }
 }
 
 /// [`confidence`] of a plaintext `text` that `checker` accepted, reached through the

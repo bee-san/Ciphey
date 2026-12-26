@@ -340,6 +340,7 @@ dependencies = [
  "pywhat",
  "rayon",
  "regex",
+ "regex-syntax",
  "resvg",
  "rmcp",
  "rmcp-macros",

@@ -615,6 +615,45 @@ pub fn name_alphabet(text: &str) {
     }
 }
 
+/// `text` with its control characters written out (`\u{1b}`), so that junk can't command the terminal.
+fn without_controls(text: &str) -> String {
+    let mut shown = String::with_capacity(text.len());
+    for c in text.chars() {
+        if c.is_control() && c != '\n' {
+            shown.extend(c.escape_unicode());
+        } else {
+            shown.push(c);
+        }
+    }
+    shown
+}
+
+/// Prints what `answer`, which has no plaintext, still says: the layers that are certain, and the
+/// texts that match the crib although chance explains it.
+///
+/// # Note
+/// This message is suppressed in API mode.
+pub fn what_was_found(answer: &crate::agent::DecodeOutput) {
+    let config = crate::config::get_config();
+    if config.api_mode {
+        return;
+    }
+    if let Some(layers) = &answer.outer_layers {
+        println!("{}", statement(&layers.explanation, None));
+        println!("{}", layers.text);
+    }
+    for miss in answer.near_misses.iter().filter(|miss| miss.matches_crib) {
+        let path: Vec<&str> = miss.path.iter().map(|step| &*step.decoder).collect();
+        let heading = format!(
+            "Rejected, though it matches the crib ({}): {}.",
+            path.join(" → "),
+            miss.rejected_because
+        );
+        println!("{}", statement(&heading, None));
+        println!("{}", without_controls(&miss.text));
+    }
+}
+
 /// Indicates that the input is already plaintext.
 ///
 /// This function is called when the input passes plaintext detection

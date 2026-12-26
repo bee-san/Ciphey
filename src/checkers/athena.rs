@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::{
     checker_type::{Check, Checker},
-    human_checker, identify_plaintext,
+    crib, human_checker, identify_plaintext,
     regex_checker::RegexChecker,
     wordlist::WordlistChecker,
 };
@@ -138,8 +138,10 @@ impl Checker<Athena> {
     /// [`crate::checkers::CheckerTypes::first_identified`]).
     pub(crate) fn find(&self, text: &str) -> Option<Hit> {
         // Asked before `get_config`: if the config is set now, `get_config` returns it
-        // and it can't change during this check.
-        let rejection = is_global_config_set().then(|| rejection_key(text, self.sensitivity));
+        // and it can't change during this check. Whether a crib's match is an answer depends on the
+        // path to the text too.
+        let is_kept = is_global_config_set() && crib::stakes().is_none();
+        let rejection = is_kept.then(|| rejection_key(text, self.sensitivity));
         if let Some(key) = rejection {
             if REJECTED.contains(key) {
                 trace!("Athena already rejected this text");

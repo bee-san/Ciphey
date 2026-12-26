@@ -352,6 +352,9 @@ pub mod kenny_code_decoder;
 
 /// Transpositions of text in other languages than English
 pub(crate) mod other_languages;
+
+/// Encodings that are certainly right, whatever is inside.
+pub(crate) mod outer_layers;
 /// The pig_latin_decoder module decodes Pig Latin (`ellohay orldway`)
 pub mod pig_latin_decoder;
 

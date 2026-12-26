@@ -50,7 +50,7 @@ pub use decode_with::{
     FailedDecoder,
 };
 pub use detect::{DetectOutput, DetectionOutput};
-pub use not_found::{NearMiss, NearMissStep, NextStep, StoppedBecause};
+pub use not_found::{NearMiss, NearMissStep, NextStep, OuterLayers, StoppedBecause};
 
 /// The most characters of one decoding step's output an answer holds. The plaintext
 /// itself is never cut.
