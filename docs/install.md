@@ -24,7 +24,7 @@ cargo build --release    # the binary is target/release/ciphey
 ## Nothing to install
 
 - [The website](https://bee-san.github.io/Ciphey/) runs Ciphey in your browser.
-- The Discord bot: join the [Discord server](http://discord.skerritt.blog), go to `#bots` and type `$ciphey <your text>`. You can also reply to a message with `$ciphey`. `/help` lists what else the bot can do.
+- The Discord bot: join the [Discord server](https://characterdictionary.tokyo/discord), go to `#bots` and type `$ciphey <your text>`. You can also reply to a message with `$ciphey`. `/help` lists what else the bot can do.
 
 ## For your AI
 

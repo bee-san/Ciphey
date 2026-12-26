@@ -43,7 +43,7 @@ docker run -it ciphey
 
 For casual use, you can access ciphey through the Discord bot:
 
-1. Join the [Discord Server](http://discord.skerritt.blog)
+1. Join the [Discord Server](https://characterdictionary.tokyo/discord)
 2. Navigate to the #bots channel
 3. Use the `$ciphey` command followed by your encoded text
 
