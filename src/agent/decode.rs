@@ -34,6 +34,7 @@ use crate::searchers::near_misses::Ending;
 use crate::{CipheyError, DecoderResult, SearchReport};
 use gibberish_or_not::Sensitivity;
 
+use super::alphabet::{encoding_alphabet, EncodingAlphabet};
 use super::flags::{flags, Flag};
 use super::not_found::{self, NearMiss, NextStep, StoppedBecause};
 use super::{capped, round2, MAX_STEP_OUTPUT_CHARS};
@@ -110,6 +111,10 @@ pub struct DecodeOutput {
     /// hash type the input can be. The common ones come first; left out if there are none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hash_candidates: Vec<HashCandidate>,
+    /// Only if nothing was found: the input is the alphabet of an encoding, in this order. It is
+    /// the key to other texts and has no plaintext, so there is nothing else to try.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alphabet: Option<EncodingAlphabet>,
     /// Only if nothing was found: why the search stopped, `search_finished` or `timeout`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stopped_because: Option<StoppedBecause>,
@@ -183,6 +188,7 @@ impl DecodeOutput {
             untrusted: true,
             timeout_secs,
             hash_candidates: Vec::new(),
+            alphabet: None,
             stopped_because: None,
             elapsed_secs: None,
             near_misses: Vec::new(),
@@ -201,7 +207,7 @@ impl DecodeOutput {
     }
 
     /// Adds what `report` says about the search for the plaintext of `text`, if it found none: why
-    /// it stopped, what came near and what to try next. Call it after
+    /// it stopped, what came near and what to try next, or that `text` is an alphabet. Call it after
     /// [`or_hash_types`](Self::or_hash_types), and while the config of the search is in use.
     pub fn or_report(mut self, report: &SearchReport, text: &str) -> Self {
         let Some(ending) = report
@@ -215,6 +221,10 @@ impl DecodeOutput {
             Ending::TimedOut => StoppedBecause::Timeout,
         });
         self.elapsed_secs = Some((report.elapsed.as_secs_f64() * 10.0).round() / 10.0);
+        self.alphabet = encoding_alphabet(text);
+        if self.alphabet.is_some() {
+            return self;
+        }
         self.near_misses = not_found::near_misses(report);
         self.skipped = not_found::skipped(report, text);
         self.next_steps = not_found::next_steps(

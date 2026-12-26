@@ -712,6 +712,19 @@ await check("home: the tree grows while searching, then advice when nothing is f
   return `${midway.nodes} boxes drawn at 1.5 s; "${r.title}"`;
 });
 
+await check("home: an encoding’s alphabet is identified, not decoded", async () => {
+  // From Discord: the Base58 alphabet, every 21st character
+  const alphabet = "Jf2Pk7UqCZvHe1Nj6TpBYuGdzMi5SoAXtFcyLh4Rn9WsEbxKg3Qm8VrDaw";
+  await settings(decode, { timeout: 10, crib: "" });
+  await submit(decode, alphabet);
+  const r = await decodeResult(decode);
+  await settings(decode, { timeout: 3, crib: NEVER });
+  assert(r.title === "Identified: Base58 alphabet in another order", `got ${r.title}`);
+  const about = await decode.$eval("#answer", (el) => el.textContent);
+  assert(/every 21st character of the usual order, starting at J/.test(about), `got ${about}`);
+  return r.title;
+});
+
 await check("home: the tree draws at most 60 boxes, and more when asked", async () => {
   // Leetspeak and hex digits: many decoders can read it
   await submit(decode, "5f4dcc3b5aa765d61d8327deb882cf99zz!!");

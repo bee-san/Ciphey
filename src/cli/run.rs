@@ -28,6 +28,7 @@ pub fn run(args: impl IntoIterator<Item = OsString>) -> i32 {
     let (text, config) = (request.text, request.config);
     let api_mode = config.api_mode;
     let result = perform_cracking(&text, config);
+    let is_unsolved = matches!(result, Ok(None) | Err(CipheyError::Timeout { .. }));
     success(&format!(
         "DEBUG: run.rs - Result from perform_cracking: {:?}",
         result.as_ref().map(Option::is_some)
@@ -56,6 +57,9 @@ pub fn run(args: impl IntoIterator<Item = OsString>) -> i32 {
             eprintln!("Error: {e}");
             return 1;
         }
+    }
+    if is_unsolved {
+        crate::cli_pretty_printing::name_alphabet(&text);
     }
     0
 }

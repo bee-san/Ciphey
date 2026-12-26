@@ -550,6 +550,21 @@ pub fn countdown_until_program_ends(seconds_spent_running: u32, duration: u32) {
     }
 }
 
+/// Says so if `text`, which didn't decode, is the alphabet of an encoding: then there is
+/// nothing in it to decode.
+///
+/// # Note
+/// This message is suppressed in API mode.
+pub fn name_alphabet(text: &str) {
+    let config = crate::config::get_config();
+    if config.api_mode {
+        return;
+    }
+    if let Some(alphabet) = crate::agent::encoding_alphabet(text) {
+        println!("{}", statement(&alphabet.explanation(), None));
+    }
+}
+
 /// Indicates that the input is already plaintext.
 ///
 /// This function is called when the input passes plaintext detection

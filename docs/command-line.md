@@ -30,6 +30,15 @@ ciphey --wordlist words.txt -t '...'    # also accept any exact match from a wor
 
 `ciphey --help` lists every option.
 
+The alphabet of an encoding has every character once and no message in it. Ciphey says so if it gets one, in any order:
+
+```console
+$ ciphey -t Jf2Pk7UqCZvHe1Nj6TpBYuGdzMi5SoAXtFcyLh4Rn9WsEbxKg3Qm8VrDaw
+⛔️ ciphey has failed to decode the text.
+...
+This is the Base58 alphabet in another order: every 21st character of the usual order, starting at J. It has each character once, so it isn't an encoded message but the key to messages written with it.
+```
+
 ## For scripts and AI agents
 
 `--json` prints the answer as one line of JSON, the same answer the [MCP server](mcp.md)'s `decode` tool gives, and nothing else: no colours, no prompts, no first-run setup, and `~/.ciphey` is neither read nor written. The exit code says how it went: 0 decoded, 1 nothing found, 2 error, 3 timed out. Errors, including a mistyped option, are JSON too: `{"error": "..."}`.

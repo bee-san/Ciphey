@@ -1,6 +1,7 @@
 // What a text is, for the answer at the top of the page: a hash, a token, a format pyWhat
 // knows, or what Ciphey's own checkers accepted, with a sentence that explains it.
 
+import { aboutAlphabet, nameAlphabet } from "./alphabets";
 import { nameHash } from "./hashes";
 import type { DecodeResult, IdentifyMatch } from "./protocol";
 
@@ -57,9 +58,11 @@ export function isJwt(text: string): boolean {
   }
 }
 
-/** What the page can tell about a text without an engine: a token or a hash. */
+/** What the page can tell about a text without an engine: a token, an encoding’s alphabet or a hash. */
 export function identifyLocally(text: string): Identity | null {
   if (isJwt(text)) return { label: "JSON Web Token", kind: "text", about: explain("JSON Web Token") };
+  const alphabet = nameAlphabet(text);
+  if (alphabet) return { label: alphabet.name, kind: "sure", about: aboutAlphabet(alphabet) };
   const hash = nameHash(text)[0];
   if (hash) {
     return {

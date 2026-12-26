@@ -32,6 +32,7 @@ use crate::decoders::{identify_hash, HashCandidate};
 use crate::detection::{detect_plaintext, CheckerKind, DetectOptions};
 use crate::parallel::*;
 
+use super::alphabet::encoding_alphabet;
 use super::{capped, letters_and_digits, printable_share, round2};
 
 /// The most guesses [`identify`] returns.
@@ -57,8 +58,8 @@ pub struct Identification {
 #[cfg_attr(feature = "mcp", derive(rmcp::schemars::JsonSchema))]
 #[cfg_attr(feature = "mcp", schemars(crate = "rmcp::schemars"))]
 pub struct Guess {
-    /// `encoding`, `cipher`, `hash`, `format` (a JWT, an IP address, an API key, ...),
-    /// `plaintext` or `random` (no structure Ciphey knows).
+    /// `encoding`, `cipher`, `hash`, `format` (a JWT, an IP address, an API key, the alphabet
+    /// of an encoding, ...), `plaintext` or `random` (no structure Ciphey knows).
     pub kind: String,
     /// What it is, such as "Base64", "MD5" or "Caesar cipher".
     pub name: String,
@@ -100,6 +101,7 @@ pub fn identify(text: &str) -> Identification {
     let plain = as_plaintext(trimmed);
     let input_is_english = plain.as_ref().is_some_and(|g| g.name == "English text");
     guesses.extend(plain);
+    guesses.extend(alphabet(trimmed));
     let hashes = hashes(trimmed);
     let trial = trimmed.len() <= MAX_TRIAL_DECODE_BYTES;
     let encodings = if trial {
@@ -180,6 +182,13 @@ fn as_plaintext(text: &str) -> Option<Guess> {
             found.description
         )],
     ))
+}
+
+/// The alphabet of an encoding, which has nothing in it to decode.
+fn alphabet(text: &str) -> Option<Guess> {
+    let found = encoding_alphabet(text)?;
+    let evidence = vec![found.explanation()];
+    Some(Guess::new("format", &found.name(), 0.97, evidence))
 }
 
 /// Modular crypt and other password hash formats, which say what they are: a pattern of
@@ -1011,6 +1020,16 @@ mod tests {
         let binary =
             identify("01101000 01101001 00100000 01110100 01101000 01100101 01110010 01100101");
         assert_eq!(binary.guesses[0].name, "Binary", "{:?}", names(&binary));
+    }
+
+    #[test]
+    fn an_alphabet_isnt_random_data() {
+        // From Discord: the Base58 alphabet, every 21st character
+        let found = identify("Jf2Pk7UqCZvHe1Nj6TpBYuGdzMi5SoAXtFcyLh4Rn9WsEbxKg3Qm8VrDaw");
+        assert_eq!(names(&found), ["Base58 alphabet in another order"]);
+        let top = &found.guesses[0];
+        assert_eq!((top.kind.as_str(), top.confidence), ("format", 0.97));
+        assert!(top.evidence[0].contains("every 21st character"), "{top:?}");
     }
 
     #[test]

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { identifies } from "../../src/decode/keys";
+import { nameAlphabet } from "../../src/lib/alphabets";
 import { hashList, nameHash } from "../../src/lib/hashes";
 import { pairs, rule } from "../../src/lib/how";
 import { acceptedAs, explain, identifyByFormat, identifyLocally, insideMatches, isJwt } from "../../src/lib/identity";
@@ -53,6 +54,38 @@ describe("nameHash", () => {
   });
   it("lists hashcat’s modes", () => {
     expect(hashList(nameHash("5f4dcc3b5aa765d61d8327deb882cf99").slice(0, 2))).toBe("MD5 (hashcat 0), NTLM (hashcat 1000)");
+  });
+});
+
+describe("nameAlphabet", () => {
+  // The same cases as in src/agent/alphabet.rs
+  const BASE58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+  const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  const FROM_DISCORD = "Jf2Pk7UqCZvHe1Nj6TpBYuGdzMi5SoAXtFcyLh4Rn9WsEbxKg3Qm8VrDaw";
+  const stepped = (order: string, start: number, step: number) => Array.from(order, (_, i) => order[(start + i * step) % order.length]).join("");
+  it("knows the one from Discord, and says so instead of decoding it", () => {
+    expect(stepped(BASE58, 17, 21)).toBe(FROM_DISCORD);
+    expect(identifyLocally(` ${FROM_DISCORD}\n`)).toEqual({
+      label: "Base58 alphabet in another order",
+      kind: "sure",
+      about: "It is every 21st character of the usual order, starting at J. It has each character once, so it isn’t an encoded message but the key to messages written with it.",
+    });
+  });
+  it("names known orders and rules", () => {
+    expect(nameAlphabet(BASE58)).toEqual({ name: "Base58 alphabet", order: "the usual order" });
+    expect(nameAlphabet("rpshnaf39wBUDNEGHJKLM4PQRST7VWXYZ2bcdeCg65jkm8oFqi1tuvAxyz")?.order).toBe("Ripple’s order");
+    expect(nameAlphabet(`${BASE64}=`)?.name).toBe("Base64 alphabet");
+    expect(nameAlphabet("abcdefghijklmnopqrstuvwxyz234567")?.name).toBe("Base32 alphabet");
+    const order = (start: number, step: number) => nameAlphabet(stepped(BASE64, start, step))?.order;
+    expect(order(26, 1)).toBe("the usual order, starting at a");
+    expect(order(63, 63)).toBe("the usual order backwards, starting at /");
+    expect(order(1, 11)).toBe("every 11th character of the usual order, starting at B");
+    expect(order(0, 61)).toBe("every 3rd character of the usual order backwards, starting at A");
+    expect(nameAlphabet(BASE64.replace("AB", "BA"))).toEqual({ name: "Base64 alphabet in another order", order: null });
+  });
+  it("takes nothing else for one", () => {
+    const others = ["", "=", "é", FROM_DISCORD.slice(1), FROM_DISCORD.replace("aw", "ww"), FROM_DISCORD.repeat(2), "🔑".repeat(16), "5f4dcc3b5aa765d61d8327deb882cf99"];
+    for (const other of others) expect(nameAlphabet(other), other).toBeNull();
   });
 });
 
