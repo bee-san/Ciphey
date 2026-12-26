@@ -43,6 +43,7 @@ use crate::checkers::athena::Athena;
 use crate::checkers::checker_result::CheckResult;
 use crate::checkers::checker_type::{Check, Checker};
 use crate::checkers::english::{is_short_plaintext, short_plaintext, EnglishChecker};
+use crate::checkers::failure_message::is_failure_message;
 use crate::checkers::human_checker::{human_checker, without_prompts};
 use crate::checkers::lemmeknow_checker::{
     is_ctf_flag_shaped, is_marked_ctf_flag, is_unmarked_ctf_flag,
@@ -715,7 +716,9 @@ fn expand_node<'a>(current_node: &'a AStarNode, expander: &Expander<'a, '_>) -> 
         return Vec::new();
     }
 
-    let Some(text) = current_node.state.text.first() else {
+    // Nothing is hidden in a message that says a text couldn't be decoded
+    let text = current_node.state.text.first();
+    let Some(text) = text.filter(|text| !is_failure_message(text)) else {
         return Vec::new();
     };
     let last_decoder = current_node.state.path.last();

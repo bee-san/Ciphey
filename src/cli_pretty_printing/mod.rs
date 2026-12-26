@@ -34,6 +34,7 @@
 
 #[cfg(test)]
 mod tests;
+use crate::checkers::failure_message::FAILED_TO_DECODE;
 use crate::DecoderResult;
 use std::env;
 use std::ffi::OsStr;
@@ -518,10 +519,7 @@ pub fn failed_to_decode() {
         return;
     }
 
-    println!(
-        "{}",
-        warning("⛔️ ciphey has failed to decode the text.\nIf you want more help, please ask in #coded-messages in our Discord http://discord.skerritt.blog")
-    );
+    println!("{}", warning(FAILED_TO_DECODE));
 }
 
 /// Updates the user on decoding progress with a countdown timer.
