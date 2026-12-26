@@ -108,16 +108,6 @@ class Decode(unittest.TestCase):
         self.assertNotEqual(answer["status"], "decoded")
         self.assertIn("MD5", [found["name"] for found in answer["hash_candidates"]])
 
-    def test_an_alphabet_is_named(self):
-        # From Discord: every character of Base58 once, so there is nothing to decode
-        text = "Jf2Pk7UqCZvHe1Nj6TpBYuGdzMi5SoAXtFcyLh4Rn9WsEbxKg3Qm8VrDaw"
-        answer = ciphey.decode(text)
-        self.assertNotEqual(answer["status"], "decoded", answer)
-        order = "every 21st character of the usual order, starting at J"
-        self.assertEqual(answer["alphabet"], {"encoding": "Base58", "order": order})
-        best = ciphey.identify(text)["guesses"][0]
-        self.assertEqual(best["name"], "Base58 alphabet in another order")
-
     def test_unicode(self):
         text = "naïve café, 你好, 🎉 and the rest of this sentence"
         encoded = base64.b64encode(text.encode()).decode()
@@ -219,6 +209,16 @@ class OtherTools(unittest.TestCase):
     def test_identify(self):
         guesses = ciphey.identify("5f4dcc3b5aa765d61d8327deb882cf99")["guesses"]
         self.assertIn(("hash", "MD5"), [(guess["kind"], guess["name"]) for guess in guesses])
+
+    def test_an_alphabet_is_named(self):
+        # From Discord: every character of Base58 once, so there is nothing to decode
+        text = "Jf2Pk7UqCZvHe1Nj6TpBYuGdzMi5SoAXtFcyLh4Rn9WsEbxKg3Qm8VrDaw"
+        answer = ciphey.decode(text)
+        self.assertNotEqual(answer["status"], "decoded", answer)
+        order = "every 21st character of the usual order, starting at J"
+        self.assertEqual(answer["alphabet"], {"encoding": "Base58", "order": order})
+        best = ciphey.identify(text)["guesses"][0]
+        self.assertEqual(best["name"], "Base58 alphabet in another order")
 
     def test_extract(self):
         log = (

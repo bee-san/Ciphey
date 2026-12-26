@@ -138,24 +138,6 @@ fn top_results_mode_exits_when_the_timer_expires() {
     assert!(output.stdout.contains("Hello, World!"), "{output}");
 }
 
-/// From Discord: every character of Base58 once, so there is nothing to decode.
-#[test]
-fn an_alphabet_is_named_when_nothing_decodes() {
-    let home = TempHome::new("names-alphabets");
-    let alphabet = "Jf2Pk7UqCZvHe1Nj6TpBYuGdzMi5SoAXtFcyLh4Rn9WsEbxKg3Qm8VrDaw";
-    let output = run(&home, &["-d", "-t", alphabet]);
-    assert_eq!(output.code, Some(0), "{output}");
-    // Scripts know a failure by this line
-    let failed = "ciphey has failed to decode the text.\n";
-    assert!(output.stdout.contains(failed), "{output}");
-    let named = "This is the Base58 alphabet in another order: every 21st character of the usual order, starting at J.";
-    assert!(output.stdout.contains(named), "{output}");
-
-    // API mode prints nothing, as before
-    let output = run(&home, &["-d", "-a", "true", "-t", alphabet]);
-    assert_eq!(output.stdout, "", "{output}");
-}
-
 #[test]
 fn cli_options_apply_with_enhanced_detection() {
     // --enable-enhanced-detection prints a message before the config is set, which used
@@ -327,6 +309,24 @@ fn text_may_start_with_a_hyphen() {
         output.stdout.contains("\"plaintext\":\"MORSE\""),
         "{output}"
     );
+}
+
+/// From Discord: every character of Base58 once, so there is nothing to decode.
+#[test]
+fn an_alphabet_is_named_when_nothing_decodes() {
+    let home = TempHome::new("names-alphabets");
+    let alphabet = "Jf2Pk7UqCZvHe1Nj6TpBYuGdzMi5SoAXtFcyLh4Rn9WsEbxKg3Qm8VrDaw";
+    let output = run(&home, &["-d", "-t", alphabet]);
+    assert_eq!(output.code, Some(0), "{output}");
+    // Scripts know a failure by this line
+    let failed = "ciphey has failed to decode the text.\n";
+    assert!(output.stdout.contains(failed), "{output}");
+    let named = "This is the Base58 alphabet in another order: every 21st character of the usual order, starting at J.";
+    assert!(output.stdout.contains(named), "{output}");
+
+    // API mode prints nothing, as before
+    let output = run(&home, &["-d", "-a", "true", "-t", alphabet]);
+    assert_eq!(output.stdout, "", "{output}");
 }
 
 #[test]
