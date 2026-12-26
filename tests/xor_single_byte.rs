@@ -165,7 +165,7 @@ fn reversed_flags_are_found_in_base64_and_hex() {
 #[test]
 fn reversed_cryptopals_hex() {
     assert_xored(
-        "6373b393a387e37383c36372d38273879383d3331343872b7f2b15187f36313337373b1",
+        &reverse("1b37373331363f78151b7f2b783431333d78397828372d363c78373e783a393b3736"),
         "Cooking MC's like a pound of bacon",
         0x58,
         true,
