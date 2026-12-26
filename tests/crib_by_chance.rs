@@ -148,7 +148,7 @@ fn short_cribs_still_find_what_can_be_read() {
 
 fn rare_cribs_find_what_nobody_can_read() {
     let flag = "AXO-{9f1c0b7de25a4483}";
-    let german = "Der Schatz liegt unter dem dritten Stein neben der Mauer.";
+    let german = "Der Schatz liegt hinter dem dritten Stein neben der Mauer.";
     let finnish = "Tapaamme huomenna vanhassa satamassa kello kahdeksan.";
     for (plaintext, crib) in [
         (flag, r"^AXO-\{"),

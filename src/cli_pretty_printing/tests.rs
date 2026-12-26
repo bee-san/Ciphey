@@ -156,5 +156,5 @@ fn control_characters_are_written_out() {
         without_controls("the\x1b[2J end\r\nof \u{9b}it\u{7f}"),
         "the\\u{1b}[2J end\\u{d}\nof \\u{9b}it\\u{7f}"
     );
-    assert_eq!(without_controls("caf\u{e9} \u{2615}"), "caf\u{e9} \u{2615}");
+    assert_eq!(without_controls("\u{fc}ber \u{2615}"), "\u{fc}ber \u{2615}");
 }

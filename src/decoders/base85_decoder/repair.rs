@@ -328,7 +328,7 @@ fn choose_by_neighbours(text: &[u8], bytes: &Bytes, groups: &mut [Group]) {
 fn as_english(text: &[u8], bytes: &Bytes) -> f64 {
     let read: String = text.iter().map(|&byte| char::from(byte)).collect();
     let mut before = b' ';
-    // The evidence reads across spaces: `behing the` has as many words as `behind the`
+    // The evidence reads across spaces: a word and half of the next one can make another
     let words = read.split(|c: char| !c.is_ascii_alphabetic() && c != '\'');
     let unknown = words.filter(|word| !word.is_empty() && !is_word(&word.to_ascii_lowercase()));
     let mut score = evidence(&read) - UNKNOWN_WORD * unknown.count() as f64;

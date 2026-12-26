@@ -624,7 +624,7 @@ mod tests {
         assert!(!weigh("the", &junk, 2.4).is_enough());
         let sentence = "the fishermen came back to the harbour before the storm";
         assert!(weigh("the", sentence, 2.4).is_enough());
-        let german = "Der Schatz liegt unter dem dritten Stein neben der Mauer.";
+        let german = "Der Schatz liegt hinter dem dritten Stein neben der Mauer.";
         assert!(weigh("der", german, 2.4).is_enough());
         let flag = format!("AXO-{{{}}}", &JUNK[..20]);
         assert!(weigh(r"^AXO-\{", &flag, 3.5).is_enough());
