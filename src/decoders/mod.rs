@@ -307,6 +307,8 @@ pub mod porta_decoder;
 pub mod trifid_decoder;
 /// The trithemius_decoder module cracks the Trithemius cipher (progressive Caesar)
 pub mod trithemius_decoder;
+/// The twin_hex_decoder module decodes Twin Hex (pairs of characters as base-36 numbers)
+pub mod twin_hex_decoder;
 /// The two_square_decoder module cracks the two-square cipher
 pub mod two_square_decoder;
 
@@ -516,6 +518,7 @@ use t9_decoder::T9Decoder;
 use tap_code_decoder::TapCodeDecoder;
 use trifid_decoder::TrifidDecoder;
 use trithemius_decoder::TrithemiusDecoder;
+use twin_hex_decoder::TwinHexDecoder;
 use two_square_decoder::TwoSquareDecoder;
 use unicode_escape_decoder::UnicodeEscapeDecoder;
 use unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
@@ -708,6 +711,8 @@ pub enum DecoderType {
     Utf7Decoder(utf7_decoder::Utf7Decoder),
     /// Bubble Babble decoder
     BubbleBabbleDecoder(bubble_babble_decoder::BubbleBabbleDecoder),
+    /// Twin Hex decoder
+    TwinHexDecoder(twin_hex_decoder::TwinHexDecoder),
     /// yEnc decoder
     YencDecoder(yenc_decoder::YencDecoder),
     /// uuencode decoder
@@ -1024,6 +1029,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "Bubble Babble",
             DecoderBox::new(Decoder::<BubbleBabbleDecoder>::new()),
+        ),
+        (
+            "Twin Hex",
+            DecoderBox::new(Decoder::<TwinHexDecoder>::new()),
         ),
         ("yEnc", DecoderBox::new(Decoder::<YencDecoder>::new())),
         (

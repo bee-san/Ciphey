@@ -119,6 +119,7 @@ use crate::decoders::t9_decoder::T9Decoder;
 use crate::decoders::tap_code_decoder::TapCodeDecoder;
 use crate::decoders::trifid_decoder::TrifidDecoder;
 use crate::decoders::trithemius_decoder::TrithemiusDecoder;
+use crate::decoders::twin_hex_decoder::TwinHexDecoder;
 use crate::decoders::two_square_decoder::TwoSquareDecoder;
 use crate::decoders::unicode_escape_decoder::UnicodeEscapeDecoder;
 use crate::decoders::unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
@@ -424,6 +425,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
     let uuencode = Decoder::<UuencodeDecoder>::new();
     let xxencode = Decoder::<XxencodeDecoder>::new();
     let yenc = Decoder::<YencDecoder>::new();
+    let twin_hex = Decoder::<TwinHexDecoder>::new();
     let bubble_babble = Decoder::<BubbleBabbleDecoder>::new();
     let reversedecoder = Decoder::<ReverseDecoder>::new();
     let reverse_each_word = Decoder::<ReverseEachWordDecoder>::new();
@@ -674,6 +676,7 @@ pub fn filter_and_get_decoders(_text_struct: &DecoderResult) -> Decoders {
             Box::new(base32),
             Box::new(base32_variants),
             Box::new(base36),
+            Box::new(twin_hex),
             Box::new(base45),
             Box::new(uuencode),
             Box::new(xxencode),

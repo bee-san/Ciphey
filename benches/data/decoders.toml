@@ -2030,6 +2030,21 @@ end
 '''
 expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
 
+# Twin Hex inputs come from TwinHexEncoder of https://github.com/htr-tech/0xTwin.
+[[case]]
+decoder = "Twin Hex"
+size = "medium"
+success = true
+input = "3dx56c25 5404vo2c 5dx27 5ok24 5gn5ec5e76cz5404va69x62o5rd53i5gn5ec1t 5tw1u 64p5tz2c 5dx25 4vkw0 6a05405lx6lc4vi51c4tc6a764j5ce"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+decoder = "Twin Hex"
+size = "long"
+success = true
+input = "2nd5zc56h21 65c4vi1t 6d05wt4vo55w1w 55v5wk5gu59c6a75ws11c4a76ao5bd6f921 68056650y6nk69x51c5wy1x 5tv5wk55w2c 56g6804vi51c5h02c 64p56b2c 5uo6i764r27 6d02f 5dt6806ht65c53j5tx2c 5uo5h0w0 6i16a05x16806nj6ao5dt6fd5tz2c 5uo5m65x32c 5dx23 56h27 62o56e5662c 5dx1v 5gw5dx63215 6806794vm50o56b2c 5ea5x15bc25 4vi6lc5zj67n5gi5ol1w 55v5wk5gu5bnw0 50o55v5mb1x 4v75c050h5tw5gk4vo5406a72b 55x2f 5dx6a056a21 6805ov5wr65c5op5lx11 5tz5op67c27 62o5r569v5dx65c4tc5m65x35s05z56ac56a5s067p50o1t 65c4vi1x 5r55gs1t 53864l67nw0 4vi51c67o5ww65c6i056621 68058p5tw65c67j5r96a05gu59c6a04vo2a 55t53n24 5gr5405zg4vd5uc56g68e19 5wz6805wm2c 5dx2c 5gt5406a05gz2c 4vf56b24 56b65c6a04vi1t 2b 55v5wu51o2f 5e150o25 4vf56b21 6805dt5tw6lc58v62o50h5zo6cy5406a054058s4vb1v 5dt5os5665b965o28 6d66q45405ed5uc65c4vi51c58v62o4vi6nj5tx2f 5e72b 6ad5r65ol65c4v764v67n1t 2b 6aa4vi5b92b 6aa5gu59c5gu1t 24 5wn1y 5gs54e"
+expected = "Ciphey is an automated decoding tool. You give it encrypted or encoded text and it tries to work out what was done to it, without you having to know the key or even the cipher. It searches through many possible decodings, checks each candidate to see whether it looks like English or matches a known pattern such as an email address, and stops when it finds something that reads like plaintext. Most of the time this takes less than a second, which makes it handy for capture the flag challenges, puzzle hunts and for anyone who stumbles across a strange string in a log file."
+
 # Bubble Babble inputs come from encode in npm bubble_babble 0.2.0.
 [[case]]
 decoder = "Bubble Babble"

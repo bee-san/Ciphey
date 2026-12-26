@@ -1292,6 +1292,17 @@ fn trithemius_cracks() {
 }
 
 #[test]
+fn twin_hex_decodes() {
+    // The README of https://github.com/htr-tech/0xTwin
+    assert_plaintext(
+        &twin_hex("2uk2h36s42zt3tr32r4pg43t3gf2mh3l42s26w0"),
+        "FLAG{THIS_IS_TWIN_CIPHER}",
+    );
+    assert_eq!(decoder_info("TwinHex").unwrap().name, "Twin Hex");
+    assert!(twin_hex("hello").is_empty());
+}
+
+#[test]
 fn two_square_cracks() {
     let decoded = two_square("HEDLXWSDJYANHOTKDG");
     assert_plaintext(&decoded, "HELPMEOBIWANKENOBI");

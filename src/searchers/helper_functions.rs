@@ -77,6 +77,7 @@ pub fn is_common_sequence(prev_decoder: &str, current_cipher: &str) -> bool {
         "Base32",
         "Base32 Variants",
         "Base36",
+        "Twin Hex",
         "Base45",
         "Base58 Bitcoin",
         "Base58 Ripple",
