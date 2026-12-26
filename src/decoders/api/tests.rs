@@ -1386,6 +1386,17 @@ fn vigenere_autokey_cracks() {
 }
 
 #[test]
+fn word_search_decodes() {
+    let decoded = word_search(
+        "laqdtlrj\nwrljavop\nnsoddjcl\ngayevaka\nztobtnen\nuupogete\nsrtcajmt\nanljxchy",
+    );
+    assert_plaintext(&decoded, "rocket meteor planet saturn");
+    assert_eq!(plaintext_key(&decoded), "columns=8");
+    assert!(word_search("Meet me at the old lighthouse after midnight").is_empty());
+    assert_eq!(decoder_info("word-search").unwrap().name, "Word search");
+}
+
+#[test]
 fn xor_repeating_key_cracks() {
     let decoded = xor_repeating_key(
         "32111713061f530417520115040b4f52041a174501000c1a1445171a00541e041301451b1545171a00541d0a11060d11010b430204070045141b111c531c0c074b",

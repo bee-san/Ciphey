@@ -404,8 +404,11 @@ pub mod yunying_decoder;
 pub mod morbit_decoder;
 /// The null_cipher_decoder module finds messages hidden in null ciphers such as acrostics
 pub mod null_cipher_decoder;
+
 /// The pollux_decoder module cracks the Pollux cipher (Morse encoded with digits)
 pub mod pollux_decoder;
+/// The word_search_decoder module finds the words hidden in a grid of letters
+pub mod word_search_decoder;
 
 use atbash_decoder::AtbashDecoder;
 use backslash_escape_decoder::BackslashEscapeDecoder;
@@ -527,6 +530,7 @@ use uuencode_decoder::UuencodeDecoder;
 use vigenere_autokey_decoder::VigenereAutokeyDecoder;
 use vigenere_decoder::VigenereDecoder;
 use whitespace_decoder::WhitespaceDecoder;
+use word_search_decoder::WordSearchDecoder;
 use xor_repeating_key_decoder::XorRepeatingKeyDecoder;
 use xor_single_byte_decoder::XorSingleByteDecoder;
 use xxencode_decoder::XxencodeDecoder;
@@ -814,6 +818,8 @@ pub enum DecoderType {
     T9Decoder(t9_decoder::T9Decoder),
     /// null cipher (acrostic) decoder
     NullCipherDecoder(null_cipher_decoder::NullCipherDecoder),
+    /// word search decoder
+    WordSearchDecoder(word_search_decoder::WordSearchDecoder),
     /// Pollux (Morse with digits) decoder
     PolluxDecoder(pollux_decoder::PolluxDecoder),
     /// Morbit (pairs of Morse symbols as digits) decoder
@@ -1216,6 +1222,10 @@ pub static DECODER_MAP: Lazy<HashMap<&str, DecoderBox>> = Lazy::new(|| {
         (
             "Null cipher",
             DecoderBox::new(Decoder::<NullCipherDecoder>::new()),
+        ),
+        (
+            "Word search",
+            DecoderBox::new(Decoder::<WordSearchDecoder>::new()),
         ),
         ("Pollux", DecoderBox::new(Decoder::<PolluxDecoder>::new())),
         ("Morbit", DecoderBox::new(Decoder::<MorbitDecoder>::new())),

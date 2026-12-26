@@ -79,6 +79,7 @@ pub const FITTING: &[&str] = &[
     "Beaufort",
     "Hill",
     "Null cipher",
+    "Word search",
     "simplesubstitution",
     "Monoalphabetic Substitution",
     "Repeating-key XOR",

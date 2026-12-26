@@ -127,6 +127,7 @@ use crate::decoders::uuencode_decoder::UuencodeDecoder;
 use crate::decoders::vigenere_autokey_decoder::VigenereAutokeyDecoder;
 use crate::decoders::vigenere_decoder::VigenereDecoder;
 use crate::decoders::whitespace_decoder::WhitespaceDecoder;
+use crate::decoders::word_search_decoder::WordSearchDecoder;
 use crate::decoders::xor_repeating_key_decoder::XorRepeatingKeyDecoder;
 use crate::decoders::xor_single_byte_decoder::XorSingleByteDecoder;
 use crate::decoders::xxencode_decoder::XxencodeDecoder;
@@ -1616,6 +1617,22 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "hi");
     /// ```
     whitespace: WhitespaceDecoder, aliases [], key None;
+
+    /// Finds the words hidden in a word search: a grid of letters with English words in straight
+    /// lines, in any of the eight directions. The rows can be on lines of their own or run
+    /// together. Short words that a grid of random letters has as well are left out. The key is
+    /// the number of columns.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::word_search(
+    ///     "GIASFCLFUBREHBERNPBCUWCJJCSOEMERIWLSNOTELEKSTMYY\
+    ///      RLXEPMONSTERMPTOPMDITMIEMAIOJHITSCIGARSUXRCOCDCW",
+    /// );
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "SPRING SKELETONS MONSTER CIGARS");
+    /// assert_eq!(plaintext.key.as_deref(), Some("columns=16"));
+    /// ```
+    word_search: WordSearchDecoder, aliases ["wordsearch", "word_find", "word_puzzle"], key None;
 
     /// Cracks XOR with a repeating key of 2 to 40 bytes, given as hex, Base64 or raw bytes.
     /// To decrypt with a known key, use
