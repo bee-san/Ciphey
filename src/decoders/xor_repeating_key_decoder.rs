@@ -26,6 +26,7 @@ use std::fmt::Write as _;
 use super::crack_results::CrackResult;
 use super::interface::Crack;
 use super::interface::Decoder;
+use super::xor_single_byte_decoder::is_flag_with_one_key;
 
 use log::{debug, trace};
 
@@ -606,12 +607,13 @@ fn has_flag_contents(view: &[u8], key: &[u8], prefix: &[u8]) -> bool {
 }
 
 /// Whether `view` is a CTF flag XORed with a single byte (or with none). The single-byte
-/// XOR cracker reports those; frequency analysis here would make letter soup of them.
+/// XOR cracker reports those; frequency analysis here would make letter soup of them, and the
+/// crib `flag{ciucyqZrcrvdig}` of `dice{always_partake}`.
 fn is_single_byte_flag(view: &[u8]) -> bool {
     FLAG_PREFIXES.iter().any(|prefix| {
         view.first()
             .is_some_and(|&first| decrypts_to_flag(view, &[first ^ prefix[0]], prefix))
-    })
+    }) || is_flag_with_one_key(view)
 }
 
 /// Keys of 2 or more bytes that decrypt `view` to a CTF flag, shortest first. Each key is
@@ -1299,6 +1301,11 @@ mod tests {
         let view = hex_bytes(SINGLE_BYTE_VECTORS[5]);
         assert!(is_single_byte_flag(&view));
         assert!(crib_keys(&view).is_empty());
+        // No flag word in front: a key of 5 bytes makes `flag{ciucyqZrcrvdig}` of it
+        let view = hex_bytes("d4d9d3d5cbd1dcc7d1c9c3efc0d1c2c4d1dbd5cd");
+        assert_eq!(crib_keys(&view).len(), 1);
+        assert!(is_single_byte_flag(&view));
+        assert!(view_candidates(&view).is_empty());
         // A plain flag is a flag XORed with 0
         assert!(is_single_byte_flag(FLAG_PLAINTEXT.as_bytes()));
         assert!(!is_single_byte_flag(&hex_bytes(FLAG_HEX)));

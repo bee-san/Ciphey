@@ -50,8 +50,12 @@ const URL: &str = "Uniform Resource Locator (URL)";
 /// Shown for the generic CTF flag pattern; the same name as pyWhat's own flag pattern.
 const CTF_FLAG: &str = "Capture The Flag (CTF) Flag";
 
-/// Whether `text` is a flag in any CTF's format, such as `picoCTF{...}` or `DUCTF{...}`:
-/// `^[A-Za-z][A-Za-z0-9_]{1,19}\{[^{}\n]{1,200}\}$`. pyWhat only knows the
+/// Symbols, besides ASCII letters and digits, that the prefix of a flag may have after its first
+/// letter: `AXO-{...}`, `flag:{...}`, `n00b_ctf{...}`.
+const FLAG_PREFIX_SYMBOLS: &str = "_-.:";
+
+/// Whether `text` is a flag in any CTF's format, such as `picoCTF{...}` or `AXO-{...}`:
+/// `^[A-Za-z][A-Za-z0-9_.:-]{1,19}\{[^{}\n]{1,200}\}$`. pyWhat only knows the
 /// formats of some CTFs.
 ///
 /// Written out by hand because the regex crate compiles a bounded repeat of a Unicode
@@ -67,7 +71,7 @@ fn matches_flag_pattern(text: &str) -> bool {
     let mut prefix_chars = prefix.chars();
     prefix_chars.next().is_some_and(|c| c.is_ascii_alphabetic())
         && (2..=20).contains(&prefix.len())
-        && prefix_chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+        && prefix_chars.all(|c| c.is_ascii_alphanumeric() || FLAG_PREFIX_SYMBOLS.contains(c))
         && !contents.contains(['{', '}', '\n'])
         && (1..=200).contains(&contents.chars().count())
 }
@@ -126,7 +130,7 @@ const FLAG_CONTENT_SYMBOLS: &str = "_-!?.@$#&+'";
 /// Without a flag word in the prefix, the contents may only be letters, digits and
 /// [`FLAG_CONTENT_SYMBOLS`]: ROT47 turns letters into braces and other symbols, so its
 /// junk often has a flag's shape (`zw{~|~vw|}`).
-fn is_ctf_flag(text: &str) -> bool {
+pub(crate) fn is_ctf_flag(text: &str) -> bool {
     let text = text.trim();
     if !matches_flag_pattern(text) {
         return false;
@@ -285,14 +289,17 @@ fn flag_prefix(flag: &str) -> String {
 }
 
 /// Whether a lower-case flag prefix has a flag word: it ends in `ctf` (`picoctf`,
-/// `ductf`, `ctf2024`) or `flag`, starts with `flag`, or is one of [`FLAG_PREFIXES`].
-/// Only whole prefixes and their ends count: `htb` inside `ohtbj00m3` is chance.
+/// `ductf`, `ctf2024`, `ctf-`) or `flag`, starts with `flag`, or is one of [`FLAG_PREFIXES`].
+/// Only whole prefixes and their ends count: `htb` inside `ohtbj00m3` is chance. So is a flag
+/// word behind punctuation: a transposition of junk gave `xhJnaMlJqqCj-cTf{...}`.
 fn flag_prefix_has_marker(prefix: &str) -> bool {
-    let word = prefix.trim_end_matches(|c: char| c.is_ascii_digit() || c == '_');
-    word.ends_with("ctf")
-        || word.ends_with("flag")
-        || word.starts_with("flag")
-        || FLAG_PREFIXES.contains(&word)
+    let word =
+        prefix.trim_end_matches(|c: char| c.is_ascii_digit() || FLAG_PREFIX_SYMBOLS.contains(c));
+    !word.contains(['-', '.', ':'])
+        && (word.ends_with("ctf")
+            || word.ends_with("flag")
+            || word.starts_with("flag")
+            || FLAG_PREFIXES.contains(&word))
 }
 
 /// Applies `f` to the alphabet position (0 to 25) of a lower-case ASCII letter.
@@ -878,6 +885,40 @@ mod tests {
     }
 
     #[test]
+    fn a_flag_prefix_may_have_punctuation() {
+        for flag in [
+            "AXO-{CIPHER_TITAN}", // asked on Discord
+            "SEKAI-{y0u_f0und_m3}",
+            "my-first.ctf:{h3ll0_w0rld}",
+            "SEKAI-{9cad68386d070c41}",
+            // A flag word makes any contents fine
+            "FLAG-{7e1b9e3a}",
+            "flag:{~|~}",
+            "picoCTF-2024{7e1b9e3a}",
+        ] {
+            assert_eq!(identify(flag).as_deref(), Some(CTF_FLAG), "{flag}");
+        }
+        for not_a_flag in [
+            "NKB-{PVCURE_GVGNA}", // ROT13 of the first one
+            "ZCL-{XRKSVI_GRGZM}", // Atbash of it
+            "synt-{7e1b9e3a}",    // ROT13 of `flag-{...}`
+            "SEKAI-{7e1b9e3a}",
+            "xhJnaMlJqqCj-cTf{gz30k3P3q7UkwCmQDcMb}", // a transposition of random letters
+            "-{hello_world}",
+            "-axo{hello_world}",
+            "a,b{hello_world}",
+            "AXO -{hello_world}",
+            "AXO-{hello_world",
+        ] {
+            assert_eq!(identify(not_a_flag), None, "{not_a_flag}");
+        }
+        assert!(is_marked_ctf_flag("HTB-{x}"));
+        assert!(!is_marked_ctf_flag("my-ctf{x}"));
+        assert!(!is_marked_ctf_flag("AXO-{x}"));
+        assert!(is_unmarked_ctf_flag("AXO-{x}"));
+    }
+
+    #[test]
     fn marked_and_unmarked_flags() {
         assert!(is_marked_ctf_flag("SECCON{x}"));
         assert!(is_marked_ctf_flag("picoCTF{b4s3_64_1s_fun}"));
@@ -904,7 +945,8 @@ mod tests {
 
     #[test]
     fn flag_pattern_matches_the_regex() {
-        let regex = regex::Regex::new(r"^[A-Za-z][A-Za-z0-9_]{1,19}\{[^{}\n]{1,200}\}$").unwrap();
+        let regex =
+            regex::Regex::new(r"^[A-Za-z][A-Za-z0-9_.:-]{1,19}\{[^{}\n]{1,200}\}$").unwrap();
         let mut texts: Vec<String> = [
             "flag{x}",
             "a{b}",
@@ -912,6 +954,10 @@ mod tests {
             "ab{c}",
             "1b{c}",
             "a-{c}",
+            "a:{c}",
+            "a.b{c}",
+            "a+{c}",
+            "-a{c}",
             "ab{c}d",
             "ab{c{d}",
             "ab{c}}",
@@ -933,7 +979,7 @@ mod tests {
         texts.push(format!("ab{{{}}}", "x".repeat(200)));
         texts.push(format!("ab{{{}}}", "x".repeat(201)));
         texts.push(format!("ab{{{}}}", "é".repeat(200)));
-        let alphabet: Vec<char> = "aZ09_{}-\n é".chars().collect();
+        let alphabet: Vec<char> = "aZ09_{}-.:+\n é".chars().collect();
         let mut seed: u64 = 0x1031;
         for len in 0..40 {
             for _ in 0..50 {

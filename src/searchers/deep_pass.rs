@@ -56,6 +56,9 @@ const TRANSPOSITIONS: &[&str] = &[
     "Redefence",
 ];
 
+/// A quick cracker that the first pass tries behind a [reversal](REVERSALS) already.
+const SINGLE_BYTE_XOR: &[&str] = &["Single-byte XOR"];
+
 /// The other quick crackers, under a millisecond for a sentence.
 const QUICK: &[&str] = &[
     "Porta",
@@ -67,7 +70,6 @@ const QUICK: &[&str] = &[
     "Keyboard shift",
     "Keyboard layout",
     "ASCII shift",
-    "Single-byte XOR",
     "Repeating-key XOR",
 ];
 
@@ -125,7 +127,7 @@ const STAGES: &[Stage] = &[
             &[&["Reverse"], fenced_key::CIPHERS, &["railfence"]],
             &[&["Reverse"], ONE_ALPHABET, TRANSPOSITIONS],
         ],
-        behind_encodings: &[LETTER_CIPHERS, TRANSPOSITIONS, QUICK],
+        behind_encodings: &[LETTER_CIPHERS, TRANSPOSITIONS, QUICK, SINGLE_BYTE_XOR],
     },
     Stage {
         chains: &[
@@ -385,6 +387,7 @@ mod tests {
             // Behind an encoding, with a cipher in front of it
             (&["caesar", "Base64"], "Vigenere"),
             (&["rot47", "Base32", "Base64"], "Columnar Transposition"),
+            (&["caesar", "Base64"], "Single-byte XOR"),
         ] {
             assert!(pass.allows(path, next), "{path:?} {next}");
         }
@@ -398,6 +401,8 @@ mod tests {
             (&["caesar"], "Base64"),
             // The first pass tries these
             (&["Reverse", "Base64"], "Vigenere"),
+            (&["Reverse"], "Single-byte XOR"),
+            (&["Reverse", "Base64"], "Single-byte XOR"),
             (&["caesar", "Base64"], "railfence"),
         ] {
             assert!(!pass.allows(path, next), "{path:?} {next}");

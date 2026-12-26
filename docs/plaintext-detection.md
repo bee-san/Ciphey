@@ -108,12 +108,13 @@ DTMF decoder still takes keys that lemmeknow 0.8's phone number pattern matches 
 dialled (`18005551234`), with the human checker's agreement.
 
 When pyWhat finds nothing, the checker looks for a **CTF flag** in any format,
-`^[A-Za-z][A-Za-z0-9_]{1,19}\{[^{}\n]{1,200}\}$` (matched by hand: the regex crate compiles
-the bounded repeat into hundreds of states). Caesar shifts, Atbash and Vigenère keep a
-flag's shape, so:
+`^[A-Za-z][A-Za-z0-9_.:-]{1,19}\{[^{}\n]{1,200}\}$` (matched by hand: the regex crate compiles
+the bounded repeat into hundreds of states), so `AXO-{...}` and `flag:{...}`
+are flags too. Caesar shifts, Atbash and Vigenère keep a flag's shape, so:
 
 - A prefix with a **flag word** (ending in `ctf` or `flag`, starting with `flag`, or `htb`,
   `thm`, `hackthebox`, `tryhackme`, `seccon`) makes any contents a flag: `picoCTF{7e1b9e3a}`.
+  Punctuation may come behind the flag word (`FLAG-{...}`), not in front of it.
 - A prefix that is a shift or an Atbash of a flag word (`synt`, `uozt`, `cvpbPGS`) is an
   encoded flag, not a flag.
 - A prefix without a flag word (`SEKAI`, `dice`, `ENO`) needs contents of letters, digits
@@ -131,6 +132,11 @@ flag's shape, so:
   is a small shift, mostly by one, of a number without an `f` (or without an `a`): inside
   Base64, the shifted flag is then taken for the real one. ROT18 changes digits, which a hash
   can't show, so it doesn't take such flags. Shorter hex (`SEKAI{7e1b9e3a}`) still needs a crib.
+- **Single-byte XOR** changes the braces like every other byte, so a flag is evidence for its key.
+  Reversed text behind it is taken as a flag by the rules above, without a flag word too, while
+  other crackers behind a reversal need letters that read as English. Of 5 million texts each of
+  11 kinds of junk, XOR made such a flag out of 1 in 47,000 lower case strings, and fewer of the
+  others.
 
 ### JSON
 
