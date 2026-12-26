@@ -2,6 +2,9 @@
    can't know about this site. */
 
 :root[data-theme^="tron-"] {
+  /* As tall in a narrow window as on a touch screen, which tron-ui sees to itself */
+  @media (max-width: 760px) { --tr-control: 44px; }
+
   /* The page stands on the Grid. It's still, and dim enough to read the footer on it */
   body { isolation: isolate; }
   body::before {

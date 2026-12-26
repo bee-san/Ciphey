@@ -40,7 +40,7 @@
   --tip: var(--text);
   --on-tip: var(--bg);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  @media (pointer: coarse) { --control: 44px; }
+  @media (pointer: coarse), (max-width: 760px) { --control: 44px; }
 
   body { caret-color: var(--accent-text); scrollbar-color: var(--border-strong) transparent; -webkit-tap-highlight-color: transparent; }
 
@@ -106,7 +106,6 @@
   .sidebar__logo { display: flex; align-items: center; gap: 10px; margin-bottom: var(--medium); color: var(--text); font-size: 1.5rem; font-weight: 800; letter-spacing: -0.025em; text-decoration: none; }
   .sidebar__logo::after { content: "Ciphey" / ""; }
   .sidebar__logo img { height: 40px; }
-  .sidebar__settings[aria-current] { background: var(--accent-soft); }
   /* With nothing in it yet, it isn't an area of its own */
   &:not(.has-history) .sidebar { background: transparent; }
   .history__list { border: 0; background: transparent; }
@@ -303,9 +302,7 @@
     .main { padding-top: 24px; }
   }
   @media (max-width: 480px) {
-    /* The bar has one row, also with History in it */
     .sidebar { padding-inline: 12px; }
-    .sidebar .button { padding-inline: 10px; }
     .sidebar__logo::after { content: none; }
     .answer__card { padding: 18px; }
     .answer__card > .answer__actions { margin-left: 0; }

@@ -202,7 +202,11 @@ function show(next: View): void {
   view = next;
   document.title = TITLES[next];
   for (const v of ["new", "result", "settings"] as const) byId(`view-${v}`).hidden = v !== next;
-  byId("open-settings").toggleAttribute("aria-current", next === "settings");
+  // An answer isn't one of these: it's marked in the history
+  for (const [id, of] of [["new", "new"], ["open-settings", "settings"]] as const) {
+    if (next === of) byId(id).setAttribute("aria-current", "page");
+    else byId(id).removeAttribute("aria-current");
+  }
   // The panel is about a box of the text that was on the page
   selected = null;
   panel.hide();

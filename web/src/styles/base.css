@@ -74,7 +74,7 @@
   --gutter: clamp(8px, 3vw, 18px);
 }
 /* Fingers need more than a mouse pointer does */
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 760px) {
   :root { --control: 44px; }
 }
 
