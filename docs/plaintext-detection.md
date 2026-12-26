@@ -258,7 +258,7 @@ The layers of a deep chain are long: 64 digits behind five of them were 5,036 ch
 follows a text of any length that encodings (or Reverse) led to. Behind a cipher it doesn't follow
 texts of 821 to 5,000 bytes, and the ciphers of any text over 820 bytes come after its encodings
 (`is_worth_following` and `LONG_DETOUR` in `src/searchers/astar.rs`), because each cipher makes up to 93
-texts that are as long. So ROT13 of Base64 of 1,000 characters isn't found, but Base64 of ROT13 is.
+texts that are as long. So ROT47 of 1,300 characters of Base64 isn't found, but Base64 of ROT47 is.
 
 #### What the English rules do
 
