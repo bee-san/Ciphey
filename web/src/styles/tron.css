@@ -37,6 +37,8 @@
   /* tron-ui only lights it for a mouse, and a finger's press would leave the site's dark hover */
   .button--primary:hover:not(:disabled) { background: color-mix(in srgb, var(--tr-accent) 72%, white); }
   .button--flat { padding: 0 10px; }
+  /* Where the site makes its controls taller, tron-ui's are too */
+  :is(.site-header__actions, .chat__bar, .chat__dock) { --tr-control: var(--control); }
   :is(.button--flat, .icon-button) .icon { width: var(--icon-flat); height: var(--icon-flat); stroke-width: 1.2; }
   :is(input, textarea, select):focus-visible { outline-width: 2px; }
   /* tron-ui dims these by their colours alone */

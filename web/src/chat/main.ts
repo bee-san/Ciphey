@@ -41,6 +41,8 @@ const dock = byId("dock");
 const list = byId("turns");
 const bar = byId("bar");
 const INPUT_LIMIT = inputLimit(memoryBudget(navigator as Navigator & { deviceMemory?: number }));
+/** Here the box is at the bottom of the window from the start, in reach of a thumb (chat.css). */
+const phone = window.matchMedia("(max-width: 640px)");
 /** A finger brings up a keyboard that covers half of the answer. */
 const touch = window.matchMedia("(pointer: coarse)");
 
@@ -280,8 +282,26 @@ function draw(): void {
     const view = views.get(turn.id);
     if (view instanceof CipheyTurnView) view.draw(turn === last);
   }
+  arrange();
   drawLatest();
 }
+
+/**
+ * Puts what belongs to a new chat around the box: under it, or over it on a phone, where the box is
+ * at the bottom. The elements move, not only their places, so that the Tab key goes the way the eye does.
+ */
+function arrange(): void {
+  const over = phone.matches && chat.turns.length === 0;
+  const setup = byId("setup");
+  // Moving what has the focus would lose it
+  if (over === (setup.parentElement !== dock)) return;
+  if (over) dock.before(setup, byId("examples"), byId("footer"));
+  else {
+    byId("offline").before(setup);
+    dock.after(byId("examples"), byId("footer"));
+  }
+}
+phone.addEventListener("change", arrange);
 
 const viewOf = (turn: CipheyTurn): CipheyTurnView | null => {
   const view = views.get(turn.id);
@@ -779,7 +799,7 @@ byId("examples-list").append(
         },
       },
       h("span", { class: "example__name" }, p.label),
-      h("span", { class: "example__text" }, p.message),
+      h("span", { class: "example__text" }, p.preview ?? p.message),
     ),
   ),
 );

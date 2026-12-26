@@ -3254,6 +3254,62 @@ await check("chat: on a phone the chats are a drawer, and what is behind it can�
   }),
 );
 
+await check("chat: a new chat has its box at the bottom of a phone and under the title elsewhere, with whole labels and examples", async () => {
+  const look = (page) =>
+    page.evaluate(() => {
+      const at = (id) => document.getElementById(id).getBoundingClientRect();
+      const label = document.getElementById("model-name");
+      const stops = [...document.querySelectorAll("#main :is(button, textarea, a, summary)")].filter((el) => el.checkVisibility());
+      const place = (id) => stops.findIndex((el) => el.closest(`#${id}`));
+      const small = [...document.querySelectorAll("#bar button")].filter((b) => b.checkVisibility() && Math.min(b.offsetWidth, b.offsetHeight) < 44);
+      const lines = document.createRange();
+      lines.selectNodeContents(label);
+      return {
+        dock: Math.round(at("dock").bottom - innerHeight),
+        order: ["setup", "examples", "composer"].sort((a, b) => place(a) - place(b)).join(),
+        seen: ["setup", "examples", "composer"].sort((a, b) => at(a).top - at(b).top).join(),
+        small: small.map((b) => b.id).join(),
+        label: `${label.textContent} ${lines.getClientRects().length} ${label.scrollWidth <= label.clientWidth}`,
+        cut: [...document.querySelectorAll(".example__text")].filter((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1).length,
+        note: parseFloat(getComputedStyle(document.getElementById("message-note")).fontSize) >= 14,
+      };
+    });
+  const whole = { small: "", label: "Connection 1 true", cut: 0, note: true };
+  const same = (a, b, what) => assert(Object.entries(b).every(([k, v]) => a[k] === v), `${what}: ${JSON.stringify(a)}`);
+  for (const saved of ["light", "tron-legacy", "miku", "lumon"]) {
+    for (const [width, height] of [[390, 844], [320, 640]]) {
+      await onChat(FOUND, { width, height, saved }, null, async (page) => {
+        same(await look(page), { ...whole, dock: 0, order: "setup,examples,composer" }, `${saved} ${width}`);
+      });
+    }
+  }
+  await onChat(FOUND, { width: 390, height: 844 }, null, async (page) => {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    assert((await look(page)).dock === 0, "the box isn’t at the bottom at the page’s end");
+    // The commands are over the box, in the window
+    await page.focus("#message");
+    await page.keyboard.type("/");
+    const over = await page.evaluate(() => [document.getElementById("commands").getBoundingClientRect(), document.getElementById("message").getBoundingClientRect()].map((r) => r.top));
+    assert(over[0] >= 0 && over[0] < over[1], `the commands are at ${over}`);
+    // A wider window: what is written and the focus stay
+    await page.setViewport({ width: 1280, height: 900 });
+    await page.waitForFunction(() => document.getElementById("setup").parentElement.id === "dock");
+    const wide = await look(page);
+    same(wide, { ...whole, order: "setup,composer,examples", seen: "setup,composer,examples" }, "1280");
+    assert((await page.evaluate(() => [document.activeElement.id, document.activeElement.value].join())) === "message,/", "the focus or the text was lost");
+  });
+  for (const path of ["ai/", "identify/"]) {
+    const page = await open(path, { width: 390, height: 844 });
+    try {
+      const sizes = await page.$$eval(".site-header__actions > *", (els) => els.map((el) => Math.min(el.offsetWidth, el.offsetHeight)));
+      assert(sizes.length === 2 && sizes.every((s) => s >= 44), `${path}: ${sizes}`);
+    } finally {
+      await page.closeAll();
+    }
+  }
+  return "4 themes";
+});
+
 await check("chat: what can go wrong with a service is explained in the conversation", async () => {
   const seen = [];
   for (const [error, title, says, action] of [
