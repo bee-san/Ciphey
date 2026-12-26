@@ -612,6 +612,24 @@ fn uncracked_hashes_come_back_with_their_types() {
     assert_eq!(client.shut_down().code(), Some(0));
 }
 
+/// From Discord: every character of Base58 once, so there is nothing to decode.
+#[test]
+fn an_alphabet_is_named() {
+    let mut client = initialized_client();
+    let text = "Jf2Pk7UqCZvHe1Nj6TpBYuGdzMi5SoAXtFcyLh4Rn9WsEbxKg3Qm8VrDaw";
+    let output = successful_call(&mut client, "decode", json!({ "text": text }));
+    assert_ne!(output["status"], "decoded", "{output}");
+    let order = "every 21st character of the usual order, starting at J";
+    let alphabet = json!({ "encoding": "Base58", "order": order });
+    assert_eq!(output["alphabet"], alphabet, "{output}");
+    assert_eq!(output.get("next_steps"), None, "{output}");
+
+    let output = successful_call(&mut client, "identify", json!({ "text": text }));
+    let name = &output["guesses"][0]["name"];
+    assert_eq!(name, "Base58 alphabet in another order", "{output}");
+    assert_eq!(client.shut_down().code(), Some(0));
+}
+
 #[test]
 fn decode_with_says_whether_each_candidate_is_plaintext() {
     let mut client = initialized_client();

@@ -53,6 +53,8 @@ Give the user the plaintext and the steps, for example "Base64, then Caesar with
 
 If it says `timed_out`, first call `decode` again with `timeout_secs: 30`. Pairs of ciphers and short substitutions come last in the search.
 
+If the answer has `alphabet`, stop there: the input is the alphabet of an encoding such as Base58, with every character once. It is the key to other texts, not a message. Tell the user, and ask for the text that belongs to it.
+
 Then go through these steps in order. Stop when you have a whole sentence that you can read.
 
 1. Read `near_misses`, the readings that Ciphey rejected, and each one backwards too (`reversed`). One that you can read as a whole sentence is very likely the answer, because chance doesn't write sentences. If two near misses differ in a letter, or a letter is off, take the reading that makes sense. Check it with `verify`, not by hand.

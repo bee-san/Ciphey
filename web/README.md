@@ -47,6 +47,9 @@ A text is identified first, and decoded only if nobody knows what it is:
    hex digits get here too: they're cracked if they're of a common password or of a word in the
    word lists.
 
+The alphabet of an encoding, in any order, has each character once and nothing in it to decode.
+`src/lib/alphabets.ts` knows those, and settles them before pyWhat is asked.
+
 An example runs as soon as it's pressed.
 
 On the page it's all one tool, Ciphey. The parts it's made of are named only in the credits,

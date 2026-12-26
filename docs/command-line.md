@@ -45,6 +45,15 @@ ciphey --guard -f email.txt              # what does this message hide? {"flags"
 
 `--guard` (Ciphey 0.14 or later) is for text that a stranger wrote and an AI model is about to read. It decodes everything encoded in a message, also in several layers or in invisible characters, and flags instructions to a model, secrets, shell commands, URLs and IP addresses. With `--redact-secrets` it also prints the message without its secrets. [docs/guard.md](guard.md) explains the answer and has how often it is right.
 
+The alphabet of an encoding has every character once and no message in it. Ciphey says so if it gets one, in any order, and `--json` has it as `alphabet`:
+
+```console
+$ ciphey -t Jf2Pk7UqCZvHe1Nj6TpBYuGdzMi5SoAXtFcyLh4Rn9WsEbxKg3Qm8VrDaw
+⛔️ ciphey has failed to decode the text.
+...
+This is the Base58 alphabet in another order: every 21st character of the usual order, starting at J. It has each character once, so it isn't an encoded message but the key to messages written with it.
+```
+
 ## 🎯 Crib and regex mode
 
 <a href="https://cdn.jsdelivr.net/gh/bee-san/Ciphey@d41d19946234477346fede14dadf8c351cc469e6/media/tui-video/out/crib.mp4"><img src="https://cdn.jsdelivr.net/gh/bee-san/Ciphey@d41d19946234477346fede14dadf8c351cc469e6/media/tui-video/out/crib.gif" alt="A terminal runs ciphey -t on a Base64 string with -r 'picoCTF\{'. Ciphey reports 'Regex matched: picoCTF\{', asks about 'picoCTF{b4s3_64_1s_fun}', and prints it as the plaintext, decoded with Base64."></a>

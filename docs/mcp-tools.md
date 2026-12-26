@@ -37,6 +37,8 @@ A `decode` result looks like this. `status` is `decoded`, `not_found` or `timed_
 }
 ```
 
+Some texts have no plaintext because they are the alphabet of an encoding: Base32, Base36, Base58, Base62, Base64 or Base64url, with every character once, in any order. `alphabet` then says which one, and how it is ordered: `{ "encoding": "Base58", "order": "every 21st character of the usual order, starting at J" }`. The answer has no `near_misses` or `next_steps`, because there is nothing to find.
+
 If nothing was found, the answer says what the search did, so that an assistant knows what to try next. This is what it has for `Z3YgZm4gdGFieSBmbg==`, besides the empty fields:
 
 ```json

@@ -1,6 +1,7 @@
 // What a text is, for the answer at the top of the page: a hash, a token, a format pyWhat
 // knows, or what Ciphey's own checkers accepted, with a sentence that explains it.
 
+import { aboutAlphabet, nameAlphabet } from "./alphabets";
 import { nameHash } from "./hashes";
 import type { DecodeResult, IdentifyMatch } from "./protocol";
 
@@ -100,7 +101,8 @@ export function identifyLocally(text: string): Identity | null {
       about: HASH,
     };
   }
-  return null;
+  const alphabet = nameAlphabet(text);
+  return alphabet && { label: alphabet.name, kind: "sure", about: aboutAlphabet(alphabet) };
 }
 
 /** pyWhat's matches that are the whole of `text`, the most specific first. */

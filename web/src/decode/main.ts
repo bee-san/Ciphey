@@ -339,11 +339,13 @@ function submit(options: DecodeOptions): void {
   }
   const text = input.value;
   const session = newSession(crypto.randomUUID(), Date.now(), text, file);
-  session.identity = identifyLocally(text);
+  const known = identifyLocally(text);
+  // With a crib set, the reader is after something else than what the text looks like
+  session.identity = known?.kind === "sure" && options.regex ? null : known;
   shown = { session, tree: new Tree(session), options, error: null, elapsedMs: 0, note: null };
   if (settingsView.settings.keepHistory) past.add(session);
-  // Salted hashes such as bcrypt say what they are; plain hex could still be encoded bytes
-  if (session.identity?.kind === "hash" && !/^\s*[0-9a-f]+\s*$/i.test(text)) {
+  // Alphabets and salted hashes such as bcrypt say what they are; plain hex could still be encoded bytes
+  if (session.identity?.kind === "sure" || (session.identity?.kind === "hash" && !/^\s*[0-9a-f]+\s*$/i.test(text))) {
     session.ending = "identified";
     persist();
   } else {

@@ -29,6 +29,7 @@
 //! | [`guard::guard`] | what is hidden in this message, and is any of it an instruction, a secret, a command? |
 //! | [`verify::verify`] | does this decoding path really give this plaintext? |
 
+pub mod alphabet;
 pub mod decode;
 pub mod decode_with;
 pub mod detect;
@@ -42,6 +43,7 @@ pub mod identify;
 pub mod not_found;
 pub mod verify;
 
+pub use alphabet::{encoding_alphabet, EncodingAlphabet};
 pub use decode::{Alternative, DecodeOutput, DecodeStatus, DecodeStep};
 pub use decode_with::{
     CandidateOutput, DecodeWithOutput, DecodeWithStatus, DecoderInfo, DecoderList, DecoderRun,
