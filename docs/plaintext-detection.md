@@ -114,7 +114,8 @@ are flags too. Caesar shifts, Atbash and Vigenère keep a flag's shape, so:
 
 - A prefix with a **flag word** (ending in `ctf` or `flag`, starting with `flag`, or `htb`,
   `thm`, `hackthebox`, `tryhackme`, `seccon`) makes any contents a flag: `picoCTF{7e1b9e3a}`.
-  Punctuation may come behind the flag word (`FLAG-{...}`), not in front of it.
+  With punctuation only `flag-{...}` and `flag:{...}` do: keys that made `thm-{...}` of three
+  random letters and a hyphen were wrong.
 - A prefix that is a shift or an Atbash of a flag word (`synt`, `uozt`, `cvpbPGS`) is an
   encoded flag, not a flag.
 - A prefix without a flag word (`SEKAI`, `dice`, `ENO`) needs contents of letters, digits

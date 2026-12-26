@@ -289,17 +289,22 @@ fn flag_prefix(flag: &str) -> String {
 }
 
 /// Whether a lower-case flag prefix has a flag word: it ends in `ctf` (`picoctf`,
-/// `ductf`, `ctf2024`, `ctf-`) or `flag`, starts with `flag`, or is one of [`FLAG_PREFIXES`].
-/// Only whole prefixes and their ends count: `htb` inside `ohtbj00m3` is chance. So is a flag
-/// word behind punctuation: a transposition of junk gave `xhJnaMlJqqCj-cTf{...}`.
+/// `ductf`, `ctf2024`) or `flag`, starts with `flag`, or is one of [`FLAG_PREFIXES`].
+/// Only whole prefixes and their ends count: `htb` inside `ohtbj00m3` is chance.
+///
+/// With punctuation only `flag-{...}` and `flag:{...}` do. The words of three letters come out of
+/// junk: 6 of 400 texts like `muv-{4RVdGwjd1wzP}` had a key that made `thm-`, `htb-` or `ctf-` of
+/// them, and a transposition gave `xhJnaMlJqqCj-cTf{...}`.
 fn flag_prefix_has_marker(prefix: &str) -> bool {
-    let word =
-        prefix.trim_end_matches(|c: char| c.is_ascii_digit() || FLAG_PREFIX_SYMBOLS.contains(c));
-    !word.contains(['-', '.', ':'])
-        && (word.ends_with("ctf")
-            || word.ends_with("flag")
-            || word.starts_with("flag")
-            || FLAG_PREFIXES.contains(&word))
+    const PUNCTUATION: [char; 3] = ['-', '.', ':'];
+    if prefix.contains(PUNCTUATION) {
+        return prefix.trim_end_matches(PUNCTUATION) == "flag";
+    }
+    let word = prefix.trim_end_matches(|c: char| c.is_ascii_digit() || c == '_');
+    word.ends_with("ctf")
+        || word.ends_with("flag")
+        || word.starts_with("flag")
+        || FLAG_PREFIXES.contains(&word)
 }
 
 /// Applies `f` to the alphabet position (0 to 25) of a lower-case ASCII letter.
@@ -894,7 +899,8 @@ mod tests {
             // A flag word makes any contents fine
             "FLAG-{7e1b9e3a}",
             "flag:{~|~}",
-            "picoCTF-2024{7e1b9e3a}",
+            // Without one the contents decide
+            "picoCTF-2024{hello_world}",
         ] {
             assert_eq!(identify(flag).as_deref(), Some(CTF_FLAG), "{flag}");
         }
@@ -903,6 +909,7 @@ mod tests {
             "ZCL-{XRKSVI_GRGZM}", // Atbash of it
             "synt-{7e1b9e3a}",    // ROT13 of `flag-{...}`
             "SEKAI-{7e1b9e3a}",
+            "thm-{4SMaPrea1rgI}", // Affine made it of `muv-{4RVdGwjd1wzP}`
             "xhJnaMlJqqCj-cTf{gz30k3P3q7UkwCmQDcMb}", // a transposition of random letters
             "-{hello_world}",
             "-axo{hello_world}",
@@ -912,7 +919,8 @@ mod tests {
         ] {
             assert_eq!(identify(not_a_flag), None, "{not_a_flag}");
         }
-        assert!(is_marked_ctf_flag("HTB-{x}"));
+        assert!(is_marked_ctf_flag("Flag-{x}"));
+        assert!(!is_marked_ctf_flag("HTB-{x}"));
         assert!(!is_marked_ctf_flag("my-ctf{x}"));
         assert!(!is_marked_ctf_flag("AXO-{x}"));
         assert!(is_unmarked_ctf_flag("AXO-{x}"));
