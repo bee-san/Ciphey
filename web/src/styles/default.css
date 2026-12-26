@@ -201,6 +201,8 @@
   .answer__card .button--primary { background: var(--button); color: var(--text); }
   .answer__card .button--primary:is(:hover, :active):not(:disabled) { background: var(--surface-hover); }
   .answer__card :is(.answer__actions, .actions) > .button:first-child { background: var(--on-accent); color: var(--accent); }
+  /* The fill of the others is close to the card's: a line shows where they end */
+  .answer__card .answer__actions > .button:not(:first-child) { border-color: color-mix(in srgb, var(--on-accent) 60%, var(--accent)); }
   .answer__card:has(#details-open:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
   .answer__card .answer__main { gap: var(--medium); }
   /* What is encoded is in the fixed-width font. What it says is set as text */
@@ -215,14 +217,15 @@
   /* --- The steps --- */
 
   .graph-head { margin-bottom: var(--large); }
-  .graph-tools { flex: 1 1 auto; justify-content: space-between; row-gap: var(--small); margin-inline: -10px; }
+  /* The last icon's drawing, not its button, is in line with the graph's edge */
+  .graph-tools { flex: 1 1 auto; }
   .graph-tools .button { padding-inline: 10px; font-size: 0.875rem; }
-  .graph-tools .zoom { gap: 0; margin-left: auto; padding: 0; border: 0; }
+  .graph-tools .zoom { gap: 0; margin: 0 -10px 0 auto; padding: 0; border: 0; }
   .graph { background: var(--surface-sunken); }
   .graph__line--path { stroke-width: 2.5; }
-  .box { background: var(--surface); }
+  .box:not([aria-pressed="true"]) { background: var(--surface); }
   .box__name { font-weight: 600; }
-  .box--answer { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .box--answer, .box--answer:not([aria-pressed="true"]) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .box--answer :is(.box__text, .box__tag) { color: inherit; }
   .box--answer:hover { border-color: var(--text); }
   /* Selected, it stays filled and gets a second line inside its frame */
