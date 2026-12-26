@@ -37,8 +37,6 @@ A text is identified first, and decoded only if nobody knows what it is:
    [hashcat's list](https://hashcat.net/wiki/doku.php?id=example_hashes): it does what
    Name That Hash (GPL-3.0) does, but has none of its code or data. Ciphey's hash cracker, in
    step 3, does use the name-that-hash crate.
-   `src/lib/alphabets.ts` knows the alphabet of an encoding, in any order: it has each character
-   once, and nothing in it to decode.
 2. **pyWhat** names formats. A match of the whole text with a rarity of 0.9 or more settles
    what the text is, and Ciphey is never asked: an AWS access key is an AWS access key, even
    if some decoder can turn it into letters that look like words. (With a required text set
@@ -47,6 +45,9 @@ A text is identified first, and decoded only if nobody knows what it is:
 3. **Ciphey** searches what pyWhat didn't know. Its plaintext is the answer. Hashes written as
    hex digits get here too: they're cracked if they're of a common password or of a word in the
    word lists.
+
+The alphabet of an encoding, in any order, has each character once and nothing in it to decode.
+`src/lib/alphabets.ts` knows those, and settles them before pyWhat is asked.
 
 An example runs as soon as it's pressed.
 
