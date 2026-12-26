@@ -735,6 +735,12 @@ const CRACKERS: &[(&str, &str, f64, bool)] = &[
         0.45,
         false,
     ),
+    (
+        "Word search",
+        "Word search (words hidden in a grid of letters)",
+        0.75,
+        false,
+    ),
 ];
 
 /// Guesses from the index of coincidence and letter frequencies of `letters` (upper case).

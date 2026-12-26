@@ -7,7 +7,7 @@
 - [Python](python.md): the `ciphey` package on PyPI, and coming from Ciphey 5
 - [Rust library](library.md), and its [API on docs.rs](https://docs.rs/ciphey)
 - [MCP server](mcp.md): set it up in Claude, Codex, Kiro and other clients. [Its tools and their answers](mcp-tools.md)
-- [What it can read](decoders.md): all 135 decoders, and the formats it recognises
+- [What it can read](decoders.md): all 136 decoders, and the formats it recognises
 - [Guard](guard.md): check a message for hidden instructions, secrets and commands before an AI model reads it
 - [Good to know](limits.md): what it gets wrong, and what helps
 

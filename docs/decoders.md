@@ -8,7 +8,7 @@ Binary data behind Base64 doesn't stop it: `aGVsbG8=]ÒC` gives `hello`. What fo
 
 There is also a timer: if Ciphey hasn't found anything after 5 seconds, it stops and says so (`-c` changes the limit).
 
-It knows 135 decoders and crackers:
+It knows 136 decoders and crackers:
 
 | Kind | Decoders |
 | --- | --- |
@@ -20,7 +20,7 @@ It knows 135 decoders and crackers:
 | XOR and bits | Single-byte XOR, repeating-key XOR, bitwise rotate and NOT |
 | Compression | Gzip, Zlib, raw DEFLATE, Bzip2, XZ and LZMA, Zstandard, LZ4, LZ-String, Burrows-Wheeler transform |
 | Hashes | MD5, NTLM, MD4, SHA-1, SHA-224, SHA-256, SHA-384 and SHA-512, cracked with a wordlist (`--wordlist`). A hash behind encodings is shown even if it can't be cracked |
-| Text tricks | Leetspeak, Pig Latin, Kenny code, Unicode fancy text, upside-down text, Zalgo text, zero-width characters, null ciphers (acrostics), keyboard shifts and layouts, Morse or binary written with other symbols |
+| Text tricks | Leetspeak, Pig Latin, Kenny code, Unicode fancy text, upside-down text, Zalgo text, zero-width characters, null ciphers (acrostics), word searches (a grid of letters), keyboard shifts and layouts, Morse or binary written with other symbols |
 | Programs | Brainfuck and its dialects, Ook!, Whitespace and Malbolge (it runs the program); JSFuck, AAEncode and JJEncode (it gives back the JavaScript, without running it) |
 
 ## 🕵️ Knows what it found
