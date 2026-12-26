@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { identifies } from "../../src/decode/keys";
 import { hashList, nameHash } from "../../src/lib/hashes";
 import { pairs, rule } from "../../src/lib/how";
-import { acceptedAs, explain, identifyByFormat, identifyLocally, insideMatches, isJwt } from "../../src/lib/identity";
+import { acceptedAs, explain, identifyByFormat, identifyLocally, insideMatches, isJwt, originTrialExpiry } from "../../src/lib/identity";
 import { BOX, edges, layout } from "../../src/lib/layout";
 import type { DecodeResult, IdentifyMatch } from "../../src/lib/protocol";
 import { answerOf, capped, chainTo, Graft, groupByDay, MAX_SESSIONS, newSession, parseHistory, type Session, summary, Tree, trimmed } from "../../src/lib/session";
@@ -62,6 +62,17 @@ describe("identity", () => {
     expect(isJwt("www.example.com")).toBe(false);
     expect(isJwt("eyJ4IjoxfQ.eyJhIjoxfQ.c2ln")).toBe(false); // no alg
     expect(identifyLocally("just words")).toBeNull();
+  });
+  it("knows a Chrome origin trial token by its layout, and when it expires", () => {
+    const token = "A7vZI3v+Gz7JfuRolKNM4Aff6zaGuT7X0mf3wtoZTnKv6497cVMnhy03KDqX7kBz/q/iidW7srW31oQbBt4VhgoAAACUeyJvcmlnaW4iOiJodHRwczovL3d3dy5nb29nbGUuY29tOjQ0MyIsImZlYXR1cmUiOiJEaXNhYmxlVGhpcmRQYXJ0eVN0b3JhZ2VQYXJ0aXRpb25pbmczIiwiZXhwaXJ5IjoxNzU3OTgwODAwLCJpc1N1YmRvbWFpbiI6dHJ1ZSwiaXNUaGlyZFBhcnR5Ijp0cnVlfQ==";
+    expect(originTrialExpiry(token)?.toISOString()).toBe("2025-09-16T00:00:00.000Z");
+    expect(originTrialExpiry(` ${token.replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_")}\n`)).not.toBeNull();
+    expect(identifyLocally(token)).toMatchObject({ label: "Origin Trial Token", kind: "text" });
+    expect(identifyLocally(token)?.about).toContain("This one expired on 16 September 2025.");
+    expect(originTrialExpiry(token.slice(0, -8))).toBeNull(); // cut short
+    expect(originTrialExpiry(token.replace("A7", "B7"))).toBeNull(); // another version
+    expect(originTrialExpiry(token.replace("AAACU", "AAACV"))).toBeNull(); // a wrong length
+    expect(originTrialExpiry(`A7${"A".repeat(200)}`)).toBeNull();
   });
   it("lets only a rare format of the whole text settle what it is", () => {
     const key = "AKIAIOSFODNN7EXAMPLE";

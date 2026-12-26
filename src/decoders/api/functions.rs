@@ -69,6 +69,7 @@ use crate::decoders::hill_decoder::HillDecoder;
 use crate::decoders::html_entity_decoder::HtmlEntityDecoder;
 use crate::decoders::jjencode_decoder::JJEncodeDecoder;
 use crate::decoders::jsfuck_decoder::JsFuckDecoder;
+use crate::decoders::json_after_binary_decoder::JsonAfterBinaryDecoder;
 use crate::decoders::jwt_decoder::JwtDecoder;
 use crate::decoders::kenny_code_decoder::KennyCodeDecoder;
 use crate::decoders::keyboard_layout_decoder::KeyboardLayoutDecoder;
@@ -90,6 +91,7 @@ use crate::decoders::nihilist_substitution_decoder::NihilistSubstitutionDecoder;
 use crate::decoders::null_cipher_decoder::NullCipherDecoder;
 use crate::decoders::octal_decoder::OctalDecoder;
 use crate::decoders::ook_decoder::OokDecoder;
+use crate::decoders::origin_trial_decoder::OriginTrialDecoder;
 use crate::decoders::periodic_table_decoder::PeriodicTableDecoder;
 use crate::decoders::pig_latin_decoder::PigLatinDecoder;
 use crate::decoders::playfair_decoder::PlayfairDecoder;
@@ -916,6 +918,17 @@ decoder_functions! {
     /// ```
     jsfuck: JsFuckDecoder, aliases [], key None;
 
+    /// Finds a JSON object behind binary data, such as a signature or a length, in Base64 or
+    /// hex. The object has to be complete and to end where the data ends. The binary data is
+    /// left out.
+    ///
+    /// ```
+    /// // Four bytes that aren't text, then the JSON
+    /// let decoded = ciphey::decoders::json_after_binary("VbAa93sidXNlciI6ImFsaWNlIn0=");
+    /// assert_eq!(decoded.plaintext().unwrap().text, r#"{"user":"alice"}"#);
+    /// ```
+    json_after_binary: JsonAfterBinaryDecoder, aliases ["binary_json"], key None;
+
     /// Decodes the payload of a JSON Web Token. The signature isn't checked. The key is the
     /// decoded header.
     ///
@@ -1179,6 +1192,22 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "hi");
     /// ```
     ook: OokDecoder, aliases ["short_ook"], key None;
+
+    /// Reads the JSON in a Chrome origin trial token: the site, the feature and when the token
+    /// expires. The signature isn't checked. [`explain`](crate::agent::explain::explain)
+    /// gives each part by itself.
+    ///
+    /// ```
+    /// // Chromium's own test token
+    /// let decoded = ciphey::decoders::origin_trial_token(
+    ///     "Ap+Q/Qm0ELadZql+dlEGSwnAVsFZKgCEtUZg8idQC3uekkIeSZIY1tftoYdrwhqj7FO5L22sNvkZZnacLvmfNwsAAABZeyJvcmlnaW4iOiAiaHR0cHM6Ly92YWxpZC5leGFtcGxlLmNvbTo0NDMiLCAiZmVhdHVyZSI6ICJGcm9idWxhdGUiLCAiZXhwaXJ5IjogMTQ1ODc2NjI3N30=",
+    /// );
+    /// assert_eq!(
+    ///     decoded.plaintext().unwrap().text,
+    ///     r#"{"origin": "https://valid.example.com:443", "feature": "Frobulate", "expiry": 1458766277}"#
+    /// );
+    /// ```
+    origin_trial_token: OriginTrialDecoder, aliases ["origin_trial"], key None;
 
     /// Decodes atomic numbers to the element symbols that spell the text, in upper case.
     /// Element symbols that stand for ASCII codes come back as those numbers, which

@@ -313,6 +313,7 @@ const PRIORS: &[(f64, &[&str])] = &[
         0.97,
         &[
             "JWT",
+            "Origin Trial Token",
             "MIME Encoded-Word",
             "Uuencode",
             "AAEncode",
@@ -368,6 +369,7 @@ const PRIORS: &[(f64, &[&str])] = &[
             "Upside-down Text",
             "Zalgo Text",
             "Runic",
+            "JSON after binary",
         ],
     ),
     (
@@ -925,6 +927,23 @@ mod tests {
             found.guesses.iter().all(|g| g.kind != "cipher"),
             "{found:?}"
         );
+    }
+
+    #[test]
+    fn origin_trial_tokens_are_named() {
+        let token = "A7vZI3v+Gz7JfuRolKNM4Aff6zaGuT7X0mf3wtoZTnKv6497cVMnhy03KDqX7kBz/q/iidW7srW31oQbBt4VhgoAAACUeyJvcmlnaW4iOiJodHRwczovL3d3dy5nb29nbGUuY29tOjQ0MyIsImZlYXR1cmUiOiJEaXNhYmxlVGhpcmRQYXJ0eVN0b3JhZ2VQYXJ0aXRpb25pbmczIiwiZXhwaXJ5IjoxNzU3OTgwODAwLCJpc1N1YmRvbWFpbiI6dHJ1ZSwiaXNUaGlyZFBhcnR5Ijp0cnVlfQ==";
+        let found = identify(token);
+        let top = &found.guesses[0];
+        assert_eq!(top.name, "Origin Trial Token");
+        assert!(top.confidence > 0.95, "{top:?}");
+        assert!(top
+            .preview
+            .as_deref()
+            .unwrap()
+            .starts_with("{\"origin\":\"https://www.google.com:443\""));
+        // Another version isn't one, but the JSON is still there
+        let found = identify(&token.replacen("A7", "B7", 1));
+        assert_eq!(found.guesses[0].name, "JSON after binary");
     }
 
     #[test]

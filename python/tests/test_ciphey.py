@@ -237,6 +237,19 @@ class OtherTools(unittest.TestCase):
     def test_explain(self):
         self.assertIsNotNone(ciphey.explain("1700000000")["timestamp"])
 
+    def test_origin_trial_token(self):
+        token = (
+            "A7vZI3v+Gz7JfuRolKNM4Aff6zaGuT7X0mf3wtoZTnKv6497cVMnhy03KDqX7kBz/q/iidW7srW31oQbBt4VhgoAAACU"
+            "eyJvcmlnaW4iOiJodHRwczovL3d3dy5nb29nbGUuY29tOjQ0MyIsImZlYXR1cmUiOiJEaXNhYmxlVGhpcmRQYXJ0eVN0b3JhZ2VQYXJ0aXRpb25pbmczIiwiZXhwaXJ5IjoxNzU3OTgwODAwLCJpc1N1YmRvbWFpbiI6dHJ1ZSwiaXNUaGlyZFBhcnR5Ijp0cnVlfQ=="
+        )
+        answer = ciphey.decode(token, timeout_secs=30)
+        self.assertEqual(answer["path"][0]["decoder"], "Origin Trial Token")
+        self.assertIn('"origin":"https://www.google.com:443"', answer["plaintext"])
+        self.assertEqual(ciphey.identify(token)["guesses"][0]["name"], "Origin Trial Token")
+        parts = ciphey.explain(token)["origin_trial"]
+        self.assertEqual(parts["feature"], "DisableThirdPartyStoragePartitioning3")
+        self.assertEqual(parts["validity"], "expired on 2025-09-16T00:00:00Z")
+
     def test_encode_is_the_reverse_of_decode_with(self):
         self.assertEqual(ciphey.encode("base64", "hello there general")["text"], HELLO)
         encoded = ciphey.encode("vigenere", "attack at dawn", key="LEMON")["text"]

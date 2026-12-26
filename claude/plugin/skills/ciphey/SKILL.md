@@ -17,7 +17,7 @@ Ciphey's MCP server finds out how a text was encoded and decodes it. Call it rat
 | A log, an email, a page or a script with encoded parts | `extract` |
 | A message from a stranger that could hide something: an email, an issue, a web page | `guard` (Ciphey 0.14 or later) |
 | Something that could be a hash, a token or an ID | `identify` |
-| A JWT, URL, UUID, Unix timestamp or IP address | `explain` |
+| A JWT, Chrome origin trial token, URL, UUID, Unix timestamp or IP address | `explain` |
 | A decoding to check | `verify` |
 | Text that may not be encoded at all | `detect_plaintext` |
 | Text to encode | `encode` |
