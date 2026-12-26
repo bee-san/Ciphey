@@ -282,12 +282,15 @@ The pages behave as the [KDE Human Interface Guidelines](https://develop.kde.org
 look like themselves:
 
 - **Looks.** [The default theme](#the-default-theme)'s are its own, and so are the other themes'.
-  Line icons are on a 16-unit grid, and controls are 44 px tall on touch screens in every theme.
-  The buttons of a page's header and the chat's bar are 44 px with a mouse too, and so is what is
-  in the chat's box in a window up to 640 px wide.
-- **Layout.** History in a sidebar at the left, the content in the middle, and the panel of
-  the selected box at the right; on a narrow window the sidebar becomes a toolbar, and up to 640 px
-  the tree of steps a list. Settings
+  Line icons are on a 16-unit grid, and controls are 44 px tall on touch screens and in
+  narrow windows (up to 760 px) in every theme. The buttons of a page's header and the chat's
+  bar are 44 px with a mouse too, and so is what is in the chat's box in a window up to 640 px
+  wide.
+- **Layout.** A sidebar at the left, the content in the middle, and the panel of the selected
+  box at the right; on a narrow window the sidebar becomes a toolbar, and up to 640 px the tree
+  of steps a list. The home page's sidebar starts with where to go (New Scan, Chat, Settings),
+  in one group of flat buttons with the current one marked, and the history is under it. They
+  aren't filled, since a view has one main button: on the home page that's Identify. Settings
   is a form with each label in front of its control.
 - **Controls.** Every text button has an icon and no two visible ones share one; a button
   with only an icon has a tooltip on hover and on keyboard focus. Switches are for settings
@@ -762,6 +765,9 @@ The target is WCAG 2.2 AA.
 
 - every example on the home page is identified or decoded as `src/decode/examples.ts` says,
   and the path shows each layer in one row;
+- on the home page every control is at least 44 px tall at 390 and 320 px, but for links in a
+  sentence, the sidebar has no gap in it, Identify is the only main button, and New Scan or Settings
+  is marked as the current one;
 - a selected box explains its step, can be decoded by hand and searched from, and its branch
   can be removed; zoom, Fit, Show Path Only and the arrow keys work;
 - on a phone the steps are a list with every step in it, nothing sticks out, and every button of the

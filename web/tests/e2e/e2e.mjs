@@ -400,6 +400,43 @@ await check("home: Ciphey loads, and a first visit gets the introduction", async
   return first[0];
 });
 
+// The sidebar holds what leads somewhere, in one group, and only the box has a main button
+for (const [width, height, saved] of [[390, 844], [320, 700], [1280, 900], [390, 844, "tron-legacy"], [390, 844, "barbie"]]) {
+  await check(`home: the controls at ${width} px${saved ? `, ${saved}` : ""}`, async () => {
+    const page = await open("", { width, height, saved });
+    try {
+      const look = () =>
+        page.evaluate(() => {
+          const seen = [...document.querySelectorAll("a, button, summary, textarea, input")].filter((el) => el.checkVisibility() && !el.matches(".skip-link"));
+          const name = (el) => el.innerText.trim() || el.id || el.className;
+          const at = (el) => el.getBoundingClientRect();
+          const nav = [...document.querySelectorAll(".sidebar__logo, .sidebar__item")].filter((el) => el.checkVisibility()).map(at);
+          return {
+            // A link in a sentence is as tall as its line
+            short: seen.filter((el) => getComputedStyle(el).display !== "inline" && at(el).height < 44).map((el) => `${name(el)} ${at(el).height}`),
+            gap: Math.max(...nav.slice(1).map((r, i) => r.top - nav[i].bottom)),
+            main: seen.filter((el) => el.matches(".button--primary")).map(name).join(),
+            current: [...document.querySelectorAll('.sidebar__item[aria-current="page"]')].map(name).join(),
+          };
+        });
+      const first = await look();
+      if (width <= 760) assert(first.short.length === 0, `less than 44 px tall: ${first.short.join(", ")}`);
+      assert(first.gap <= 100, `a gap of ${first.gap} px in the sidebar`);
+      assert(first.main === "Identify", `main buttons: ${first.main}`);
+      assert(first.current === "New Scan", `current: ${first.current}`);
+      const { overflow, out } = await sideways(page);
+      assert(overflow <= 0, `the page scrolls sideways by ${overflow} px (${out})`);
+      await page.click("#open-settings");
+      assert((await look()).current === "Settings", "Settings isn't marked");
+      await page.click("#new");
+      assert((await look()).current === "New Scan", "New Scan isn't marked again");
+      return width <= 760 ? "" : `gap ${Math.round(first.gap)} px`;
+    } finally {
+      await page.closeAll();
+    }
+  });
+}
+
 for (const example of EXAMPLES) {
   await check(`home example: ${example.label}`, async () => {
     await decode.click("#new");

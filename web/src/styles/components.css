@@ -102,6 +102,7 @@
 .site-footer__inner { max-width: var(--page-width); margin: 0 auto; padding: var(--grid) var(--gutter) calc(2 * var(--grid)); display: grid; gap: var(--medium); }
 .site-footer__privacy { color: var(--text); max-width: 85ch; }
 :is(.site-footer__credits, .home-footer details) > summary { width: fit-content; min-height: 24px; border-radius: var(--radius); }
+@media (pointer: coarse), (max-width: 760px) { :is(.site-footer__credits, .home-footer details) > summary { padding-block: calc((var(--control) - 1lh) / 2); } }
 .site-footer__credits ul { margin: var(--medium) 0 0; padding-left: 1.2em; display: grid; gap: var(--small); max-width: 85ch; }
 .site-footer a { color: var(--link); }
 

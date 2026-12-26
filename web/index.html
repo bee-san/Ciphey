@@ -18,8 +18,12 @@
 
 <header class="sidebar" id="sidebar">
   <a class="sidebar__logo" href="./"><img src="/logo.svg" alt="Ciphey" width="54" height="54"></a>
-  <button type="button" class="button button--primary sidebar__new" id="new" data-icon="add">New</button>
-  <button type="button" class="button sidebar__toggle" id="history-toggle" aria-expanded="false" aria-controls="history" data-icon="history">History</button>
+  <nav class="sidebar__nav" aria-label="Main">
+    <button type="button" class="button button--flat sidebar__item" id="new" aria-current="page" data-icon="add">New Scan</button>
+    <a class="button button--flat sidebar__item" href="chat/" data-icon="chat">Chat</a>
+    <button type="button" class="button button--flat sidebar__item" id="open-settings" data-icon="settings">Settings</button>
+    <button type="button" class="button button--flat sidebar__item sidebar__toggle" id="history-toggle" aria-expanded="false" aria-controls="history" data-icon="history">History</button>
+  </nav>
   <nav class="history" id="history" aria-label="History">
     <div class="history__find" id="history-find" hidden>
       <label for="find" class="visually-hidden">Search history</label>
@@ -27,8 +31,6 @@
     </div>
     <div id="history-list" class="history__list"></div>
   </nav>
-  <a class="button button--flat sidebar__chat" href="chat/" data-icon="chat">Chat</a>
-  <button type="button" class="button button--flat sidebar__settings" id="open-settings" data-icon="settings">Settings</button>
 </header>
 
 <div class="stage">
