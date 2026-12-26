@@ -237,15 +237,20 @@ impl Crack for Decoder<WordSearchDecoder> {
 fn solve(text: &str) -> Option<(String, usize)> {
     let (letters, widths) = parse(text)?;
     let tried = (widths.len() as f64).log10();
+    // Patterns have thousands of words, which take long to compare. Most texts don't get that far.
+    let is_pattern = Lazy::new(|| repetition_per_letter(text) > MAX_REPETITION);
     let mut best: Option<(f64, usize)> = None;
     for &columns in &widths {
         let grid = Grid::new(&letters, columns);
-        let hits = without_parts(grid.find(MIN_WORD, |word| WORDS.all.contains(word)));
+        let hits = grid.find(MIN_WORD, |word| WORDS.all.contains(word));
         // Counting what chance does takes longer than all the rest
         if hits.iter().all(|hit| hit.direction == hits[0].direction) {
             continue;
         }
-        let evidence = grid.evidence(hits) - tried;
+        if *is_pattern {
+            return None;
+        }
+        let evidence = grid.evidence(without_parts(hits)) - tried;
         if evidence >= MIN_EVIDENCE && best.is_none_or(|(most, _)| evidence > most) {
             best = Some((evidence, columns));
         }
@@ -253,7 +258,7 @@ fn solve(text: &str) -> Option<(String, usize)> {
     let (_, columns) = best?;
     let is_text =
         |&columns: &usize| Grid::new(&letters, columns).text_likeness() > MAX_TEXT_LIKENESS;
-    if repetition_per_letter(text) > MAX_REPETITION || widths.iter().any(is_text) {
+    if widths.iter().any(is_text) {
         return None;
     }
     let is_lower = text.trim_start().starts_with(|c: char| c.is_lowercase());
