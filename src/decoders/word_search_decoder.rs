@@ -28,8 +28,8 @@
 //! [many more](MAX_CHANCE_SHARE). That usually leaves words of five or six letters and up, and
 //! shorter ones in a small grid or if there are a lot of them.
 //!
-//! The words come from `src/storage/ngrams/english_words.txt` and `english_word_pairs.txt`, 15,000
-//! of them. Once they have shown that a text is a word search, the bigger list of the English checker
+//! The words come from `src/storage/ngrams/english_words.txt`, the modern words that the T9 decoder
+//! adds to it and `english_word_pairs.txt`, 15,000 of them. Once they have shown that a text is a word search, the bigger list of the English checker
 //! is used to complete the answer.
 //!
 //! # What isn't a word search
@@ -44,16 +44,17 @@
 //!   that a transposition wrote in columns. Other decoders read those.
 //! * Repeated patterns make the same words over and over, and are left out.
 //!
-//! Measured on made-up puzzles of 10 by 10 to 20 by 20 letters without line breaks, with words of
-//! 4 to 13 letters: 98% had an answer, with 85% of the hidden words in it, and 1 in 13 of the
-//! words in the answers was chance. The words that are missing are nearly all of 4 or 5 letters.
-//! Of 8,000 texts each of random letters, English, and English behind Caesar, Vigenère, a
-//! substitution or a columnar transposition none had an answer. Of as many sentences written in
-//! columns 16 had one, and with every other row backwards 46.
+//! Measured on 2,400 made-up puzzles of 10 by 10 to 20 by 20 letters without line breaks: 99% had
+//! an answer. The answers have 96% of the hidden words of 6 letters or more in them, one in five
+//! of those with 5 letters, none with 4, and 7% of the words in them are chance. Of 8,000 texts
+//! each of random letters, English, and English behind Caesar, Vigenère, a substitution or a
+//! columnar transposition none had an answer. Of as many sentences written in columns 16 had one,
+//! and with every other row backwards 46.
 
 use super::crack_results::CrackResult;
 use super::evidence::repetition_per_letter;
 use super::interface::{Crack, Decoder};
+use super::t9_decoder::listed_words;
 use crate::checkers::english::is_word;
 use crate::checkers::CheckerTypes;
 use crate::storage::ngrams::LetterRun;
@@ -129,17 +130,16 @@ struct Words {
     starts: Vec<bool>,
 }
 
-/// The words of `english_words.txt` and `english_word_pairs.txt` with [`MIN_WORD`] to [`MAX_WORD`]
+/// The [`listed_words`] and those of `english_word_pairs.txt` with [`MIN_WORD`] to [`MAX_WORD`]
 /// letters.
 static WORDS: Lazy<Words> = Lazy::new(|| {
-    let books = include_str!("../storage/ngrams/english_words.txt").lines();
     let pairs = include_str!("../storage/ngrams/english_word_pairs.txt").lines();
     let mut words = Words {
         all: HashSet::with_capacity(16_000),
         starts: vec![false; STARTS],
     };
     // The second file has the words that often follow each word in the same line
-    for word in books.chain(pairs.filter_map(|line| line.split(' ').next())) {
+    for word in listed_words().chain(pairs.filter_map(|line| line.split(' ').next())) {
         let is_word = word.bytes().all(|b| b.is_ascii_alphabetic());
         if is_word && (MIN_WORD..=MAX_WORD).contains(&word.len()) {
             let letters: Vec<u8> = word.bytes().map(letter_index).collect();
