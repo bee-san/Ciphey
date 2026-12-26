@@ -228,6 +228,10 @@ input.switch:focus-visible { outline-offset: 2px; }
 .button--ghost, .button--flat { border-color: transparent; background: transparent; }
 .button--ghost:hover:not(:disabled), .button--flat:hover:not(:disabled) { background: var(--surface-hover); }
 .button--flat .icon { width: var(--icon-flat); height: var(--icon-flat); }
+/* One that stays pressed (drawToggle in shell/dom.ts): it has a frame either way, and a fill while
+   it's on. The id is for the themes that take the frames off their buttons */
+.button--toggle#path-only { border-color: var(--border-strong); }
+.button--toggle#path-only[aria-pressed="true"] { border-color: var(--accent-border); background: var(--accent-soft); }
 .button kbd { font-size: 0.75rem; padding: 0 var(--small); border-radius: var(--radius-s); border: 1px solid currentColor; opacity: 0.75; }
 @media (hover: none) { .button kbd { display: none; } }
 

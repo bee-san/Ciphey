@@ -8,6 +8,7 @@ import { BOX, edges, layout } from "../../src/lib/layout";
 import type { DecodeResult, IdentifyMatch } from "../../src/lib/protocol";
 import { answerOf, capped, chainTo, Graft, groupByDay, MAX_SESSIONS, newSession, parseHistory, type Session, summary, Tree, trimmed } from "../../src/lib/session";
 import { activeWords, addWords, DEFAULTS, parseLists, parseSettings, parseTags, wordsOf } from "../../src/lib/settings";
+import { stepList } from "../../src/lib/step-list";
 
 const match = (name: string, matched: string, rarity: number): IdentifyMatch => ({
   id: 0, name, matched, rarity, description: null, tags: [], link: null, exploit: null, fragment: false,
@@ -183,6 +184,13 @@ describe("Session", () => {
     expect(chainTo(session, answer?.id ?? -1)).toBe("Base64 → Caesar");
     expect(summary(session)).toEqual({ title: "input", detail: "Base64 → Caesar" });
   });
+  it("counts a decoder that is used again and again, instead of repeating its name", () => {
+    const session = newSession("x", 0, "layers", null);
+    const tree = new Tree(session);
+    let at = 0;
+    for (const decoder of ["Base64", "Base64", "Base64", "caesar", "Base64"]) at = tree.add(at, { decoder, key: null, text: `t${at}`, length: 2 }).id;
+    expect(chainTo(session, at)).toBe("Base64 ×3 → Caesar → Base64");
+  });
   it("grafts a search run from a box under it, without repeating a text", () => {
     const { session, tree } = searched();
     const from = session.nodes.find((n) => n.decoder === "Reverse")?.id ?? -1;
@@ -277,6 +285,28 @@ describe("layout", () => {
     const lines = edges(layout(tree, 0, options).boxes);
     expect(lines.onPath.match(/M/g)).toHaveLength(2);
     expect(lines.other.match(/M/g)).toHaveLength(2);
+  });
+});
+
+describe("stepList", () => {
+  const options = { cap: 60, pathOnly: false, open: new Set<string>() };
+  const rows = (tree: Tree) => {
+    const { path, others } = stepList(layout(tree, 0, options).boxes);
+    return { path: path.map((r) => [r.number, r.box.node?.decoder, r.from]), others: others.map((r) => [r.number, r.box.node?.decoder ?? r.box.group?.decoder, r.from]) };
+  };
+  it("numbers the way to a plaintext, and says where the other texts are from", () => {
+    const { tree } = searched();
+    expect(rows(tree)).toEqual({
+      path: [[null, null, null], [1, "Base64", null], [2, "caesar", null]],
+      others: [[null, "Reverse", "from the input"], [null, "caesar", "from Reverse"]],
+    });
+  });
+  it("says so when a step wasn’t made from the row above it", () => {
+    const { tree } = searched();
+    const base64 = tree.children(0).find((n) => n.decoder === "Base64")?.id ?? -1;
+    const made = tree.add(base64, { decoder: "atbash", key: null, text: "ezxst", length: 5, byHand: true });
+    tree.markPath(made.id);
+    expect(rows(tree).path).toEqual([[null, null, null], [1, "Base64", null], [2, "caesar", null], [3, "atbash", "from step 1"]]);
   });
 });
 

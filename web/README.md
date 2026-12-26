@@ -65,6 +65,12 @@ decoder, each shown with what it makes of the text. `src/lib/session.ts` keeps o
 text checked, which searches and hand-made steps both add to; the sidebar's history is the
 list of those.
 
+A window up to 640 px wide has no room for the tree, so there the same boxes are a list
+(`src/lib/step-list.ts`): the way to the plaintext from top to bottom, with a number for each
+step, and the other texts after it, each with the step it was made from. The list starts with
+Show Path Only on, since the other texts can be a long scroll. In any window, the answer's card
+has the way in one line: "Base64 ×5 → English words".
+
 Pressing the answer's card (or its Details button, or the one in a box's panel) opens a dialog
 with everything known about that box: its whole text, how it was made, every format found in it
 with the format's entry in pyWhat, the hashes it could be, the steps to it, and the search's
@@ -273,12 +279,14 @@ look like themselves:
 - **Looks.** [The default theme](#the-default-theme)'s are its own, and so are the other themes'.
   Line icons are on a 16-unit grid, and controls are 44 px tall on touch screens in every theme.
 - **Layout.** History in a sidebar at the left, the content in the middle, and the panel of
-  the selected box at the right; on a narrow window the sidebar becomes a toolbar. Settings
+  the selected box at the right; on a narrow window the sidebar becomes a toolbar, and up to 640 px
+  the tree of steps a list. Settings
   is a form with each label in front of its control.
 - **Controls.** Every text button has an icon and no two visible ones share one; a button
   with only an icon has a tooltip on hover and on keyboard focus. Switches are for settings
-  that apply at once, radio buttons for up to three choices. A button says what a press
-  does (Show Path Only, then Show All Texts) instead of looking pressed. The pointing hand is
+  that apply at once, radio buttons for up to three choices. A button that stays pressed (Show
+  Path Only) keeps its label, and says that it's on with a fill, a tick and `aria-pressed`
+  (`drawToggle()` in `src/shell/dom.ts`). The pointing hand is
   for links only.
 - **Words.** Title case on buttons and headings, sentence case and a colon on the labels in
   front of controls, an ellipsis on a button that asks for more before it acts (Share…,
@@ -715,7 +723,8 @@ The target is WCAG 2.2 AA.
   the keyboard has one stop for it, the Details button, and the card has a focus ring with it.
 - Colour: the tokens are in `src/styles/base.css`. Text is at least 4.5:1 on every surface
   it's used on, and the frames of fields and focus rings at least 3:1, in every theme (the default
-  theme's buttons are filled, without a frame).
+  theme's buttons are filled, without a frame, but for those on the answer's card and over the steps, whose
+  frames are 3:1 too).
   Colour is never the only sign: a plaintext has a tick, what removes something a red ×:
 
   | Pair | Light | Dark | Capptucin | Darcula | Girly Pop | Tron Legacy | Tron CLU | Tron ENCOM | Evangelion | NERV | Hatsune Miku | Barbie | Lumon | Its screens | Its sidebar |
@@ -748,6 +757,8 @@ The target is WCAG 2.2 AA.
   and the path shows each layer in one row;
 - a selected box explains its step, can be decoded by hand and searched from, and its branch
   can be removed; zoom, Fit, Show Path Only and the arrow keys work;
+- on a phone the steps are a list with every step in it, nothing sticks out, and every button of the
+  result is at least 44 px wide and tall; in a window made wider it's the tree again;
 - the answer's card opens its details with the mouse and the keyboard, without moving the steps;
   the Markdown has every field, the JSON is the raw data, a link can be shared from there, and
   a drag over the answer still selects it; any other box has its details too;
