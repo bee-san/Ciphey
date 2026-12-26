@@ -122,8 +122,14 @@ flag's shape, so:
   keys made flag-shaped junk out of digit strings (`wyv{wxwwwyvvyzyvxvy}`) and shifts of
   `SEKAI{y0u_f0und_m3}` were accepted (`NZFVD{t0p_a0piy_h3}`). Such a flag is also not
   taken as the input itself, from Caesar, Atbash or Vigenère, or when the input was
-  flag-shaped (see the A\* sanity check). Use a crib (`-r 'SEKAI\{'`) for flags with hex or
-  random contents.
+  flag-shaped (see the A\* sanity check). Use a crib (`-r 'SEKAI\{'`) for flags with random
+  contents.
+- Such a prefix may also have a **long hex number** in its braces, like an MD5 hash or a UUID
+  (`CLV{43b4acdcbb71c75d1b69fbb80279732b}`): 16 or more hex digits in one case, at least four
+  of them letters. Atbash or a Caesar shift of it would have letters after `f`. The exception
+  is a small shift, mostly by one, of a number without an `f` (or without an `a`): inside
+  Base64, the shifted flag is then taken for the real one. ROT18 changes digits, which a hash
+  can't show, so it doesn't take such flags. Shorter hex (`SEKAI{7e1b9e3a}`) still needs a crib.
 
 ### JSON
 
@@ -702,8 +708,9 @@ Base64 (a crib finds all five), and #1031's Vigenère sentence, which is found s
 - **Partly decrypted Vigenère** (a key with one wrong letter) is accepted by the English
   checker 4% of the time at Medium; only the Vigenère decoder's own word-ratio rule keeps
   it out of results.
-- **Flags without a flag word** whose contents aren't words (`SEKAI{7e1b9e3a}`) and any
-  such flag under Caesar, ROT13, Atbash or the rail fence need a crib.
+- **Flags without a flag word** whose contents aren't words or a long hex number
+  (`SEKAI{7e1b9e3a}`) and any such flag under Caesar, ROT13, Atbash or the rail fence need a
+  crib.
 - **Formats**: dates of birth, social security numbers and AWS secret keys are among the
   patterns that are ignored because they only check characters and length (AWS access key IDs,
   `AKIA...`, are identified); and the `lemmeknow_*` config keys have no effect.
