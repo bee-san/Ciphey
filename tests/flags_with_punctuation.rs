@@ -42,7 +42,7 @@ fn flags_in_words_are_found_as_they_are() {
         &["Base64"],
     );
     assert_cracked(
-        "}ecidvda_yhtrow{-IAKES",
+        "}ecivda_yhtrow{-IAKES",
         "SEKAI-{worthy_advice}",
         &["Reverse"],
     );
