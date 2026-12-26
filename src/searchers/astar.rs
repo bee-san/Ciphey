@@ -47,7 +47,7 @@ use crate::checkers::failure_message::is_failure_message;
 use crate::checkers::human_checker::{human_checker, without_prompts};
 use crate::checkers::is_blank;
 use crate::checkers::lemmeknow_checker::{
-    is_ctf_flag_shaped, is_marked_ctf_flag, is_unmarked_ctf_flag,
+    has_punctuated_prefix, is_ctf_flag_shaped, is_marked_ctf_flag, is_unmarked_ctf_flag,
 };
 use crate::checkers::CheckerTypes;
 use crate::config::get_config;
@@ -469,9 +469,9 @@ fn prunes_free_paths() -> bool {
 /// whose decoders are `decoders` (see [`crate::decoders::freedom`]).
 ///
 /// After one, English needs [`MIN_LETTERS_AFTER_FREE_STEP`] letters and has to
-/// [outweigh chance](outweighs_chance). After more, it has to
-/// [outweigh the readings](outweighs_readings), or be a CTF flag with a flag word in its prefix if
-/// no step fitted a key that could have made it.
+/// [outweigh chance](outweighs_chance). So has a flag that [was one before](was_flag_before). After
+/// more, it has to [outweigh the readings](outweighs_readings), or be a CTF flag with a flag word in
+/// its prefix if no step fitted a key that could have made it.
 fn is_evidence(
     text: &str,
     checker_name: &str,
@@ -481,7 +481,7 @@ fn is_evidence(
     match counted_free_steps(decoders).count() {
         0 => true,
         1 => {
-            checker_name != "English Checker"
+            (checker_name != "English Checker" && !was_flag_before(path, text))
                 || (text.chars().filter(|c| c.is_alphabetic()).count()
                     >= MIN_LETTERS_AFTER_FREE_STEP
                     && outweighs_chance(path, text))
@@ -493,6 +493,16 @@ fn is_evidence(
             outweighs_readings(path, text) || (!fitted && is_marked_ctf_flag(text))
         }
     }
+}
+
+/// Whether `text` is a flag without a flag word like `AXO-{...}`, and a cipher in `path` only changed
+/// the letters of one. A key of Affine makes words of junk at times: `cdf-xif{Ifal1eRTH4iM}`.
+fn was_flag_before(path: &[crate::CrackResult], text: &str) -> bool {
+    is_unmarked_ctf_flag(text)
+        && has_punctuated_prefix(text)
+        && path.iter().any(|step| {
+            freedom(step.decoder) != Freedom::Fixed && is_ctf_flag_shaped(&step.encrypted_text)
+        })
 }
 
 /// The English checker takes no English word shorter than this, but it does take a letter or two

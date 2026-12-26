@@ -5,7 +5,8 @@
 //! (Cryptopals set 1 challenge 3) and common in malware string obfuscation.
 //! There are only 255 keys, so the cracker tries all of them, ranks each output by
 //! English byte frequency and sends the best 5 to the checker. A CTF flag full of digits
-//! doesn't rank well, so a key that gives the shape of one is checked as well.
+//! doesn't rank well, so a key that gives the shape of one is checked as well. With a crib
+//! the ranking only sets the order: every key that gives text is checked against it.
 //!
 //! Ciphey passes text between decoders as `String`s, and the Base64 decoder drops output
 //! that isn't UTF-8, so XORed bytes rarely survive an earlier decoder. Like CyberChef's
@@ -15,8 +16,9 @@
 //! Uses Low sensitivity for gibberish detection.
 
 use crate::checkers::checker_result::CheckResult;
-use crate::checkers::lemmeknow_checker::is_ctf_flag_shaped;
+use crate::checkers::lemmeknow_checker::{is_ctf_flag, is_ctf_flag_shaped};
 use crate::checkers::CheckerTypes;
+use crate::config::get_config;
 use crate::decoders::interface::check_string_success;
 use base64::{engine::general_purpose, Engine as _};
 use gibberish_or_not::Sensitivity;
@@ -28,6 +30,7 @@ use super::interface::Decoder;
 use super::kenny_code_decoder::is_kenny_code;
 
 use log::{debug, trace};
+use std::borrow::Borrow;
 
 /// A byte view shorter than this is not cracked: there is too little text to rank keys.
 const MIN_BYTES: usize = 8;
@@ -114,7 +117,7 @@ impl Crack for Decoder<XorSingleByteDecoder> {
     fn new() -> Decoder<XorSingleByteDecoder> {
         Decoder {
             name: "Single-byte XOR",
-            description: "The XOR cipher combines every byte of the plaintext with a key using the exclusive or operation. With a single-byte key there are only 255 keys, so the cracker reads hex, Base64 or raw bytes, tries every key, ranks the outputs by English byte frequency and checks the best 5, and any that has the shape of a CTF flag. Uses Low sensitivity for gibberish detection.",
+            description: "The XOR cipher combines every byte of the plaintext with a key using the exclusive or operation. With a single-byte key there are only 255 keys, so the cracker reads hex, Base64 or raw bytes, tries every key, ranks the outputs by English byte frequency and checks the best 5, and any that has the shape of a CTF flag. With a crib it checks every key. Uses Low sensitivity for gibberish detection.",
             link: "https://en.wikipedia.org/wiki/XOR_cipher",
             tags: vec!["xor", "xor_single_byte", "bitwise", "crypto"],
             popularity: 0.5,
@@ -123,19 +126,23 @@ impl Crack for Decoder<XorSingleByteDecoder> {
     }
 
     /// Checks the 5 best candidates, and those shaped like a CTF flag, and returns the first
-    /// one the checker identifies. If none is identified, returns the candidates worth
-    /// searching further (see [`unconfirmed`]), or no text at all.
+    /// one the checker identifies. With a crib, checks [every key](every_key). If none is
+    /// identified, returns the candidates worth searching further (see [`unconfirmed`]), or no
+    /// text at all.
     fn crack(&self, text: &str, checker: &CheckerTypes) -> CrackResult {
         trace!("Trying single-byte XOR with text {:?}", text);
+        let checker_with_sensitivity = checker.with_sensitivity(Sensitivity::Low);
+        let check = |candidate: &str| checker_with_sensitivity.check(candidate);
+        if get_config().regex.is_some() {
+            return first_identified(self, text, every_key(&byte_views(text)), check)
+                .unwrap_or_else(|| hand_on(self, text, &best_candidates(text)));
+        }
         let candidates = best_candidates(text);
         if candidates.is_empty() {
             debug!("Single-byte XOR found no candidate keys");
             return CrackResult::new(self, text.to_string());
         }
-        let checker_with_sensitivity = checker.with_sensitivity(Sensitivity::Low);
-        check_candidates(self, text, &candidates, |candidate| {
-            checker_with_sensitivity.check(candidate)
-        })
+        check_candidates(self, text, &candidates, check)
     }
 
     /// Gets all tags for this decoder
@@ -182,23 +189,44 @@ fn check_candidates(
     decoder: &Decoder<XorSingleByteDecoder>,
     text: &str,
     candidates: &[Candidate],
-    mut check: impl FnMut(&str) -> CheckResult,
+    check: impl FnMut(&str) -> CheckResult,
 ) -> CrackResult {
-    let mut results = CrackResult::new(decoder, text.to_string());
+    first_identified(decoder, text, candidates, check)
+        .unwrap_or_else(|| hand_on(decoder, text, candidates))
+}
+
+/// The first of `candidates` that `check` identifies.
+fn first_identified(
+    decoder: &Decoder<XorSingleByteDecoder>,
+    text: &str,
+    candidates: impl IntoIterator<Item = impl Borrow<Candidate>>,
+    mut check: impl FnMut(&str) -> CheckResult,
+) -> Option<CrackResult> {
     for candidate in candidates {
+        let candidate = candidate.borrow();
         if !check_string_success(&candidate.text, text) {
             continue;
         }
         let checker_result = check(&candidate.text);
         if checker_result.is_identified {
             trace!("Found a match with single-byte XOR key {}", candidate.key);
+            let mut results = CrackResult::new(decoder, text.to_string());
             results.unencrypted_text = Some(vec![candidate.text.clone()]);
             results.update_checker(&checker_result);
             results.key = Some(format_key(candidate.key));
-            return results;
+            return Some(results);
         }
     }
+    None
+}
 
+/// The result if none of `candidates` was identified: the [`unconfirmed`] ones, or no text at all.
+fn hand_on(
+    decoder: &Decoder<XorSingleByteDecoder>,
+    text: &str,
+    candidates: &[Candidate],
+) -> CrackResult {
+    let mut results = CrackResult::new(decoder, text.to_string());
     let handed_on = unconfirmed(candidates);
     if !handed_on.is_empty() {
         // One key per text, in the same order
@@ -237,6 +265,37 @@ fn best_candidates(text: &str) -> Vec<Candidate> {
     best
 }
 
+/// The outputs of all 255 keys on each of `views` that are text, for a crib: UTF-8 without control
+/// characters other than tab, CR and LF. Those [shaped like a flag](flag_candidates) come first,
+/// and then the ones that score best, because a loose crib can match more than one: `(?i)cipher`
+/// matches `SEKAI{cipher}` and, with the key that changes the case, `sekai[CIPHER]`.
+///
+/// They are made one at a time, as a match ends the search.
+fn every_key(views: &[Vec<u8>]) -> impl Iterator<Item = Candidate> + '_ {
+    let mut ranked: Vec<(&[u8], u8, f32)> = Vec::new();
+    for view in views {
+        let histogram = Histogram::new(&view[..view.len().min(RANK_BYTES)]);
+        ranked.extend(
+            (1..=u8::MAX)
+                .filter(|&key| !histogram.breaks_text(key))
+                .map(|key| (view.as_slice(), key, histogram.score(key))),
+        );
+    }
+    ranked.sort_by(|a, b| b.2.total_cmp(&a.2).then(a.1.cmp(&b.1)));
+    let ranked = ranked.into_iter().filter_map(|(view, key, score)| {
+        let text = xor_to_text(view, key)?;
+        Some(Candidate { key, score, text })
+    });
+    let flags = views.iter().flat_map(|view| flag_candidates(view));
+    flags.chain(ranked)
+}
+
+/// `bytes` XORed with `key`, if that is UTF-8 without control characters other than tab, CR and LF.
+fn xor_to_text(bytes: &[u8], key: u8) -> Option<String> {
+    let text = String::from_utf8(bytes.iter().map(|byte| byte ^ key).collect()).ok()?;
+    is_printable(&text).then_some(text)
+}
+
 /// The keys that turn `bytes` into text shaped like a CTF flag, `prefix{...}`.
 ///
 /// English byte frequencies are the wrong measure for a flag: braces are rare, and a hash
@@ -253,14 +312,20 @@ fn flag_candidates(bytes: &[u8]) -> Vec<Candidate> {
         // Key 0 leaves the bytes as they are. The prefix has at most 20 characters
         .filter(|key| *key != 0 && bytes.iter().take(21).any(|byte| byte ^ key == b'{'))
         .filter_map(|key| {
-            let text = String::from_utf8(bytes.iter().map(|byte| byte ^ key).collect()).ok()?;
-            (is_ctf_flag_shaped(&text) && is_printable(&text)).then(|| Candidate {
+            let text = xor_to_text(bytes, key)?;
+            is_ctf_flag_shaped(&text).then(|| Candidate {
                 key,
                 score: Histogram::new(&bytes[..bytes.len().min(RANK_BYTES)]).score(key),
                 text,
             })
         })
         .collect()
+}
+
+/// Whether some key turns `bytes` into a CTF flag, so that no longer key has to be looked for.
+pub(super) fn is_flag_with_one_key(bytes: &[u8]) -> bool {
+    let candidates = flag_candidates(bytes);
+    candidates.iter().any(|flag| is_ctf_flag(&flag.text))
 }
 
 /// The candidates handed to the search when the checker identified none of them, at most 2:
@@ -319,10 +384,7 @@ fn crack_bytes(bytes: &[u8]) -> Vec<(u8, f32, String)> {
 
     ranked
         .into_iter()
-        .filter_map(|(key, score)| {
-            let output = String::from_utf8(bytes.iter().map(|byte| byte ^ key).collect()).ok()?;
-            is_printable(&output).then_some((key, score, output))
-        })
+        .filter_map(|(key, score)| Some((key, score, xor_to_text(bytes, key)?)))
         .collect()
 }
 
@@ -742,6 +804,61 @@ mod tests {
         ] {
             assert_flag_under_every_key(flag);
         }
+    }
+
+    /// `plaintext` XORed with `key`
+    fn xored(plaintext: &str, key: u8) -> Vec<u8> {
+        plaintext.bytes().map(|byte| byte ^ key).collect()
+    }
+
+    #[test]
+    fn flags_with_punctuation_in_the_prefix_are_found() {
+        for flag in ["AXO-{CIPHER_TITAN}", "SEKAI-{y0u_f0und_m3}"] {
+            assert_flag_under_every_key(flag);
+        }
+    }
+
+    #[test]
+    fn a_crib_gets_every_key() {
+        // Neither English nor a flag, so the right key isn't one of the 5 best
+        let plaintext = "x9#Qz|7~k2%W(4)Zq0^";
+        for key in 1..=u8::MAX {
+            let view = xored(plaintext, key);
+            let found: Vec<Candidate> = every_key(&[view]).collect();
+            let right = found.iter().find(|candidate| candidate.key == key);
+            assert_eq!(right.unwrap().text, plaintext, "{key:#04x}");
+        }
+        let hex: String = xored(plaintext, 0x21)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        assert!(best_candidates(&hex).iter().all(|c| c.text != plaintext));
+
+        // Every key whose output is text, each once, and no others
+        let view = xored(SPHINX, 0x2a);
+        let is_text = |key: &u8| {
+            let output: Vec<u8> = view.iter().map(|byte| byte ^ key).collect();
+            is_printable_utf8(&output)
+        };
+        let expected: Vec<u8> = (1..=u8::MAX).filter(is_text).collect();
+        let mut keys: Vec<u8> = every_key(std::slice::from_ref(&view))
+            .map(|c| c.key)
+            .collect();
+        assert_eq!(keys[0], 0x2a, "the best comes first");
+        keys.sort_unstable();
+        assert_eq!(keys, expected);
+        assert!(expected.len() > MAX_CHECKED);
+        assert_eq!(every_key(&[]).count(), 0);
+    }
+
+    #[test]
+    fn a_loose_crib_gets_the_flag_first() {
+        // `(?i)cipher` matches both, and the wrong one has more small letters
+        let view = xored("SEKAI{CIPHER}", 0x21);
+        let found: Vec<Candidate> = every_key(&[view]).collect();
+        assert_eq!(found[0].text, "SEKAI{CIPHER}");
+        let swapped = found.iter().find(|c| c.text == "sekai[cipher]").unwrap();
+        assert!(swapped.score > found[0].score);
     }
 
     #[test]

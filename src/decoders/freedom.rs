@@ -29,7 +29,7 @@ use super::crack_results::CrackResult;
 use super::evidence::evidence;
 use super::{hill_decoder, periodic_key, t9_decoder};
 use crate::checkers::english::{identify, is_convincing, is_word};
-use crate::checkers::lemmeknow_checker::is_marked_ctf_flag;
+use crate::checkers::lemmeknow_checker::{is_ctf_flag, is_marked_ctf_flag};
 use gibberish_or_not::{Lang, Sensitivity};
 use std::collections::HashSet;
 
@@ -152,7 +152,15 @@ const REVERSALS: &[&str] = &["Reverse", "Reverse each word"];
 /// they find is as good as without it. The other order needs no search of its own: reversing a
 /// text and changing its letters can be undone in either order, and only the text that is the
 /// right way round looks like English to a cracker.
-const AFTER_REVERSAL: &[&str] = &["Affine", "Beaufort", "Vigenere"];
+const AFTER_REVERSAL: &[&str] = &["Affine", "Beaufort", "Vigenere", SINGLE_BYTE_XOR];
+
+/// The cracker of XOR with one byte.
+const SINGLE_BYTE_XOR: &str = "Single-byte XOR";
+
+/// log10 of how many keys it has.
+fn log10_bytes() -> f64 {
+    255f64.log10()
+}
 
 /// The cracker of simple substitutions, the ones of Caesar and Affine among them.
 ///
@@ -293,8 +301,25 @@ fn is_unspaced_sentence(text: &str) -> bool {
 /// A short text can't have that much. Behind the steps with few readings, the [`STACKED`] ones, and
 /// behind Vigenère, whose cracker asks for evidence itself, known words will do too
 /// ([`is_convincing`]).
+///
+/// A CTF flag has few letters that say anything (`AXO-{CIPHER_TITAN}` has 0.2). Behind Caesar or
+/// Vigenère its shape is no evidence, because they leave the braces where they are. XOR changes
+/// them like every other byte, so what the flag checker takes is a flag: of 5 million random
+/// strings of small letters a key made one of 107, and of random bytes none.
 pub(crate) fn outweighs_readings(path: &[CrackResult], text: &str) -> bool {
-    let readings: f64 = path.iter().map(log10_readings).sum();
+    let is_xored = |step: &CrackResult| step.decoder == SINGLE_BYTE_XOR;
+    if path.last().is_some_and(is_xored) && is_ctf_flag(text) {
+        return true;
+    }
+    // Not in `log10_readings`, which would ask more of XOR by itself: `helloworld` might not do
+    let keys = |step| {
+        if is_xored(step) {
+            log10_bytes()
+        } else {
+            log10_readings(step)
+        }
+    };
+    let readings: f64 = path.iter().map(keys).sum();
     if evidence(text) >= readings + MARGIN {
         return true;
     }
@@ -344,12 +369,12 @@ fn log10_choices(step: &CrackResult) -> f64 {
         "Redefence" => 34_404f64.log10(),
         "Route Transposition" => 150f64.log10(),
         "Trithemius" => 1_300f64.log10(),
-        "Single-byte XOR" | "ASCII shift" => 255f64.log10(),
+        SINGLE_BYTE_XOR | "ASCII shift" => log10_bytes(),
         "Repeating-key XOR" => {
             let bytes = key
                 .strip_prefix("0x")
                 .map_or(key.len(), |hex| hex.len() / 2);
-            255f64.log10() * bytes as f64
+            log10_bytes() * bytes as f64
         }
         "Playfair"
         | "Bifid"
@@ -592,6 +617,32 @@ mod tests {
     }
 
     #[test]
+    fn xor_behind_a_reversal_needs_evidence_or_a_flag() {
+        let passes = |last: &'static str, text: &str| {
+            let path = [step("Reverse", "", "", ""), step(last, "", text, "0x21")];
+            outweighs_readings(&path, text)
+        };
+        // Its letters say nothing, but XOR doesn't leave braces where they are, as Affine does
+        for flag in [
+            "AXO-{CIPHER_TITAN}",
+            "SEKAI{y0u_f0und_m3}",
+            "flag{7e1b9e3a}",
+        ] {
+            assert!(passes("Single-byte XOR", flag), "{flag}");
+            assert!(!passes("Affine", flag), "{flag}");
+        }
+        // Contents that aren't words, and no flag word in front
+        assert!(!passes("Single-byte XOR", "zw{~|~vw|}"));
+        assert!(passes(
+            "Single-byte XOR",
+            "Cooking MC's like a pound of bacon"
+        ));
+        // Words by chance, with one of 255 keys
+        assert!(!passes("Single-byte XOR", "glad he dines"));
+        assert!(!passes("Single-byte XOR", "ananananananananan"));
+    }
+
+    #[test]
     fn t9_needs_evidence() {
         let passes = |digits: &str, sentence: &str| {
             outweighs_chance(&[step("T9", digits, sentence, "")], sentence)
@@ -631,6 +682,8 @@ mod tests {
             &["Reverse", "Affine"],
             &["Reverse", "Beaufort"],
             &["Base64", "Reverse each word", "Vigenere"],
+            &["Reverse", "Single-byte XOR"],
+            &["Reverse", "Base64", "Single-byte XOR"],
         ] {
             assert!(!too_free(path), "{path:?}");
         }
@@ -644,6 +697,8 @@ mod tests {
             &["caesar", "Affine"],
             &["Affine", "Reverse"],
             &["Reverse", "Porta"],
+            &["Reverse", "Repeating-key XOR"],
+            &["caesar", "Single-byte XOR"],
             &["Reverse", "caesar", "Base64"],
             &["Reverse", "caesar", "Reverse"],
         ] {

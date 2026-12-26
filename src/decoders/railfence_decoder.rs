@@ -5,7 +5,9 @@
 //! Ranks every rails/offset candidate by English letter-pair fitness and only asks the
 //! checker (at Low sensitivity) about the best one.
 
-use crate::checkers::lemmeknow_checker::{is_ctf_flag_shaped, is_marked_ctf_flag};
+use crate::checkers::lemmeknow_checker::{
+    has_punctuated_prefix, is_ctf_flag_shaped, is_marked_ctf_flag,
+};
 use crate::checkers::CheckerTypes;
 use crate::config::get_config;
 use crate::decoders::interface::check_string_success;
@@ -121,16 +123,21 @@ impl Crack for Decoder<RailfenceDecoder> {
             // A candidate that is a CTF flag (`picoCTF{...}`) goes first: only the right
             // key puts the prefix and braces back together. A flag without a flag word in
             // its prefix (`SEKAI{...}`) only counts if no other key gives a flag shape and
-            // the input didn't have one: otherwise the braces may just have landed there.
+            // the input didn't have one: otherwise the braces may just have landed there. With
+            // punctuation in the prefix (`note:{come at once}`) the ranking and the checker decide.
+            let is_flag_shaped = |text: &str| {
+                is_ctf_flag_shaped(text)
+                    && (is_marked_ctf_flag(text) || !has_punctuated_prefix(text))
+            };
             let flag_shaped: Vec<usize> = (0..decoded_strings.len())
-                .filter(|&i| is_ctf_flag_shaped(&decoded_strings[i]))
+                .filter(|&i| is_flag_shaped(&decoded_strings[i]))
                 .collect();
             let trusted_flag = flag_shaped
                 .iter()
                 .copied()
                 .find(|&i| is_marked_ctf_flag(&decoded_strings[i]))
                 .or_else(|| {
-                    (flag_shaped.len() == 1 && !is_ctf_flag_shaped(text)).then(|| flag_shaped[0])
+                    (flag_shaped.len() == 1 && !is_flag_shaped(text)).then(|| flag_shaped[0])
                 });
             to_check.retain(|index| !flag_shaped.contains(index));
             if let Some(flag) = trusted_flag {
