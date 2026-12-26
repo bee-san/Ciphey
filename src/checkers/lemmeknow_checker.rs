@@ -141,7 +141,35 @@ fn is_ctf_flag(text: &str) -> bool {
             flag_prefix_has_marker(&rotated)
         }) || flag_prefix_has_marker(prefix)
     });
-    !encoded_marker && flag_contents_are_words(contents)
+    !encoded_marker && (flag_contents_are_words(contents) || flag_contents_are_hex(contents))
+}
+
+/// The fewest hex digits that [`flag_contents_are_hex`] takes.
+const MIN_FLAG_HEX_DIGITS: usize = 16;
+
+/// The fewest of those digits that are letters.
+const MIN_FLAG_HEX_LETTERS: usize = 4;
+
+/// Whether a flag's contents are a long hex number, such as an MD5 or SHA-256 hash or a UUID:
+/// `CLV{43b4acdcbb71c75d1b69fbb80279732b}`.
+///
+/// A Caesar shift, Atbash or Vigenère of such a flag has letters after `f` in its contents, so
+/// unlike words in another language, hex shows that the letters weren't changed. That takes a
+/// few letters: `SEKAI{7e1b9e3a}` is too short, and digits alone say nothing about the prefix
+/// (wrong ROT47 and railfence keys make `wyv{...}` out of digits). Real hex numbers are written
+/// in one case.
+fn flag_contents_are_hex(contents: &str) -> bool {
+    let count = |matches: fn(&u8) -> bool| contents.bytes().filter(matches).count();
+    let digits = count(u8::is_ascii_digit);
+    let lower = count(|b| matches!(b, b'a'..=b'f'));
+    let upper = count(|b| matches!(b, b'A'..=b'F'));
+    let hyphens = count(|b| *b == b'-');
+    let letters = lower + upper;
+    digits > 0
+        && (lower == 0 || upper == 0)
+        && letters >= MIN_FLAG_HEX_LETTERS
+        && digits + letters >= MIN_FLAG_HEX_DIGITS
+        && digits + letters + hyphens == contents.len()
 }
 
 /// Whether a flag's contents read as words once leetspeak is undone, and better than any
@@ -152,8 +180,8 @@ fn is_ctf_flag(text: &str) -> bool {
 /// Vigenère of one keeps its shape but not its words (`QCIYG{u3ja0kc_r0_q3i41}` is a
 /// Caesar shift of `SEKAI{y0u_f0und_m3}`; `NZFVD{t0p_a0piy_h3}` another, with two words by
 /// chance), and wrong ROT47 and railfence keys make flag-shaped junk out of digits
-/// (`wyv{wxwwwyvvyzyvxvy}`). Contents that are random or hex (`SEKAI{7e1b9e3a}`) don't
-/// pass; a crib (`--regex 'SEKAI\{'`) finds those.
+/// (`wyv{wxwwwyvvyzyvxvy}`). Random contents don't pass, and hex only if it is long (see
+/// [`flag_contents_are_hex`]); a crib (`--regex 'SEKAI\{'`) finds those.
 fn flag_contents_are_words(contents: &str) -> bool {
     let score = word_letters(contents);
     if score * 2 < letters_in(contents) || !has_long_word(contents) {
@@ -801,13 +829,41 @@ mod tests {
             "NZFVD{t0p_a0piy_h3}",     // another, with two words by chance
             "wyv{wxwwwyvvyzyvxvy}",    // wrong ROT47 and railfence keys on digits
             "spovwuot{my}",
-            "SEKAI{7e1b9e3a}", // hex: can't tell it from a shift of it
+            "SEKAI{7e1b9e3a}", // too little hex to tell it from a shift of it
         ] {
             assert_eq!(identify(junk), None, "{junk}");
         }
         // A flag word makes any contents fine
         assert_eq!(identify("flag{7e1b9e3a}").as_deref(), Some(CTF_FLAG));
         assert!(identify("SECCON{7e1b9e3a}").is_some());
+    }
+
+    #[test]
+    fn flags_with_a_long_hex_number_need_no_flag_word() {
+        for flag in [
+            "CLV{43b4acdcbb71c75d1b69fbb80279732b}", // asked on Discord
+            "CLV{43B4ACDCBB71C75D1B69FBB80279732B}",
+            "SEKAI{9cad68386d070c41}",
+            "dam{3f2b8c1e-5d4a-4e6f-9b7c-0a1d2e3f4b5c}",
+            "SEKAI{da39a3ee5e6b4b0d3255bfef95601890afd80709}\n",
+        ] {
+            assert_eq!(identify(flag).as_deref(), Some(CTF_FLAG), "{flag}");
+        }
+        for not_a_flag in [
+            "PYI{43o4npqpoo71p75q1o69soo80279732o}", // ROT13 of the first one
+            "XOE{43y4zxwxyy71x75w1y69uyy80279732y}", // Atbash of it
+            "CLV{43b4AcdcBB71c75d1b69fbb80279732b}", // both cases
+            "SEKAI{9cad68386d070c4}",                // 15 digits
+            "SEKAI{1234567890123456}",               // no letters
+            "SEKAI{abcdefabcdefabcdef}",             // only letters
+            "SEKAI{123456789012345abc}",             // three letters
+            "SEKAI{----------------}",
+            "synt{43b4acdcbb71c75d1b69fbb80279732b}", // the prefix is ROT13 of `flag`
+            "{43b4acdcbb71c75d1b69fbb80279732b}",
+            "CLV{43b4acdcbb71c75d1b69fbb80279732b",
+        ] {
+            assert_eq!(identify(not_a_flag), None, "{not_a_flag}");
+        }
     }
 
     #[test]
