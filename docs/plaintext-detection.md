@@ -246,6 +246,20 @@ different digits or more, and not the bytes of a printable text. The last step h
 the input itself is no answer, since nothing was decoded: `ciphey --json` lists the types it can be. With a
 crib, the crib decides.
 
+Of 266 random hashes behind one to five layers (14 encodings, some with ROT13, Atbash or Reverse on the
+outside) none was found before this, and 265 are now. None of 2,398 texts without a hash gets one:
+random letters, digits and bytes as long as hashes, in groups and behind encodings, and the 390 inputs
+without a plaintext of `benches/e2e/corpus.py` with other seeds. Modhex is left out for them: it makes
+hexadecimal digits of any text in its letters, such as 40 random numerals behind ROT47.
+
+#### Long texts in between
+
+The layers of a deep chain are long: 64 digits behind five of them were 5,036 characters. The search
+follows a text of any length that encodings (or Reverse) led to. Behind a cipher it doesn't follow
+texts of 821 to 5,000 bytes, and the ciphers of any text over 820 bytes come after its encodings
+(`is_worth_following` and `LONG_DETOUR` in `src/searchers/astar.rs`), because each cipher makes up to 93
+texts that are as long. So ROT13 of Base64 of 1,000 characters isn't found, but Base64 of ROT13 is.
+
 #### What the English rules do
 
 Each row is the English checker on gibberish-or-not 6 with one rule taken out, the others

@@ -617,8 +617,9 @@ fn is_worth_following(decoders: &[&str], text: &str) -> bool {
     calculate_string_worth(text) && (!is_middle || have_one_reading(decoders))
 }
 
-/// What a step costs more if it decodes a long text and a cipher is in the path or is the step. A
-/// chain of five encodings costs less than that, so the search tries those first.
+/// What the first cipher of a long text costs more, about as much as four encodings. Its texts would
+/// otherwise come before the third layer or so of a chain of encodings: for a chain of five from
+/// Discord the search expanded 760 nodes, most of them Caesar and ROT47 shifts of the input.
 const LONG_DETOUR: f32 = 5.0;
 
 /// What `decoder` costs more than its [`edge_cost`] on `text`, which the decoders in `path` led to:
