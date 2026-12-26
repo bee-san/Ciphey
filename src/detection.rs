@@ -483,9 +483,7 @@ pub fn detect_plaintext(text: &str, options: &DetectOptions) -> Option<Detection
             CheckerKind::JwtStructure
             | CheckerKind::HashMatch
             | CheckerKind::HexDigits
-            | CheckerKind::HashShape => {
-                return None
-            }
+            | CheckerKind::HashShape => return None,
         };
         result
             .is_identified

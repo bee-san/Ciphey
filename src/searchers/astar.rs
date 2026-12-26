@@ -659,7 +659,8 @@ fn is_worth_following(decoders: &[&str], text: &str, digits: Option<&str>) -> bo
     !text.is_empty()
         && !is_too_short
         && calculate_string_worth(text)
-        && (!is_middle || have_one_reading(decoders) && !text.contains(is_garbage))}
+        && (!is_middle || have_one_reading(decoders) && !text.contains(is_garbage))
+}
 
 /// A decoder and its success rate before the batch, for [`edge_cost`].
 type RatedDecoder = (Box<dyn Crack + Sync>, f32);
@@ -1792,7 +1793,11 @@ mod tests {
                 &format!("{lines}{garbage}"),
                 None
             ));
-            assert!(is_worth_following(&["Base91"], &format!("MzAg{garbage}"), None));
+            assert!(is_worth_following(
+                &["Base91"],
+                &format!("MzAg{garbage}"),
+                None
+            ));
         }
     }
 
