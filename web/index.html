@@ -84,19 +84,19 @@
       <div class="graph-head">
         <div>
           <h2 id="path-title">Steps</h2>
-          <p class="muted" id="path-hint">Select a box to continue from it.</p>
+          <p id="path-hint"></p>
         </div>
         <div class="graph-tools">
-          <button type="button" class="button button--flat" id="path-only"></button>
-          <div class="zoom">
+          <button type="button" class="button button--flat button--toggle" id="path-only"></button>
+          <div class="zoom" id="zoom">
             <button type="button" class="icon-button" id="zoom-out" aria-label="Zoom Out" data-tip="Zoom Out" data-icon="zoom-out"></button>
-            <button type="button" class="button button--flat" id="zoom-reset" data-tip="Reset Zoom">100%</button>
+            <button type="button" class="button" id="zoom-reset" data-tip="Reset Zoom">100%</button>
             <button type="button" class="icon-button" id="zoom-in" aria-label="Zoom In" data-tip="Zoom In" data-icon="zoom-in"></button>
             <button type="button" class="icon-button" id="zoom-fit" aria-label="Fit to View" data-tip="Fit to View" data-tip-at="end" data-icon="fit"></button>
           </div>
         </div>
       </div>
-      <div class="graph" id="graph" role="group" aria-label="Steps. Arrow keys move between boxes"></div>
+      <div class="graph" id="graph" role="group" aria-label="Steps. Arrow keys move between them"></div>
     </section>
   </section>
 

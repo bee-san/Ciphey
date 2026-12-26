@@ -96,7 +96,7 @@ For the message above:
 
 ## What it reads
 
-- Every encoding that `extract` finds by its shape: Base64, Base32, hex, binary, decimal character codes, URL encoding, HTML entities, escapes, MIME encoded-words, Morse code and JSON Web Tokens. If one step doesn't give plaintext, the whole search gets the part.
+- Every encoding that `extract` finds by its shape: Base64, Base32, hex, binary, decimal character codes, URL encoding, HTML entities, escapes, MIME encoded-words, Morse code, JSON Web Tokens and Chrome origin trial tokens. If one step doesn't give plaintext, the whole search gets the part.
 - Invisible characters: Unicode tags (U+E0020 to U+E007E, `Unicode tags`), bytes as variation selectors (`Variation selectors`), and the zero-width schemes of Ciphey's decoder (`Zero-width characters`). Flag emoji and joined emoji aren't text.
 - Lines, sentences and quotations in which hardly any word is a known one, such as ROT13, a reversed sentence or leetspeak (`Scrambled text`). They are only listed if the search finds English in them, or something that raises a flag.
 - All of this again in every plaintext it finds.

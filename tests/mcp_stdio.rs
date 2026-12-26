@@ -612,6 +612,24 @@ fn uncracked_hashes_come_back_with_their_types() {
     assert_eq!(client.shut_down().code(), Some(0));
 }
 
+/// From Discord: every character of Base58 once, so there is nothing to decode.
+#[test]
+fn an_alphabet_is_named() {
+    let mut client = initialized_client();
+    let text = "Jf2Pk7UqCZvHe1Nj6TpBYuGdzMi5SoAXtFcyLh4Rn9WsEbxKg3Qm8VrDaw";
+    let output = successful_call(&mut client, "decode", json!({ "text": text }));
+    assert_ne!(output["status"], "decoded", "{output}");
+    let order = "every 21st character of the usual order, starting at J";
+    let alphabet = json!({ "encoding": "Base58", "order": order });
+    assert_eq!(output["alphabet"], alphabet, "{output}");
+    assert_eq!(output.get("next_steps"), None, "{output}");
+
+    let output = successful_call(&mut client, "identify", json!({ "text": text }));
+    let name = &output["guesses"][0]["name"];
+    assert_eq!(name, "Base58 alphabet in another order", "{output}");
+    assert_eq!(client.shut_down().code(), Some(0));
+}
+
 #[test]
 fn decode_with_says_whether_each_candidate_is_plaintext() {
     let mut client = initialized_client();
@@ -1121,6 +1139,24 @@ fn identify_and_explain_say_what_a_string_is() {
     assert_eq!(explained["jwt"]["header"]["alg"], "none", "{explained}");
     assert_eq!(explained["jwt"]["claims"]["sub"], "42", "{explained}");
     assert!(explained["jwt"]["dates"].is_array(), "{explained}");
+    // A Chrome origin trial token
+    let token = "A7vZI3v+Gz7JfuRolKNM4Aff6zaGuT7X0mf3wtoZTnKv6497cVMnhy03KDqX7kBz/q/iidW7srW31oQbBt4VhgoAAACUeyJvcmlnaW4iOiJodHRwczovL3d3dy5nb29nbGUuY29tOjQ0MyIsImZlYXR1cmUiOiJEaXNhYmxlVGhpcmRQYXJ0eVN0b3JhZ2VQYXJ0aXRpb25pbmczIiwiZXhwaXJ5IjoxNzU3OTgwODAwLCJpc1N1YmRvbWFpbiI6dHJ1ZSwiaXNUaGlyZFBhcnR5Ijp0cnVlfQ==";
+    let decoded = successful_call(&mut client, "decode", json!({ "text": token }));
+    assert_eq!(decoded["status"], "decoded", "{decoded}");
+    assert_eq!(
+        decoded["path"][0]["decoder"], "Origin Trial Token",
+        "{decoded}"
+    );
+    let trial = successful_call(&mut client, "explain", json!({ "text": token }));
+    assert_eq!(trial["kinds"], json!(["origin_trial"]), "{trial}");
+    let parts = &trial["origin_trial"];
+    assert_eq!(parts["origin"], "https://www.google.com:443", "{trial}");
+    assert_eq!(
+        parts["validity"], "expired on 2025-09-16T00:00:00Z",
+        "{trial}"
+    );
+    assert_eq!(parts["signature_checked"], false, "{trial}");
+
     assert!(
         explained["stats"]["entropy_bits_per_char"].is_number(),
         "{explained}"

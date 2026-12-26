@@ -759,11 +759,71 @@ await check("home: the tree draws at most 60 boxes, and more when asked", async 
   await decode.click("#path-hint button");
   const after = await drawn();
   assert(after > before, `still ${after} after Show more`);
+  const toggle = () => decode.$eval("#path-only", (el) => `${el.textContent}, ${el.getAttribute("aria-pressed")}`);
+  const off = await toggle();
   await decode.click("#path-only");
   const path = await drawn();
+  const on = await toggle();
   await decode.click("#path-only");
   assert(path === 1, `Show Path Only draws ${path}`);
+  assert(off === "Show Path Only, false" && on === "Show Path Only, true" && (await toggle()) === off, `the button says ${off}, then ${on}`);
   return `${before}, then ${after}`;
+});
+
+await check("home: on a phone the steps are a list that shows every one, and all of it is big enough to press", async () => {
+  const example = EXAMPLES.find((e) => e.id === "base64x5");
+  const page = await open("", { width: 390, height: 844 });
+  try {
+    await engineReady(page);
+    await submit(page, example.input);
+    await decodeResult(page);
+    assert((await text(page, ".answer__chain")) === "Base64 ×5 → English words", `the card says ${await text(page, ".answer__chain")}`);
+    const look = () =>
+      page.evaluate(() => {
+        const list = document.getElementById("graph");
+        const seen = (el) => el.getClientRects().length > 0;
+        const size = (el) => el.getBoundingClientRect();
+        return {
+          rows: [...list.querySelectorAll(".box")].map((el) => [".box__number", ".box__name", ".box__tag"].map((part) => el.querySelector(part).textContent).join("|")),
+          out: [...list.querySelectorAll(".box, .box__name, .box__text")].filter((el) => size(el).left < 0 || size(el).right > innerWidth).length,
+          scrolls: list.scrollWidth > list.clientWidth || list.scrollHeight > list.clientHeight,
+          small: [...document.querySelectorAll("#view-result button")].filter(seen).filter((el) => size(el).height < 44 || size(el).width < 44).map((el) => `${el.textContent} ${size(el).width}x${size(el).height}`),
+          zoom: seen(document.getElementById("zoom")),
+          pressed: document.getElementById("path-only").getAttribute("aria-pressed"),
+        };
+      });
+    const path = await look();
+    assert(path.rows.join() === ["|Input|", "1|Base64|", "2|Base64|", "3|Base64|", "4|Base64|", "5|Base64|✓ Decoded"].join(), `the rows are ${path.rows}`);
+    assert(path.out === 0 && !path.scrolls && !path.zoom && path.pressed === "true", JSON.stringify(path));
+    assert(path.small.length === 0, `too small to press: ${path.small.join("; ")}`);
+
+    // The other texts come after the steps
+    await page.click("#path-only");
+    const all = await look();
+    assert(all.rows.length > 6 && all.rows.slice(0, 6).join() === path.rows.join() && all.rows.slice(6).every((r) => /from (the input|step \d|\S)/.test(r)), `with the others: ${all.rows}`);
+    assert(all.out === 0 && !all.scrolls && all.pressed === "false", JSON.stringify(all));
+
+    // Zooming the browser over the list doesn't zoom the tree that isn't there
+    const zooms = await page.$eval("#graph", (el) => !el.dispatchEvent(new WheelEvent("wheel", { deltaY: 400, ctrlKey: true, bubbles: true, cancelable: true })) || el.className !== "step-list");
+    assert(!zooms, "Ctrl and the wheel zoom the list");
+
+    // One Tab stop, and the arrow keys go down the list
+    await page.focus('#graph .box[tabindex="0"]');
+    for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowDown");
+    const at = await page.evaluate(() => [...document.querySelectorAll("#graph .box")].indexOf(document.activeElement));
+    assert(at === 6 && (await page.$$eval('#graph .box[tabindex="0"]', (els) => els.length)) === 1, `six rows down is row ${at}`);
+    await page.click("#graph .box--answer");
+    assert((await text(page, "#panel-title")).length > 0, "a step doesn’t open its panel");
+
+    // Turned on its side, or a window made wider: the tree
+    await page.setViewport({ width: 1024, height: 844 });
+    await page.waitForSelector("#graph.graph .graph__sizer .box--answer");
+    const wide = await page.evaluate(() => [document.querySelectorAll("#graph .box").length, document.querySelectorAll("#graph li").length, document.getElementById("zoom").hidden, document.querySelectorAll('#graph .box[aria-pressed="true"]').length].join());
+    assert(wide === `${all.rows.length},0,false,1`, `in a wide window: ${wide}`);
+    return `${path.rows.length} rows, ${all.rows.length} with the others`;
+  } finally {
+    await page.closeAll();
+  }
 });
 
 await check("home: zoom, fit and the arrow keys", async () => {
@@ -834,6 +894,17 @@ await check("home: a text file opens into the box, and a binary file is refused"
   const message = await text(decode, "#input-error");
   assert(/doesn’t look like text/.test(message), `got ${message}`);
   return message;
+});
+
+await check("home: an encoding’s alphabet is identified, not decoded", async () => {
+  // From Discord: the Base58 alphabet, every 21st character
+  const alphabet = "Jf2Pk7UqCZvHe1Nj6TpBYuGdzMi5SoAXtFcyLh4Rn9WsEbxKg3Qm8VrDaw";
+  await submit(decode, alphabet);
+  const r = await decodeResult(decode);
+  assert(r.title === "Identified: Base58 alphabet in another order", `got ${r.title}`);
+  const about = await decode.$eval("#answer", (el) => el.textContent);
+  assert(/every 21st character of the usual order, starting at J/.test(about), `got ${about}`);
+  return r.title;
 });
 
 await check("home: text that is already plaintext says so, and a log’s contents are listed", async () => {
@@ -1749,7 +1820,7 @@ await check("miku: picked in the settings, it’s on every page and after a relo
 
     // The steps, in a window that's too small for them: the keyboard stays where it is
     await page.goto(base, { waitUntil: "load" });
-    await page.setViewport({ width: 400, height: 700 });
+    await page.setViewport({ width: 700, height: 700 });
     await engineReady(page);
     await submit(page, EXAMPLES.find((e) => e.id === "base64x3").input);
     await decodeResult(page);
@@ -2696,7 +2767,7 @@ await check("ai: a step shows its texts, the path can be shown alone, and the lo
     await page.click('[data-step="3"]');
     assert((await page.$$eval("#panel .texts li", (els) => els.length)) === 25 && /Step 3, from step 2/.test(await text(page, "#panel")), await text(page, "#panel"));
     await page.click("#path-only");
-    assert((await listed(page)).length === 5 && (await text(page, "#path-only")) === "Show All Steps", (await listed(page)).join("\n"));
+    assert((await listed(page)).length === 5 && (await page.$eval("#path-only", (el) => el.getAttribute("aria-pressed"))) === "true", (await listed(page)).join("\n"));
     await page.evaluate(() => {
       window.__copied = [];
       navigator.clipboard.writeText = async (t) => void window.__copied.push(t);
@@ -3291,6 +3362,62 @@ await check("chat: on a phone the chats are a drawer, and what is behind it can�
   }),
 );
 
+await check("chat: a new chat has its box at the bottom of a phone and under the title elsewhere, with whole labels and examples", async () => {
+  const look = (page) =>
+    page.evaluate(() => {
+      const at = (id) => document.getElementById(id).getBoundingClientRect();
+      const label = document.getElementById("model-name");
+      const stops = [...document.querySelectorAll("#main :is(button, textarea, a, summary)")].filter((el) => el.checkVisibility());
+      const place = (id) => stops.findIndex((el) => el.closest(`#${id}`));
+      const small = [...document.querySelectorAll("#bar button")].filter((b) => b.checkVisibility() && Math.min(b.offsetWidth, b.offsetHeight) < 44);
+      const lines = document.createRange();
+      lines.selectNodeContents(label);
+      return {
+        dock: Math.round(at("dock").bottom - innerHeight),
+        order: ["setup", "examples", "composer"].sort((a, b) => place(a) - place(b)).join(),
+        seen: ["setup", "examples", "composer"].sort((a, b) => at(a).top - at(b).top).join(),
+        small: small.map((b) => b.id).join(),
+        label: `${label.textContent} ${lines.getClientRects().length} ${label.scrollWidth <= label.clientWidth}`,
+        cut: [...document.querySelectorAll(".example__text")].filter((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1).length,
+        note: parseFloat(getComputedStyle(document.getElementById("message-note")).fontSize) >= 14,
+      };
+    });
+  const whole = { small: "", label: "Connection 1 true", cut: 0, note: true };
+  const same = (a, b, what) => assert(Object.entries(b).every(([k, v]) => a[k] === v), `${what}: ${JSON.stringify(a)}`);
+  for (const saved of ["light", "tron-legacy", "miku", "lumon"]) {
+    for (const [width, height] of [[390, 844], [320, 640]]) {
+      await onChat(FOUND, { width, height, saved }, null, async (page) => {
+        same(await look(page), { ...whole, dock: 0, order: "setup,examples,composer" }, `${saved} ${width}`);
+      });
+    }
+  }
+  await onChat(FOUND, { width: 390, height: 844 }, null, async (page) => {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    assert((await look(page)).dock === 0, "the box isn’t at the bottom at the page’s end");
+    // The commands are over the box, in the window
+    await page.focus("#message");
+    await page.keyboard.type("/");
+    const over = await page.evaluate(() => [document.getElementById("commands").getBoundingClientRect(), document.getElementById("message").getBoundingClientRect()].map((r) => r.top));
+    assert(over[0] >= 0 && over[0] < over[1], `the commands are at ${over}`);
+    // A wider window: what is written and the focus stay
+    await page.setViewport({ width: 1280, height: 900 });
+    await page.waitForFunction(() => document.getElementById("setup").parentElement.id === "dock");
+    const wide = await look(page);
+    same(wide, { ...whole, order: "setup,composer,examples", seen: "setup,composer,examples" }, "1280");
+    assert((await page.evaluate(() => [document.activeElement.id, document.activeElement.value].join())) === "message,/", "the focus or the text was lost");
+  });
+  for (const path of ["ai/", "identify/"]) {
+    const page = await open(path, { width: 390, height: 844 });
+    try {
+      const sizes = await page.$$eval(".site-header__actions > *", (els) => els.map((el) => Math.min(el.offsetWidth, el.offsetHeight)));
+      assert(sizes.length === 2 && sizes.every((s) => s >= 44), `${path}: ${sizes}`);
+    } finally {
+      await page.closeAll();
+    }
+  }
+  return "4 themes";
+});
+
 await check("chat: what can go wrong with a service is explained in the conversation", async () => {
   const seen = [];
   for (const [error, title, says, action] of [
@@ -3474,13 +3601,21 @@ for (const theme of ["capptucin", "darcula", "girly", ...TRON, ...EVANGELION, "m
       await page.click("#graph .box--answer");
       await page.waitForFunction(() => /can’t read this text/.test(document.getElementById("panel").textContent), { timeout: 30_000 });
       await axe(page, `${theme} result`);
+      // The same boxes as a list, which some themes put on another background
+      const { width, height } = page.viewport();
+      await page.setViewport({ width: 390, height: 844 });
+      await page.waitForSelector("#graph.step-list .box--answer");
+      await axe(page, `${theme} result on a phone`);
+      const { overflow, out } = await sideways(page);
+      assert(overflow <= 0, `the page scrolls sideways by ${overflow} px (${out})`);
+      await page.setViewport({ width, height });
       await page.click("#panel-details");
       await detailsReady(page);
       await axe(page, `${theme} details`);
       await page.keyboard.press("Escape");
       await page.click("#open-settings");
       await axe(page, `${theme} settings`);
-      axeRuns += 4;
+      axeRuns += 5;
       return "0 violations";
     } finally {
       await page.closeAll();
