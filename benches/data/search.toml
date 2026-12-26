@@ -753,6 +753,14 @@ end
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]
+# TwinHexEncoder of https://github.com/htr-tech/0xTwin
+kind = "single"
+name = "twin_hex"
+layers = ["Twin Hex"]
+input = "3dx56c25 5404vo2c 5dx27 5ok24 5gn5ec5e76cz5404va69x62o5rd53i5gn5ec1t 5tw1u 64p5tz2c 5dx25 4vkw0 6a05405lx6lc4vi51c4tc6a764j5ce"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
 # encode from npm bubble_babble 0.2.0
 kind = "single"
 name = "bubble_babble"
@@ -1437,6 +1445,14 @@ kind = "multi"
 name = "bzip2_hex_base64"
 layers = ["Bzip2", "Hexadecimal", "Base64"]
 input = "NDI1YTY4MzkzMTQxNTkyNjUzNTk2MzAxOTcyODAwMDAwOTE1ODA0MDA1MDAwMjNmZWZkZTIwMjAwMDQ4NmE5ZTUzMzQ0ZjQ4YzI2YzgxMTA2NDFhMWEwMGQyNTNkZThmYjIyMjM3MzRmYTBhZjZhNTAwYzkwNTYwZDlkMjRmYWM3YjY3YWFmODE5MDBiODU4ZDZjOWU2ODAxODFlZGU3NzI0OGY1NDg0OTY0YzE2YzRiZTJlZTQ4YTcwYTEyMGM2MDMyZTUw"
+expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
+
+[[case]]
+# Base64 of search/single/twin_hex
+kind = "multi"
+name = "twin_hex_base64"
+layers = ["Twin Hex", "Base64"]
+input = "M2R4NTZjMjUgNTQwNHZvMmMgNWR4MjcgNW9rMjQgNWduNWVjNWU3NmN6NTQwNHZhNjl4NjJvNXJkNTNpNWduNWVjMXQgNXR3MXUgNjRwNXR6MmMgNWR4MjUgNHZrdzAgNmEwNTQwNWx4NmxjNHZpNTFjNHRjNmE3NjRqNWNl"
 expected = "Meet me at the old lighthouse after midnight and bring the map, the key and a torch."
 
 [[case]]

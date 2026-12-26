@@ -378,6 +378,7 @@ const PRIORS: &[(f64, &[&str])] = &[
             "Upside-down Text",
             "Zalgo Text",
             "Runic",
+            "Twin Hex",
             "JSON after binary",
         ],
     ),
