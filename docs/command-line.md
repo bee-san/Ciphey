@@ -30,15 +30,6 @@ ciphey --wordlist words.txt -t '...'    # also accept any exact match from a wor
 
 `ciphey --help` lists every option.
 
-The alphabet of an encoding has every character once and no message in it. Ciphey says so if it gets one, in any order:
-
-```console
-$ ciphey -t Jf2Pk7UqCZvHe1Nj6TpBYuGdzMi5SoAXtFcyLh4Rn9WsEbxKg3Qm8VrDaw
-⛔️ ciphey has failed to decode the text.
-...
-This is the Base58 alphabet in another order: every 21st character of the usual order, starting at J. It has each character once, so it isn't an encoded message but the key to messages written with it.
-```
-
 ## For scripts and AI agents
 
 `--json` prints the answer as one line of JSON, the same answer the [MCP server](mcp.md)'s `decode` tool gives, and nothing else: no colours, no prompts, no first-run setup, and `~/.ciphey` is neither read nor written. The exit code says how it went: 0 decoded, 1 nothing found, 2 error, 3 timed out. Errors, including a mistyped option, are JSON too: `{"error": "..."}`.
@@ -52,6 +43,15 @@ ciphey --guard -f email.txt              # what does this message hide? {"flags"
 ```
 
 `--guard` (Ciphey 0.14 or later) is for text that a stranger wrote and an AI model is about to read. It decodes everything encoded in a message, also in several layers or in invisible characters, and flags instructions to a model, secrets, shell commands, URLs and IP addresses. With `--redact-secrets` it also prints the message without its secrets. [docs/guard.md](guard.md) explains the answer and has how often it is right.
+
+The alphabet of an encoding has every character once and no message in it. Ciphey says so if it gets one, in any order, and `--json` has it as `alphabet`:
+
+```console
+$ ciphey -t Jf2Pk7UqCZvHe1Nj6TpBYuGdzMi5SoAXtFcyLh4Rn9WsEbxKg3Qm8VrDaw
+⛔️ ciphey has failed to decode the text.
+...
+This is the Base58 alphabet in another order: every 21st character of the usual order, starting at J. It has each character once, so it isn't an encoded message but the key to messages written with it.
+```
 
 ## 🎯 Crib and regex mode
 

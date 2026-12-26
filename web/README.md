@@ -31,13 +31,14 @@ names. And a link made with Share holds the text, which goes to
 
 A text is identified first, and decoded only if nobody knows what it is:
 
-1. **The page's own tables** (`src/lib/hashes.ts`, `src/lib/alphabets.ts`, `src/lib/identity.ts`)
-   know hashes by their length, alphabet and prefix, JSON Web Tokens by their header, and the
-   alphabet of an encoding, in any order, by having each character once. They answer at once. The
+1. **The page's own table** (`src/lib/hashes.ts`, `src/lib/identity.ts`) knows hashes by their
+   length, alphabet and prefix, and JSON Web Tokens by their header. It answers at once. The
    hash formats and hashcat modes are written from
    [hashcat's list](https://hashcat.net/wiki/doku.php?id=example_hashes): it does what
    Name That Hash (GPL-3.0) does, but has none of its code or data. Ciphey's hash cracker, in
    step 3, does use the name-that-hash crate.
+   `src/lib/alphabets.ts` knows the alphabet of an encoding, in any order: it has each character
+   once, and nothing in it to decode.
 2. **pyWhat** names formats. A match of the whole text with a rarity of 0.9 or more settles
    what the text is, and Ciphey is never asked: an AWS access key is an AWS access key, even
    if some decoder can turn it into letters that look like words. (With a required text set

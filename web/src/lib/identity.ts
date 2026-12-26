@@ -58,11 +58,9 @@ export function isJwt(text: string): boolean {
   }
 }
 
-/** What the page can tell about a text without an engine: a token, an encoding’s alphabet or a hash. */
+/** What the page can tell about a text without an engine: a token or a hash. */
 export function identifyLocally(text: string): Identity | null {
   if (isJwt(text)) return { label: "JSON Web Token", kind: "text", about: explain("JSON Web Token") };
-  const alphabet = nameAlphabet(text);
-  if (alphabet) return { label: alphabet.name, kind: "sure", about: aboutAlphabet(alphabet) };
   const hash = nameHash(text)[0];
   if (hash) {
     return {
@@ -71,7 +69,8 @@ export function identifyLocally(text: string): Identity | null {
       about: "A hash is a fingerprint of some text. It can’t be decoded, only cracked: by hashing guesses until one matches.",
     };
   }
-  return null;
+  const alphabet = nameAlphabet(text);
+  return alphabet && { label: alphabet.name, kind: "sure", about: aboutAlphabet(alphabet) };
 }
 
 /** pyWhat's matches that are the whole of `text`, the most specific first. */

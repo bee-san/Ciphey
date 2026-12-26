@@ -802,10 +802,8 @@ await check("home: a text file opens into the box, and a binary file is refused"
 await check("home: an encoding’s alphabet is identified, not decoded", async () => {
   // From Discord: the Base58 alphabet, every 21st character
   const alphabet = "Jf2Pk7UqCZvHe1Nj6TpBYuGdzMi5SoAXtFcyLh4Rn9WsEbxKg3Qm8VrDaw";
-  await settings(decode, { timeout: 10, crib: "" });
   await submit(decode, alphabet);
   const r = await decodeResult(decode);
-  await settings(decode, { timeout: 3, crib: NEVER });
   assert(r.title === "Identified: Base58 alphabet in another order", `got ${r.title}`);
   const about = await decode.$eval("#answer", (el) => el.textContent);
   assert(/every 21st character of the usual order, starting at J/.test(about), `got ${about}`);
