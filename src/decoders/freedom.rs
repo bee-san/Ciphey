@@ -201,8 +201,8 @@ const MARGIN: f64 = 3.0;
 const FLAG_EVIDENCE: f64 = 8.0;
 
 /// Text without spaces needs [`evidence`] from this many letters on, see [`outweighs_chance`].
-/// Shorter ones are single words, which the English checker looks up.
-const MIN_LETTERS_FOR_EVIDENCE: usize = 8;
+/// The English checker takes nothing shorter but single words, which it looks up.
+const MIN_LETTERS_FOR_EVIDENCE: usize = 6;
 
 /// log10 of how many readings of its input the decoder of `step` chose this one from, 0 if that
 /// isn't known here.
