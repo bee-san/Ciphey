@@ -2,6 +2,9 @@
 //! Performs error handling and returns a string
 //! Call base64_decoder.crack to use. It returns `Option<String>` and check with
 //! `result.is_some()` to see if it returned okay.
+//!
+//! Base64 with binary data behind it (`aGVsbG8=]ÒC`) is decoded up to where the Base64 ends.
+//! `decode_before_binary` says when that is allowed.
 
 use crate::checkers::CheckerTypes;
 use crate::decoders::interface::check_string_success;
@@ -53,16 +56,7 @@ impl Crack for Decoder<Base64Decoder> {
 
         let mut results = CrackResult::new(self, text.to_string());
 
-        // Determine which decoder to use based on the characters present
-        let uses_standard_chars = text.contains('+') || text.contains('=') || text.contains('/');
-
-        let decoded_text = if uses_standard_chars {
-            debug!("Using standard Base64 decoder");
-            decode_base64_no_error_handling(text)
-        } else {
-            debug!("Using URL-safe Base64 decoder");
-            decode_base64_url_no_error_handling(text)
-        };
+        let decoded_text = decode(text).or_else(|| decode_before_binary(text));
 
         if decoded_text.is_none() {
             debug!("Base64 decode failed");
@@ -105,6 +99,85 @@ impl Crack for Decoder<Base64Decoder> {
     fn get_link(&self) -> &str {
         self.link
     }
+}
+
+/// The fewest characters of Base64, without its padding, that are decoded if something follows
+/// them. Six make four bytes. Fewer turn up at the start of any text and don't say much.
+const MIN_PREFIX: usize = 6;
+
+/// Letters and digits in a row that count as a word, or as more Base64, behind the prefix
+const WORD: usize = 4;
+
+/// Decodes `text` if all of it is Base64 of UTF-8.
+fn decode(text: &str) -> Option<String> {
+    // Determine which decoder to use based on the characters present
+    if text.contains(['+', '=', '/']) {
+        debug!("Using standard Base64 decoder");
+        decode_base64_no_error_handling(text)
+    } else {
+        debug!("Using URL-safe Base64 decoder");
+        decode_base64_url_no_error_handling(text)
+    }
+}
+
+/// Decodes the Base64 at the start of `text` if what follows it is binary data: `hello` for
+/// `aGVsbG8=]ÒC`.
+///
+/// The answer leaves out what follows, so that must be nothing a person would miss: more
+/// Base64 (the next line, the next part of a token) and words are not left out. Padding
+/// marks the end of the Base64. Without it, only bytes that aren't ASCII say that the data
+/// stops being text there, or every word with a punctuation mark behind it would be tried.
+fn decode_before_binary(text: &str) -> Option<String> {
+    let is_symbol = |b: &u8| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'-' | b'_');
+    let body = text.bytes().take_while(is_symbol).count();
+    let padding = text.bytes().skip(body).take(2).take_while(|&b| b == b'=');
+    let end = body + padding.count();
+    // The symbols and the padding are ASCII, so `end` is between two characters
+    let (prefix, rest) = text.split_at(end);
+    if body < MIN_PREFIX || rest.is_empty() || !is_unreadable(rest) {
+        return None;
+    }
+
+    let decode_text = |base64| decode(base64).filter(|text| !text.chars().any(is_control));
+    if end > body {
+        return end.is_multiple_of(4).then(|| decode_text(prefix))?;
+    }
+    if !rest.chars().any(is_raw_byte) {
+        return None;
+    }
+    // The first bytes behind the Base64 can look like Base64 too, so leave out up to three
+    (MIN_PREFIX.max(body / 4 * 4)..=body)
+        .rev()
+        .find_map(|length| decode_text(&prefix[..length]))
+}
+
+/// Whether `rest` has no words and no Base64 in it: at most a tenth of it is in runs of
+/// [`WORD`] or more letters and digits. Random bytes have such runs too, about 1% of them.
+fn is_unreadable(rest: &str) -> bool {
+    // Latin-1 letters don't count: that is how bytes from 0xC0 look
+    let in_word = |c: char| c.is_ascii_alphanumeric() || (c > '\u{ff}' && c.is_alphanumeric());
+    let (mut length, mut run, mut in_words) = (0, 0, 0);
+    for c in rest.chars() {
+        length += 1;
+        run = if in_word(c) { run + 1 } else { 0 };
+        in_words += match run {
+            WORD => WORD,
+            WORD.. => 1,
+            _ => 0,
+        };
+    }
+    in_words * 10 <= length
+}
+
+/// Whether `c` is how a byte that isn't ASCII text looks: a control character, Latin-1, or
+/// the replacement character
+fn is_raw_byte(c: char) -> bool {
+    is_control(c) || matches!(c, '\u{80}'..='\u{ff}' | char::REPLACEMENT_CHARACTER)
+}
+
+/// Whether `c` is a control character that text doesn't have
+fn is_control(c: char) -> bool {
+    c.is_control() && !matches!(c, '\t' | '\n' | '\r')
 }
 
 /// helper function for standard base64
@@ -259,5 +332,99 @@ mod tests {
             url_safe_result.unencrypted_text.is_some(),
             "Failed to decode URL-safe Base64"
         );
+    }
+
+    /// What the Base64 decoder makes of `text`
+    fn decoded(text: &str) -> Option<String> {
+        let base64_decoder = Decoder::<Base64Decoder>::new();
+        let result = base64_decoder.crack(text, &get_athena_checker());
+        result.unencrypted_text.map(|mut texts| texts.remove(0))
+    }
+
+    #[test]
+    fn binary_data_behind_base64_is_left_out() {
+        for text in [
+            "aGVsbG8=",
+            // From Discord: the bytes 5D D2 43 follow the Base64
+            "aGVsbG8=]\u{d2}C",
+            // The same bytes read as UTF-8, with what isn't UTF-8 replaced
+            "aGVsbG8=]\u{fffd}C",
+            // Without the padding
+            "aGVsbG8]\u{d2}C",
+            // The first byte behind the padding is a letter
+            "aGVsbG8=C]\u{d2}",
+            "aGVsbG8=\u{0}\u{1}\u{ff}",
+            "aGVsbG8=\n",
+            "aGVsbG8=]",
+        ] {
+            assert_eq!(decoded(text).as_deref(), Some("hello"), "{text:?}");
+        }
+        // Without padding, letters behind the Base64 look like a part of it
+        for text in ["aGVsbG8h]\u{d2}C", "aGVsbG8hC]\u{d2}", "aGVsbG8hCD\u{d2}"] {
+            assert_eq!(decoded(text).as_deref(), Some("hello!"), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn long_binary_data_may_have_a_word_in_it() {
+        let binary = "\u{8f}\u{e9}\u{d3}>".repeat(20);
+        let text = format!("aGVsbG8={binary}abcd{binary}");
+        assert_eq!(decoded(&text).as_deref(), Some("hello"));
+    }
+
+    #[test]
+    fn text_and_base64_are_not_left_out() {
+        for text in [
+            // Nothing in front of the binary data
+            "]\u{d2}C",
+            // Another line of Base64, or another part
+            "aGVsbG8=\nd29ybGQ=",
+            "aGVsbG8=;d29ybGQ=",
+            "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2ln",
+            // Words
+            "aGVsbG8= is the code",
+            "aGVsbG8= \u{44d}\u{442}\u{43e} \u{43f}\u{440}\u{438}\u{432}\u{435}\u{442}",
+            // No padding, and nothing that isn't text
+            "aGVsbG8h]C",
+            // Too short
+            "aGk=]\u{d2}C",
+            // Padding of the wrong length, and a last symbol that no encoder writes
+            "aGVsbG8==]\u{d2}C",
+            "aGVsbG9=]\u{d2}C",
+            // The Base64 of bytes that aren't text
+            "AAECAwQFBgc=]\u{d2}C",
+            "//79/Pv6+fg=]\u{d2}C",
+        ] {
+            assert_eq!(decoded(text), None, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn no_input_panics() {
+        let text = "aGVsbG8=]\u{d2}C";
+        for odd in [
+            "",
+            "=",
+            "==",
+            "===",
+            "\u{0}",
+            "\u{d2}",
+            "\u{fffd}",
+            "\u{1f602}",
+            "+-/_",
+        ] {
+            for (at, _) in text.char_indices().chain([(text.len(), ' ')]) {
+                let (before, after) = text.split_at(at);
+                for input in [
+                    before.to_string(),
+                    after.to_string(),
+                    format!("{before}{odd}{after}"),
+                    format!("{before}{odd}"),
+                    format!("{odd}{after}").repeat(50),
+                ] {
+                    decoded(&input);
+                }
+            }
+        }
     }
 }

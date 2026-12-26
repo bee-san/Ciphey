@@ -6,6 +6,8 @@ Ciphey doesn't need to be told what it's looking at. It searches chains of decod
 
 There is also a timer: if Ciphey hasn't found anything after 5 seconds, it stops and says so (`-c` changes the limit).
 
+Binary data behind Base64 doesn't stop it: `aGVsbG8=]ÒC` gives `hello`. What follows the Base64 is left out of the answer, but only if it isn't readable: with a word of four or more letters or more Base64 in it, the text counts as something else.
+
 It knows 133 decoders and crackers:
 
 | Kind | Decoders |
