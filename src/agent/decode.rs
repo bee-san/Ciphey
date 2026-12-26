@@ -193,9 +193,8 @@ impl DecodeOutput {
 
     /// Adds the hash types `text`, the input, can be if no plaintext was found for it.
     pub fn or_hash_types(mut self, text: &str) -> Self {
-        // Text with spaces isn't a hash, and long text takes a while to identify
-        if self.status != DecodeStatus::Decoded && !text.trim().contains(char::is_whitespace) {
-            self.hash_candidates = identify_hash(text);
+        if self.status != DecodeStatus::Decoded {
+            self.hash_candidates = hash_types(text);
         }
         self
     }
@@ -299,6 +298,15 @@ impl DecodeOutput {
             ..Self::without_plaintext(DecodeStatus::Decoded, timeout_secs)
         }
     }
+}
+
+/// The hash types an input without a plaintext can be, the common ones first.
+pub(crate) fn hash_types(text: &str) -> Vec<HashCandidate> {
+    // Text with spaces isn't a hash, and long text takes a while to identify
+    if text.trim().contains(char::is_whitespace) {
+        return Vec::new();
+    }
+    identify_hash(text)
 }
 
 /// A plaintext the search found, ready for an answer.
@@ -629,6 +637,42 @@ mod tests {
         let decoded = DecodeOutput::from_crack(Ok(Some((found(ntlm, vec![base64]), vec![]))), 5);
         let decoded = decoded.unwrap();
         assert_eq!(decoded.clone().or_hash_types(ntlm), decoded);
+    }
+
+    #[test]
+    fn hashes_from_discord_are_named_best_type_first() {
+        let types = |text: &str| {
+            DecodeOutput::without_plaintext(DecodeStatus::NotFound, 5)
+                .or_hash_types(text)
+                .hash_candidates
+        };
+        for (text, best) in [
+            (
+                "1e743ed952f1091ef677b8ffad29ef46",
+                "MD5 (hashcat mode 0, john format raw-md5)",
+            ),
+            (
+                "lbyjpfdh38hec",
+                "DES(Unix) (hashcat mode 1500, john format descrypt)",
+            ),
+            // hashcat's example for mode 1500, with the line break a file ends with
+            (
+                "48c/R8JAv757A\n",
+                "DES(Unix) (hashcat mode 1500, john format descrypt)",
+            ),
+        ] {
+            assert_eq!(types(text)[0].to_string(), best, "{text:?}");
+        }
+        // No hash, and nothing to stumble over
+        let long = "🔑".repeat(50_000);
+        for text in ["", " ", "\0", "é", "$", "$$$", "lbyjpfdh 38hec", &long] {
+            let types = types(text);
+            assert!(
+                types.is_empty(),
+                "{:?}: {types:?}",
+                crate::agent::capped(text, 20)
+            );
+        }
     }
 
     #[test]

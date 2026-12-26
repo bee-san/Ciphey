@@ -147,7 +147,8 @@ export function describe(k: Known): Detail {
     formats: k.found && [...k.found.matches].sort((a, b) => Number(isAll(b, text)) - Number(isAll(a, text)) || b.rarity - a.rarity || a.id - b.id),
     regexes: Object.fromEntries(k.found?.regexes ?? []),
     moreFormats: k.found?.capped ?? false,
-    hashes: text.whole ? nameHash(text.value) : null,
+    // The input of a search without an answer can have the form of a hash that text can have too
+    hashes: text.whole ? nameHash(text.value, !parent && !answer) : null,
     path: tree.pathTo(node.id).map((n, step) => ({
       step,
       ...named(n),

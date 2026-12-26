@@ -34,7 +34,7 @@
 
 #[cfg(test)]
 mod tests;
-use crate::DecoderResult;
+use crate::{DecoderResult, HashCandidate};
 use std::env;
 use std::ffi::OsStr;
 use std::io::Write;
@@ -520,8 +520,58 @@ pub fn failed_to_decode() {
 
     println!(
         "{}",
-        warning("⛔️ ciphey has failed to decode the text.\nIf you want more help, please ask in #coded-messages in our Discord http://discord.skerritt.blog")
+        warning(&format!(
+            "⛔️ ciphey has failed to decode the text.\n{MORE_HELP}"
+        ))
     );
+}
+
+/// Where to ask when nothing was found.
+const MORE_HELP: &str = "If you want more help, please ask in #coded-messages in our Discord http://discord.skerritt.blog";
+
+/// How many hash types [`failed_to_decode_hash`] names.
+const NAMED_HASHES: usize = 3;
+
+/// Prints which hash the text could be, instead of the message of [`failed_to_decode`], when
+/// nothing was decoded. `hashes` are its types, the likeliest first, as
+/// [`identify_hash`](crate::identify_hash) lists them.
+///
+/// # Note
+/// This message is suppressed in API mode.
+pub fn failed_to_decode_hash(hashes: &[HashCandidate]) {
+    let config = crate::config::get_config();
+    if config.api_mode {
+        return;
+    }
+
+    println!("{}", warning(&hash_message(hashes)));
+}
+
+/// The message of [`failed_to_decode_hash`].
+fn hash_message(hashes: &[HashCandidate]) -> String {
+    // One type can have several names (DES(Unix), Traditional DES and DEScrypt): the first will do
+    let mut types: Vec<&HashCandidate> = Vec::new();
+    for hash in hashes {
+        let is_listed = types.iter().any(|other| {
+            hash.hashcat.is_some() && (hash.hashcat, &hash.john) == (other.hashcat, &other.john)
+        });
+        if !is_listed {
+            types.push(hash);
+        }
+    }
+    let mut lines = vec!["⛔️ ciphey found no plaintext, but the text could be a hash:".to_string()];
+    let named = types.iter().take(NAMED_HASHES);
+    lines.extend(named.map(|hash| format!("  {hash}")));
+    match types.len().saturating_sub(NAMED_HASHES) {
+        0 => {}
+        1 => lines.push("  or 1 other type (--json lists them all)".to_string()),
+        more => lines.push(format!("  or {more} other types (--json lists them all)")),
+    }
+    lines.push(
+        "A hash can't be decoded, only cracked: by hashing guesses until one matches.".to_string(),
+    );
+    lines.push(MORE_HELP.to_string());
+    lines.join("\n")
 }
 
 /// Updates the user on decoding progress with a countdown timer.

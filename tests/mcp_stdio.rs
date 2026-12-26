@@ -609,6 +609,20 @@ fn uncracked_hashes_come_back_with_their_types() {
     assert_ne!(output["status"], "decoded", "{output}");
     assert_eq!(sha256(&output).unwrap()["john"], "raw-sha256", "{output}");
 
+    // Two hashes from Discord, without a crib: the search has to find nothing by itself
+    for (hash, name, hashcat, john) in [
+        ("1e743ed952f1091ef677b8ffad29ef46", "MD5", 0, "raw-md5"),
+        ("lbyjpfdh38hec", "DES(Unix)", 1500, "descrypt"),
+    ] {
+        let output = successful_call(&mut client, "decode", json!({ "text": hash }));
+        assert_ne!(output["status"], "decoded", "{output}");
+        assert_eq!(output["plaintext"], Value::Null, "{output}");
+        let best = &output["hash_candidates"][0];
+        assert_eq!(best["name"], name, "{output}");
+        assert_eq!(best["hashcat"], hashcat, "{output}");
+        assert_eq!(best["john"], john, "{output}");
+    }
+
     assert_eq!(client.shut_down().code(), Some(0));
 }
 

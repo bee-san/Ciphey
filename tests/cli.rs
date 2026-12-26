@@ -138,6 +138,40 @@ fn top_results_mode_exits_when_the_timer_expires() {
     assert!(output.stdout.contains("Hello, World!"), "{output}");
 }
 
+/// Two hashes from Discord, for which ciphey only said that it couldn't decode them.
+#[test]
+fn a_hash_is_named_when_nothing_decodes() {
+    let home = TempHome::new("names-hashes");
+    for (hash, best) in [
+        (
+            "1e743ed952f1091ef677b8ffad29ef46",
+            "  MD5 (hashcat mode 0, john format raw-md5)\n",
+        ),
+        (
+            "lbyjpfdh38hec",
+            "  DES(Unix) (hashcat mode 1500, john format descrypt)\n",
+        ),
+    ] {
+        let output = run(&home, &["-d", "-t", hash]);
+        assert_eq!(output.code, Some(0), "{output}");
+        assert!(output.stdout.contains("could be a hash:"), "{output}");
+        assert!(output.stdout.contains(best), "{output}");
+        assert!(!output.stdout.contains("The plaintext is"), "{output}");
+
+        // API mode prints nothing, as before
+        let output = run(&home, &["-d", "-a", "true", "-t", hash]);
+        assert_eq!(output.stdout, "", "{output}");
+    }
+
+    // No hash is an emoji
+    let output = run(&home, &["-d", "-c", "1", "-t", "🔑🔑🔑"]);
+    assert!(
+        output.stdout.contains("failed to decode the text"),
+        "{output}"
+    );
+    assert!(!output.stdout.contains("could be a hash"), "{output}");
+}
+
 #[test]
 fn cli_options_apply_with_enhanced_detection() {
     // --enable-enhanced-detection prints a message before the config is set, which used

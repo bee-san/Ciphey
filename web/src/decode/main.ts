@@ -438,8 +438,13 @@ function headline(s: Shown): Headline {
   if (id?.kind === "hash") return { title: id.label, text: session.input, about: `${id.about} It could be ${hashList(nameHash(session.input))}.`, good: true };
   if (id) return { title: `Identified: ${id.label}`, text: session.input, about: id.about, good: true };
   if (search?.shown === s || identifying === s) return { title: "", text: "", about: "", good: false };
-  const { title } = nothingFound(session.ending ?? "stopped", { timeout: s.options.timeout, crib: s.options.regex !== "", elapsedMs: s.elapsedMs });
+  const { title } = nothing(s);
   return { title, text: tree.session.input, about: "", good: false };
+}
+
+/** What the page says of a search without an answer. */
+function nothing({ session, options, elapsedMs }: Shown, ending: Ending = session.ending ?? "stopped"): ReturnType<typeof nothingFound> {
+  return nothingFound(ending, { timeout: options.timeout, crib: options.regex !== "", elapsedMs, hashes: nameHash(session.input, true) });
 }
 
 /** The text whose result is on the page. */
@@ -478,7 +483,7 @@ function drawResult(): void {
   } else if (s.error) {
     blocks.push(errorNotice(s));
   } else if (!searching) {
-    const { title, tips } = nothingFound(session.ending ?? "stopped", { timeout: s.options.timeout, crib: s.options.regex !== "", elapsedMs: s.elapsedMs });
+    const { title, tips } = nothing(s);
     blocks.push(
       h(
         "div",
@@ -840,7 +845,7 @@ function finish(ending: Ending, error: Shown["error"] = null, speak = true): voi
   if (s.shown === shown) {
     drawResult();
     if (hadFocus) byId("result-title").focus({ preventScroll: true });
-    const { title } = nothingFound(ending, { timeout: options.timeout, crib: options.regex !== "", elapsedMs: elapsed });
+    const { title } = nothing(s.shown, ending);
     const from = s.graft.from;
     const found = first ? (first.id === from ? `Nothing left to decode: ${first.plain}.` : `Decoded: ${preview(first.text, 140)}`) : title;
     if (from !== 0) panel.say(error?.message ?? found);

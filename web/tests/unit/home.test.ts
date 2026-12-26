@@ -51,6 +51,18 @@ describe("nameHash", () => {
     expect(names("0".repeat(32))).toEqual([]);
     expect(names("hello")).toEqual([]);
   });
+  it("names a DES hash only for a text nothing was found in", () => {
+    // From Discord, and hashcat’s example
+    for (const des of ["lbyjpfdh38hec", " 48c/R8JAv757A\n"]) {
+      expect(names(des)).toEqual([]);
+      expect(nameHash(des, true)).toEqual([{ name: "DES (Unix)", mode: 1500 }]);
+    }
+    expect(nameHash("1e743ed952f1091ef677b8ffad29ef46", true)[0]).toEqual({ name: "MD5", mode: 0 });
+    // Bits left over in the last character, 12 and 14 characters, another alphabet, and a password
+    for (const other of ["lbyjpfdh38hed", "lbyjpfdh38he", "lbyjpfdh38hecc", "lbyjpfdh3-hec", "ccccccccccccc", "x4ivygA51F", ""]) {
+      expect(nameHash(other, true), other).toEqual([]);
+    }
+  });
   it("lists hashcat’s modes", () => {
     expect(hashList(nameHash("5f4dcc3b5aa765d61d8327deb882cf99").slice(0, 2))).toBe("MD5 (hashcat 0), NTLM (hashcat 1000)");
   });
