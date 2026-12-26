@@ -66,6 +66,7 @@ use crate::checkers::password::PasswordChecker;
 use crate::checkers::regex_checker::RegexChecker;
 use crate::checkers::wordlist::WordlistChecker;
 use crate::config::get_config;
+use crate::decoders::binary_decoder::{hex_digits_checker, hex_digits_result};
 use crate::decoders::hash_decoder::{hash_match_checker, hash_shape_checker, hash_shape_result};
 use crate::decoders::jwt_decoder::{jwt_structure_checker, structure_result};
 use crate::storage::ngrams::languages::is_words_of_a_language;
@@ -118,6 +119,11 @@ pub enum CheckerKind {
     /// hash cracker accepts as the preimage. [`detect_plaintext`] never reports it.
     #[serde(rename = "hash_match")]
     HashMatch,
+    /// Only in decoder results: hexadecimal digits that the input writes as groups of four
+    /// bits (`1011 1001` is `B9`), which the search answers with if it finds nothing else.
+    /// [`detect_plaintext`] never reports it.
+    #[serde(rename = "hex_digits")]
+    HexDigits,
     /// Only in decoder results: hexadecimal digits written like a hash (MD5, SHA-256, ...),
     /// which an encoding led to. The search answers with them if it can't crack them and finds
     /// nothing else. [`detect_plaintext`] never reports it.
@@ -138,6 +144,7 @@ impl CheckerKind {
         CheckerKind::Code,
         CheckerKind::JwtStructure,
         CheckerKind::HashMatch,
+        CheckerKind::HexDigits,
         CheckerKind::HashShape,
     ];
 
@@ -164,6 +171,7 @@ impl CheckerKind {
             CheckerKind::Code => "code",
             CheckerKind::JwtStructure => "jwt_structure",
             CheckerKind::HashMatch => "hash_match",
+            CheckerKind::HexDigits => "hex_digits",
             CheckerKind::HashShape => "hash_shape",
         }
     }
@@ -184,6 +192,7 @@ impl CheckerKind {
             CheckerKind::Code => of(&Checker::<CodeChecker>::new()),
             CheckerKind::JwtStructure => of(&jwt_structure_checker()),
             CheckerKind::HashMatch => of(&hash_match_checker()),
+            CheckerKind::HexDigits => of(&hex_digits_checker()),
             CheckerKind::HashShape => of(&hash_shape_checker()),
         }
     }
@@ -380,7 +389,8 @@ impl DetectOptions {
     /// of [`CheckerKind::ALL`]. [`CheckerKind::Regex`] needs a pattern from
     /// [`DetectOptions::regex`] and [`CheckerKind::Wordlist`] a
     /// [`wordlist`](DetectOptions::wordlist), otherwise they don't run.
-    /// [`CheckerKind::JwtStructure`], [`CheckerKind::HashMatch`] and [`CheckerKind::HashShape`]
+    /// [`CheckerKind::JwtStructure`], [`CheckerKind::HashMatch`], [`CheckerKind::HexDigits`]
+    /// and [`CheckerKind::HashShape`]
     /// never do.
     pub fn checkers(mut self, checkers: impl IntoIterator<Item = CheckerKind>) -> Self {
         self.checkers = checkers.into_iter().collect();
@@ -421,9 +431,10 @@ impl DetectOptions {
                 && match kind {
                     CheckerKind::Regex => self.regex.is_some(),
                     CheckerKind::Wordlist => self.wordlist.is_some(),
-                    CheckerKind::JwtStructure | CheckerKind::HashMatch | CheckerKind::HashShape => {
-                        false
-                    }
+                    CheckerKind::JwtStructure
+                    | CheckerKind::HashMatch
+                    | CheckerKind::HexDigits
+                    | CheckerKind::HashShape => false,
                     _ => true,
                 }
         })
@@ -470,9 +481,10 @@ pub fn detect_plaintext(text: &str, options: &DetectOptions) -> Option<Detection
             CheckerKind::Code => Checker::<CodeChecker>::new()
                 .with_sensitivity(sensitivity)
                 .check(text),
-            CheckerKind::JwtStructure | CheckerKind::HashMatch | CheckerKind::HashShape => {
-                return None
-            }
+            CheckerKind::JwtStructure
+            | CheckerKind::HashMatch
+            | CheckerKind::HexDigits
+            | CheckerKind::HashShape => return None,
         };
         result
             .is_identified
@@ -551,6 +563,7 @@ pub(crate) fn for_accepted_decoding(
         // The hash is not kept, so the match can't be re-run; the checker's own
         // description is used (the `_` arm below).
         CheckerKind::HashMatch => None,
+        CheckerKind::HexDigits => Some(hex_digits_result(text)),
         CheckerKind::HashShape => Some(hash_shape_result(text)),
     };
     Some(match again {
@@ -768,7 +781,7 @@ mod tests {
         );
 
         // Regex and Wordlist only run with a pattern and a wordlist, JwtStructure, HashMatch
-        // and HashShape never
+        // HexDigits and HashShape never
         let unusable = DetectOptions::new().checkers(CheckerKind::ALL.iter().copied());
         assert_eq!(
             unusable.enabled_checkers().collect::<Vec<_>>(),
@@ -938,6 +951,9 @@ mod tests {
         assert_eq!(jwt.checker, CheckerKind::JwtStructure);
         assert_eq!(jwt.description, "JSON Web Token");
 
+        let digits = for_accepted_decoding("Hex Digits", "", "B9AC").unwrap();
+        assert_eq!(digits.checker, CheckerKind::HexDigits);
+        assert_eq!(digits.description, "Hexadecimal digits");
         let md5 = "5f4dcc3b5aa765d61d8327deb882cf99";
         let hash = for_accepted_decoding("Hash Shape", "", md5).unwrap();
         assert_eq!(hash.checker, CheckerKind::HashShape);

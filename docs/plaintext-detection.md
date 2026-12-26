@@ -33,7 +33,8 @@ microseconds.
    rejects answers behind too many decoders that can bend any text into words
    (`src/decoders/freedom.rs`; [benchmark-e2e.md](benchmark-e2e.md#inputs-with-no-answer-the-release-gate)
    has the rule and what it costs). Short words behind encodings are kept for the end
-   ([Short words](#short-words)), and so are hashes ([Hashes](#hashes)).
+   ([Short words](#short-words)), and so are hashes ([Hashes](#hashes)) and the hex digits of
+   binary in groups of four bits ([Groups of four bits](#groups-of-four-bits)).
 5. **The human checker** (`src/checkers/human_checker.rs`) has the last word: Ciphey shows
    the candidate and asks y/N. `-d` (and API mode) turns it off, so the first candidate the
    checkers accept is the answer. A candidate the human rejected is never asked about again.
@@ -283,6 +284,23 @@ before (`LACE` through ROT47 and the periodic table), and two are read as octal 
 decimal, with the right word as the alternative. Of 1,410 inputs without a
 plaintext, 1,020 of them short, 12 get a short word, most of them from Morse code and small
 numbers, where a word is often there: `.-- .` is `WE`.
+
+#### Groups of four bits
+
+`1011 1001 1010 1100` is `B9AC`: binary in groups of four bits is a way to write hexadecimal
+digits. No checker takes such digits for a plaintext, and often they aren't one, because the bits
+are those of a text. So the search first looks for text in the bits, in every way it knows, and
+goes on from 32 digits or more too, which can be a hash. If it ends without another answer, the
+digits are the answer (`is_hex_answer` in `src/searchers/astar.rs`), reported as `Hexadecimal digits`
+by the checker `Hex Digits`, and `decode` gives them a confidence of 0.6. As for short words, only
+encodings may come before the Binary step, and with a crib the crib decides.
+
+Two kinds of digits are never the answer. Six bytes or more of printable text that no checker knows,
+such as a sentence in another language, are a text, not digits. And a byte order mark by itself,
+`FEFF` or `FFFE`, says how a text is written that isn't there.
+
+Binary without groups, in groups of eight, or with a group that is longer or shorter than four bits
+isn't read as digits.
 
 #### Hashes
 

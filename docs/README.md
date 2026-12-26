@@ -33,4 +33,4 @@
 - [Packaging Ciphey](package-managers.md) for a package manager, and [submitting it to Claude's directory](mcp-directory-submission.md)
 - [Introducing Ares](https://skerritt.blog/introducing-ares/), the blog post about the Rust rewrite (it was called Ares before it became Ciphey)
 - [Ciphey 2 documentation](https://broadleaf-angora-7db.notion.site/Ciphey2-32d5eea5d38b40c5b95a9442b4425710) on Notion
-- [Discord](http://discord.skerritt.blog)
+- [Discord](https://characterdictionary.tokyo/discord)

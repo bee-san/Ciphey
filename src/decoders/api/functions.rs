@@ -548,13 +548,16 @@ decoder_functions! {
     big_integer: BigIntegerDecoder, aliases ["long_to_bytes", "bigint"], key None;
 
     /// Decodes character codes written in binary, trying every code length from 1 to 24
-    /// bits.
+    /// bits. Of groups of four bits it also gives the hexadecimal digits they stand for.
     ///
     /// ```
     /// let decoded = ciphey::decoders::binary(
     ///     "01101000 01100101 01101100 01101100 01101111 00100000 01110111 01101111 01110010 01101100 01100100",
     /// );
     /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    ///
+    /// let decoded = ciphey::decoders::binary("1011 1001 1010 1100");
+    /// assert_eq!(decoded.candidates[0].text, "B9AC");
     /// ```
     binary: BinaryDecoder, aliases ["bin"], key None;
 
