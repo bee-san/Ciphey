@@ -34,7 +34,8 @@
 
 #[cfg(test)]
 mod tests;
-use crate::DecoderResult;
+use crate::checkers::failure_message::FAILED_TO_DECODE;
+use crate::{DecoderResult, HashCandidate};
 use std::env;
 use std::ffi::OsStr;
 use std::io::Write;
@@ -518,10 +519,59 @@ pub fn failed_to_decode() {
         return;
     }
 
-    println!(
-        "{}",
-        warning("⛔️ ciphey has failed to decode the text.\nIf you want more help, please ask in #coded-messages in our Discord http://discord.skerritt.blog")
+    println!("{}", warning(FAILED_TO_DECODE));
+}
+
+/// What a search without a plaintext ends with.
+const FAILED: &str = "⛔️ ciphey has failed to decode the text.";
+
+/// Where to ask when nothing was found.
+const MORE_HELP: &str = "If you want more help, please ask in #coded-messages in our Discord http://discord.skerritt.blog";
+
+/// How many hash types [`failed_to_decode_hash`] names.
+const NAMED_HASHES: usize = 3;
+
+/// Prints the message of [`failed_to_decode`] and which hash the text could be, when nothing was
+/// decoded. `hashes` are its types, the likeliest first, as
+/// [`identify_hash`](crate::identify_hash) lists them.
+///
+/// # Note
+/// This message is suppressed in API mode.
+pub fn failed_to_decode_hash(hashes: &[HashCandidate]) {
+    let config = crate::config::get_config();
+    if config.api_mode {
+        return;
+    }
+
+    println!("{}", warning(&hash_message(hashes)));
+}
+
+/// The message of [`failed_to_decode_hash`].
+fn hash_message(hashes: &[HashCandidate]) -> String {
+    // One type can have several names (DES(Unix), Traditional DES and DEScrypt): the first will do
+    let mut types: Vec<&HashCandidate> = Vec::new();
+    for hash in hashes {
+        let is_listed = types.iter().any(|other| {
+            hash.hashcat.is_some() && (hash.hashcat, &hash.john) == (other.hashcat, &other.john)
+        });
+        if !is_listed {
+            types.push(hash);
+        }
+    }
+    // Scripts, and benches/e2e/run.py, know a failure by the first line
+    let mut lines = vec![FAILED.to_string(), "It could be a hash:".to_string()];
+    let named = types.iter().take(NAMED_HASHES);
+    lines.extend(named.map(|hash| format!("  {hash}")));
+    match types.len().saturating_sub(NAMED_HASHES) {
+        0 => {}
+        1 => lines.push("  or 1 other type (--json lists them all)".to_string()),
+        more => lines.push(format!("  or {more} other types (--json lists them all)")),
+    }
+    lines.push(
+        "A hash can't be decoded, only cracked: by hashing guesses until one matches.".to_string(),
     );
+    lines.push(MORE_HELP.to_string());
+    lines.join("\n")
 }
 
 /// Updates the user on decoding progress with a countdown timer.
@@ -547,6 +597,21 @@ pub fn countdown_until_program_ends(seconds_spent_running: u32, duration: u32) {
             statement(&seconds_spent_running.to_string(), None),
             statement(&time_left.to_string(), None)
         );
+    }
+}
+
+/// Says so if `text`, which didn't decode, is the alphabet of an encoding: then there is
+/// nothing in it to decode.
+///
+/// # Note
+/// This message is suppressed in API mode.
+pub fn name_alphabet(text: &str) {
+    let config = crate::config::get_config();
+    if config.api_mode {
+        return;
+    }
+    if let Some(alphabet) = crate::agent::encoding_alphabet(text) {
+        println!("{}", statement(&alphabet.explanation(), None));
     }
 }
 

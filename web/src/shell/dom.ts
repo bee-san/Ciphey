@@ -130,6 +130,16 @@ export function button(label: string, name: IconName, attrs: Attrs = {}, tone?: 
   return h("button", { type: "button", class: "button", ...attrs }, icon(name, tone), label);
 }
 
+/**
+ * Draws a button that stays pressed. Its label is the same either way: `aria-pressed`, a fill
+ * (components.css) and a tick in place of its icon `off` say that it's on.
+ */
+export function drawToggle(el: HTMLElement, label: string, off: IconName, on: boolean): void {
+  if (el.getAttribute("aria-pressed") === String(on)) return;
+  el.setAttribute("aria-pressed", String(on));
+  el.replaceChildren(icon(on ? "check" : off), label);
+}
+
 /** The dialog in front, if one is open. What is behind it can't be focused, pressed or heard. */
 const openDialog = (): Element | undefined => [...document.querySelectorAll("dialog[open]")].at(-1);
 

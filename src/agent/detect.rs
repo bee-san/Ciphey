@@ -85,7 +85,8 @@ pub struct DetectionOutput {
     /// The checker that accepted the text: `regex` (the crib), `lemmeknow`, `json`,
     /// `password`, `english`, `code`, or, only in `decode_with` results, `jwt_structure` (a
     /// well-formed JSON Web Token, from the JWT decoder) or `hash_match` (a word that has
-    /// the hash, from the hash decoder).
+    /// the hash, from the hash decoder). `hash_shape` is only in results of `decode`: a hash
+    /// that an encoding led to.
     pub checker: String,
     /// What the checker took the text for: `Words` for English, the name of the format
     /// LemmeKnow matched, such as `Internet Protocol (IP) Address Version 4`,

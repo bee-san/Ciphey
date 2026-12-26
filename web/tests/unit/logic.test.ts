@@ -121,7 +121,7 @@ describe("groupMatches", () => {
 
 describe("the home page’s words", () => {
   it("say how a search without a plaintext ended, and what to try", () => {
-    const o = { timeout: 5, crib: false, elapsedMs: 5000 };
+    const o = { timeout: 5, crib: false, elapsedMs: 5000, hashes: [] };
     expect(nothingFound("timed_out", o).title).toBe("No answer found in 5 seconds.");
     expect(nothingFound("timed_out", { ...o, timeout: 1 }).title).toBe("No answer found in 1 second.");
     expect(nothingFound("timed_out", o).tips[0]).toMatch(/more time/);
@@ -129,6 +129,10 @@ describe("the home page’s words", () => {
     expect(nothingFound("nothing", { ...o, crib: true }).tips.join(" ")).toMatch(/the required text/);
     expect(nothingFound("stopped", o).tips).toEqual([]);
     expect(nothingFound("memory", o).title).toMatch(/before the browser ran out of memory/);
+    const hashes = [{ name: "DES (Unix)", mode: 1500 }];
+    expect(nothingFound("nothing", { ...o, hashes }).title).toMatch(/found no answer\. This could be a hash: DES \(Unix\)\.$/);
+    expect(nothingFound("timed_out", { ...o, hashes }).tips[1]).toMatch(/only cracked.*DES \(Unix\) \(hashcat 1500\)\.$/);
+    expect(nothingFound("stopped", { ...o, hashes }).title).not.toMatch(/hash/);
   });
   it("checks the input and the options", () => {
     expect(checkInput("   ").ok).toBe(false);

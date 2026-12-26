@@ -126,7 +126,7 @@ const THEME_TOGGLE = `<button type="button" class="icon-button" id="theme-toggle
 /** The tools at the foot of the chat's sidebar, which has no other header. */
 function tools(base: string, page: PageId): string {
   const icons: Partial<Record<PageId, string>> = { decode: "home", chat: "chat", identify: "eye", language: "check" };
-  const links = PAGES.map((p) => `<li><a class="button button--flat sidebar__settings" href="${base}${p.path}"${p.id === page ? ' aria-current="page"' : ""} data-icon="${icons[p.id]}">${esc(p.label)}</a></li>`);
+  const links = PAGES.map((p) => `<li><a class="button button--flat sidebar__item" href="${base}${p.path}"${p.id === page ? ' aria-current="page"' : ""} data-icon="${icons[p.id]}">${esc(p.label)}</a></li>`);
   return `<nav class="chats__tools" aria-label="Tools"><ul>${links.join("")}</ul></nav>`;
 }
 

@@ -2,6 +2,7 @@
 // DOM so they can be tested.
 
 import { duration } from "../lib/format";
+import { hashList, type HashName } from "../lib/hashes";
 import type { Ending } from "../lib/session";
 
 /** What the crib field says when Ciphey can't read the crib as a regular expression. */
@@ -52,8 +53,8 @@ export function checkInput(text: string, max = MAX_INPUT_CHARS): InputCheck {
   return { ok: true };
 }
 
-/** What a search that found no plaintext says, and what to try next. */
-export function nothingFound(ending: Ending, o: { timeout: number; crib: boolean; elapsedMs: number }): { title: string; tips: string[] } {
+/** What a search that found no plaintext says, and what to try next. `hashes` are those the text could be. */
+export function nothingFound(ending: Ending, o: { timeout: number; crib: boolean; elapsedMs: number; hashes: readonly HashName[] }): { title: string; tips: string[] } {
   const tips: string[] = [];
   let title: string;
   switch (ending) {
@@ -68,6 +69,11 @@ export function nothingFound(ending: Ending, o: { timeout: number; crib: boolean
       break;
     default:
       title = "Ciphey tried everything it knows and found no answer.";
+  }
+  const likeliest = o.hashes[0];
+  if (likeliest) {
+    title += ` This could be a hash: ${likeliest.name}.`;
+    tips.push(`A hash can’t be decoded, only cracked: by hashing guesses until one matches. It could be ${hashList(o.hashes)}.`);
   }
   tips.push(
     o.crib

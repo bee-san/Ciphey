@@ -16,7 +16,7 @@
 //! ```
 //!
 //! Spans are found by their shape: runs of Base64, hex, binary, percent-encoding, HTML
-//! entities, escapes, Morse code and JSON Web Tokens. Each is decoded in one step when
+//! entities, escapes, Morse code, JSON Web Tokens and Chrome origin trial tokens. Each is decoded in one step when
 //! that gives text the plaintext checks accept, and otherwise by the whole search, for as
 //! long as the time budget lasts. A span the checks accept as it is (a long word that
 //! looks like Base64) isn't encoded, and is left out.
@@ -33,6 +33,7 @@ use serde::{Deserialize, Serialize};
 use crate::clock::Instant;
 use crate::config::Config;
 use crate::decoders::api::{decode_with, DecodeOptions};
+use crate::decoders::origin_trial_decoder;
 use crate::decoders::xor_single_byte_decoder::decode_base64;
 
 use super::decode::{confidence_for, DecodeOutput, DecodeStatus, DecodeStep};
@@ -183,7 +184,7 @@ fn plausible_base32(span: &str) -> bool {
 }
 
 /// The shapes, most specific first: when matches overlap, the earlier shape wins.
-pub(super) fn shapes() -> [Shape; 13] {
+pub(super) fn shapes() -> [Shape; 14] {
     [
         Shape {
             kind: "JSON Web Token",
@@ -192,6 +193,13 @@ pub(super) fn shapes() -> [Shape; 13] {
                 r"eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*"
             ),
             accept: always,
+        },
+        // Version 2 or 3 in the first byte gives these first two characters
+        Shape {
+            kind: "Origin trial token",
+            decoder: "Origin Trial Token",
+            pattern: lazy_regex::regex!(r"A[g-z0-9+/_-][A-Za-z0-9+/_-]{90,}={0,2}"),
+            accept: |span| origin_trial_decoder::parse(span).is_some(),
         },
         Shape {
             kind: "MIME encoded-word",
@@ -590,6 +598,15 @@ mod tests {
             kinds(&format!("Authorization: Bearer {jwt}")),
             ["JSON Web Token"]
         );
+        let token = "A7vZI3v+Gz7JfuRolKNM4Aff6zaGuT7X0mf3wtoZTnKv6497cVMnhy03KDqX7kBz/q/iidW7srW31oQbBt4VhgoAAACUeyJvcmlnaW4iOiJodHRwczovL3d3dy5nb29nbGUuY29tOjQ0MyIsImZlYXR1cmUiOiJEaXNhYmxlVGhpcmRQYXJ0eVN0b3JhZ2VQYXJ0aXRpb25pbmczIiwiZXhwaXJ5IjoxNzU3OTgwODAwLCJpc1N1YmRvbWFpbiI6dHJ1ZSwiaXNUaGlyZFBhcnR5Ijp0cnVlfQ==";
+        let page = format!("<meta http-equiv=\"origin-trial\" content=\"{token}\">");
+        assert_eq!(kinds(&page), ["Origin trial token"]);
+        assert_eq!(
+            kinds(&format!("Origin-Trial: {token}, {token}")),
+            ["Origin trial token"; 2]
+        );
+        // Cut short it's only Base64
+        assert_eq!(kinds(&token[..288]), ["Base64"]);
     }
 
     #[test]

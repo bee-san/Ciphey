@@ -1,7 +1,7 @@
 /* The chat: the chats in the home page's sidebar (app.css), the conversation on the page itself,
    and the box for the next message, which is under the title of a new chat and then stays at the
-   bottom of the window. The cards, the steps and the form under Connection are the AI page's
-   (ai.css). Only the themes' tokens are used. */
+   bottom of the window; on a phone it's there from the start. The cards, the steps and the form
+   under Connection are the AI page's (ai.css). Only the themes' tokens are used. */
 
 .chat-app { --column: calc(42 * var(--grid)); }
 .chat { display: flex; flex-direction: column; gap: var(--grid); padding-block: 0; }
@@ -9,7 +9,6 @@
 /* What gets the focus stays clear of the bar and the box */
 html:has(.chat) { scroll-padding: calc(var(--control) + 2 * var(--grid)) 0 calc(var(--dock, 0px) + var(--grid)); }
 .chat-app .toast { bottom: calc(var(--dock, 0px) + var(--large)); }
-.chat--new .toast { bottom: var(--grid); }
 .chat .turn:focus { outline: none; }
 /* main.ts keeps what is read in its place */
 .chat__log { overflow-anchor: none; }
@@ -26,7 +25,7 @@ html:has(.chat) { scroll-padding: calc(var(--control) + 2 * var(--grid)) 0 calc(
 
 /* --- The bar over the conversation --- */
 
-.chat-app .stage .chat > .chat__bar.chat__bar { position: sticky; top: 0; z-index: 7; display: flex; align-items: center; gap: var(--small); max-width: none; padding-block: var(--large); background: var(--bg); }
+.chat-app .stage .chat > .chat__bar.chat__bar { --control: 44px; position: sticky; top: 0; z-index: 7; display: flex; align-items: center; gap: var(--small); max-width: none; padding-block: var(--large); background: var(--bg); }
 .chat__model { min-width: 0; font-weight: 700; }
 .chat__model span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chat__model .icon { width: var(--icon); height: var(--icon); }
@@ -40,6 +39,10 @@ html:has(.chat) { scroll-padding: calc(var(--control) + 2 * var(--grid)) 0 calc(
 .chat--new .chat__log { display: none; }
 .chat--new .chat .examples { margin-top: 0; margin-bottom: auto; }
 .chat .home-footer { margin-top: 0; padding-bottom: var(--grid); }
+/* An example can be read before it's pressed: all of it, on as many lines as it needs */
+.chat .examples__grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(16 * var(--grid))), 1fr)); }
+.chat .example { align-content: start; }
+.chat .example__text { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
 
 /* --- The conversation --- */
 
@@ -120,20 +123,19 @@ html:has(.chat) { scroll-padding: calc(var(--control) + 2 * var(--grid)) 0 calc(
 
 /* --- The box --- */
 
-.chat__dock { position: sticky; bottom: 0; z-index: 6; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--medium); padding-block: var(--medium) var(--large); background: var(--bg); }
-.chat--new .chat__dock { position: static; padding-block: 0; }
+.chat__dock { position: sticky; bottom: 0; z-index: 6; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--medium); padding-block: var(--medium) max(var(--large), env(safe-area-inset-bottom)); background: var(--bg); }
 .chat__dock .notice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--medium) var(--large); }
 .chat__dock .notice p { flex: 1 1 260px; }
 .chat__composer { position: relative; gap: var(--medium); }
 .chat__composer textarea { min-height: var(--control); max-height: 36vh; resize: none; font: 1rem/1.5 var(--font-sans); }
 .chat__composer .composer__note { flex: 1 1 0; text-align: right; font-variant-numeric: tabular-nums; }
 .chat__attached { display: flex; align-items: center; gap: var(--small); padding-left: var(--large); }
-.chat__note { font-size: 0.8125rem; color: var(--text-muted); text-align: center; overflow-wrap: anywhere; }
+/* Where the messages go: not small print */
+.chat__note { font-size: 0.9375rem; line-height: 1.4; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
 .chat__latest { position: absolute; bottom: calc(100% + var(--medium)); left: 50%; translate: -50%; box-shadow: 0 4px 16px rgb(0 0 0 / 0.2); }
 
 /* The commands, over the box */
 .commands { position: absolute; z-index: 8; right: 0; bottom: calc(100% + var(--small)); left: 0; max-height: 40vh; padding: var(--small); overflow-y: auto; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); box-shadow: 0 4px 16px rgb(0 0 0 / 0.25); }
-.chat--new .commands { top: calc(100% + var(--small)); bottom: auto; }
 .commands__item { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--large); min-height: var(--control); padding: var(--small) var(--large); border-radius: var(--radius-s); }
 :is(.commands__item, .picker__item)[aria-selected="true"] { background: var(--accent-soft); }
 .commands__name { min-width: 6em; font-weight: 700; }
@@ -196,6 +198,30 @@ html:has(.chat) { scroll-padding: calc(var(--control) + 2 * var(--grid)) 0 calc(
   .chat__composer .composer__actions .button--primary { margin-left: 0; }
   .chat__composer .composer__note { order: 0; flex-basis: 0; }
 }
+
+/* --- A new chat: the box is under its title, or at the bottom of a phone (main.ts has the order) --- */
+
+@media not all and (max-width: 640px) {
+  .chat--new .toast { bottom: var(--grid); }
+  .chat--new .chat__dock { position: static; padding-block: 0; }
+  .chat--new .commands { top: calc(100% + var(--small)); bottom: auto; }
+}
+@media (max-width: 640px) {
+  .chat--new .chat .chat__dock { margin-top: auto; }
+  /* Nothing under it, also at the page's end */
+  .chat-app .stage .main.chat { padding-bottom: 0; }
+  .chat__dock { --control: 44px; }
+  /* A long model name has two lines, before it's cut */
+  .chat__model span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+}
+/* The smallest phones: its label needs the room its arrow has */
+@media (max-width: 350px) {
+  .chat-app .stage .chat .chat__model { padding-inline: var(--small); }
+  .chat__model .icon { display: none; }
+}
+
+/* The page goes to the edges of a phone's screen (viewport-fit), its content not under the notch */
+.chat-app { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
 
 /* --- The themes that give the box and its parts shapes of their own --- */
 

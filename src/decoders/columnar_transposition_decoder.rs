@@ -376,9 +376,10 @@ fn best_spelled(mut readings: Vec<Reading>, statistics: Statistics) -> Option<Re
         .map(|(_, reading)| reading)
 }
 
-/// How much likelier `plaintext` is as English, or in another language that the `statistics` are of,
-/// than as random letters that are as frequent as in it, as a power of ten. The best of many wrong readings is likelier than a single
-/// one, so the number of orders that `columns` columns have counts against it.
+/// How much likelier `plaintext` is in the language that the `statistics` are of than as random
+/// letters that are as frequent as in it, as a power of ten. The best of many wrong readings is
+/// likelier than a single one, so the number of orders that `columns` columns have counts
+/// against it.
 ///
 /// Up to `most_padding` letters at the end can be left out as padding, like the `QKJEU` in
 /// `WEAREDISCOVEREDFLEEATONCEQKJEU`. The second number is where the rest ends, in bytes.

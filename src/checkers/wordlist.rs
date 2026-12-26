@@ -1,5 +1,6 @@
 use crate::checkers::checker_result::CheckResult;
 use crate::checkers::checker_type::{Check, Checker};
+use crate::checkers::is_blank;
 use crate::config::get_config;
 use gibberish_or_not::Sensitivity;
 use log::trace;
@@ -50,8 +51,8 @@ impl Check for Checker<WordlistChecker> {
 }
 
 impl Checker<WordlistChecker> {
-    /// Checks whether `text` is exactly one of the entries of `wordlist`. [`Check::check`]
-    /// does this with the wordlist from the config; [`crate::detection`] passes its own.
+    /// Checks whether `text` is exactly one of the entries of `wordlist`, other than a blank one.
+    /// [`Check::check`] does this with the wordlist from the config; [`crate::detection`] passes its own.
     pub(crate) fn check_with_wordlist(
         &self,
         text: &str,
@@ -60,7 +61,7 @@ impl Checker<WordlistChecker> {
         trace!("Running wordlist checker with {} entries", wordlist.len());
 
         // Perform exact matching against the wordlist
-        if wordlist.contains(text) {
+        if !is_blank(text) && wordlist.contains(text) {
             trace!("Found exact match in wordlist for: {}", text);
             let mut result = CheckResult::new(self);
             result.is_identified = true;
@@ -105,6 +106,17 @@ mod tests {
             result.is_identified
         );
         assert!(!result.is_identified);
+    }
+
+    #[test]
+    fn a_blank_entry_matches_nothing() {
+        let blanks = ["", " ", "\t", " \r\n"];
+        let wordlist: HashSet<String> = blanks.iter().map(|blank| blank.to_string()).collect();
+        let checker = Checker::<WordlistChecker>::new();
+        for blank in blanks {
+            let result = checker.check_with_wordlist(blank, &wordlist);
+            assert!(!result.is_identified, "{blank:?}");
+        }
     }
 
     #[test]

@@ -69,6 +69,7 @@ use crate::decoders::hill_decoder::HillDecoder;
 use crate::decoders::html_entity_decoder::HtmlEntityDecoder;
 use crate::decoders::jjencode_decoder::JJEncodeDecoder;
 use crate::decoders::jsfuck_decoder::JsFuckDecoder;
+use crate::decoders::json_after_binary_decoder::JsonAfterBinaryDecoder;
 use crate::decoders::jwt_decoder::JwtDecoder;
 use crate::decoders::kenny_code_decoder::KennyCodeDecoder;
 use crate::decoders::keyboard_layout_decoder::KeyboardLayoutDecoder;
@@ -90,6 +91,7 @@ use crate::decoders::nihilist_substitution_decoder::NihilistSubstitutionDecoder;
 use crate::decoders::null_cipher_decoder::NullCipherDecoder;
 use crate::decoders::octal_decoder::OctalDecoder;
 use crate::decoders::ook_decoder::OokDecoder;
+use crate::decoders::origin_trial_decoder::OriginTrialDecoder;
 use crate::decoders::periodic_table_decoder::PeriodicTableDecoder;
 use crate::decoders::pig_latin_decoder::PigLatinDecoder;
 use crate::decoders::playfair_decoder::PlayfairDecoder;
@@ -116,6 +118,7 @@ use crate::decoders::t9_decoder::T9Decoder;
 use crate::decoders::tap_code_decoder::TapCodeDecoder;
 use crate::decoders::trifid_decoder::TrifidDecoder;
 use crate::decoders::trithemius_decoder::TrithemiusDecoder;
+use crate::decoders::twin_hex_decoder::TwinHexDecoder;
 use crate::decoders::two_square_decoder::TwoSquareDecoder;
 use crate::decoders::unicode_escape_decoder::UnicodeEscapeDecoder;
 use crate::decoders::unicode_fancy_text_decoder::UnicodeFancyTextDecoder;
@@ -127,6 +130,7 @@ use crate::decoders::uuencode_decoder::UuencodeDecoder;
 use crate::decoders::vigenere_autokey_decoder::VigenereAutokeyDecoder;
 use crate::decoders::vigenere_decoder::VigenereDecoder;
 use crate::decoders::whitespace_decoder::WhitespaceDecoder;
+use crate::decoders::word_search_decoder::WordSearchDecoder;
 use crate::decoders::xor_repeating_key_decoder::XorRepeatingKeyDecoder;
 use crate::decoders::xor_single_byte_decoder::XorSingleByteDecoder;
 use crate::decoders::xxencode_decoder::XxencodeDecoder;
@@ -916,6 +920,17 @@ decoder_functions! {
     /// ```
     jsfuck: JsFuckDecoder, aliases [], key None;
 
+    /// Finds a JSON object behind binary data, such as a signature or a length, in Base64 or
+    /// hex. The object has to be complete and to end where the data ends. The binary data is
+    /// left out.
+    ///
+    /// ```
+    /// // Four bytes that aren't text, then the JSON
+    /// let decoded = ciphey::decoders::json_after_binary("VbAa93sidXNlciI6ImFsaWNlIn0=");
+    /// assert_eq!(decoded.plaintext().unwrap().text, r#"{"user":"alice"}"#);
+    /// ```
+    json_after_binary: JsonAfterBinaryDecoder, aliases ["binary_json"], key None;
+
     /// Decodes the payload of a JSON Web Token. The signature isn't checked. The key is the
     /// decoded header.
     ///
@@ -1179,6 +1194,22 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "hi");
     /// ```
     ook: OokDecoder, aliases ["short_ook"], key None;
+
+    /// Reads the JSON in a Chrome origin trial token: the site, the feature and when the token
+    /// expires. The signature isn't checked. [`explain`](crate::agent::explain::explain)
+    /// gives each part by itself.
+    ///
+    /// ```
+    /// // Chromium's own test token
+    /// let decoded = ciphey::decoders::origin_trial_token(
+    ///     "Ap+Q/Qm0ELadZql+dlEGSwnAVsFZKgCEtUZg8idQC3uekkIeSZIY1tftoYdrwhqj7FO5L22sNvkZZnacLvmfNwsAAABZeyJvcmlnaW4iOiAiaHR0cHM6Ly92YWxpZC5leGFtcGxlLmNvbTo0NDMiLCAiZmVhdHVyZSI6ICJGcm9idWxhdGUiLCAiZXhwaXJ5IjogMTQ1ODc2NjI3N30=",
+    /// );
+    /// assert_eq!(
+    ///     decoded.plaintext().unwrap().text,
+    ///     r#"{"origin": "https://valid.example.com:443", "feature": "Frobulate", "expiry": 1458766277}"#
+    /// );
+    /// ```
+    origin_trial_token: OriginTrialDecoder, aliases ["origin_trial"], key None;
 
     /// Decodes atomic numbers to the element symbols that spell the text, in upper case.
     /// Element symbols that stand for ASCII codes come back as those numbers, which
@@ -1487,6 +1518,15 @@ decoder_functions! {
     /// ```
     trithemius: TrithemiusDecoder, aliases ["progressive_caesar"], key None;
 
+    /// Decodes Twin Hex, which writes every pair of characters as a base-36 number of up to three
+    /// digits. It isn't hexadecimal.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::twin_hex("5dx5os5uo6i764s51c");
+    /// assert_eq!(decoded.plaintext().unwrap().text, "hello world");
+    /// ```
+    twin_hex: TwinHexDecoder, aliases [], key None;
+
     /// Cracks the two-square cipher, or double Playfair, which encrypts pairs of letters with
     /// two keyed 5×5 squares, one above the other or side by side. It tries well-known
     /// keywords from 18 letters, dictionary words from 40, and any squares from 200, which can
@@ -1616,6 +1656,22 @@ decoder_functions! {
     /// assert_eq!(decoded.candidates[0].text, "hi");
     /// ```
     whitespace: WhitespaceDecoder, aliases [], key None;
+
+    /// Finds the words hidden in a word search: a grid of letters with English words in straight
+    /// lines, in any of the eight directions. The rows can be on lines of their own or run
+    /// together. Short words that a grid of random letters has as well are left out. The key is
+    /// the number of columns.
+    ///
+    /// ```
+    /// let decoded = ciphey::decoders::word_search(
+    ///     "GIASFCLFUBREHBERNPBCUWCJJCSOEMERIWLSNOTELEKSTMYY\
+    ///      RLXEPMONSTERMPTOPMDITMIEMAIOJHITSCIGARSUXRCOCDCW",
+    /// );
+    /// let plaintext = decoded.plaintext().unwrap();
+    /// assert_eq!(plaintext.text, "SPRING SKELETONS MONSTER CIGARS");
+    /// assert_eq!(plaintext.key.as_deref(), Some("columns=16"));
+    /// ```
+    word_search: WordSearchDecoder, aliases ["wordsearch", "word_find", "word_puzzle"], key None;
 
     /// Cracks XOR with a repeating key of 2 to 40 bytes, given as hex, Base64 or raw bytes.
     /// To decrypt with a known key, use

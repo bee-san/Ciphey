@@ -108,6 +108,17 @@ class Decode(unittest.TestCase):
         self.assertNotEqual(answer["status"], "decoded")
         self.assertIn("MD5", [found["name"] for found in answer["hash_candidates"]])
 
+    def test_hashes_from_discord_are_named_after_a_whole_search(self):
+        for text, best in [
+            ("1e743ed952f1091ef677b8ffad29ef46", ("MD5", 0, "raw-md5")),
+            ("lbyjpfdh38hec", ("DES(Unix)", 1500, "descrypt")),
+        ]:
+            answer = ciphey.decode(text, timeout_secs=10)
+            self.assertNotEqual(answer["status"], "decoded", answer)
+            self.assertIsNone(answer["plaintext"])
+            first = answer["hash_candidates"][0]
+            self.assertEqual((first["name"], first["hashcat"], first["john"]), best)
+
     def test_unicode(self):
         text = "naïve café, 你好, 🎉 and the rest of this sentence"
         encoded = base64.b64encode(text.encode()).decode()
@@ -210,6 +221,16 @@ class OtherTools(unittest.TestCase):
         guesses = ciphey.identify("5f4dcc3b5aa765d61d8327deb882cf99")["guesses"]
         self.assertIn(("hash", "MD5"), [(guess["kind"], guess["name"]) for guess in guesses])
 
+    def test_an_alphabet_is_named(self):
+        # From Discord: every character of Base58 once, so there is nothing to decode
+        text = "Jf2Pk7UqCZvHe1Nj6TpBYuGdzMi5SoAXtFcyLh4Rn9WsEbxKg3Qm8VrDaw"
+        answer = ciphey.decode(text)
+        self.assertNotEqual(answer["status"], "decoded", answer)
+        order = "every 21st character of the usual order, starting at J"
+        self.assertEqual(answer["alphabet"], {"encoding": "Base58", "order": order})
+        best = ciphey.identify(text)["guesses"][0]
+        self.assertEqual(best["name"], "Base58 alphabet in another order")
+
     def test_extract(self):
         log = (
             "GET /login?next=%2Fadmin%2Fsettings%3Ftab%3Dkeys 200 user=YWRtaW5pc3RyYXRvcjpodW50ZXIy"
@@ -236,6 +257,19 @@ class OtherTools(unittest.TestCase):
 
     def test_explain(self):
         self.assertIsNotNone(ciphey.explain("1700000000")["timestamp"])
+
+    def test_origin_trial_token(self):
+        token = (
+            "A7vZI3v+Gz7JfuRolKNM4Aff6zaGuT7X0mf3wtoZTnKv6497cVMnhy03KDqX7kBz/q/iidW7srW31oQbBt4VhgoAAACU"
+            "eyJvcmlnaW4iOiJodHRwczovL3d3dy5nb29nbGUuY29tOjQ0MyIsImZlYXR1cmUiOiJEaXNhYmxlVGhpcmRQYXJ0eVN0b3JhZ2VQYXJ0aXRpb25pbmczIiwiZXhwaXJ5IjoxNzU3OTgwODAwLCJpc1N1YmRvbWFpbiI6dHJ1ZSwiaXNUaGlyZFBhcnR5Ijp0cnVlfQ=="
+        )
+        answer = ciphey.decode(token, timeout_secs=30)
+        self.assertEqual(answer["path"][0]["decoder"], "Origin Trial Token")
+        self.assertIn('"origin":"https://www.google.com:443"', answer["plaintext"])
+        self.assertEqual(ciphey.identify(token)["guesses"][0]["name"], "Origin Trial Token")
+        parts = ciphey.explain(token)["origin_trial"]
+        self.assertEqual(parts["feature"], "DisableThirdPartyStoragePartitioning3")
+        self.assertEqual(parts["validity"], "expired on 2025-09-16T00:00:00Z")
 
     def test_encode_is_the_reverse_of_decode_with(self):
         self.assertEqual(ciphey.encode("base64", "hello there general")["text"], HELLO)

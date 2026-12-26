@@ -8,7 +8,7 @@ import { mainPath, noPicture, pictureName, pictureOf } from "../lib/picture";
 import type { Accepted, DecodeErrorKind, DecodeEvent, DecodeOptions, DecodeRequest, DecoderInfo, Decoding, SearchUpdate } from "../lib/protocol";
 import { SENSITIVITIES } from "../lib/protocol";
 import { activeWords, DEFAULTS } from "../lib/settings";
-import { answerOf, type Ending, Graft, isWhole, newSession, type Session, type SessionNode, Tree } from "../lib/session";
+import { answerOf, chainTo, type Ending, Graft, isWhole, newSession, type Session, type SessionNode, Tree } from "../lib/session";
 import { choiceField, decodeHash, intField, MAX_SHARE_CHARS, shareUrl } from "../lib/share";
 import { announce, button, byId, copyButton, copyText, drawIcons, h, icon, notify, printable, readTextFile, setError, showBlocks, wireFileInput } from "../shell/dom";
 import { EngineClient } from "../shell/engine";
@@ -113,6 +113,7 @@ const graph = new Graph(
   byId("graph"),
   {
     pathOnly: byId<HTMLButtonElement>("path-only"),
+    zoom: byId("zoom"),
     zoomIn: byId<HTMLButtonElement>("zoom-in"),
     zoomOut: byId<HTMLButtonElement>("zoom-out"),
     zoomReset: byId<HTMLButtonElement>("zoom-reset"),
@@ -202,7 +203,11 @@ function show(next: View): void {
   view = next;
   document.title = TITLES[next];
   for (const v of ["new", "result", "settings"] as const) byId(`view-${v}`).hidden = v !== next;
-  byId("open-settings").toggleAttribute("aria-current", next === "settings");
+  // An answer isn't one of these: it's marked in the history
+  for (const [id, of] of [["new", "new"], ["open-settings", "settings"]] as const) {
+    if (next === of) byId(id).setAttribute("aria-current", "page");
+    else byId(id).removeAttribute("aria-current");
+  }
   // The panel is about a box of the text that was on the page
   selected = null;
   panel.hide();
@@ -339,11 +344,13 @@ function submit(options: DecodeOptions): void {
   }
   const text = input.value;
   const session = newSession(crypto.randomUUID(), Date.now(), text, file);
-  session.identity = identifyLocally(text);
+  const known = identifyLocally(text);
+  // With a crib set, the reader is after something else than what the text looks like
+  session.identity = known?.kind === "sure" && options.regex ? null : known;
   shown = { session, tree: new Tree(session), options, error: null, elapsedMs: 0, note: null };
   if (settingsView.settings.keepHistory) past.add(session);
-  // Salted hashes such as bcrypt say what they are; plain hex could still be encoded bytes
-  if (session.identity?.kind === "hash" && !/^\s*[0-9a-f]+\s*$/i.test(text)) {
+  // Alphabets and salted hashes such as bcrypt say what they are; plain hex could still be encoded bytes
+  if (session.identity?.kind === "sure" || (session.identity?.kind === "hash" && !/^\s*[0-9a-f]+\s*$/i.test(text))) {
     session.ending = "identified";
     persist();
   } else {
@@ -438,8 +445,13 @@ function headline(s: Shown): Headline {
   if (id?.kind === "hash") return { title: id.label, text: session.input, about: `${id.about} It could be ${hashList(nameHash(session.input))}.`, good: true };
   if (id) return { title: `Identified: ${id.label}`, text: session.input, about: id.about, good: true };
   if (search?.shown === s || identifying === s) return { title: "", text: "", about: "", good: false };
-  const { title } = nothingFound(session.ending ?? "stopped", { timeout: s.options.timeout, crib: s.options.regex !== "", elapsedMs: s.elapsedMs });
+  const { title } = nothing(s);
   return { title, text: tree.session.input, about: "", good: false };
+}
+
+/** What the page says of a search without an answer. */
+function nothing({ session, options, elapsedMs }: Shown, ending: Ending = session.ending ?? "stopped"): ReturnType<typeof nothingFound> {
+  return nothingFound(ending, { timeout: options.timeout, crib: options.regex !== "", elapsedMs, hashes: nameHash(session.input, true) });
 }
 
 /** The text whose result is on the page. */
@@ -456,6 +468,8 @@ function drawResult(): void {
     const answer = answerOf(session);
     const text = h("pre", { class: "answer__text", id: "plaintext", tabindex: 0, "aria-label": "Answer" }, head.text);
     const node = answer && head.text === answer.text ? answer : null;
+    // How the text was decoded, in a line: the steps have the rest. The title names a token already
+    const chain = node && node.parent !== null && session.identity?.kind !== "text" ? `${chainTo(session, node.id)} → ${node.plain}` : null;
     const open = button("Details", "info", { id: "details-open", "aria-haspopup": "dialog", onclick: () => openDetails(cardNode(s), open) });
     // A long plaintext from the history was kept in part: make the rest again
     if (node && !isWhole(node)) void whole(tree, node).then((t) => t !== null && shown === s && (text.textContent = t));
@@ -471,14 +485,14 @@ function drawResult(): void {
           },
         },
         icon("ok", "good"),
-        h("div", { class: "answer__main" }, h("p", { class: "answer__title" }, head.title), text, head.about ? h("p", {}, head.about) : null),
+        h("div", { class: "answer__main" }, h("p", { class: "answer__title" }, head.title), chain ? h("p", { class: "answer__chain" }, chain) : null, text, head.about ? h("p", {}, head.about) : null),
         h("div", { class: "answer__actions" }, copyButton("Copy", () => text.textContent ?? "", { spoken: "Copied" }), open, shareButton(s, "share")),
       ),
     );
   } else if (s.error) {
     blocks.push(errorNotice(s));
   } else if (!searching) {
-    const { title, tips } = nothingFound(session.ending ?? "stopped", { timeout: s.options.timeout, crib: s.options.regex !== "", elapsedMs: s.elapsedMs });
+    const { title, tips } = nothing(s);
     blocks.push(
       h(
         "div",
@@ -840,7 +854,7 @@ function finish(ending: Ending, error: Shown["error"] = null, speak = true): voi
   if (s.shown === shown) {
     drawResult();
     if (hadFocus) byId("result-title").focus({ preventScroll: true });
-    const { title } = nothingFound(ending, { timeout: options.timeout, crib: options.regex !== "", elapsedMs: elapsed });
+    const { title } = nothing(s.shown, ending);
     const from = s.graft.from;
     const found = first ? (first.id === from ? `Nothing left to decode: ${first.plain}.` : `Decoded: ${preview(first.text, 140)}`) : title;
     if (from !== 0) panel.say(error?.message ?? found);

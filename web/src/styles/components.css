@@ -31,7 +31,8 @@
 .tools-nav a:hover { background: var(--surface-hover); border-color: var(--accent-border); }
 .tools-nav a[aria-current="page"] { font-weight: 700; box-shadow: inset 0 -2px 0 var(--accent-border); border-radius: var(--radius) var(--radius) 0 0; }
 
-.site-header__actions { margin-left: auto; display: flex; gap: var(--medium); }
+/* Its icons are 44 px with a mouse too: they stand alone, and a narrow window can be a phone's */
+.site-header__actions { --control: 44px; margin-left: auto; display: flex; gap: var(--medium); }
 
 /* A flat (tool) button with only an icon */
 .icon-button {
@@ -101,6 +102,7 @@
 .site-footer__inner { max-width: var(--page-width); margin: 0 auto; padding: var(--grid) var(--gutter) calc(2 * var(--grid)); display: grid; gap: var(--medium); }
 .site-footer__privacy { color: var(--text); max-width: 85ch; }
 :is(.site-footer__credits, .home-footer details) > summary { width: fit-content; min-height: 24px; border-radius: var(--radius); }
+@media (pointer: coarse), (max-width: 760px) { :is(.site-footer__credits, .home-footer details) > summary { padding-block: calc((var(--control) - 1lh) / 2); } }
 .site-footer__credits ul { margin: var(--medium) 0 0; padding-left: 1.2em; display: grid; gap: var(--small); max-width: 85ch; }
 .site-footer a { color: var(--link); }
 
@@ -228,6 +230,10 @@ input.switch:focus-visible { outline-offset: 2px; }
 .button--ghost, .button--flat { border-color: transparent; background: transparent; }
 .button--ghost:hover:not(:disabled), .button--flat:hover:not(:disabled) { background: var(--surface-hover); }
 .button--flat .icon { width: var(--icon-flat); height: var(--icon-flat); }
+/* One that stays pressed (drawToggle in shell/dom.ts): it has a frame either way, and a fill while
+   it's on. The id is for the themes that take the frames off their buttons */
+.button--toggle#path-only { border-color: var(--border-strong); }
+.button--toggle#path-only[aria-pressed="true"] { border-color: var(--accent-border); background: var(--accent-soft); }
 .button kbd { font-size: 0.75rem; padding: 0 var(--small); border-radius: var(--radius-s); border: 1px solid currentColor; opacity: 0.75; }
 @media (hover: none) { .button kbd { display: none; } }
 

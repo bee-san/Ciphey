@@ -30,6 +30,20 @@ ciphey --wordlist words.txt -t '...'    # also accept any exact match from a wor
 
 `ciphey --help` lists every option.
 
+If nothing decodes and the text has the form of a hash, Ciphey says which one it could be, with the hashcat mode and the John the Ripper format to crack it with:
+
+```console
+$ ciphey -t lbyjpfdh38hec
+⛔️ ciphey has failed to decode the text.
+It could be a hash:
+  DES(Unix) (hashcat mode 1500, john format descrypt)
+  BigCrypt (john format bcrypt)
+  crypt (john format crypt)
+A hash can't be decoded, only cracked: by hashing guesses until one matches.
+```
+
+Some hashes have no form of their own (a DES hash is 13 letters and digits), so this is a possibility and not a finding.
+
 ## For scripts and AI agents
 
 `--json` prints the answer as one line of JSON, the same answer the [MCP server](mcp.md)'s `decode` tool gives, and nothing else: no colours, no prompts, no first-run setup, and `~/.ciphey` is neither read nor written. The exit code says how it went: 0 decoded, 1 nothing found, 2 error, 3 timed out. Errors, including a mistyped option, are JSON too: `{"error": "..."}`.
@@ -38,11 +52,21 @@ ciphey --wordlist words.txt -t '...'    # also accept any exact match from a wor
 ciphey --json -t 'VXJ5eWIgamJleXE='       # {"status":"decoded","plaintext":"Hello world","path":[...],"confidence":0.9,...}
 ciphey --identify -t '5f4dcc3b5aa765d61d8327deb882cf99'   # what is it? MD5 or NTLM (ranked guesses)
 ciphey --explain -t 'eyJhbGciOiJIUzI1NiJ9.eyJleHAiOjE3MDAwMDAwMDB9.c2ln'   # a JWT's header, claims and dates
+ciphey --explain -t "$TOKEN"   # a Chrome origin trial token's site, feature and expiry date
 ciphey --extract -f access.log -c 10     # find the encoded parts of a long text and decode each one
 ciphey --guard -f email.txt              # what does this message hide? {"flags":["instruction_to_model"],"spans":[...],...}
 ```
 
 `--guard` (Ciphey 0.14 or later) is for text that a stranger wrote and an AI model is about to read. It decodes everything encoded in a message, also in several layers or in invisible characters, and flags instructions to a model, secrets, shell commands, URLs and IP addresses. With `--redact-secrets` it also prints the message without its secrets. [docs/guard.md](guard.md) explains the answer and has how often it is right.
+
+The alphabet of an encoding has every character once and no message in it. Ciphey says so if it gets one, in any order, and `--json` has it as `alphabet`:
+
+```console
+$ ciphey -t Jf2Pk7UqCZvHe1Nj6TpBYuGdzMi5SoAXtFcyLh4Rn9WsEbxKg3Qm8VrDaw
+⛔️ ciphey has failed to decode the text.
+...
+This is the Base58 alphabet in another order: every 21st character of the usual order, starting at J. It has each character once, so it isn't an encoded message but the key to messages written with it.
+```
 
 ## 🎯 Crib and regex mode
 

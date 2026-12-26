@@ -790,6 +790,29 @@ fn jwt_decodes() {
 }
 
 #[test]
+fn json_after_binary_decodes() {
+    let decoded = json_after_binary("VbAa93sidXNlciI6ImFsaWNlIn0=");
+    assert_plaintext(&decoded, r#"{"user":"alice"}"#);
+    // Without the binary data it's plain Base64
+    assert!(json_after_binary("eyJ1c2VyIjoiYWxpY2UifQ==").is_empty());
+}
+
+#[test]
+fn origin_trial_token_decodes() {
+    // Chromium's own test token, and one with a wrong version
+    let token = "Ap+Q/Qm0ELadZql+dlEGSwnAVsFZKgCEtUZg8idQC3uekkIeSZIY1tftoYdrwhqj7FO5L22sNvkZZnacLvmfNwsAAABZeyJvcmlnaW4iOiAiaHR0cHM6Ly92YWxpZC5leGFtcGxlLmNvbTo0NDMiLCAiZmVhdHVyZSI6ICJGcm9idWxhdGUiLCAiZXhwaXJ5IjogMTQ1ODc2NjI3N30=";
+    assert_plaintext(
+        &origin_trial_token(token),
+        r#"{"origin": "https://valid.example.com:443", "feature": "Frobulate", "expiry": 1458766277}"#,
+    );
+    assert!(origin_trial_token(&token.replacen("Ap", "Bp", 1)).is_empty());
+    assert_eq!(
+        decoder_info("origin trial").unwrap().name,
+        "Origin Trial Token"
+    );
+}
+
+#[test]
 fn kenny_code_decodes() {
     assert_plaintext(
         &kenny_code("Fmpmfpmppffm pmpmffpmfpmfmppmpm Pmpmppppppppffm!"),
@@ -1292,6 +1315,17 @@ fn trithemius_cracks() {
 }
 
 #[test]
+fn twin_hex_decodes() {
+    // The README of https://github.com/htr-tech/0xTwin
+    assert_plaintext(
+        &twin_hex("2uk2h36s42zt3tr32r4pg43t3gf2mh3l42s26w0"),
+        "FLAG{THIS_IS_TWIN_CIPHER}",
+    );
+    assert_eq!(decoder_info("TwinHex").unwrap().name, "Twin Hex");
+    assert!(twin_hex("hello").is_empty());
+}
+
+#[test]
 fn two_square_cracks() {
     let decoded = two_square("HEDLXWSDJYANHOTKDG");
     assert_plaintext(&decoded, "HELPMEOBIWANKENOBI");
@@ -1383,6 +1417,17 @@ fn vigenere_autokey_cracks() {
     assert_eq!(decoder_info("autoclave").unwrap().name, "Vigenere Autokey");
     // Wikipedia's example is too short to crack: 12 letters for a 7 letter primer
     assert!(vigenere_autokey("QNXEPVYTWTWP").is_empty());
+}
+
+#[test]
+fn word_search_decodes() {
+    let decoded = word_search(
+        "laqdtlrj\nwrljavop\nnsoddjcl\ngayevaka\nztobtnen\nuupogete\nsrtcajmt\nanljxchy",
+    );
+    assert_plaintext(&decoded, "rocket meteor planet saturn");
+    assert_eq!(plaintext_key(&decoded), "columns=8");
+    assert!(word_search("Meet me at the old lighthouse after midnight").is_empty());
+    assert_eq!(decoder_info("word-search").unwrap().name, "Word search");
 }
 
 #[test]

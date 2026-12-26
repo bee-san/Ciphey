@@ -1,4 +1,5 @@
-use super::{colorize, no_color_requested};
+use super::{colorize, hash_message, no_color_requested};
+use crate::identify_hash;
 use crate::storage::INVISIBLE_CHARS;
 use std::ffi::OsStr;
 use termcolor::{Color, ColorSpec};
@@ -38,6 +39,22 @@ fn test_no_color_requested() {
     assert!(no_color_requested(Some(OsStr::new("1"))));
     assert!(no_color_requested(Some(OsStr::new("0"))));
     assert!(no_color_requested(Some(OsStr::new("false"))));
+}
+
+/// The two hashes from Discord that ciphey only said it couldn't decode
+#[test]
+fn test_hash_message_names_each_likely_type_once() {
+    let message = hash_message(&identify_hash("1e743ed952f1091ef677b8ffad29ef46"));
+    let md5 = "could be a hash:\n  MD5 (hashcat mode 0, john format raw-md5)\n";
+    assert!(message.contains(md5), "{message}");
+    let more = " other types (--json lists them all)\n";
+    assert!(message.contains(more), "{message}");
+
+    // DES(Unix), Traditional DES and DEScrypt are one type
+    let message = hash_message(&identify_hash("lbyjpfdh38hec"));
+    let des = "could be a hash:\n  DES(Unix) (hashcat mode 1500, john format descrypt)\n";
+    assert!(message.contains(des), "{message}");
+    assert_eq!(message.matches("1500").count(), 1, "{message}");
 }
 
 /// Test that checks if the invisible character detection works correctly

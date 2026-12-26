@@ -32,11 +32,13 @@ names. And a link made with Share holds the text, which goes to
 A text is identified first, and decoded only if nobody knows what it is:
 
 1. **The page's own table** (`src/lib/hashes.ts`, `src/lib/identity.ts`) knows hashes by their
-   length, alphabet and prefix, and JSON Web Tokens by their header. It answers at once. The
+   length, alphabet and prefix, JSON Web Tokens by their header, and Chrome origin trial tokens by
+   their layout. It answers at once. The
    hash formats and hashcat modes are written from
    [hashcat's list](https://hashcat.net/wiki/doku.php?id=example_hashes): it does what
    Name That Hash (GPL-3.0) does, but has none of its code or data. Ciphey's hash cracker, in
-   step 3, does use the name-that-hash crate.
+   step 3, does use the name-that-hash crate. A DES hash is 13 letters and digits, as many a text
+   is, so it's only named once step 3 has found nothing (`nameHash(text, true)`).
 2. **pyWhat** names formats. A match of the whole text with a rarity of 0.9 or more settles
    what the text is, and Ciphey is never asked: an AWS access key is an AWS access key, even
    if some decoder can turn it into letters that look like words. (With a required text set
@@ -45,6 +47,9 @@ A text is identified first, and decoded only if nobody knows what it is:
 3. **Ciphey** searches what pyWhat didn't know. Its plaintext is the answer. Hashes written as
    hex digits get here too: they're cracked if they're of a common password or of a word in the
    word lists.
+
+The alphabet of an encoding, in any order, has each character once and nothing in it to decode.
+`src/lib/alphabets.ts` knows those, and settles them before pyWhat is asked.
 
 An example runs as soon as it's pressed.
 
@@ -60,6 +65,12 @@ decoder works (`src/lib/how.ts`), and what to do next: run Ciphey from that text
 decoder, each shown with what it makes of the text. `src/lib/session.ts` keeps one tree per
 text checked, which searches and hand-made steps both add to; the sidebar's history is the
 list of those.
+
+A window up to 640 px wide has no room for the tree, so there the same boxes are a list
+(`src/lib/step-list.ts`): the way to the plaintext from top to bottom, with a number for each
+step, and the other texts after it, each with the step it was made from. The list starts with
+Show Path Only on, since the other texts can be a long scroll. In any window, the answer's card
+has the way in one line: "Base64 ×5 → English words".
 
 Pressing the answer's card (or its Details button, or the one in a box's panel) opens a dialog
 with everything known about that box: its whole text, how it was made, every format found in it
@@ -255,6 +266,10 @@ when the model has written its answer, so `give_up` isn't offered. In `src/chat/
 - Editing, deleting and answering again don't ask: a toast has Undo.
 - Open on Home Page leaves the tree of the run for the home page (`src/shell/handoff.ts`), which
   shows it as one of its own and keeps it in the history once.
+- The box is under the title of a new chat, and at the bottom of the window from the first message
+  on. Up to 640 px it's at the bottom from the start, over the keyboard and clear of the bar an
+  iPhone draws there. The notice and the examples are then before it in the page (`arrange()` in
+  `main.ts`), so the Tab key goes the way the eye does.
 - The page scrolls along with an answer until its start is under the bar at the top, and then
   stays, so that it can be read while it's written. Jump to Latest follows its end.
 - The conversation is a `role="log"` whose turns are `aria-live="off"`: what is said is a line for
@@ -267,14 +282,21 @@ The pages behave as the [KDE Human Interface Guidelines](https://develop.kde.org
 look like themselves:
 
 - **Looks.** [The default theme](#the-default-theme)'s are its own, and so are the other themes'.
-  Line icons are on a 16-unit grid, and controls are 44 px tall on touch screens in every theme.
-- **Layout.** History in a sidebar at the left, the content in the middle, and the panel of
-  the selected box at the right; on a narrow window the sidebar becomes a toolbar. Settings
+  Line icons are on a 16-unit grid, and controls are 44 px tall on touch screens and in
+  narrow windows (up to 760 px) in every theme. The buttons of a page's header and the chat's
+  bar are 44 px with a mouse too, and so is what is in the chat's box in a window up to 640 px
+  wide.
+- **Layout.** A sidebar at the left, the content in the middle, and the panel of the selected
+  box at the right; on a narrow window the sidebar becomes a toolbar, and up to 640 px the tree
+  of steps a list. The home page's sidebar starts with where to go (New Scan, Chat, Settings),
+  in one group of flat buttons with the current one marked, and the history is under it. They
+  aren't filled, since a view has one main button: on the home page that's Identify. Settings
   is a form with each label in front of its control.
 - **Controls.** Every text button has an icon and no two visible ones share one; a button
   with only an icon has a tooltip on hover and on keyboard focus. Switches are for settings
-  that apply at once, radio buttons for up to three choices. A button says what a press
-  does (Show Path Only, then Show All Texts) instead of looking pressed. The pointing hand is
+  that apply at once, radio buttons for up to three choices. A button that stays pressed (Show
+  Path Only) keeps its label, and says that it's on with a fill, a tick and `aria-pressed`
+  (`drawToggle()` in `src/shell/dom.ts`). The pointing hand is
   for links only.
 - **Words.** Title case on buttons and headings, sentence case and a colon on the labels in
   front of controls, an ellipsis on a button that asks for more before it acts (Share…,
@@ -711,7 +733,8 @@ The target is WCAG 2.2 AA.
   the keyboard has one stop for it, the Details button, and the card has a focus ring with it.
 - Colour: the tokens are in `src/styles/base.css`. Text is at least 4.5:1 on every surface
   it's used on, and the frames of fields and focus rings at least 3:1, in every theme (the default
-  theme's buttons are filled, without a frame).
+  theme's buttons are filled, without a frame, but for those on the answer's card and over the steps, whose
+  frames are 3:1 too).
   Colour is never the only sign: a plaintext has a tick, what removes something a red ×:
 
   | Pair | Light | Dark | Capptucin | Darcula | Girly Pop | Tron Legacy | Tron CLU | Tron ENCOM | Evangelion | NERV | Hatsune Miku | Barbie | Lumon | Its screens | Its sidebar |
@@ -742,8 +765,13 @@ The target is WCAG 2.2 AA.
 
 - every example on the home page is identified or decoded as `src/decode/examples.ts` says,
   and the path shows each layer in one row;
+- on the home page every control is at least 44 px tall at 390 and 320 px, but for links in a
+  sentence, the sidebar has no gap in it, Identify is the only main button, and New Scan or Settings
+  is marked as the current one;
 - a selected box explains its step, can be decoded by hand and searched from, and its branch
   can be removed; zoom, Fit, Show Path Only and the arrow keys work;
+- on a phone the steps are a list with every step in it, nothing sticks out, and every button of the
+  result is at least 44 px wide and tall; in a window made wider it's the tree again;
 - the answer's card opens its details with the mouse and the keyboard, without moving the steps;
   the Markdown has every field, the JSON is the raw data, a link can be shared from there, and
   a drag over the answer still selects it; any other box has its details too;
@@ -800,7 +828,8 @@ The target is WCAG 2.2 AA.
   message can be edited, deleted and answered again, with Undo; the chats can be opened, found,
   renamed, pinned and deleted, and survive a reload; a temporary one isn't kept, a link opens a copy
   and a file has it all; the box takes a file, a long paste and commands, grows and sends with
-  Enter; the model and its thinking are chosen at the top; on a phone the chats are a drawer; every
+  Enter; the model and its thinking are chosen at the top; on a phone the chats are a drawer, the box
+  is at the bottom from the start, and the bar's buttons are 44 px with their whole labels; every
   error of a service is explained in the conversation; and hostile Markdown stays text;
 - every page has its tags for link previews, and the picture they name is on the site;
 - and the accessibility and privacy checks above pass.
