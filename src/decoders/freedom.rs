@@ -27,6 +27,7 @@
 use super::baconian_decoder::reads_letter_case;
 use super::crack_results::CrackResult;
 use super::evidence::evidence;
+use super::other_languages::another_language;
 use super::{hill_decoder, periodic_key, t9_decoder};
 use crate::checkers::english::{identify, is_convincing, is_word};
 use crate::checkers::lemmeknow_checker::is_marked_ctf_flag;
@@ -200,6 +201,16 @@ const MARGIN: f64 = 3.0;
 /// The [`evidence`] of a CTF flag with a flag word in it, see [`margin_over_choices`].
 const FLAG_EVIDENCE: f64 = 8.0;
 
+/// The crackers of transpositions, which look for other languages than English as well.
+const TRANSPOSITIONS: &[&str] = &[
+    "railfence",
+    "Route Transposition",
+    "Skip",
+    "Columnar Transposition",
+    "Double Transposition",
+    "Redefence",
+];
+
 /// Text without spaces needs [`evidence`] from this many letters on, see [`outweighs_chance`].
 /// Shorter ones are single words, which the English checker looks up.
 const MIN_LETTERS_FOR_EVIDENCE: usize = 8;
@@ -246,6 +257,9 @@ fn log10_readings(step: &CrackResult) -> f64 {
 ///   as ROT47's other shifts make it. If there is a free step too, it has to be like the Null
 ///   cipher.
 /// * **T9** reads most short runs of digits as a word (`496 a us won by`).
+///
+/// There is evidence for English only. The crackers of [`TRANSPOSITIONS`] ask for their own when they
+/// find [another language](super::other_languages).
 pub(crate) fn outweighs_chance(path: &[CrackResult], text: &str) -> bool {
     let decoders: Vec<&str> = path.iter().map(|step| step.decoder).collect();
     let has_free_step = counted_free_steps(&decoders).next().is_some();
@@ -264,6 +278,7 @@ pub(crate) fn outweighs_chance(path: &[CrackResult], text: &str) -> bool {
                 t9_decoder::evidence(&step.encrypted_text, sentence) >= MIN_T9_EVIDENCE
             }),
         SUBSTITUTION => true,
+        name if TRANSPOSITIONS.contains(&name) && another_language(text).is_some() => true,
         name if name == "Hill" || is_unspaced && freedom(name) != Freedom::Fixed => {
             evidence(text) >= log10_readings(step)
         }
@@ -376,6 +391,24 @@ pub(crate) fn margin_over_choices(path: &[CrackResult], text: &str) -> f64 {
         evidence(text)
     };
     evidence - choices
+}
+
+/// The same for a plaintext in another language than English at the end of a transposition. `None`
+/// for any other.
+pub(crate) fn margin_in_another_language(path: &[CrackResult], text: &str) -> Option<f64> {
+    let last = path.last()?;
+    if !TRANSPOSITIONS.contains(&last.decoder) {
+        return None;
+    }
+    let (_, evidence) = another_language(text)?;
+    // The numbers of columns, and the pairs of them with the outer orders that were tried, which
+    // aren't in `log10_choices`
+    let unlisted = match last.decoder {
+        "Columnar Transposition" => 1.0,
+        "Double Transposition" => 3.5,
+        _ => 0.0,
+    };
+    Some(evidence - unlisted - path.iter().map(log10_choices).sum::<f64>())
 }
 
 /// [`log10_readings`], or about how many there are if that doesn't know the decoder of `step`: a

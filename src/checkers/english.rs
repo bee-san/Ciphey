@@ -3,6 +3,7 @@ use crate::checkers::lemmeknow_checker::{has_control_characters, is_ctf_flag_sha
 use crate::decoders::core_socialist_values_decoder::is_core_socialist_values;
 use crate::decoders::evidence::repetition_per_letter;
 use crate::decoders::nato_phonetic_decoder::decode_nato;
+use crate::decoders::other_languages::is_in_disorder;
 use crate::decoders::pig_latin_decoder::is_pig_latin;
 use crate::decoders::xxencode_decoder::is_xxencoded_file;
 use crate::decoders::zalgo_text_decoder::is_zalgo;
@@ -29,7 +30,7 @@ use crate::checkers::checker_type::{Check, Checker};
 /// 2. **Space-less letters** (no whitespace, at least [`SPACELESS_MIN_LETTERS`] letters, at
 ///    least 90% letters), the usual output of Caesar, railfence and other classical
 ///    ciphers: gibberish-or-not decides, unless the quadgram score is far from English
-///    ([`quadgram_veto`]).
+///    ([`quadgram_veto`]) or a known language's letters are in no order ([`is_in_disorder`]).
 /// 3. **Mostly known words**: two or more words, at least one of three or more letters, of
 ///    which more than 80% are English words, counting the common one to three letter
 ///    words (`a`, `is`, `me` ...) and leaving numbers out. So `call me` and `meet me at
@@ -305,13 +306,8 @@ fn identify_with(
             return ask(Packs::Others, text);
         }
         // A word that English shares with another language (`restaurant`) is English here
-        return ask(Packs::All, trimmed).map(|language| {
-            if language != Lang::En && is_word(trimmed) {
-                Lang::En
-            } else {
-                language
-            }
-        });
+        let language = ask(Packs::All, trimmed).filter(|_| !is_in_disorder(trimmed))?;
+        return Some(if is_word(trimmed) { Lang::En } else { language });
     }
 
     let words: Vec<&str> = normalised.split(' ').collect();

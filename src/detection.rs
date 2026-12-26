@@ -68,6 +68,7 @@ use crate::checkers::wordlist::WordlistChecker;
 use crate::config::get_config;
 use crate::decoders::hash_decoder::hash_match_checker;
 use crate::decoders::jwt_decoder::{jwt_structure_checker, structure_result};
+use crate::storage::ngrams::languages::is_words_of_a_language;
 use crate::CipheyError;
 
 /// One of Ciphey's plaintext checkers.
@@ -521,6 +522,8 @@ pub(crate) fn for_accepted_decoding(
         CheckerKind::LemmeKnow => Some(Checker::<LemmeKnow>::new().check(text)),
         CheckerKind::Json => Some(Checker::<JsonChecker>::new().check(text)),
         CheckerKind::Password => Some(Checker::<PasswordChecker>::new().check(text)),
+        // The transposition crackers know languages that the checker doesn't
+        CheckerKind::English if is_words_of_a_language(checker_description) => None,
         CheckerKind::English => {
             let result = Checker::<EnglishChecker>::new().check(text);
             // The search's answer if it finds nothing but a short word

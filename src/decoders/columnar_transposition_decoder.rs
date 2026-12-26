@@ -40,12 +40,13 @@
 
 use super::crack_results::CrackResult;
 use super::interface::{check_string_success, Crack, Decoder};
+use super::other_languages::{self, layout, Found, Statistics};
 use super::playfair_decoder::Rng;
-use super::redefence_decoder::{ciphertext, NOT_A_LETTER, PAIRS};
+use super::redefence_decoder::{ciphertext, NOT_A_LETTER};
 use super::route_transposition_decoder::DICTIONARY;
 use crate::checkers::lemmeknow_checker::is_marked_ctf_flag;
 use crate::checkers::CheckerTypes;
-use crate::storage::ngrams::LetterRun;
+use crate::storage::ngrams::languages::{Language, PairTable};
 use crate::storage::ENGLISH_FREQS;
 use gibberish_or_not::Sensitivity;
 use log::{debug, trace};
@@ -141,7 +142,7 @@ impl Crack for Decoder<ColumnarTranspositionDecoder> {
         trace!("Trying columnar transposition with text {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
         let reading = ciphertext(text)
-            .map_or_else(|| only_flag(text), |chars| best_reading(&chars))
+            .map_or_else(|| only_flag(text), |chars| best_english_reading(&chars))
             .filter(|reading| check_string_success(&reading.plaintext, text));
         if let Some(reading) = reading {
             debug!("Columnar transposition reads {:?}", reading.plaintext);
@@ -152,8 +153,10 @@ impl Crack for Decoder<ColumnarTranspositionDecoder> {
                 results.update_checker(&check);
                 results.key = Some(reading.key.to_string());
                 results.unencrypted_text = Some(vec![reading.plaintext]);
+                return results;
             }
         }
+        other_languages::crack(text, checker, &mut results, reading_in, Key::decrypt);
         results
     }
 
@@ -246,7 +249,7 @@ struct Reading {
 
 impl Reading {
     /// What `chars` are with the columns in this order.
-    fn new(chars: &[char], order: &[u8]) -> Reading {
+    fn new(chars: &[char], order: &[u8], statistics: Statistics) -> Reading {
         let key = Key::new(order);
         let plaintext = key.decrypt(chars);
         // Only a last row without gaps can have been padded
@@ -254,7 +257,7 @@ impl Reading {
             0 => key.columns - 1,
             _ => 0,
         };
-        let (evidence, message) = evidence(&plaintext, key.columns, most_padding);
+        let (evidence, message) = evidence(&plaintext, key.columns, most_padding, statistics);
         Reading {
             key,
             plaintext,
@@ -265,16 +268,33 @@ impl Reading {
 }
 
 /// The reading of `chars` that is most like English, if it has enough evidence.
-fn best_reading(chars: &[char]) -> Option<Reading> {
+fn best_english_reading(chars: &[char]) -> Option<Reading> {
     let letters = pair_indexes(chars);
     if !has_english_letters(&letters) {
         return None;
     }
+    best_reading(chars, &letters, Statistics::English)
+}
+
+/// The best reading of `chars`, which are `letters` as indexes into the letter pairs, by the
+/// `statistics` of a language, if it has enough evidence.
+fn best_reading(chars: &[char], letters: &[usize], statistics: Statistics) -> Option<Reading> {
     let few_columns = (2..=MAX_EXHAUSTIVE.min(chars.len() / 2))
-        .flat_map(|columns| best_orders(&letters, columns))
-        .map(|key| Reading::new(chars, key.order()))
+        .flat_map(|columns| best_orders(letters, columns, statistics.pairs()))
+        .map(|key| Reading::new(chars, key.order(), statistics))
         .collect();
-    easiest_to_spell(few_columns).or_else(|| hill_climb(chars, &letters))
+    best_spelled(few_columns, statistics).or_else(|| hill_climb(chars, letters, statistics))
+}
+
+/// The best reading of `chars` in another language than English.
+fn reading_in(chars: &[char], language: &'static Language) -> Option<Found<Key>> {
+    let statistics = Statistics::Other(language);
+    let reading = best_reading(chars, &pair_indexes(chars), statistics)?;
+    Some(Found {
+        log10_keys: log10_orders(reading.key.columns),
+        padding: reading.plaintext.len() - reading.message,
+        key: reading.key,
+    })
 }
 
 /// Whether each letter is about as frequent as in English. [`ciphertext`] only asks whether
@@ -318,13 +338,13 @@ fn only_flag(text: &str) -> Option<Reading> {
     let chars: Vec<char> = text.trim().chars().collect();
     let letters = pair_indexes(&chars);
     let mut flags = (2..=MAX_FLAG_COLUMNS.min(chars.len() / 2))
-        .flat_map(|columns| best_orders(&letters, columns))
-        .map(|key| Reading::new(&chars, key.order()))
+        .flat_map(|columns| best_orders(&letters, columns, Statistics::English.pairs()))
+        .map(|key| Reading::new(&chars, key.order(), Statistics::English))
         .filter(|reading| is_marked_ctf_flag(&reading.plaintext));
     flags.next().filter(|_| flags.next().is_none())
 }
 
-/// The index of each character in [`PAIRS`].
+/// The index of each character in a [`PairTable`].
 pub(super) fn pair_indexes(chars: &[char]) -> Vec<usize> {
     chars
         .iter()
@@ -335,13 +355,19 @@ pub(super) fn pair_indexes(chars: &[char]) -> Vec<usize> {
         .collect()
 }
 
-/// The best by evidence and spelling of the `readings` with enough evidence.
-fn easiest_to_spell(mut readings: Vec<Reading>) -> Option<Reading> {
+/// The best by evidence and spelling of the `readings` with enough evidence. There are no words
+/// of the other languages, so there it goes by the layout.
+fn best_spelled(mut readings: Vec<Reading>, statistics: Statistics) -> Option<Reading> {
     readings.retain(|reading| reading.evidence >= MIN_EVIDENCE);
     readings.sort_by(|a, b| b.evidence.total_cmp(&a.evidence).then(a.key.cmp(&b.key)));
     readings.truncate(SPELLED);
-    let score = |reading: &Reading| {
-        reading.evidence - SPELLING_WEIGHT * f64::from(spelling_cost(&reading.plaintext))
+    let score = |Reading {
+                     plaintext,
+                     evidence,
+                     ..
+                 }: &Reading| match statistics {
+        Statistics::English => evidence - SPELLING_WEIGHT * f64::from(spelling_cost(plaintext)),
+        Statistics::Other(_) => evidence + layout(plaintext),
     };
     readings
         .into_iter()
@@ -350,13 +376,18 @@ fn easiest_to_spell(mut readings: Vec<Reading>) -> Option<Reading> {
         .map(|(_, reading)| reading)
 }
 
-/// How much likelier `plaintext` is as English than as random letters that are as frequent as
-/// in English, as a power of ten. The best of many wrong readings is likelier than a single
+/// How much likelier `plaintext` is as English, or in another language that the `statistics` are of,
+/// than as random letters that are as frequent as in it, as a power of ten. The best of many wrong readings is likelier than a single
 /// one, so the number of orders that `columns` columns have counts against it.
 ///
 /// Up to `most_padding` letters at the end can be left out as padding, like the `QKJEU` in
 /// `WEAREDISCOVEREDFLEEATONCEQKJEU`. The second number is where the rest ends, in bytes.
-fn evidence(plaintext: &str, columns: usize, most_padding: usize) -> (f64, usize) {
+fn evidence(
+    plaintext: &str,
+    columns: usize,
+    most_padding: usize,
+    statistics: Statistics,
+) -> (f64, usize) {
     let padding = plaintext
         .bytes()
         .rev()
@@ -364,7 +395,7 @@ fn evidence(plaintext: &str, columns: usize, most_padding: usize) -> (f64, usize
         .take_while(u8::is_ascii_alphabetic)
         .count();
     let first_padding = plaintext.len() - padding;
-    let mut run = LetterRun::default();
+    let mut letter_evidence = statistics.letter_evidence();
     let mut likelihood = 0.0;
     // The best likelihood without padding, and where that starts
     let mut padded = (f64::NEG_INFINITY, 0);
@@ -373,7 +404,7 @@ fn evidence(plaintext: &str, columns: usize, most_padding: usize) -> (f64, usize
             padded = (likelihood, i);
         }
         if letter.is_ascii_alphabetic() {
-            likelihood += run.push(letter) - LetterRun::default().push(letter);
+            likelihood += letter_evidence(letter);
         }
     }
     let (likelihood, message) = if padded.0 - PADDING_PENALTY > likelihood {
@@ -381,13 +412,17 @@ fn evidence(plaintext: &str, columns: usize, most_padding: usize) -> (f64, usize
     } else {
         (likelihood, plaintext.len())
     };
-    let orders: f64 = (2..=columns).map(|n| (n as f64).log10()).sum();
     let flag = if is_marked_ctf_flag(plaintext) {
         FLAG_EVIDENCE
     } else {
         0.0
     };
-    (likelihood - orders + flag, message)
+    (likelihood - log10_orders(columns) + flag, message)
+}
+
+/// log10 of how many orders `columns` columns have.
+fn log10_orders(columns: usize) -> f64 {
+    (2..=columns).map(|n| (n as f64).log10()).sum()
 }
 
 /// How hard it is to spell `plaintext` with dictionary words: 1 for each word, 3 for each
@@ -437,8 +472,10 @@ pub(super) fn spelling_cost(plaintext: &str) -> u32 {
 /// Where a column starts in the ciphertext depends on how many columns were read before it,
 /// and on how many of those go down to the last row. The two together are its slot.
 struct PairSums<'a> {
-    /// The ciphertext as indexes into [`PAIRS`].
+    /// The ciphertext as indexes into `pairs`.
     letters: &'a [usize],
+    /// The log10 probabilities of the letter pairs.
+    pairs: &'static PairTable,
     /// How many columns there are.
     columns: usize,
     /// How many rows there are above the last one.
@@ -453,7 +490,7 @@ struct PairSums<'a> {
 
 impl PairSums<'_> {
     /// No sums yet.
-    fn new(letters: &[usize], columns: usize) -> PairSums<'_> {
+    fn new<'a>(letters: &'a [usize], columns: usize, pairs: &'static PairTable) -> PairSums<'a> {
         let rows = (letters.len() - 1) / columns;
         let last_row = letters.len() - rows * columns;
         // One more than there can be longer columns, for `around`
@@ -462,6 +499,7 @@ impl PairSums<'_> {
             .collect();
         PairSums {
             letters,
+            pairs,
             columns,
             rows,
             last_row,
@@ -492,7 +530,7 @@ impl PairSums<'_> {
                 .iter()
                 .zip(right)
                 .take(self.rows.min(SCORED_CHARS.div_ceil(self.columns)))
-                .map(|(&a, &b)| PAIRS[a][b])
+                .map(|(&a, &b)| self.pairs[a][b])
                 .sum();
         }
         self.sums[index]
@@ -501,7 +539,7 @@ impl PairSums<'_> {
     /// The pair of the last row, for two columns that go down to it.
     fn last_pair(&self, left: usize, right: usize) -> f32 {
         let last = |slot| self.letters[self.starts[slot] + self.rows];
-        PAIRS[last(left)][last(right)]
+        self.pairs[last(left)][last(right)]
     }
 
     /// The pairs of the end of each row and the start of the next one.
@@ -528,17 +566,22 @@ impl PairSums<'_> {
     }
 }
 
-/// The orders of up to [`MAX_EXHAUSTIVE`] columns with the best letter pairs, see
+/// The orders of up to [`MAX_EXHAUSTIVE`] columns with the best letter `pairs`, see
 /// [`SHORTLIST`].
-fn best_orders(letters: &[usize], columns: usize) -> Vec<Key> {
+fn best_orders(letters: &[usize], columns: usize, pairs: &'static PairTable) -> Vec<Key> {
     let (most, fewest) = SHORTLIST;
     let wanted = (SHORTLIST_CHARS / letters.len()).clamp(fewest, most);
-    best_orders_of(letters, columns, wanted)
+    best_orders_of(letters, columns, wanted, pairs)
 }
 
-/// The `wanted` orders of up to [`MAX_EXHAUSTIVE`] columns with the best letter pairs.
-pub(super) fn best_orders_of(letters: &[usize], columns: usize, wanted: usize) -> Vec<Key> {
-    let mut sums = PairSums::new(letters, columns);
+/// The `wanted` orders of up to [`MAX_EXHAUSTIVE`] columns with the best letter `pairs`.
+pub(super) fn best_orders_of(
+    letters: &[usize],
+    columns: usize,
+    wanted: usize,
+    pairs: &'static PairTable,
+) -> Vec<Key> {
+    let mut sums = PairSums::new(letters, columns, pairs);
     let mut search = Search {
         columns,
         last_row: sums.last_row,
@@ -689,11 +732,11 @@ impl Search {
 
 /// The likeliest reading that hill climbing finds with more than [`MAX_EXHAUSTIVE`] columns,
 /// or `None` if `chars` are too few for that.
-fn hill_climb(chars: &[char], letters: &[usize]) -> Option<Reading> {
+fn hill_climb(chars: &[char], letters: &[usize], statistics: Statistics) -> Option<Reading> {
     let most_columns = MAX_COLUMNS.min(chars.len() / MIN_CLIMBING_ROWS);
     let best = (MAX_EXHAUSTIVE + 1..=most_columns)
         .flat_map(|columns| {
-            let mut sums = PairSums::new(letters, columns);
+            let mut sums = PairSums::new(letters, columns, statistics.pairs());
             let mut random = Rng::new(columns as u64);
             let mut order: Vec<u8> = (0..columns as u8).collect();
             (0..CLIMBS).map(move |_| {
@@ -701,7 +744,7 @@ fn hill_climb(chars: &[char], letters: &[usize]) -> Option<Reading> {
                     order.swap(i, random.below(i + 1));
                 }
                 improve(&mut order, |order| f64::from(sums.score(order)));
-                Reading::new(chars, &order)
+                Reading::new(chars, &order, statistics)
             })
         })
         .max_by(|a, b| a.evidence.total_cmp(&b.evidence))?;
@@ -710,15 +753,17 @@ fn hill_climb(chars: &[char], letters: &[usize]) -> Option<Reading> {
     }
     // Longer runs of letters can still tell what the pairs got wrong
     let mut order = best.key.order().to_vec();
-    improve(&mut order, |order| Reading::new(chars, order).evidence);
+    improve(&mut order, |order| {
+        Reading::new(chars, order, statistics).evidence
+    });
     // With the first column at the end, or the last one at the front, the plaintext can come
     // out with a letter moved from one end to the other
     let turned = [0, 1, order.len() - 1].map(|by| {
         let mut turned = order.clone();
         turned.rotate_left(by);
-        Reading::new(chars, &turned)
+        Reading::new(chars, &turned, statistics)
     });
-    easiest_to_spell(turned.into())
+    best_spelled(turned.into(), statistics)
 }
 
 /// Swaps neighbouring blocks of columns, and single columns, until that doesn't raise the
@@ -759,6 +804,7 @@ mod tests {
         athena::Athena,
         checker_type::{Check, Checker},
     };
+    use crate::decoders::redefence_decoder::PAIRS;
     use crate::filtration_system::{get_all_decoders, get_decoder_by_name};
 
     /// The bench `medium` plaintext.
@@ -942,14 +988,14 @@ mod tests {
             let letters = pair_indexes(&chars);
             let columns = keyword.len();
 
-            let mut sums = PairSums::new(&letters, columns);
+            let mut sums = PairSums::new(&letters, columns, &PAIRS);
             let mut all: Vec<f32> = permutations(columns)
                 .iter()
                 .map(|order| sums.score(order))
                 .collect();
             all.sort_by(|a, b| b.total_cmp(a));
 
-            let best = best_orders(&letters, columns);
+            let best = best_orders(&letters, columns, &PAIRS);
             assert!(best.contains(&key(keyword)), "{keyword}, {len}");
             let mut found: Vec<f32> = best.iter().map(|key| sums.score(key.order())).collect();
             found.sort_by(|a, b| b.total_cmp(a));
@@ -988,7 +1034,7 @@ mod tests {
                     .windows(2)
                     .map(|pair| PAIRS[pair[0]][pair[1]])
                     .sum();
-                let score = PairSums::new(&letters, key.columns).score(key.order());
+                let score = PairSums::new(&letters, key.columns, &PAIRS).score(key.order());
                 assert!((score - expected).abs() < 0.01, "{keyword}, {len}");
             }
         }
@@ -1019,6 +1065,9 @@ mod tests {
     #[test]
     fn padding_doesnt_count_against_the_evidence() {
         let message = "WEAREDISCOVEREDFLEEATONCE";
+        let evidence = |text: &str, columns, most_padding| {
+            evidence(text, columns, most_padding, Statistics::English)
+        };
         let (evidence_of_all, end) = evidence("WEAREDISCOVEREDFLEEATONCEQKJEU", 6, 0);
         assert_eq!(end, 30);
         let (padded, end) = evidence("WEAREDISCOVEREDFLEEATONCEQKJEU", 6, 5);
