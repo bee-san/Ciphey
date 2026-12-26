@@ -29,6 +29,7 @@ use super::crack_results::CrackResult;
 use super::evidence::evidence;
 use super::other_languages::another_language;
 use super::{hill_decoder, periodic_key, t9_decoder};
+use crate::checkers::crib::Stakes;
 use crate::checkers::english::{identify, is_convincing, is_word};
 use crate::checkers::lemmeknow_checker::{is_ctf_flag, is_marked_ctf_flag};
 use gibberish_or_not::{Lang, Sensitivity};
@@ -346,6 +347,9 @@ pub(crate) fn outweighs_readings(path: &[CrackResult], text: &str) -> bool {
     words_will_do && is_convincing(text) && (!is_unspaced_sentence(text) || evidence(text) >= 0.0)
 }
 
+/// How many letters the key of a step has that doesn't say which it was.
+const USUAL_KEYWORD: usize = 6;
+
 /// log10 of how many keys the decoder of `step` tried on the way to this one, for the deep pass.
 ///
 /// The crackers that look for a keyed square or alphabet have a bar of their own for the ones that
@@ -367,7 +371,10 @@ fn log10_choices(step: &CrackResult) -> f64 {
                 .map_or(2.0, |skip| (4.0 * skip).log10())
         }
         "Vigenere" | "Vigenere Autokey" | "Beaufort" | "Porta" => {
-            let letters = key.bytes().filter(u8::is_ascii_alphabetic).count();
+            let letters = match key.bytes().filter(u8::is_ascii_alphabetic).count() {
+                0 => USUAL_KEYWORD,
+                letters => letters,
+            };
             if step.decoder == "Porta" {
                 periodic_key::log10_keys::<13>(letters)
             } else {
@@ -401,6 +408,47 @@ fn log10_choices(step: &CrackResult) -> f64 {
         "Two-square" | "Four-square" => 2.0 * 12_000f64.log10(),
         "Polybius Square" | "Pollux" | "Keyboard shift" | "Keyboard layout" => 1.0,
         _ => log10_readings(step),
+    }
+}
+
+/// About how many texts the decoder called `name` shows a crib, as a power of ten. Most crackers
+/// check every key or the best of each length then.
+fn log10_shown(name: &str) -> f64 {
+    match name {
+        "caesar" => 25f64.log10(),
+        "railfence" => 72f64.log10(),
+        "rot47" => 93f64.log10(),
+        "Affine" => 285f64.log10(),
+        "Route Transposition" => 150f64.log10(),
+        "ASCII shift" | SINGLE_BYTE_XOR => log10_bytes(),
+        _ => match freedom(name) {
+            Freedom::Fixed => 0.0,
+            Freedom::Transform => 1.0,
+            Freedom::Fitting => 2.0,
+        },
+    }
+}
+
+/// How many decoders of its kind the one called `name` stands for in [`stakes`], as a power of ten:
+/// each of them could have led to a match as well.
+fn log10_others(name: &str) -> f64 {
+    if freedom(name) == Freedom::Fixed {
+        0.7
+    } else {
+        1.0
+    }
+}
+
+/// How many texts a crib was shown on paths like `path`, the steps so far, and then `next`, a decoder
+/// that runs now.
+pub(crate) fn stakes(path: &[CrackResult], next: Option<&str>) -> Stakes {
+    let names = || path.iter().map(|step| step.decoder).chain(next);
+    let others: f64 = names().map(log10_others).sum();
+    Stakes {
+        shown: others + names().map(log10_shown).sum::<f64>(),
+        keys: others + path.iter().map(log10_choices).sum::<f64>() + next.map_or(0.0, log10_shown),
+        is_fitted: names().any(|name| freedom(name) == Freedom::Fitting && name != SINGLE_BYTE_XOR),
+        ..Stakes::default()
     }
 }
 

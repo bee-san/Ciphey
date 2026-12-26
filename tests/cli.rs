@@ -365,6 +365,23 @@ fn an_alphabet_is_named_when_nothing_decodes() {
     assert_eq!(output.stdout, "", "{output}");
 }
 
+/// From Discord: reversed Base85 around letters and digits that nobody can read.
+#[test]
+fn outer_layers_and_weak_matches_are_printed() {
+    let home = TempHome::new("outer-layers");
+    let input = include_str!("data/reversed_base85.txt");
+    let output = run(&home, &["-d", "-c", "8", "-r", "(?i)the", "-t", input]);
+    assert_eq!(output.code, Some(0), "{output}");
+    let failed = "ciphey has failed to decode the text.\n";
+    assert!(output.stdout.contains(failed), "{output}");
+    let layers = "The outer layers are certain: Reverse, then Base85.";
+    assert!(output.stdout.contains(layers), "{output}");
+    let inside = include_str!("data/reversed_base85_inside.txt");
+    assert!(output.stdout.contains(inside), "{output}");
+    let rejected = "Rejected, though it matches the crib";
+    assert!(output.stdout.contains(rejected), "{output}");
+}
+
 #[test]
 fn version_is_printed() {
     let home = TempHome::new("version");

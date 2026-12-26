@@ -1,4 +1,4 @@
-use super::{colorize, hash_message, no_color_requested};
+use super::{colorize, hash_message, no_color_requested, without_controls};
 use crate::identify_hash;
 use crate::storage::INVISIBLE_CHARS;
 use std::ffi::OsStr;
@@ -147,4 +147,14 @@ fn test_spaces_as_invisible_characters() {
     let invis_char_percentage = invis_chars_found / test_string.len() as f64;
 
     assert_eq!(invis_char_percentage, expected_percentage);
+}
+
+/// A rejected text may be anything, a command for the terminal too
+#[test]
+fn control_characters_are_written_out() {
+    assert_eq!(
+        without_controls("the\x1b[2J end\r\nof \u{9b}it\u{7f}"),
+        "the\\u{1b}[2J end\\u{d}\nof \\u{9b}it\\u{7f}"
+    );
+    assert_eq!(without_controls("\u{fc}ber \u{2615}"), "\u{fc}ber \u{2615}");
 }

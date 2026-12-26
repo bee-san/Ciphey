@@ -215,7 +215,7 @@ pub(crate) fn is_in_disorder(text: &str) -> bool {
 }
 
 /// The language other than English that `text` is evidently in, and its evidence.
-pub(super) fn another_language(text: &str) -> Option<(&'static Language, f64)> {
+pub(crate) fn another_language(text: &str) -> Option<(&'static Language, f64)> {
     let folded: String = text.chars().map(fold).collect();
     let (language, likelihood) = likeliest_language(&folded);
     let evidence = evidence(&folded, language);
@@ -230,7 +230,7 @@ pub(super) fn another_language(text: &str) -> Option<(&'static Language, f64)> {
 
 /// How much less likely (log10, so 0 at most) `text` is as writing for its spaces, punctuation and
 /// capitals: spaces next to each other or at either end, and capitals inside words.
-pub(super) fn layout(text: &str) -> f64 {
+pub(crate) fn layout(text: &str) -> f64 {
     let is_odd = |(a, b): &(char, char)| {
         a.is_whitespace() && (b.is_whitespace() || is_closing(*b))
             || a.is_lowercase() && b.is_uppercase()

@@ -26,6 +26,8 @@ pub mod checker_result;
 pub mod checker_type;
 /// The Code Checker checks if the text is source code or a shell command
 pub mod code_checker;
+/// Whether a match of a crib means anything
+pub(crate) mod crib;
 /// The default checker we use which simply calls all other checkers in order.
 pub mod default_checker;
 /// The English Checker is a checker that checks if the input is English
@@ -195,12 +197,15 @@ impl CheckerTypes {
         let total_bytes: usize = texts.iter().map(String::len).sum();
         match self {
             CheckerTypes::CheckAthena(athena) if total_bytes >= PARALLEL_CHECK_MIN_BYTES => {
+                // Those of this thread, for the ones that help it
+                let stakes = crib::stakes();
+                let find = |text: &str| crib::with_stakes(stakes.clone(), || athena.find(text));
                 let mut start = 0;
                 while start < texts.len() {
                     let (i, hit) = texts[start..]
                         .par_iter()
                         .enumerate()
-                        .find_map_first(|(i, text)| athena.find(text).map(|hit| (i, hit)))?;
+                        .find_map_first(|(i, text)| find(text).map(|hit| (i, hit)))?;
                     let result = athena.confirm(hit);
                     if result.is_identified {
                         return Some((start + i, result));

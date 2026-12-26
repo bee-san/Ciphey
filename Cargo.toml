@@ -58,6 +58,8 @@ proc-macro2 = "1.0.106" # Required due to https://github.com/rust-lang/rust/issu
 # a new pre-release can add regexes that take decoder junk; web/engine has the same version
 pywhat = { version = "=6.0.0-alpha.2", default-features = false }
 regex = "1.12.4"
+# What a crib looks for, to work out how likely it is to be found by chance. `regex` needs it too
+regex-syntax = "0.8.12"
 # Draws that picture from the SVG, in pure Rust (feature `mcp`). `raster-images` is for emoji.
 resvg = { version = "0.51.0", optional = true, default-features = false, features = ["memmap-fonts", "raster-images", "system-fonts", "text"] }
 # Official MCP Rust SDK, only used by `ciphey-mcp` (feature `mcp`). Pinned exactly so

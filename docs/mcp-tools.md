@@ -74,9 +74,15 @@ If nothing was found, the answer says what the search did, so that an assistant 
 ```
 
 - `near_misses` are readings that Ciphey **rejected**, the most English first, at most five. They are clues, not answers: an answer makes sense as a whole. `rejected_because` says how much of one is known English words, which is all of it for nearly every sentence. `score` goes from 0 (what chance gives, for the number of keys tried) to 1 (as English as a sentence) and isn't a `confidence`. The letters are read in both directions: if they make more sense from right to left, `reads_backwards` is true and `reversed` has the text turned round. Texts are cut to 120 characters. Most inputs without a plaintext have no near misses.
+- With a `regex` crib, the readings that it matches come first, at most three of them, with `matches_crib: true`. The crib is all that speaks for them: it is so short or common that it turns up by chance in one of the many texts a search goes through. `rejected_because` says how often. The first one has up to 1,000 characters.
+- `outer_layers` is there if some layers are certain although nobody can read what is inside: `path` takes them off, `text` is what is left, and `explanation` says why it is certain. Reversed Base85 that turns into 224 capital letters and digits and nothing else is an example, because chance never does that. It isn't a plaintext, but it is a part of the way.
 - `stopped_because` is `search_finished` (more time doesn't help) or `timeout`.
 - `skipped` says which paths the search leaves out unless a `regex` crib says what to look for.
 - `next_steps` are up to three calls that try something the search didn't. A step without `text` means the same text again.
+
+`only_crib: true` means that only the `regex` speaks for the plaintext: Ciphey can't read it, and other texts of the search could have matched by chance. `confidence` is about two thirds of the usual then. Check that the plaintext makes sense.
+
+If Base85 lost characters because a chat took them for formatting (`*`, `_`, `~`, `|` and backticks), Ciphey puts them back. The `key` of the Base85 step says which ones and where (`lost characters put back: * at 12`), and `confidence` is lower, because a character or two next to those places may be wrong.
 
 `confidence` is calibrated on the [end-to-end benchmark](benchmark-e2e.md)'s corpus: answers given 0.95 (encodings only, accepted as English or as a format LemmeKnow knows) were right 113 times in 113, answers given 0.9 (one cipher step) 77 times in 81, and answers given 0.62 (the input already read as English) 6 times in 10. A word of two or three letters gets 0.6: Ciphey answers with one only behind encodings, and if it finds nothing else. If nothing else is left to try and there is time, the search goes on with pairs of ciphers, such as a rail fence and then Vigenère ([the deep pass](benchmark-e2e.md#the-deep-pass)). Its answers have `deep_pass: true` and get 0.8: 8,992 of 9,141 were right in a test where every text had two or three ciphers on it. Other plaintexts the search accepted are listed in `alternatives`, most likely first.
 

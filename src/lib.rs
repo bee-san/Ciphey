@@ -421,7 +421,9 @@ fn check_plaintext_at(text: &str, sensitivity: gibberish_or_not::Sensitivity) ->
         wait_athena_checker.check(text)
     } else {
         let athena_checker = Checker::<Athena>::new().with_sensitivity(sensitivity);
-        athena_checker.check(text)
+        // `.*` matches the input too, but so would nearly every other crib of a letter or two
+        let stakes = Some(std::sync::Arc::default());
+        checkers::crib::with_stakes(stakes, || athena_checker.check(text))
     }
 }
 

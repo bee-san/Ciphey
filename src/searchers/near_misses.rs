@@ -14,8 +14,11 @@ use std::collections::BTreeSet;
 use std::time::Duration;
 
 use super::deep_pass;
+use crate::checkers::crib::Weight;
 use crate::checkers::failure_message::is_failure_message;
-use crate::decoders::freedom::{freedom, log10_keys, Freedom, SUBSTITUTION};
+use crate::checkers::regex_checker::weigh;
+use crate::decoders::freedom::{freedom, log10_keys, stakes, Freedom, SUBSTITUTION};
+use crate::decoders::outer_layers::OuterLayers;
 use crate::decoders::DECODER_MAP;
 use crate::storage::ngrams::LetterRun;
 use crate::{CrackResult, DecoderResult};
@@ -231,6 +234,42 @@ impl NearMiss {
     }
 }
 
+/// The most texts that a search keeps because the crib matched them.
+const MAX_CRIB_MATCHES: usize = 3;
+
+/// A crib that matches random texts more often than this, as a power of ten, says nothing about any.
+const LIKELY_BY_CHANCE: f64 = -0.3;
+
+/// A text that the crib matched and that wasn't accepted, because chance explains the match.
+#[derive(Debug, Clone)]
+pub(crate) struct CribMatch {
+    /// The text.
+    pub(crate) text: String,
+    /// The decoders that made it, in order.
+    pub(crate) path: Vec<CrackResult>,
+    /// What speaks for it.
+    pub(crate) weight: Weight,
+}
+
+impl CribMatch {
+    /// `text`, which the crib matched, made by the decoders in `path` and then `last`.
+    pub(crate) fn new(text: &str, path: &[CrackResult], last: CrackResult) -> Option<CribMatch> {
+        let path: Vec<CrackResult> = path.iter().cloned().chain([last]).collect();
+        let weight = weigh(text, &stakes(&path, None))?;
+        (weight.log10_chance < LIKELY_BY_CHANCE).then(|| CribMatch {
+            text: text.to_string(),
+            path,
+            weight,
+        })
+    }
+
+    /// `result`, which the search rejected, if the crib had accepted it.
+    pub(crate) fn of_result(result: &DecoderResult) -> Option<CribMatch> {
+        let (last, path) = result.path.split_last()?;
+        CribMatch::new(result.text.first()?, path, last.clone())
+    }
+}
+
 /// The crackers that say which keys they would have tried when they accept none, in the order
 /// they are asked. Each one's best keys are near misses of a search that found nothing.
 const GUESSERS: &[&str] = &["Beaufort", "Vigenere", "Vigenere Autokey", "Porta"];
@@ -265,6 +304,10 @@ pub(crate) struct NearMisses {
     least: f64,
     /// At most [`MAX_NEAR_MISSES`], none [like](NearMiss::is_like) another.
     best: Vec<NearMiss>,
+    /// What only the crib spoke for, the best first, at most [`MAX_CRIB_MATCHES`].
+    crib_matches: Vec<CribMatch>,
+    /// The layers that are certainly right.
+    outer_layers: Option<OuterLayers>,
     /// The text the search started from, for [`NearMisses::add_guesses`].
     input: String,
 }
@@ -283,6 +326,8 @@ impl NearMisses {
         NearMisses {
             least: most.fold(0.0, f64::max) + MIN_EVIDENCE,
             best: Vec::new(),
+            crib_matches: Vec::new(),
+            outer_layers: None,
             input: input.to_string(),
         }
     }
@@ -293,6 +338,32 @@ impl NearMisses {
     pub(crate) fn add_guesses(&mut self) {
         let misses = guesses(&self.input, self.floor());
         self.extend(misses);
+    }
+
+    /// Adds those of `matches`, in the order the search made them, that chance explains least.
+    pub(crate) fn add_crib_matches(&mut self, matches: impl IntoIterator<Item = CribMatch>) {
+        for found in matches {
+            if self
+                .crib_matches
+                .iter()
+                .any(|known| known.text == found.text)
+            {
+                continue;
+            }
+            self.crib_matches.push(found);
+            // Stable, so of equals the one found first stays first
+            self.crib_matches
+                .sort_by(|a, b| b.weight.surplus.total_cmp(&a.weight.surplus));
+            self.crib_matches.truncate(MAX_CRIB_MATCHES);
+        }
+    }
+
+    /// Keeps `layers` if they say more than the ones known.
+    pub(crate) fn add_outer_layers(&mut self, layers: OuterLayers) {
+        let known = self.outer_layers.as_ref();
+        if known.is_none_or(|known| layers.is_better_than(known)) {
+            self.outer_layers = Some(layers);
+        }
     }
 
     /// The near misses, the best first.
@@ -346,6 +417,10 @@ pub struct SearchReport {
     pub(crate) elapsed: Duration,
     /// The rejected texts that came nearest to English, the best first.
     pub(crate) near_misses: Vec<NearMiss>,
+    /// The texts that only the crib spoke for, the best first.
+    pub(crate) crib_matches: Vec<CribMatch>,
+    /// The layers that are certainly right, though nothing readable was inside.
+    pub(crate) outer_layers: Option<OuterLayers>,
     /// Pairs of ciphers that it would have tried if it had known what to look for.
     pub(crate) skipped: Vec<(&'static str, &'static str)>,
 }
@@ -364,6 +439,8 @@ impl SearchReport {
             ending: Some(ending),
             elapsed,
             near_misses: near_misses.best,
+            crib_matches: near_misses.crib_matches,
+            outer_layers: near_misses.outer_layers,
             skipped: COMMON_PAIRS
                 .iter()
                 .copied()

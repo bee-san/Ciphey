@@ -76,6 +76,8 @@ This is the Base58 alphabet in another order: every 21st character of the usual 
 
 If you know part of the answer (the flag format, a word that has to be in there, how it starts), give it to Ciphey as a regex with `-r`. The other checkers switch off and only text that matches is accepted. This finds plaintext the other checkers would pass over, or stops on the one you want when several candidates look like plaintext: with `-r 'picoCTF\{'`, only a `picoCTF{…}` flag ends the search.
 
+A short crib like `the` or `map` turns up by chance in one of the many texts that a search makes of any input. Ciphey therefore weighs a match: how rarely random text of that length has it, how many texts it tried, and whether the rest can be read. A match that chance explains isn't an answer. The search goes on, and if it finds nothing better, the match is shown as a rejected one. The longer the crib, or with a `^` at its start, the better: `^AXO-\{` is enough for text that nobody can read.
+
 `--wordlist words.txt` works the same way for exact matches: a candidate that is a line in the file counts as plaintext.
 
 ## 🎨 Made for your terminal

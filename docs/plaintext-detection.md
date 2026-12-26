@@ -415,6 +415,18 @@ taken).
 and the classical ciphers check every key instead of their best-ranked ones, so the crib
 picks the key. `--wordlist FILE` accepts exact lines of the file before anything else.
 
+In a search a match alone isn't enough (`src/checkers/crib.rs`). `(?i)the` is in one of 63 texts of
+280 random capital letters, and the search makes thousands. So a match is an answer if
+
+- it outweighs the number of texts tried on such a path by a factor of 30. How likely it is comes from
+  the pattern itself and from how often the text has each character, or
+- the text around it reads as English, or as one of the other languages that Ciphey has letter
+  statistics of, by as much more than chance, or
+- the search would take the text without a crib, and no cracker chose the key that reads best.
+
+Otherwise the search goes on, and `near_misses` has the match with `matches_crib`. `--top-results` still
+lists every match, and `decode_with` and `detect_plaintext` still take any.
+
 ## Sensitivity
 
 gibberish-or-not's `Sensitivity` also selects Ciphey's thresholds (see `docs/sensitivity.md`):
