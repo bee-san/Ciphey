@@ -8,7 +8,7 @@ Binary data behind Base64 doesn't stop it: `aGVsbG8=]ÒC` gives `hello`. What fo
 
 There is also a timer: if Ciphey hasn't found anything after 5 seconds, it stops and says so (`-c` changes the limit).
 
-It knows 136 decoders and crackers:
+It knows 137 decoders and crackers:
 
 | Kind | Decoders |
 | --- | --- |
