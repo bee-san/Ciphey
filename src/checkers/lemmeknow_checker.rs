@@ -101,6 +101,17 @@ pub fn is_unmarked_ctf_flag(text: &str) -> bool {
     matches_flag_pattern(text) && !flag_prefix_has_marker(&flag_prefix(text))
 }
 
+/// Whether `text` is a flag without a flag word in its prefix that only passes because of the
+/// [long hex number](flag_contents_are_hex) in it. ROT5 of that number is one too, so a decoder
+/// that changes digits can't tell from it that it is right.
+pub(crate) fn is_unmarked_hex_flag(text: &str) -> bool {
+    let text = text.trim();
+    is_unmarked_ctf_flag(text)
+        && text
+            .split_once('{')
+            .is_some_and(|(_, rest)| flag_contents_are_hex(rest.trim_end_matches('}')))
+}
+
 /// Symbols, besides ASCII letters and digits, that a flag without a flag word in its
 /// prefix may contain.
 const FLAG_CONTENT_SYMBOLS: &str = "_-!?.@$#&+'";
@@ -153,11 +164,11 @@ const MIN_FLAG_HEX_LETTERS: usize = 4;
 /// Whether a flag's contents are a long hex number, such as an MD5 or SHA-256 hash or a UUID:
 /// `CLV{43b4acdcbb71c75d1b69fbb80279732b}`.
 ///
-/// A Caesar shift, Atbash or Vigenère of such a flag has letters after `f` in its contents, so
-/// unlike words in another language, hex shows that the letters weren't changed. That takes a
-/// few letters: `SEKAI{7e1b9e3a}` is too short, and digits alone say nothing about the prefix
-/// (wrong ROT47 and railfence keys make `wyv{...}` out of digits). Real hex numbers are written
-/// in one case.
+/// Atbash, Vigenère or nearly any Caesar shift of such a flag has letters after `f` in its
+/// contents, so hex shows that the letters weren't changed. Only a small shift can keep it hex,
+/// mostly by one, if there is no `f` (or no `a`) in it. It takes a few letters: `SEKAI{7e1b9e3a}` is too short,
+/// and digits alone say nothing about the prefix (wrong ROT47 and railfence keys make `wyv{...}`
+/// out of digits). Real hex numbers are written in one case.
 fn flag_contents_are_hex(contents: &str) -> bool {
     let count = |matches: fn(&u8) -> bool| contents.bytes().filter(matches).count();
     let digits = count(u8::is_ascii_digit);
@@ -879,6 +890,14 @@ mod tests {
         assert!(!is_unmarked_ctf_flag("hello"));
         // A flag word by chance inside a prefix doesn't count
         assert!(is_unmarked_ctf_flag("ohTBJ00m3_ddRN{_wv}"));
+        assert!(is_unmarked_hex_flag(
+            "CLV{43b4acdcbb71c75d1b69fbb80279732b}\n"
+        ));
+        assert!(!is_unmarked_hex_flag(
+            "flag{43b4acdcbb71c75d1b69fbb80279732b}"
+        ));
+        assert!(!is_unmarked_hex_flag("SEKAI{y0u_f0und_m3}"));
+        assert!(!is_unmarked_hex_flag("43b4acdcbb71c75d1b69fbb80279732b"));
         assert!(is_marked_ctf_flag("ctf2024{x}"));
         assert!(is_marked_ctf_flag("TryHackMe{x}"));
     }

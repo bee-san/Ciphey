@@ -121,8 +121,10 @@ flag's shape, so:
   contents.
 - Such a prefix may also have a **long hex number** in its braces, like an MD5 hash or a UUID
   (`CLV{43b4acdcbb71c75d1b69fbb80279732b}`): 16 or more hex digits in one case, at least four
-  of them letters. A Caesar shift or Atbash of it would have letters after `f`. Shorter hex
-  (`SEKAI{7e1b9e3a}`) still needs a crib.
+  of them letters. Atbash or a Caesar shift of it would have letters after `f`. The exception
+  is a small shift, mostly by one, of a number without an `f` (or without an `a`): inside
+  Base64, the shifted flag is then taken for the real one. ROT18 changes digits, which a hash
+  can't show, so it doesn't take such flags. Shorter hex (`SEKAI{7e1b9e3a}`) still needs a crib.
 
 ### JSON
 
