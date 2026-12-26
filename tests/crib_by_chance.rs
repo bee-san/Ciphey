@@ -182,6 +182,12 @@ fn outer_layers_are_told_without_a_plaintext() {
         "{guesses}"
     );
 
+    // One letter many times has none (#1319), whatever its decodings look like
+    for (letter, crib) in [("T", "(?i)the"), ("T", ""), ("a", "(?i)the")] {
+        let answer = self::answer(&letter.repeat(280), crib, 5);
+        assert_eq!(answer.get("outer_layers"), None, "{letter}: {answer}");
+    }
+
     // Random characters have none
     let random = Random(0xABCDEF).text(BASE85, 280);
     let guesses = serde_json::to_value(identify(&random)).unwrap();

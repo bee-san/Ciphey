@@ -6,6 +6,8 @@
 //! encoding. A search that finds no plaintext says so, see
 //! [`DecodeOutput::outer_layers`](crate::agent::DecodeOutput::outer_layers).
 
+use std::collections::HashSet;
+
 use super::freedom::{freedom, Freedom};
 use crate::CrackResult;
 
@@ -92,7 +94,8 @@ impl Certainty {
             .iter()
             .find(|(_, is_kind, _)| output.bytes().all(is_kind))?;
         let characters = output.len();
-        let log10 = characters as f64 * (256.0 / size).log10() - (KINDS.len() as f64).log10();
+        let log10 = telling(output.as_bytes()) as f64 * (256.0 / size).log10()
+            - (KINDS.len() as f64).log10();
         (log10 >= LEAST).then_some(Certainty {
             characters,
             kind,
@@ -107,6 +110,14 @@ impl Certainty {
             self.characters, self.kind, self.log10
         )
     }
+}
+
+/// How many characters of `output` say something new: those that didn't come after the same three
+/// before. An input that repeats itself has decodings that do, and each round would count as more
+/// evidence for the decoder.
+fn telling(output: &[u8]) -> usize {
+    let runs: HashSet<&[u8]> = output.windows(4).collect();
+    output.len().min(runs.len() + 3)
 }
 
 /// The start of a path to a plaintext that wasn't found.
@@ -183,7 +194,7 @@ mod tests {
         // Printable characters say less than letters
         let text = "x9#Qz|7~k2%W(4)Zq0^!m$Ld";
         assert_eq!(of(text), None);
-        assert!(of(&text.repeat(2)).is_some());
+        assert!(of(&format!("{text}{}", "u)3Hv@}8Tb$1Rn;5Yc=6Jf&K")).is_some());
         // Nobody can know what else a cipher would have given
         assert_eq!(
             Certainty::of("caesar", "BVR7UZPLPFB5ASH5DJCSNARZCR0J"),
@@ -193,6 +204,21 @@ mod tests {
             Certainty::of("Decimal", "BVR7UZPLPFB5ASH5DJCSNARZCR0J"),
             None
         );
+    }
+
+    #[test]
+    fn a_pattern_is_worth_as_much_as_its_first_round() {
+        let log10 = |output: &str| Certainty::of("Hexadecimal", output).map(|found| found.log10);
+        // The same letter again says nothing new, and neither does the same word
+        assert_eq!(log10(&"l".repeat(17)), None);
+        assert_eq!(log10(&"l".repeat(2_000)), None);
+        assert_eq!(log10(&"XQKZ".repeat(100)), None);
+        // Enough letters before they are repeated
+        let text = "BVR7UZPLPFB5ASH5DJCSNARZCR0J";
+        let (once, often) = (log10(text).unwrap(), log10(&text.repeat(50)).unwrap());
+        assert!((once..once + 4.0).contains(&often), "{once} {often}");
+        // Few different characters aren't a pattern
+        assert!(log10("0110100001100101011011000110110001101111").is_some());
     }
 
     #[test]
