@@ -47,6 +47,12 @@ pub mod wait_athena;
 /// The Wordlist checker checks if the text exactly matches any word in a user-provided wordlist
 pub mod wordlist;
 
+/// Whether `text` is empty or only whitespace. Nobody can read such a text, so no checker takes
+/// it for a plaintext, whatever a crib or a wordlist says.
+pub(crate) fn is_blank(text: &str) -> bool {
+    text.chars().all(char::is_whitespace)
+}
+
 /// What one of the plaintext checkers identified a text as.
 pub(crate) struct Identification {
     /// Name of the checker that identified the text, as in [`CheckResult::checker_name`]

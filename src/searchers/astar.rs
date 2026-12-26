@@ -45,6 +45,7 @@ use crate::checkers::checker_type::{Check, Checker};
 use crate::checkers::english::{is_short_plaintext, short_plaintext, EnglishChecker};
 use crate::checkers::failure_message::is_failure_message;
 use crate::checkers::human_checker::{human_checker, without_prompts};
+use crate::checkers::is_blank;
 use crate::checkers::lemmeknow_checker::{
     is_ctf_flag_shaped, is_marked_ctf_flag, is_unmarked_ctf_flag,
 };
@@ -756,7 +757,7 @@ fn expand_node<'a>(current_node: &'a AStarNode, expander: &Expander<'a, '_>) -> 
             };
 
             if step.success {
-                let plaintext = candidates.first().filter(|text| !text.is_empty())?.clone();
+                let plaintext = candidates.first().filter(|text| !is_blank(text))?.clone();
                 step.unencrypted_text = Some(candidates);
                 return Some(Expansion {
                     parent: current_node,

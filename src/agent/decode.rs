@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::checkers::checker_type::{Check, Checker};
 use crate::checkers::english::{is_short_plaintext, EnglishChecker};
+use crate::checkers::is_blank;
 use crate::config::get_config;
 use crate::decoders::crack_results::CrackResult;
 use crate::decoders::freedom::{counted_free_steps, too_free, Freedom};
@@ -315,13 +316,13 @@ struct Reading<'a> {
 }
 
 impl<'a> Reading<'a> {
-    /// `result` as an answer, if it has a text that one of Ciphey's checkers accepted.
+    /// `result` as an answer, if it has a text to read that one of Ciphey's checkers accepted.
     ///
     /// A decoder that reports success without asking a checker (as `simplesubstitution`
     /// did before #1033) would otherwise have its guesses returned as plaintext, even ones
     /// that don't match the crib.
     fn of(result: &'a DecoderResult) -> Option<Self> {
-        let plaintext = result.text.first()?.clone();
+        let plaintext = result.text.first().filter(|text| !is_blank(text))?.clone();
         let checker = result
             .path
             .last()
@@ -600,6 +601,19 @@ mod tests {
             DecodeOutput::from_crack(Ok(Some((result, vec![]))), 5),
             Ok(DecodeOutput::without_plaintext(DecodeStatus::NotFound, 5))
         );
+    }
+
+    #[test]
+    fn from_crack_ignores_blank_results() {
+        for blank in ["", " ", "\r\n\t"] {
+            let step = step(&Decoder::<Base64Decoder>::new(), blank, "Regex Checker");
+            let result = found(blank, vec![step]);
+            assert_eq!(
+                DecodeOutput::from_crack(Ok(Some((result, vec![]))), 5),
+                Ok(DecodeOutput::without_plaintext(DecodeStatus::NotFound, 5)),
+                "{blank:?}"
+            );
+        }
     }
 
     #[test]
