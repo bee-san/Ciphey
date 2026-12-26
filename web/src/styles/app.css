@@ -290,7 +290,7 @@ summary.way::-webkit-details-marker { display: none; }
   .sidebar__logo img { height: var(--control); }
   /* It stays beside the logo, and wraps there if it has to */
   .sidebar__nav { flex: 1 1 0; display: flex; flex-wrap: wrap; justify-content: flex-end; }
-  :root .sidebar .sidebar__item.button.button--flat[aria-current] { background-position: 50% calc(100% - 4px); background-size: 50% 3px; }
+  :root .sidebar__nav .sidebar__item.button.button--flat[aria-current] { background-position: 50% calc(100% - 4px); background-size: 50% 3px; }
   .sidebar__toggle { display: inline-flex; }
   .history { order: 1; flex: 1 0 100%; display: none; max-height: 60vh; }
   .history-open .history { display: flex; }
