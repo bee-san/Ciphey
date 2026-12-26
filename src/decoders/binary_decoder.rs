@@ -1,5 +1,11 @@
+use crate::checkers::checker_result::CheckResult;
+use crate::checkers::checker_type::Checker;
 use crate::checkers::CheckerTypes;
+use crate::config::get_config;
 use crate::decoders::interface::{bytes_to_string, check_string_success};
+use data_encoding::HEXUPPER;
+use gibberish_or_not::Sensitivity;
+use pywhat::Identifier;
 
 use super::crack_results::{CandidateKeys, CrackResult};
 use super::interface::Crack;
@@ -51,8 +57,24 @@ impl Crack for Decoder<BinaryDecoder> {
                 return results;
             }
         }
+        if let Some(digits) = hex_digits(text) {
+            // Without a crib nothing checks the digits: a checker can take a few of them for a
+            // number, and the text may have more layers. The search answers with them if it finds
+            // nothing else.
+            if get_config().regex.is_some() {
+                let checker_result = checker.check(&digits);
+                if checker_result.is_identified {
+                    results.unencrypted_text = Some(vec![digits]);
+                    results.key = Some(HEX_DIGITS_KEY.to_string());
+                    results.update_checker(&checker_result);
+                    return results;
+                }
+            }
+            results.set_candidates(readings_of_nibbles(digits, decoded_strings));
+            return results;
+        }
         results.unencrypted_text = Some(decoded_strings);
-        results.candidate_keys = CandidateKeys::Numbered(|index| format!("{} bits", index + 1));
+        results.candidate_keys = CandidateKeys::Numbered(key_of_width);
         results
     }
     /// Gets all tags for this decoder
@@ -74,6 +96,94 @@ impl Crack for Decoder<BinaryDecoder> {
     /// Gets the link for the current decoder
     fn get_link(&self) -> &str {
         self.link
+    }
+}
+
+/// The key of the text at `index` of those that the decoder makes: how many bits a character has
+fn key_of_width(index: usize) -> String {
+    format!("{} bits", index + 1)
+}
+
+/// The key of the [`hex_digits`].
+pub(crate) const HEX_DIGITS_KEY: &str = "4 bits";
+
+/// The hexadecimal digits that `text` stands for, if it is binary in groups of four bits:
+/// `1011 1001 1010 1100` is `B9AC`.
+///
+/// Every group has to have four bits, and there have to be two or more of them, with whitespace or
+/// one of `,;:-_|/` between them. Other binary doesn't say that it is meant as digits.
+pub(crate) fn hex_digits(text: &str) -> Option<String> {
+    let is_separator =
+        |c: char| c.is_whitespace() || matches!(c, ',' | ';' | ':' | '-' | '_' | '|' | '/');
+    let digits: String = text
+        .split(is_separator)
+        .filter(|group| !group.is_empty())
+        .map(hex_digit)
+        .collect::<Option<_>>()?;
+    (digits.len() >= 2).then_some(digits)
+}
+
+/// The hexadecimal digit that `group` stands for, if it is four bits
+fn hex_digit(group: &str) -> Option<char> {
+    let is_nibble = group.len() == 4 && group.bytes().all(|b| matches!(b, b'0' | b'1'));
+    let value = u32::from_str_radix(group, 2).ok().filter(|_| is_nibble)?;
+    char::from_digit(value, 16).map(|digit| digit.to_ascii_uppercase())
+}
+
+/// The fewest bytes that [`are_text`] looks at. Fewer are printable by chance: two in a row are one
+/// time in seven.
+const MIN_TEXT_BYTES: usize = 6;
+
+/// Whether `digits`, [`hex_digits`] of a text, are the bytes of a text with nothing unprintable in
+/// it, so that the digits aren't what somebody wrote in binary.
+pub(crate) fn are_text(digits: &str) -> bool {
+    let bytes = HEXUPPER.decode(digits.as_bytes()).unwrap_or_default();
+    bytes.len() >= MIN_TEXT_BYTES
+        && std::str::from_utf8(&bytes)
+            .is_ok_and(|text| text.chars().all(|c| !c.is_control() || c.is_whitespace()))
+}
+
+/// What the search goes on with for binary in groups of four bits: its `digits`, and those of
+/// `decoded`, a text for each number of bits from 1, whose characters are whole groups. The others
+/// are junk that the ciphers find words in (`DEADBEEF` in characters of 6 bits, shifted, is
+/// `namur:`).
+fn readings_of_nibbles(digits: String, decoded: Vec<String>) -> Vec<(String, String)> {
+    let whole_groups = decoded
+        .into_iter()
+        .enumerate()
+        .filter(|(index, _)| index + 1 > 4 && (index + 1) % 4 == 0)
+        .map(|(index, text)| (text, key_of_width(index)));
+    std::iter::once((digits, HEX_DIGITS_KEY.to_string()))
+        .chain(whole_groups)
+        .collect()
+}
+
+/// Marker type for [`hex_digits_checker`]
+pub(crate) struct HexDigits;
+
+/// The checker named on [`hex_digits`] that the search answers with. It is registered in
+/// `CHECKER_MAP` so cached results can be read back.
+pub(crate) fn hex_digits_checker() -> Checker<HexDigits> {
+    Checker {
+        name: "Hex Digits",
+        description: "Binary in groups of four bits, each of them a hexadecimal digit",
+        link: "https://en.wikipedia.org/wiki/Nibble",
+        tags: vec!["binary", "hexadecimal"],
+        expected_runtime: 0.0,
+        popularity: 0.5,
+        lemmeknow_config: Identifier::default(),
+        sensitivity: Sensitivity::Medium,
+        _phantom: std::marker::PhantomData,
+    }
+}
+
+/// The result for `digits`, the [`hex_digits`] that the search answers with
+pub(crate) fn hex_digits_result(digits: &str) -> CheckResult {
+    CheckResult {
+        is_identified: true,
+        text: digits.to_string(),
+        description: "Hexadecimal digits".to_string(),
+        ..CheckResult::new(&hex_digits_checker())
     }
 }
 
@@ -101,8 +211,7 @@ fn binary_to_string(binary: &str, bit: u8) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::binary_to_string;
-    use super::BinaryDecoder;
+    use super::{are_text, binary_to_string, hex_digits, BinaryDecoder};
     use crate::{
         checkers::{
             athena::Athena,
@@ -201,6 +310,117 @@ mod tests {
         let decoder = Decoder::<BinaryDecoder>::new();
         let result = decoder.crack(r"000+00\0001\010||100;00[000]00{}011'010'00;0'000:000:0110:10;01;0.00.000.001.11.00.11;000 ,000,000,1 00,000;0$00 0$000 0$1101$001;0!00 !00000!1 1100!1 1;000`000`000`100~000;00~000-00=0110_0011;00\\000\00\/011/0111/1 ;00?000<>000}110{11150;09008goodluck003005011h10110;00,00m00b0011f0s11f11;0h00j0r00c001t1011*00;00* 000%00011#101301;0070040 08001-1101=00;000_0 0.0001,100 .101;00090006 00113001 ~00;00d00-0 000-0101=110", &get_athena_checker());
         assert_eq!(result.unencrypted_text.unwrap()[0], "This is convoluted.");
+    }
+
+    #[test]
+    fn groups_of_four_bits_are_hexadecimal_digits() {
+        for (text, digits) in [
+            // Somebody asked the Discord bot for this one
+            ("1011 1001 1010 1100", "B9AC"),
+            ("1101 1110 1010 1101 1011 1110 1110 1111", "DEADBEEF"),
+            (
+                "0000 0001 0010 0011 0100 0101 0110 0111 1000 1001 1010 1011 1100 1101 1110 1111",
+                "0123456789ABCDEF",
+            ),
+            ("1011 1001", "B9"),
+            (" 1011\t1001\r\n1010\u{a0}1100\n", "B9AC"),
+            ("1011-1001, 1010_1100", "B9AC"),
+        ] {
+            assert_eq!(hex_digits(text).as_deref(), Some(digits), "{text:?}");
+        }
+        for text in [
+            "",
+            " ",
+            "1011",
+            "1011100110101100",
+            "10111001 10101100",
+            "1011 1001 1010 110",
+            "1011 1001 1010 11001",
+            "1011 1001 1012 1100",
+            "+101 1001",
+            "1011 1001 x",
+            "\u{ff11}\u{ff10}\u{ff11}\u{ff11} 1001",
+            "\u{661}0 1001",
+        ] {
+            assert_eq!(hex_digits(text), None, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn digits_can_be_the_bytes_of_a_text() {
+        // `La, la`, `Zażółć` and `a\tb\r\nc`
+        for digits in ["4C612C206C61", "5A61C5BCC3B3C582C487", "6109620D0A63"] {
+            assert!(are_text(digits), "{digits}");
+        }
+        // Too short, an odd number of them, control characters and bytes that aren't UTF-8
+        for digits in [
+            "",
+            "B9AC",
+            "4C612C206C",
+            "4C612C206C612",
+            "4C612C206C00",
+            "4C612C206CE9",
+        ] {
+            assert!(!are_text(digits), "{digits}");
+        }
+    }
+
+    #[test]
+    fn groups_of_four_bits_give_their_digits_first() {
+        let decoder = Decoder::<BinaryDecoder>::new();
+        let result = decoder.crack("1011 1001 1010 1100", &get_athena_checker());
+        assert!(!result.success);
+        let texts = result.unencrypted_text.clone().unwrap();
+        assert_eq!(texts[..2], ["B9AC", "\u{b9}\u{ac}"]);
+        let keys: Vec<_> = (0..texts.len())
+            .map(|index| result.key_of(index, texts.len()).unwrap())
+            .collect();
+        assert_eq!(
+            keys,
+            ["4 bits", "8 bits", "12 bits", "16 bits", "20 bits", "24 bits"]
+        );
+    }
+
+    #[test]
+    fn groups_of_eight_bits_are_characters() {
+        let decoder = Decoder::<BinaryDecoder>::new();
+        for text in [
+            "01101000 01100101 01101100 01101100 01101111 00100000 01110111 01101111 01110010 01101100 01100100",
+            "0110 1000 0110 0101 0110 1100 0110 1100 0110 1111 0010 0000 0111 0111 0110 1111 0111 0010 0110 1100 0110 0100",
+        ] {
+            let result = decoder.crack(text, &get_athena_checker());
+            assert!(result.success, "{text}");
+            assert_eq!(result.unencrypted_text.unwrap()[0], "hello world");
+        }
+        // 7-bit ASCII in groups of four
+        let seven = "1101 0001 1001 0111 0110 0110 1100 1101 1110 1000 0011 1010 0110 1000 1100 1011 1100 1011 0010 1010 0001";
+        let result = decoder.crack(seven, &get_athena_checker());
+        assert_eq!(result.unencrypted_text.unwrap(), ["hello there!"]);
+        // Two characters that aren't text are still all there is to them
+        let result = decoder.crack("10111001 10101100", &get_athena_checker());
+        assert_eq!(result.unencrypted_text.unwrap()[7], "\u{b9}\u{ac}");
+    }
+
+    #[test]
+    fn odd_input_does_not_panic() {
+        let decoder = Decoder::<BinaryDecoder>::new();
+        let checker = get_athena_checker();
+        let long = "1011 ".repeat(2_000);
+        for text in [
+            "1",
+            "1011",
+            "1011 1001 1010 110",
+            " ",
+            "----",
+            "1011 \0 1001",
+            "1111 1110 1111 1111",
+            "\u{feff}1011 1001",
+            "\u{1f602}011 1001",
+            "\u{e9}\u{e9} 1001",
+            &long,
+        ] {
+            decoder.crack(text, &checker);
+        }
     }
 
     #[test]
