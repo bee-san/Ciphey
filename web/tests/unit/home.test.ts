@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { identifies } from "../../src/decode/keys";
+import { nameAlphabet } from "../../src/lib/alphabets";
 import { hashList, nameHash } from "../../src/lib/hashes";
 import { pairs, rule } from "../../src/lib/how";
-import { acceptedAs, explain, identifyByFormat, identifyLocally, insideMatches, isJwt } from "../../src/lib/identity";
+import { acceptedAs, explain, identifyByFormat, identifyLocally, insideMatches, isJwt, originTrialExpiry } from "../../src/lib/identity";
 import { BOX, edges, layout } from "../../src/lib/layout";
 import type { DecodeResult, IdentifyMatch } from "../../src/lib/protocol";
 import { answerOf, capped, chainTo, Graft, groupByDay, MAX_SESSIONS, newSession, parseHistory, type Session, summary, Tree, trimmed } from "../../src/lib/session";
 import { activeWords, addWords, DEFAULTS, parseLists, parseSettings, parseTags, wordsOf } from "../../src/lib/settings";
+import { stepList } from "../../src/lib/step-list";
 
 const match = (name: string, matched: string, rarity: number): IdentifyMatch => ({
   id: 0, name, matched, rarity, description: null, tags: [], link: null, exploit: null, fragment: false,
@@ -68,12 +70,55 @@ describe("nameHash", () => {
   });
 });
 
+describe("nameAlphabet", () => {
+  // The same cases as in src/agent/alphabet.rs
+  const BASE58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+  const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  const FROM_DISCORD = "Jf2Pk7UqCZvHe1Nj6TpBYuGdzMi5SoAXtFcyLh4Rn9WsEbxKg3Qm8VrDaw";
+  const stepped = (order: string, start: number, step: number) => Array.from(order, (_, i) => order[(start + i * step) % order.length]).join("");
+  it("knows the one from Discord, and says so instead of decoding it", () => {
+    expect(stepped(BASE58, 17, 21)).toBe(FROM_DISCORD);
+    expect(identifyLocally(` ${FROM_DISCORD}\n`)).toEqual({
+      label: "Base58 alphabet in another order",
+      kind: "sure",
+      about: "It is every 21st character of the usual order, starting at J. It has each character once, so it isn’t an encoded message but the key to messages written with it.",
+    });
+  });
+  it("names known orders and rules", () => {
+    expect(nameAlphabet(BASE58)).toEqual({ name: "Base58 alphabet", order: "the usual order" });
+    expect(nameAlphabet("rpshnaf39wBUDNEGHJKLM4PQRST7VWXYZ2bcdeCg65jkm8oFqi1tuvAxyz")?.order).toBe("Ripple’s order");
+    expect(nameAlphabet(`${BASE64}=`)?.name).toBe("Base64 alphabet");
+    expect(nameAlphabet("abcdefghijklmnopqrstuvwxyz234567")?.name).toBe("Base32 alphabet");
+    const order = (start: number, step: number) => nameAlphabet(stepped(BASE64, start, step))?.order;
+    expect(order(26, 1)).toBe("the usual order, starting at a");
+    expect(order(63, 63)).toBe("the usual order backwards, starting at /");
+    expect(order(1, 11)).toBe("every 11th character of the usual order, starting at B");
+    expect(order(0, 61)).toBe("every 3rd character of the usual order backwards, starting at A");
+    expect(nameAlphabet(BASE64.replace("AB", "BA"))).toEqual({ name: "Base64 alphabet in another order", order: null });
+  });
+  it("takes nothing else for one", () => {
+    const others = ["", "=", "é", FROM_DISCORD.slice(1), FROM_DISCORD.replace("aw", "ww"), FROM_DISCORD.repeat(2), "🔑".repeat(16), "5f4dcc3b5aa765d61d8327deb882cf99"];
+    for (const other of others) expect(nameAlphabet(other), other).toBeNull();
+  });
+});
+
 describe("identity", () => {
   it("knows a JSON Web Token by its header", () => {
     expect(isJwt("eyJhbGciOiJIUzI1NiJ9.eyJhIjoxfQ.c2ln")).toBe(true);
     expect(isJwt("www.example.com")).toBe(false);
     expect(isJwt("eyJ4IjoxfQ.eyJhIjoxfQ.c2ln")).toBe(false); // no alg
     expect(identifyLocally("just words")).toBeNull();
+  });
+  it("knows a Chrome origin trial token by its layout, and when it expires", () => {
+    const token = "A7vZI3v+Gz7JfuRolKNM4Aff6zaGuT7X0mf3wtoZTnKv6497cVMnhy03KDqX7kBz/q/iidW7srW31oQbBt4VhgoAAACUeyJvcmlnaW4iOiJodHRwczovL3d3dy5nb29nbGUuY29tOjQ0MyIsImZlYXR1cmUiOiJEaXNhYmxlVGhpcmRQYXJ0eVN0b3JhZ2VQYXJ0aXRpb25pbmczIiwiZXhwaXJ5IjoxNzU3OTgwODAwLCJpc1N1YmRvbWFpbiI6dHJ1ZSwiaXNUaGlyZFBhcnR5Ijp0cnVlfQ==";
+    expect(originTrialExpiry(token)?.toISOString()).toBe("2025-09-16T00:00:00.000Z");
+    expect(originTrialExpiry(` ${token.replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_")}\n`)).not.toBeNull();
+    expect(identifyLocally(token)).toMatchObject({ label: "Origin Trial Token", kind: "text" });
+    expect(identifyLocally(token)?.about).toContain("This one expired on 16 September 2025.");
+    expect(originTrialExpiry(token.slice(0, -8))).toBeNull(); // cut short
+    expect(originTrialExpiry(token.replace("A7", "B7"))).toBeNull(); // another version
+    expect(originTrialExpiry(token.replace("AAACU", "AAACV"))).toBeNull(); // a wrong length
+    expect(originTrialExpiry(`A7${"A".repeat(200)}`)).toBeNull();
   });
   it("lets only a rare format of the whole text settle what it is", () => {
     const key = "AKIAIOSFODNN7EXAMPLE";
@@ -95,9 +140,11 @@ describe("identity", () => {
   it("explains flags and says what accepted a plaintext", () => {
     expect(explain("TryHackMe Flag Format")).toMatch(/hacking competition/);
     expect(explain("Something else", "About it")).toBe("About it");
+    expect(explain("Hash with 64 digits, like SHA-256")).toMatch(/fingerprint of some text/);
     expect(acceptedAs({ checker: "english", checkerName: "English Checker", description: "Words" })).toBe("English words");
     expect(acceptedAs({ checker: "regex", checkerName: "Regex Checker", description: "Regex matched: x" })).toBe("matches the required text");
     expect(acceptedAs({ checker: "hash_match", checkerName: "Hash Match", description: "A wordlist entry whose hash equals the input hash" })).toBe("the text behind the hash");
+    expect(acceptedAs({ checker: "hash_shape", checkerName: "Hash Shape", description: "Hash with 32 digits, like MD5" })).toBe("Hash with 32 digits, like MD5");
     expect(acceptedAs({ checker: "lemmeknow", checkerName: "LemmeKnow Checker", description: "Email Address" })).toBe("Email Address");
     expect(acceptedAs({ checker: null, checkerName: "Shiny Checker", description: null })).toBe("Shiny");
   });
@@ -148,6 +195,13 @@ describe("Session", () => {
     expect(session.nodes.filter((n) => n.onPath)).toHaveLength(3);
     expect(chainTo(session, answer?.id ?? -1)).toBe("Base64 → Caesar");
     expect(summary(session)).toEqual({ title: "input", detail: "Base64 → Caesar" });
+  });
+  it("counts a decoder that is used again and again, instead of repeating its name", () => {
+    const session = newSession("x", 0, "layers", null);
+    const tree = new Tree(session);
+    let at = 0;
+    for (const decoder of ["Base64", "Base64", "Base64", "caesar", "Base64"]) at = tree.add(at, { decoder, key: null, text: `t${at}`, length: 2 }).id;
+    expect(chainTo(session, at)).toBe("Base64 ×3 → Caesar → Base64");
   });
   it("grafts a search run from a box under it, without repeating a text", () => {
     const { session, tree } = searched();
@@ -243,6 +297,28 @@ describe("layout", () => {
     const lines = edges(layout(tree, 0, options).boxes);
     expect(lines.onPath.match(/M/g)).toHaveLength(2);
     expect(lines.other.match(/M/g)).toHaveLength(2);
+  });
+});
+
+describe("stepList", () => {
+  const options = { cap: 60, pathOnly: false, open: new Set<string>() };
+  const rows = (tree: Tree) => {
+    const { path, others } = stepList(layout(tree, 0, options).boxes);
+    return { path: path.map((r) => [r.number, r.box.node?.decoder, r.from]), others: others.map((r) => [r.number, r.box.node?.decoder ?? r.box.group?.decoder, r.from]) };
+  };
+  it("numbers the way to a plaintext, and says where the other texts are from", () => {
+    const { tree } = searched();
+    expect(rows(tree)).toEqual({
+      path: [[null, null, null], [1, "Base64", null], [2, "caesar", null]],
+      others: [[null, "Reverse", "from the input"], [null, "caesar", "from Reverse"]],
+    });
+  });
+  it("says so when a step wasn’t made from the row above it", () => {
+    const { tree } = searched();
+    const base64 = tree.children(0).find((n) => n.decoder === "Base64")?.id ?? -1;
+    const made = tree.add(base64, { decoder: "atbash", key: null, text: "ezxst", length: 5, byHand: true });
+    tree.markPath(made.id);
+    expect(rows(tree).path).toEqual([[null, null, null], [1, "Base64", null], [2, "caesar", null], [3, "atbash", "from step 1"]]);
   });
 });
 

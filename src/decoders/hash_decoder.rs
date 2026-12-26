@@ -18,13 +18,14 @@
 //! word is tried: no rules, case changes or mangling.
 //!
 //! Hashes are unkeyed, so unlike the ciphers there is nothing to recover but the
-//! preimage; a hash whose word isn't in the list can't be cracked here.
+//! preimage; a hash whose word isn't in the list can't be cracked here. If the search decoded
+//! the hash from something else, the hash itself is the answer then ([`hash_behind_encoding`]).
 
 use crate::checkers::checker_result::CheckResult;
 use crate::checkers::checker_type::Checker;
-use crate::checkers::CheckerTypes;
+use crate::checkers::{is_blank, CheckerTypes};
 use crate::config::get_config;
-use data_encoding::HEXLOWER_PERMISSIVE;
+use data_encoding::{HEXLOWER, HEXLOWER_PERMISSIVE, HEXUPPER};
 use gibberish_or_not::Sensitivity;
 use log::{debug, trace};
 use md4::Md4;
@@ -36,6 +37,7 @@ use pywhat::Identifier;
 use serde::{Deserialize, Serialize};
 use sha1::Sha1;
 use sha2::{Sha224, Sha256, Sha384, Sha512};
+use std::collections::HashSet;
 use std::marker::PhantomData;
 
 use super::crack_results::CrackResult;
@@ -241,7 +243,7 @@ fn is_digest<D: Digest>(parts: impl IntoIterator<Item = impl AsRef<[u8]>>, targe
 /// isn't a hash the decoder can crack or no word matches.
 ///
 /// The built-in list comes first so the cracker works without a wordlist; the user's list
-/// extends it. Each word is hashed with every algorithm whose hashes are as long as `text`
+/// extends it, without any blank word in it: the hash of an empty text has no plaintext to show. Each word is hashed with every algorithm whose hashes are as long as `text`
 /// before the next word is tried, so that a long wordlist is gone through only once.
 fn find_word(text: &str) -> Option<(HashAlgorithm, String)> {
     let text = text.trim();
@@ -261,8 +263,44 @@ fn find_word(text: &str) -> Option<(HashAlgorithm, String)> {
     let wordlist = get_config().wordlist.iter().flatten().map(String::as_str);
     builtin.chain(wordlist).find_map(|word| {
         let algorithm = algorithms.iter().find(|a| a.matches(word, &target))?;
-        Some((*algorithm, word.to_string()))
+        (!is_blank(word)).then(|| (*algorithm, word.to_string()))
     })
+}
+
+/// The fewest different digits a hash has. Of random strings of 32 digits, 1 in 30 million has
+/// fewer; `00000000000000000000000000000001` and `abababab...` do.
+const MIN_DIFFERENT_DIGITS: usize = 8;
+
+/// The usual algorithm whose hashes look like `text`, or `None` if it isn't written like one of
+/// those Ciphey can compute: as many hexadecimal digits, all in one case, with letters and
+/// numerals among them, that aren't the bytes of a text. Whitespace around it doesn't count.
+fn look_of_a_hash(text: &str) -> Option<HashAlgorithm> {
+    let digits = text.trim().as_bytes();
+    let algorithm = HashAlgorithm::ALL
+        .into_iter()
+        .find(|algorithm| 2 * algorithm.digest_len() == digits.len())?;
+    let lower = HEXLOWER.decode(digits);
+    let bytes = lower.or_else(|_| HEXUPPER.decode(digits)).ok()?;
+    let different: HashSet<&u8> = digits.iter().collect();
+    let is_mixed =
+        digits.iter().any(u8::is_ascii_digit) && digits.iter().any(u8::is_ascii_alphabetic);
+    let is_text = std::str::from_utf8(&bytes)
+        .is_ok_and(|text| text.chars().all(|c| !c.is_control() || c.is_whitespace()));
+    (is_mixed && different.len() >= MIN_DIFFERENT_DIGITS && !is_text).then_some(algorithm)
+}
+
+/// The first of `candidates`, which one decoder made of `input`, that is written like a hash,
+/// while `input` isn't that hash already.
+///
+/// The search asks this of encodings. Almost nothing else they decode looks like that, so such a
+/// text says that every layer before it was read right, even though no checker can read it.
+pub(crate) fn hash_behind_encoding<'a>(input: &str, candidates: &'a [String]) -> Option<&'a str> {
+    candidates
+        .iter()
+        .find(|text| {
+            look_of_a_hash(text).is_some() && !text.trim().eq_ignore_ascii_case(input.trim())
+        })
+        .map(String::as_str)
 }
 
 impl Decoder<HashDecoder> {
@@ -364,6 +402,41 @@ pub(crate) fn hash_match_checker() -> Checker<HashMatch> {
         sensitivity: Sensitivity::Medium,
         _phantom: PhantomData,
     }
+}
+
+/// Marker type for [`hash_shape_checker`]
+pub(crate) struct HashShape;
+
+/// The checker named on a hash that the search answers with, see [`hash_behind_encoding`]. It is
+/// registered in `CHECKER_MAP` so cached results can be read back.
+pub(crate) fn hash_shape_checker() -> Checker<HashShape> {
+    Checker {
+        name: "Hash Shape",
+        description: "Hexadecimal digits written like a hash, which an encoding led to",
+        link: "https://en.wikipedia.org/wiki/Cryptographic_hash_function",
+        tags: vec!["hash", "hexadecimal"],
+        expected_runtime: 0.0,
+        popularity: 0.5,
+        lemmeknow_config: Identifier::default(),
+        sensitivity: Sensitivity::Medium,
+        _phantom: PhantomData,
+    }
+}
+
+/// The result for `text`, a [hash](hash_behind_encoding) that the search answers with, such as
+/// `Hash with 64 digits, like SHA-256`. Many types share a length, so it names the usual one.
+pub(crate) fn hash_shape_result(text: &str) -> CheckResult {
+    let mut result = CheckResult::new(&hash_shape_checker());
+    if let Some(algorithm) = look_of_a_hash(text) {
+        result.is_identified = true;
+        result.description = format!(
+            "Hash with {} digits, like {}",
+            2 * algorithm.digest_len(),
+            algorithm.name()
+        );
+    }
+    result.text = text.to_string();
+    result
 }
 
 #[cfg(test)]
@@ -579,6 +652,67 @@ mod tests {
         ] {
             assert!(crack_listed(text, &checker).is_none(), "{text:?}");
         }
+    }
+
+    #[test]
+    fn hashes_are_told_by_their_look() {
+        let of_length = |length: usize| {
+            let digits =
+                "9bc33b88eb5e31f11417ed34210798aaca133965852a4de49eaa6e662984f2da".repeat(2);
+            digits[..length].to_string()
+        };
+        for (length, name) in [
+            (32, "MD5"),
+            (40, "SHA-1"),
+            (56, "SHA-224"),
+            (64, "SHA-256"),
+            (96, "SHA-384"),
+            (128, "SHA-512"),
+        ] {
+            let hash = of_length(length);
+            for text in [hash.clone(), hash.to_uppercase(), format!(" {hash}\r\n")] {
+                let found = look_of_a_hash(&text).map(HashAlgorithm::name);
+                assert_eq!(found, Some(name), "{text:?}");
+            }
+        }
+        let description = hash_shape_result(&of_length(64)).description;
+        assert_eq!(description, "Hash with 64 digits, like SHA-256");
+        assert!(!hash_shape_result("hello").is_identified);
+
+        for text in [
+            "",
+            "hello",
+            &of_length(63),
+            &of_length(65),
+            &of_length(48),
+            // One digit isn't hexadecimal, or the cases are mixed
+            "9bc33b88ej5e31f11417ed34210798aaca133965852a4de49eaa6e662984f2da",
+            "9BC33b88eb5e31f11417ed34210798aaca133965852a4de49eaa6e662984f2da",
+            // Only numerals, only letters, and too regular
+            "31415926535897932384626433832795",
+            "abcdefabcdeffedcbaabcdeffeedccba",
+            "00000000000000000000000000000001",
+            "deadbeefdeadbeefdeadbeefdeadbeef",
+            // `hello there, you` and `Привет ж` are texts
+            "68656c6c6f2074686572652c20796f75",
+            "d09fd180d0b8d0b2d0b5d18220d0b621",
+            // As many bytes, but not as many digits
+            "9bc33b88eb5e31f11417ed34210798\u{e9}",
+        ] {
+            assert!(look_of_a_hash(text).is_none(), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn only_a_decoding_leads_to_a_hash() {
+        let hash = "9bc33b88eb5e31f11417ed34210798aa";
+        let candidates = ["junk".to_string(), hash.to_string()];
+        assert_eq!(hash_behind_encoding("input", &candidates), Some(hash));
+        assert_eq!(hash_behind_encoding("input", &candidates[..1]), None);
+        // The decoder left it as it was, or only changed its case
+        assert_eq!(hash_behind_encoding(hash, &candidates), None);
+        let upper = format!("{}\n", hash.to_uppercase());
+        assert_eq!(hash_behind_encoding(&upper, &candidates), None);
     }
 
     #[test]

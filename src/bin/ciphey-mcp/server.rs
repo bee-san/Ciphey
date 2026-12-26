@@ -425,9 +425,9 @@ impl CipheyMcp {
     #[tool(
         title = "Explain a structured string",
         description = "Take a structured string apart: a JWT (header, claims, dates, whether it has \
-            expired; the signature isn't checked), a URL and its decoded query, a UUID, a Unix \
-            timestamp, an IP address, or the file type of Base64 or hex. Any text gets `stats`: \
-            length, entropy, character classes.",
+            expired; the signature isn't checked), a Chrome origin trial token, a URL and its \
+            decoded query, a UUID, a Unix timestamp, an IP address, or the file type of Base64 or \
+            hex. Any text gets `stats`: length, entropy, character classes.",
         annotations(
             read_only_hint = true,
             destructive_hint = false,

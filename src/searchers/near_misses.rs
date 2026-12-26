@@ -14,6 +14,7 @@ use std::collections::BTreeSet;
 use std::time::Duration;
 
 use super::deep_pass;
+use crate::checkers::failure_message::is_failure_message;
 use crate::decoders::freedom::{freedom, log10_keys, Freedom, SUBSTITUTION};
 use crate::decoders::DECODER_MAP;
 use crate::storage::ngrams::LetterRun;
@@ -168,7 +169,7 @@ impl NearMiss {
         floor: f64,
     ) -> Option<NearMiss> {
         let mut evidence = Evidence::of(text)?;
-        if evidence.log10 <= floor {
+        if evidence.log10 <= floor || is_failure_message(text) {
             return None;
         }
         let mut path = path.to_vec();

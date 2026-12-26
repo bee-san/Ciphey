@@ -34,6 +34,7 @@
 
 #[cfg(test)]
 mod tests;
+use crate::checkers::failure_message::FAILED_TO_DECODE;
 use crate::{DecoderResult, HashCandidate};
 use std::env;
 use std::ffi::OsStr;
@@ -518,7 +519,7 @@ pub fn failed_to_decode() {
         return;
     }
 
-    println!("{}", warning(&format!("{FAILED}\n{MORE_HELP}")));
+    println!("{}", warning(FAILED_TO_DECODE));
 }
 
 /// What a search without a plaintext ends with.
@@ -596,6 +597,21 @@ pub fn countdown_until_program_ends(seconds_spent_running: u32, duration: u32) {
             statement(&seconds_spent_running.to_string(), None),
             statement(&time_left.to_string(), None)
         );
+    }
+}
+
+/// Says so if `text`, which didn't decode, is the alphabet of an encoding: then there is
+/// nothing in it to decode.
+///
+/// # Note
+/// This message is suppressed in API mode.
+pub fn name_alphabet(text: &str) {
+    let config = crate::config::get_config();
+    if config.api_mode {
+        return;
+    }
+    if let Some(alphabet) = crate::agent::encoding_alphabet(text) {
+        println!("{}", statement(&alphabet.explanation(), None));
     }
 }
 
