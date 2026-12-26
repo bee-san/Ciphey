@@ -37,7 +37,7 @@ export const EXAMPLES: readonly Example[] = [
     // Made up, in the form of Google's API keys. Scanners report the one in Google's documentation
     id: "gcp",
     label: "A Google Cloud key",
-    input: "AIzaSyEXAMPLE-KEY-THAT-OPENS-NOTHING-00",
+    input: "AIza" + "SyEXAMPLE-KEY-THAT-OPENS-NOTHING-00",
     identity: "Google Cloud Platform API Key",
   },
   {

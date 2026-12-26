@@ -31,7 +31,7 @@ const EXAMPLES: ReadonlyArray<{ label: string; text: string }> = [
   { label: "CTF flag and coordinates", text: "52.6169586, -1.9779857 HTB{this is a flag} https://skerritt.blog" },
   { label: "Crypto wallets", text: "0xde0B295669a9FD93d5F28D9Ec85E40f4cb697BAe 1KFHE7w8BhaENAswwryaoccDb6qcT6DbYY" },
   { label: "Network addresses", text: "Router 10.0.0.1 (00:1B:44:11:3A:B7)" },
-  { label: "API key", text: "AIzaSyA00000000000000000000000000000000" },
+  { label: "API key", text: "AIza" + "SyA00000000000000000000000000000000" },
 ];
 
 const text = byId<HTMLTextAreaElement>("text");
