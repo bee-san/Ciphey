@@ -36,7 +36,9 @@
 
 use super::crack_results::CrackResult;
 use super::interface::{check_string_success, Crack, Decoder};
+use super::other_languages::{self, layout, Found};
 use crate::checkers::CheckerTypes;
+use crate::storage::ngrams::languages::Language;
 use crate::storage::ENGLISH_FREQS;
 use gibberish_or_not::Sensitivity;
 use log::{debug, trace};
@@ -74,6 +76,9 @@ const LETTER_FIT_LETTERS: usize = 200;
 /// Most columns tried. Puzzles rarely use more, and every extra width adds readings that
 /// can outscore the right one by chance.
 const MAX_COLUMNS: usize = 20;
+
+/// About how many keys there are for a text.
+const KEYS: f64 = 150.0;
 
 /// Only this many letters at the start of a reading are scored. That is enough to rank
 /// the readings, and keeps the cost of a long text down.
@@ -179,6 +184,7 @@ impl Crack for Decoder<RouteTranspositionDecoder> {
                 results.unencrypted_text = Some(vec![plaintext]);
                 results.update_checker(&check);
                 results.key = Some(key);
+                return results;
             }
             Outcome::Unconfirmed { plaintext, key } => {
                 debug!("Route transposition best guess, {key}: {plaintext}");
@@ -189,6 +195,7 @@ impl Crack for Decoder<RouteTranspositionDecoder> {
                 trace!("Route transposition gave up: {reason:?}");
             }
         }
+        other_languages::crack(text, checker, &mut results, reading_in, Key::decrypt);
         results
     }
 
@@ -333,6 +340,24 @@ fn crack_text<T>(
     }
 }
 
+/// The best reading of `chars` in another language than English.
+fn reading_in(chars: &[char], language: &'static Language) -> Option<Found<Key>> {
+    let readings = keys(chars.len()).map(|key| {
+        let plaintext = key.decrypt(chars);
+        (
+            language.order_evidence(&plaintext) + layout(&plaintext),
+            key,
+        )
+    });
+    // The first of those that are as good, see `keys`
+    let (_, key) = readings.reduce(|best, next| if next.0 > best.0 { next } else { best })?;
+    Some(Found {
+        key,
+        log10_keys: KEYS.log10(),
+        padding: 0,
+    })
+}
+
 /// The first cheap check, in one pass over `text` and without allocating: at most
 /// [`MAX_CHARS`] characters, at least [`MIN_LETTERS`] ASCII letters, and letters make up at
 /// least 80% of the characters that aren't whitespace. Hexadecimal (11% letters), binary,
@@ -475,12 +500,7 @@ impl Ciphertext {
 
     /// The text read off the grid with `key`.
     fn decrypt(&self, key: Key) -> String {
-        let mut order = Vec::with_capacity(self.chars.len());
-        key.order(self.chars.len(), &mut order);
-        order
-            .into_iter()
-            .map(|position| self.chars[position])
-            .collect()
+        key.decrypt(&self.chars)
     }
 }
 
@@ -603,6 +623,13 @@ fn keys(len: usize) -> impl Iterator<Item = Key> {
 }
 
 impl Key {
+    /// The text that `chars` were read off the grid of.
+    fn decrypt(&self, chars: &[char]) -> String {
+        let mut order = Vec::with_capacity(chars.len());
+        self.order(chars.len(), &mut order);
+        order.into_iter().map(|position| chars[position]).collect()
+    }
+
     /// Fills `order` with the ciphertext position of each character of the plaintext of
     /// a text of `len` characters: plaintext character `i` is ciphertext character
     /// `order[i]`.

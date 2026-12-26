@@ -350,6 +350,8 @@ pub mod periodic_table_decoder;
 /// The kenny_code_decoder module decodes the mumbling of South Park's Kenny
 pub mod kenny_code_decoder;
 
+/// Transpositions of text in other languages than English
+pub(crate) mod other_languages;
 /// The pig_latin_decoder module decodes Pig Latin (`ellohay orldway`)
 pub mod pig_latin_decoder;
 

@@ -199,8 +199,11 @@ IFukwKGsFW8MOq3IRFqrxE1hxTNEbUPR`. Then:
 2. **Space-less letters** (no whitespace, only ASCII, 8+ letters, 90%+ letters), what
    classical ciphers leave plaintext as: gibberish-or-not decides (`MEETMEATNOON`,
    `HELLOWORLD`, not the railfence shuffle `HWORLDELLO`), unless the quadgram score is
-   below -6.5 (-7.5 at High). What it rejects can still be [words run
-   together](#words-run-together).
+   below -6.5 (-7.5 at High). 20 letters or more that are as frequent as in one of the
+   languages of [`other_trigrams.bin`](#other-languages-behind-a-transposition) are also rejected
+   if they are much likelier in any other order than in this one, in English and in each of them
+   (`is_in_disorder`): the pack took many a transposition of Spanish, French or Italian for words.
+   What is rejected here can still be [words run together](#words-run-together).
 3. **Text with spaces** whose quadgram score is below -6.5 (-7.5 at High) over 12+ letters
    is far from English: rejected (wrong Caesar shifts, reversed text).
 
@@ -496,6 +499,26 @@ text that all packs together reject, and of which at least half the words are En
 no English text of that corpus is lost then, and 307 of its 161,646 junk texts are accepted at
 Medium: 295 without this rule, 303 with English only.
 
+### Other languages behind a transposition
+
+A transposition keeps the letters and changes only their order, so how frequent they are says
+which language a text is in before it is decrypted. Rail fence, redefence, route (scytale),
+skip, columnar and double columnar look for English first. If they find none and the letters are
+at least as likely in Catalan, Spanish, French, Italian, Portuguese, German or Dutch, they try up
+to three of these languages ([`src/decoders/other_languages.rs`](../src/decoders/other_languages.rs)).
+
+No language pack is needed for that. A plaintext is accepted for its evidence: its letters have to
+be 100,000 times likelier in this order than in any other, after a discount for the number of keys.
+It is reported as `Words (Catalan)`. Related languages can be mistaken for each other in a short
+text, which changes the label and not the plaintext.
+
+This is done for the input itself and behind encodings, not behind another cipher.
+[benchmark-e2e.md](benchmark-e2e.md#transpositions-of-other-languages) has the results.
+
+`src/storage/ngrams/other_trigrams.bin` (123 KB) has the letter trigrams of the seven languages,
+without accents. `python3 src/storage/ngrams/gen_other_trigrams.py` makes it from 302 public-domain
+books. To add a language, add its books there and its name to `WORDS` in `languages.rs`.
+
 ### Adding a pack
 
 A pack is added when it is measured here: its language's recall against the false positives it
@@ -715,7 +738,8 @@ Base64 (a crib finds all five), and #1031's Vigenère sentence, which is found s
 
 ## Known weaknesses
 
-- **Other languages** are mostly missed: French, German and Spanish sentences pass only
+- **Other languages** are mostly missed, except behind a
+  [transposition](#other-languages-behind-a-transposition): French, German and Spanish sentences pass only
   when gibberish-or-not's English pack takes them (31% of the informational set at Medium),
   until their own packs are measured and compiled in ([Languages](#languages)).
 - **Short plaintext**: a word of one letter is never accepted, and one of two or three letters

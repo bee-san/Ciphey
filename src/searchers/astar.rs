@@ -25,6 +25,7 @@ use crate::decoders::hash_decoder::{crack_listed, hash_behind_encoding, hash_sha
 use crate::decoders::interface::Crack;
 use crate::decoders::modhex_decoder::is_modhex;
 use crate::decoders::monoalphabetic_substitution_decoder::crack_quickly;
+use crate::decoders::other_languages::english_only;
 use crate::decoders::reverse_each_word_decoder::reads_backwards;
 use crate::decoders::xxencode_decoder::is_xxencoded_file;
 use crate::decoders::DECODER_MAP;
@@ -53,8 +54,8 @@ use crate::checkers::CheckerTypes;
 use crate::config::get_config;
 use crate::decoders::binary_decoder::{are_text, hex_digits, hex_digits_result, HEX_DIGITS_KEY};
 use crate::decoders::freedom::{
-    counted_free_steps, freedom, margin_over_choices, outweighs_chance, outweighs_readings,
-    too_free, Freedom, SUBSTITUTION,
+    counted_free_steps, freedom, margin_in_another_language, margin_over_choices, outweighs_chance,
+    outweighs_readings, too_free, Freedom, SUBSTITUTION,
 };
 use crate::detection::{for_accepted_decoding, CheckerKind};
 use crate::searchers::helper_functions::{
@@ -344,6 +345,8 @@ fn should_try_decoder(decoder: &(dyn Crack + Sync), last: Option<&crate::CrackRe
 ///
 /// In the deep pass, the first of two ciphers has no plaintext to check (`is_last` is false). What
 /// the last one finds isn't shown to the user yet, because most of it is rejected later.
+///
+/// Transpositions of other languages than English are only looked for behind encodings.
 fn run_decoder(
     decoder: &(dyn Crack + Sync),
     text: &str,
@@ -358,8 +361,9 @@ fn run_decoder(
         _ => Some(decoder.crack(text, checker)),
     };
     match pass {
-        Pass::First => crack(),
-        Pass::Deep(_) if is_last => without_prompts(crack),
+        Pass::First if path.iter().all(|name| freedom(name) == Freedom::Fixed) => crack(),
+        Pass::First => english_only(crack),
+        Pass::Deep(_) if is_last => without_prompts(|| english_only(crack)),
         Pass::Deep(_) => Some(first_layer(decoder, text)),
     }
 }
@@ -1033,14 +1037,20 @@ fn check_of(node: &AStarNode) -> CheckResult {
 ///
 /// Before the cost comes whether a text reached by reversing has its words in the wrong order:
 /// `Reverse → atbash` and `Reverse each word → atbash` give the same words.
-fn result_confidence(node: &AStarNode) -> (u8, bool, f32) {
+///
+/// After the cost comes the evidence for another language than English (as a negative number, 0 for
+/// English). A transposition cracker often gets part of the words right in what another one solves.
+fn result_confidence(node: &AStarNode) -> (u8, bool, f32, f64) {
     let Some(text) = node.state.text.first() else {
-        return (u8::MAX, false, f32::INFINITY);
+        return (u8::MAX, false, f32::INFINITY, 0.0);
     };
     let Some(last) = node.state.path.last() else {
-        return (u8::MAX, false, f32::INFINITY);
+        return (u8::MAX, false, f32::INFINITY, 0.0);
     };
-    let class = if last.checker_name == "English Checker" {
+    let another_language = margin_in_another_language(&node.state.path, text);
+    let class = if another_language.is_some() {
+        0
+    } else if last.checker_name == "English Checker" {
         let strict = Checker::<EnglishChecker>::new().with_sensitivity(Sensitivity::Low);
         if strict.check(text).is_identified {
             0
@@ -1053,7 +1063,12 @@ fn result_confidence(node: &AStarNode) -> (u8, bool, f32) {
     let is_reversed =
         |step: &crate::CrackResult| matches!(step.decoder, "Reverse" | "Reverse each word");
     let backwards = node.state.path.iter().any(is_reversed) && reads_backwards(text);
-    (class, backwards, node.cost)
+    (
+        class,
+        backwards,
+        node.cost,
+        -another_language.unwrap_or(0.0),
+    )
 }
 
 /// Keeps only the first result for each text, in batch order (for one node's results, the
@@ -1563,7 +1578,7 @@ impl AStar {
             if result_passes_sanity(&node, self.input_is_flag, self.pass) {
                 let margin = margin_over_choices(&node.state.path, &node.state.text.concat());
                 // `Reverse` and `Reverse each word` give the same words
-                let (_, is_backwards, _) = result_confidence(&node);
+                let (_, is_backwards, ..) = result_confidence(&node);
                 let handicap = if is_backwards {
                     BACKWARDS_HANDICAP
                 } else {
