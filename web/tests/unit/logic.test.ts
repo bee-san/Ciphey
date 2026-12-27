@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkCrib, checkInput, checkTimeout, inputLimit, memoryBudget, nothingFound } from "../../src/decode/words";
+import { checkInput, checkTimeout, cribMissing, inputLimit, memoryBudget, nothingFound } from "../../src/decode/words";
 import { bytes, count, duration, plural, preview } from "../../src/lib/format";
 import { isLanguageAt, languageName, listNames, THRESHOLDS } from "../../src/lib/language";
 import type { IdentifyMatch } from "../../src/lib/protocol";
@@ -121,12 +121,18 @@ describe("groupMatches", () => {
 
 describe("the home page’s words", () => {
   it("say how a search without a plaintext ended, and what to try", () => {
-    const o = { timeout: 5, crib: false, elapsedMs: 5000, hashes: [] };
+    const o = { timeout: 5, crib: false, possible: false, elapsedMs: 5000, hashes: [] };
     expect(nothingFound("timed_out", o).title).toBe("No answer found in 5 seconds.");
     expect(nothingFound("timed_out", { ...o, timeout: 1 }).title).toBe("No answer found in 1 second.");
     expect(nothingFound("timed_out", o).tips[0]).toMatch(/more time/);
     expect(nothingFound("timed_out", { ...o, timeout: 60 }).tips[0]).not.toMatch(/more time/);
-    expect(nothingFound("nothing", { ...o, crib: true }).tips.join(" ")).toMatch(/the required text/);
+    expect(nothingFound("timed_out", { ...o, crib: true }).title).toBe("No matching answer found in 5 seconds.");
+    expect(nothingFound("nothing", { ...o, crib: true }).tips.join(" ")).toMatch(/^Check the spelling, or search without it/);
+    expect(nothingFound("nothing", o).tips.join(" ")).toMatch(/^Add a known part of the answer, such as flag\{/);
+    const possible = nothingFound("timed_out", { ...o, crib: true, possible: true });
+    expect(possible.title).toBe("No certain answer found in 5 seconds.");
+    expect(possible.tips.join(" ")).toMatch(/a longer part of the answer/);
+    for (const crib of [true, false]) expect(nothingFound("timed_out", { ...o, crib }).tips.join(" ")).not.toMatch(/required text/i);
     expect(nothingFound("stopped", o).tips).toEqual([]);
     expect(nothingFound("memory", o).title).toMatch(/before the browser ran out of memory/);
     const hashes = [{ name: "DES (Unix)", mode: 1500 }];
@@ -144,7 +150,11 @@ describe("the home page’s words", () => {
     expect(checkTimeout("5")).toEqual({ ok: true, value: 5 });
     expect(checkTimeout(" 60 ")).toEqual({ ok: true, value: 60 });
     for (const bad of ["0", "61", "1.5", "", "-3", "five"]) expect(checkTimeout(bad).ok).toBe(false);
-    expect(checkCrib("x".repeat(1001)).ok).toBe(false);
+  });
+  it("say that a token’s contents don’t have the crib, as it was typed", () => {
+    expect(cribMissing("(?i)flag\\{", false)).toBe("“flag{” isn’t in these contents.");
+    expect(cribMissing("flag\\{", false)).toBe("Nothing in these contents matches flag\\{.");
+    expect(cribMissing("(?i)flag\\{", true)).toMatch(/listed under Other Answers\.$/);
   });
 });
 

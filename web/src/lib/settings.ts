@@ -1,10 +1,11 @@
 // The settings page's values, kept in this browser. Whatever storage holds is checked field by
 // field, so a value from another version or another page can't break the search.
 
+import { MAX_CRIB_CHARS } from "./crib";
 import { type DecodeOptions, SENSITIVITIES } from "./protocol";
 import { load, save } from "./store";
 
-export interface Settings extends Omit<DecodeOptions, "wordlist"> {
+export interface Settings extends Omit<DecodeOptions, "wordlist" | "regex"> {
   /** pyWhat formats with a lower rarity aren't shown. */
   minRarity: number;
   /** pyWhat tags (or format names) that aren't shown. */
@@ -18,7 +19,6 @@ export const DEFAULTS: Readonly<Settings> = {
   timeout: 10,
   sensitivity: "medium",
   topResults: false,
-  regex: "",
   minRarity: 0.1,
   ignore: [],
   keepHistory: true,
@@ -49,7 +49,6 @@ export function parseSettings(raw: unknown): Settings {
     timeout: Math.round(within(v.timeout, 1, 60, DEFAULTS.timeout)),
     sensitivity: SENSITIVITIES.find((s) => s === v.sensitivity) ?? DEFAULTS.sensitivity,
     topResults: v.topResults === true,
-    regex: typeof v.regex === "string" ? v.regex.slice(0, 1000) : DEFAULTS.regex,
     minRarity: within(v.minRarity, 0, 1, DEFAULTS.minRarity),
     ignore: strings(v.ignore).slice(0, 200),
     keepHistory: v.keepHistory !== false,
@@ -66,7 +65,23 @@ export function parseLists(raw: unknown): WordList[] {
 }
 
 export const loadSettings = (): Settings => parseSettings(load(SETTINGS_KEY));
-export const saveSettings = (s: Settings): boolean => save(SETTINGS_KEY, s);
+export function saveSettings(s: Settings): boolean {
+  const regex = oldCrib();
+  return save(SETTINGS_KEY, regex ? { ...s, regex } : s);
+}
+
+/** The required text of the time when it was one of the settings, until takeOldCrib(). */
+function oldCrib(): string {
+  const v = load(SETTINGS_KEY);
+  return isRecord(v) && typeof v.regex === "string" ? v.regex.slice(0, MAX_CRIB_CHARS) : "";
+}
+
+/** The same, once: from then on it's in the row under the box, and no longer in the settings. */
+export function takeOldCrib(): string {
+  const regex = oldCrib();
+  if (regex) save(SETTINGS_KEY, loadSettings());
+  return regex;
+}
 export const loadLists = (): WordList[] => parseLists(load(LISTS_KEY));
 export const saveLists = (lists: readonly WordList[]): boolean => save(LISTS_KEY, lists);
 

@@ -1,14 +1,15 @@
 import "../styles/main.css";
 import "../styles/app.css";
+import { fromRegex, MAX_CRIB_CHARS } from "../lib/crib";
 import type { SearchFacts } from "../lib/details";
 import { duration, plural, preview } from "../lib/format";
 import { hashList, nameHash } from "../lib/hashes";
 import { acceptedAs, explain, type Identity, identifyByFormat, identifyLocally, insideMatches, LIKELY, wholeMatches } from "../lib/identity";
 import { mainPath, noPicture, pictureName, pictureOf } from "../lib/picture";
-import type { Accepted, DecodeErrorKind, DecodeEvent, DecodeOptions, DecodeRequest, DecoderInfo, Decoding, SearchUpdate } from "../lib/protocol";
+import type { Accepted, DecodeErrorKind, DecodeEvent, DecodeOptions, DecodeRequest, DecoderInfo, Decoding, SearchReport, SearchUpdate } from "../lib/protocol";
 import { SENSITIVITIES } from "../lib/protocol";
-import { activeWords, DEFAULTS } from "../lib/settings";
-import { answerOf, chainTo, type Ending, Graft, isWhole, newSession, type Session, type SessionNode, Tree } from "../lib/session";
+import { activeWords, DEFAULTS, takeOldCrib } from "../lib/settings";
+import { answerOf, chainOf, chainTo, type Ending, forgetAnswers, Graft, isWhole, newSession, type Session, type SessionNode, Tree } from "../lib/session";
 import { choiceField, decodeHash, intField, MAX_SHARE_CHARS, shareUrl } from "../lib/share";
 import { indented, readToken } from "../lib/tokens";
 import { announce, button, byId, copyButton, copyText, drawIcons, h, icon, notify, printable, readTextFile, setError, showBlocks, wireFileInput } from "../shell/dom";
@@ -16,6 +17,7 @@ import { EngineClient } from "../shell/engine";
 import { handOff, pickUp, pickUpSteps } from "../shell/handoff";
 import { initSounds } from "../shell/sounds";
 import { Clip } from "./clip";
+import { CribRow } from "./crib-row";
 import { DetailsDialog } from "./details-dialog";
 import { Bench, cipheyWorker, Identifier } from "./engines";
 import { EXAMPLES } from "./examples";
@@ -25,7 +27,7 @@ import { identifies } from "./keys";
 import { Panel } from "./panel";
 import { type PictureHost, pictureButtons, syncPictureButtons } from "./picture-buttons";
 import { SettingsView } from "./settings-view";
-import { checkInput, CRIB_INVALID, cribMissing, inputLimit, MAX_INPUT_CHARS, memoryBudget, nothingFound } from "./words";
+import { checkInput, CRIB_INVALID, cribMissing, inputLimit, MAX_INPUT_CHARS, memoryBudget, nothingFound, POSSIBLE_ANSWERS, WEAK_ANSWER } from "./words";
 
 initSounds();
 
@@ -50,14 +52,24 @@ const INPUT_LIMIT = inputLimit(MEMORY_BUDGET);
 const FRESH_WORKER_ABOVE = 512 * 1024 ** 2;
 /** Other plaintexts listed under the answer. */
 const MAX_OTHERS = 20;
-/** The most seconds to look for the required text in what is encoded inside a token. */
+/** The most seconds to look for the crib in what is encoded inside a token. */
 const TOKEN_SECONDS = 3;
 
 const clip = new Clip();
 const bench = new Bench();
 const identifier = new Identifier();
+/** Settled once the search's worker has loaded Ciphey, or couldn't. */
+let settleLoad = (): void => {};
+const loaded = new Promise<void>((resolve) => {
+  settleLoad = resolve;
+});
+const cribRow = new CribRow(async (regex) => {
+  // The bench's worker needs the same file. Two workers that download it at once cost a phone twice
+  // the data, and Chrome may abort one of the downloads
+  await loaded;
+  return bench.cribIsValid(regex);
+});
 const settingsView = new SettingsView({
-  bench,
   identifier,
   clearHistory: () => {
     const was = shown;
@@ -86,8 +98,9 @@ function currentWords(): string[] {
   return words;
 }
 
-const currentOptions = (): DecodeOptions => {
-  const { timeout, sensitivity, topResults, regex } = settingsView.settings;
+/** The settings' options for a search, with the crib `regex`. */
+const currentOptions = (regex = ""): DecodeOptions => {
+  const { timeout, sensitivity, topResults } = settingsView.settings;
   return { timeout, sensitivity, topResults, regex, wordlist: currentWords() };
 };
 
@@ -103,9 +116,11 @@ interface Shown {
   elapsedMs: number;
   /** Why the last search ended early although it had found something. */
   note: string | null;
-  /** Whether the required text isn't in the contents of the token. */
+  /** Whether the crib isn't in the contents of the token. */
   missing: boolean;
 }
+
+const newShown = (session: Session, options: DecodeOptions): Shown => ({ session, tree: new Tree(session), options, error: null, elapsedMs: 0, note: null, missing: false });
 
 type View = "new" | "result" | "settings";
 let view: View = "new";
@@ -227,8 +242,23 @@ function startNew(): void {
   input.value = "";
   file = null;
   inputChanged();
+  cribRow.clear();
   show("new");
   input.focus();
+}
+
+/** Back to the box with the text on the page and its crib, to search for something else in it. */
+function changeCrib(s: Shown): void {
+  dropSharedHash();
+  shown = null;
+  input.value = s.session.input;
+  file = s.session.file;
+  inputChanged();
+  cribRow.set(fromRegex(s.options.regex));
+  void cribRow.check();
+  show("new");
+  cribRow.field.select();
+  cribRow.field.focus();
 }
 
 function open(s: Session): void {
@@ -237,9 +267,9 @@ function open(s: Session): void {
   const busy = [identifying, search?.shown].find((x) => x?.session === s);
   if (busy) shown = busy;
   else if (shown?.session !== s) {
-    shown = { session: s, tree: new Tree(s), options: currentOptions(), error: null, elapsedMs: 0, note: null, missing: false };
+    shown = newShown(s, currentOptions(s.crib));
     // An older version may have kept it without its contents
-    showContents(shown);
+    shown.missing = showContents(shown) && s.crib !== "" && answerOf(s)?.plain === CONTENTS;
   }
   showResult();
 }
@@ -315,6 +345,7 @@ byId("examples").append(
           input.value = x.input;
           file = null;
           inputChanged();
+          // What the row has is for a text of the reader's own
           submit(currentOptions());
         },
       },
@@ -326,15 +357,15 @@ byId("examples").append(
 
 byId<HTMLFormElement>("text-form").addEventListener("submit", (e) => {
   e.preventDefault();
-  submit(currentOptions());
+  void identifyBox();
 });
 
 document.addEventListener("keydown", (e) => {
   if (document.querySelector("dialog[open]")) return;
-  if (view === "new" && identifies(e, e.target === input)) {
+  if (view === "new" && identifies(e, e.target === input || e.target === cribRow.field)) {
     e.preventDefault();
     // A key still held from pressing New or Done isn't meant for the box
-    if (!e.repeat) submit(currentOptions());
+    if (!e.repeat) void identifyBox();
   } else if (e.key === "Escape") {
     if (view === "result" && shown && (search?.shown === shown || identifying === shown)) {
       e.preventDefault();
@@ -343,21 +374,67 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-function submit(options: DecodeOptions): void {
+/** Whether the box has a text that can be searched. Says what is wrong if not. */
+function inputIsUsable(): boolean {
   const check = checkInput(input.value, INPUT_LIMIT);
-  if (!check.ok) {
-    setError(input, inputError, check.message);
-    announce(check.message);
-    input.focus();
+  if (check.ok) return true;
+  setError(input, inputError, check.message);
+  announce(check.message);
+  input.focus();
+  return false;
+}
+
+/** Identifies the text in the box, with what the row under it has, unless that can't be used. */
+async function identifyBox(): Promise<void> {
+  if (!inputIsUsable()) return;
+  if (cribRow.isRegex) {
+    // Only Ciphey can read it, which may still be loading
+    const slow = window.setTimeout(() => {
+      fileNote.textContent = "Checking the regular expression…";
+      announce(fileNote.textContent);
+    }, 300);
+    let read: string;
+    do {
+      read = cribRow.regex;
+      await cribRow.check();
+    } while (read !== cribRow.regex);
+    window.clearTimeout(slow);
+    inputChanged();
+    // New Scan, an example or a second press of Identify came first
+    if (view !== "new" || !input.value) return;
+  } else void cribRow.check();
+  if (cribRow.problem) {
+    announce(cribRow.problem);
+    cribRow.field.focus();
     return;
   }
-  const text = input.value;
-  const session = newSession(crypto.randomUUID(), Date.now(), text, file);
+  submit(currentOptions(cribRow.regex));
+}
+
+function submit(options: DecodeOptions): void {
+  if (!inputIsUsable()) return;
+  const session = newSession(crypto.randomUUID(), Date.now(), input.value, file);
+  if (settingsView.settings.keepHistory) past.add(session);
+  begin(newShown(session, options));
+}
+
+/** Searches the text again as if it was new, without its crib. */
+function searchWithoutCrib(s: Shown): void {
+  if (cribRow.regex === s.options.regex) cribRow.clear();
+  forgetAnswers(s.tree);
+  searches.delete(s.session);
+  begin(newShown(s.session, { ...s.options, regex: "", wordlist: currentWords() }));
+}
+
+/** Says what the text is, or starts to look for it. */
+function begin(s: Shown): void {
+  shown = s;
+  const { session, options } = s;
+  const text = session.input;
+  session.crib = options.regex;
   const known = identifyLocally(text);
   // With a crib set, the reader is after something else than what the text looks like
   session.identity = known?.kind === "sure" && options.regex ? null : known;
-  shown = { session, tree: new Tree(session), options, error: null, elapsedMs: 0, note: null, missing: false };
-  if (settingsView.settings.keepHistory) past.add(session);
   if (showContents(shown)) {
     session.ending = "identified";
     persist();
@@ -377,6 +454,9 @@ function submit(options: DecodeOptions): void {
   announce(session.ending ? headline(shown).title : "Identifying…");
 }
 
+/** What a token's contents are, until a search finds the crib in them. */
+const CONTENTS = "contents of the token";
+
 /**
  * If the text is a token, makes what it says the answer and returns true. Nothing has to be searched
  * for, and no setting can hide it.
@@ -388,14 +468,14 @@ function showContents({ session, tree }: Shown): boolean {
   // The words around it don't count
   delete (tree.get(0) as SessionNode).plain;
   const node = tree.add(0, { decoder: token.decoder, key: token.key, text: token.contents, length: Array.from(token.contents).length });
-  node.plain ??= "contents of the token";
+  node.plain ??= CONTENTS;
   session.answers = [node.id, ...session.answers.filter((id) => id !== node.id && id !== 0)];
   tree.remarkPaths();
   if (!accepted.has(node)) accepted.set(node, { checker: null, checkerName: "The token’s own layout", description: null, confidence: null, deepPass: false, elapsedMs: null });
   return true;
 }
 
-/** Looks for the required text in the contents of a token, and for a short time in what is encoded in them. */
+/** Looks for the crib in the contents of a token, and for a short time in what is encoded in them. */
 function lookInToken(s: Shown): void {
   // A text still waiting for pyWhat is left as it is: stopped
   if (identifying) identifying.session.ending = "stopped";
@@ -483,8 +563,8 @@ function headline(s: Shown): Headline {
   if (answer) {
     const label = answer.plain ?? "";
     const own = answer.parent === null;
-    const title = !own ? `Decoded: ${label}` : `Identified: ${label}`;
-    return { title, text: answer.text, about: explain(label), good: true };
+    const title = answer.weak ? `Possible answer: ${label}` : !own ? `Decoded: ${label}` : `Identified: ${label}`;
+    return { title, text: answer.text, about: answer.weak ? WEAK_ANSWER : explain(label), good: true };
   }
   if (id?.kind === "hash") return { title: id.label, text: session.input, about: `${id.about} It could be ${hashList(nameHash(session.input))}.`, good: true };
   if (id) return { title: `Identified: ${id.label}`, text: session.input, about: id.about, good: true };
@@ -495,7 +575,7 @@ function headline(s: Shown): Headline {
 
 /** What the page says of a search without an answer. */
 function nothing({ session, options, elapsedMs }: Shown, ending: Ending = session.ending ?? "stopped"): ReturnType<typeof nothingFound> {
-  return nothingFound(ending, { timeout: options.timeout, crib: options.regex !== "", elapsedMs, hashes: nameHash(session.input, true) });
+  return nothingFound(ending, { timeout: options.timeout, crib: options.regex !== "", possible: session.possible.length > 0, elapsedMs, hashes: nameHash(session.input, true) });
 }
 
 /** The text whose result is on the page. */
@@ -529,15 +609,17 @@ function drawResult(): void {
             if (!(e.target as Element).closest("button") && getSelection()?.isCollapsed !== false) open.click();
           },
         },
-        icon("ok", "good"),
+        node?.weak ? icon("info") : icon("ok", "good"),
         h("div", { class: "answer__main" }, h("p", { class: "answer__title" }, head.title), chain ? h("p", { class: "answer__chain" }, chain) : null, text, head.about ? h("p", {}, head.about) : null),
         h("div", { class: "answer__actions" }, copyButton("Copy", () => text.textContent ?? "", { spoken: "Copied" }), open, shareButton(s, "share")),
       ),
     );
     if (isToken && s.error) blocks.push(errorNotice(s));
     if (s.missing) blocks.push(missingNotice(s));
+    else if (!searching && s.options.regex) blocks.push(mustContain(s));
   } else if (s.error) {
     blocks.push(errorNotice(s));
+    if (s.options.regex) blocks.push(mustContain(s));
   } else if (!searching) {
     const { title, tips } = nothing(s);
     blocks.push(
@@ -545,10 +627,17 @@ function drawResult(): void {
         "div",
         { class: "answer__none" },
         icon("info"),
-        h("div", { class: "answer__main" }, h("p", { class: "answer__title" }, title), tips.length ? h("ul", {}, ...tips.map((t) => h("li", {}, t))) : null),
-        h("div", { class: "answer__actions" }, button("Search Again", "again", { onclick: () => again(s) }), shareButton(s, "share")),
+        h("div", { class: "answer__main" }, h("p", { class: "answer__title" }, title), s.options.regex ? mustContain(s) : null, tips.length ? h("ul", {}, ...tips.map((t) => h("li", {}, t))) : null),
+        h(
+          "div",
+          { class: "answer__actions" },
+          s.options.regex ? null : button("Add Known Text", "edit", { id: "add-crib", onclick: () => changeCrib(s) }),
+          button("Search Again", "again", { onclick: () => again(s) }),
+          shareButton(s, "share"),
+        ),
       ),
     );
+    if (session.possible.length) blocks.push(possibleList(session));
   }
   if (s.note) blocks.push(h("p", { class: "muted", id: "early" }, s.note));
   const others = otherAnswers(session);
@@ -573,7 +662,7 @@ function drawResult(): void {
 }
 
 function again(s: Shown): void {
-  s.options = currentOptions();
+  s.options = currentOptions(s.options.regex);
   start(s, 0, s.session.input);
   drawResult();
   announce("Identifying…");
@@ -582,7 +671,7 @@ function again(s: Shown): void {
 function errorNotice(s: Shown): HTMLElement {
   const e = s.error as NonNullable<Shown["error"]>;
   if (e.kind === "crib") {
-    return h("div", { class: "notice notice--error", role: "alert" }, h("p", { class: "notice__title" }, "Ciphey can’t read the required text."), h("p", {}, CRIB_INVALID));
+    return h("div", { class: "notice notice--error", role: "alert" }, h("p", { class: "notice__title" }, "Ciphey can’t read the regular expression."), h("p", {}, CRIB_INVALID));
   }
   return h(
     "div",
@@ -593,28 +682,51 @@ function errorNotice(s: Shown): HTMLElement {
   );
 }
 
-/** Says that the required text isn't in the contents of the token, which are shown all the same. */
+/** What the answer had to have in it, and how to ask for something else. */
+function mustContain(s: Shown): HTMLElement {
+  const { text, isRegex } = fromRegex(s.options.regex);
+  return h(
+    "div",
+    { class: "must", id: "must" },
+    h("p", {}, isRegex ? "Must match: " : "Must contain: ", h("code", {}, printable(preview(text, 120)))),
+    button("Change", "edit", { onclick: () => changeCrib(s) }),
+    button("Search Without It", "x", { onclick: () => searchWithoutCrib(s) }),
+  );
+}
+
+/** The texts that the crib matches and nothing else speaks for. None of them is the answer until the reader says so. */
+function possibleList({ possible }: Session): HTMLElement {
+  return h(
+    "div",
+    { class: "inside", id: "possible" },
+    h("h2", {}, "Possible Answers"),
+    h("p", { class: "muted" }, POSSIBLE_ANSWERS),
+    h("ul", {}, ...possible.map((p) => h("li", {}, h("code", {}, printable(p.text)), " ", h("span", { class: "muted" }, p.chain)))),
+  );
+}
+
+/** Says that the crib isn't in the contents of the token, which are shown all the same. */
 function missingNotice(s: Shown): HTMLElement {
   const { regex } = s.options;
   const clear = () => {
-    const undo = settingsView.clearCrib(regex);
+    const inRow = cribRow.regex === regex;
     const set = (to: string) => {
       s.options = { ...s.options, regex: to };
+      s.session.crib = to;
       s.missing = to !== "";
+      if (inRow) cribRow.set(fromRegex(to));
+      persist();
       if (shown === s) drawResult();
     };
     set("");
     byId("result-title").focus({ preventScroll: true });
-    notify("Required text cleared.", () => {
-      undo();
-      set(regex);
-    });
+    notify("“Answer contains” cleared.", () => set(regex));
   };
   return h(
     "div",
     { class: "notice notice--row", id: "crib-missing" },
     h("p", {}, cribMissing(regex, s.session.answers.length > 1)),
-    button("Clear Required Text", "x", { onclick: clear }),
+    button("Clear “Answer Contains”", "x", { onclick: clear }),
   );
 }
 
@@ -751,6 +863,8 @@ interface Search {
   memoryBytes: number;
   frame: number;
   found: SessionNode[];
+  /** What Ciphey said at the search's end, if it got there. */
+  report: SearchReport | null;
   /** The seconds it may take. */
   timeout: number;
 }
@@ -785,6 +899,7 @@ engine.on((event) => {
     case "ready":
       ready = true;
       loadError = null;
+      settleLoad();
       decoders = event.decoders;
       performance.mark("ciphey-ready");
       if (!started) clip.start();
@@ -808,6 +923,7 @@ engine.on((event) => {
     case "error":
       if (event.id === null && !ready) {
         loadError = event.message;
+        settleLoad();
         waiting = false;
         if (search) finish("error", { message: event.message, kind: event.kind, load: true });
       } else if (search && (event.id === search.id || event.id === null)) {
@@ -825,9 +941,10 @@ function start(s: Shown, from: number, text: string, timeout = s.options.timeout
   s.error = null;
   s.note = null;
   s.missing = false;
+  s.session.possible = [];
   s.session.ending = null;
   const request: DecodeRequest = { type: "decode", id: nextId++, input: text, options: { ...s.options, timeout }, memoryLimit: MEMORY_BUDGET };
-  search = { id: request.id, shown: s, graft: new Graft(s.tree, from), request, started: performance.now(), expanded: 0, memoryBytes: 0, frame: 0, found: [], timeout };
+  search = { id: request.id, shown: s, graft: new Graft(s.tree, from), request, started: performance.now(), expanded: 0, memoryBytes: 0, frame: 0, found: [], report: null, timeout };
   const { wordlist, ...options } = s.options;
   searches.set(s.session, { ...options, timeout, wordLists: listsOf.get(wordlist) ?? [], from, running: false, elapsedMs: 0, tried: 0, note: null });
   waiting = !ready;
@@ -858,6 +975,7 @@ function tick(): void {
 function onUpdate(s: Search, update: SearchUpdate): void {
   s.expanded = update.expanded;
   s.memoryBytes = update.memoryBytes ?? s.memoryBytes;
+  s.report = update.report ?? null;
   s.graft.add(update.nodes);
   for (const r of update.results) {
     const node = s.graft.addResult(r, acceptedAs(r));
@@ -866,6 +984,7 @@ function onUpdate(s: Search, update: SearchUpdate): void {
     if (s.found.length === 0) putFirst(s.shown.session, node.id);
     if (!s.found.includes(node)) s.found.push(node);
   }
+  if (s.report?.onlyCrib && s.found[0]) s.found[0].weak = true;
   if (s.shown === shown) {
     if (update.results.length) drawResult();
     else if (update.nodes.length) graph.refresh();
@@ -913,6 +1032,8 @@ function finish(ending: Ending, error: Shown["error"] = null, speak = true): voi
   const contents = session.identity?.kind === "text" ? answerOf(session) : null;
   const elapsed = performance.now() - s.started;
   session.ending = s.found.length ? "found" : contents ? "identified" : ending;
+  // Under a token's contents, one line about the crib is enough
+  if (!contents) session.possible = (s.report?.nearMisses ?? []).filter((m) => m.matchesCrib).map((m) => ({ text: m.text, chain: chainOf(m.path) }));
   // Its first step reads the token, so after that it is known
   s.shown.missing = contents !== null && s.graft.from === 0 && s.expanded > 0 && !s.found.includes(contents);
   s.shown.error = s.found.length ? null : error;
@@ -924,7 +1045,7 @@ function finish(ending: Ending, error: Shown["error"] = null, speak = true): voi
     error: error?.message ?? null,
   };
   s.shown.note = s.found.length && ending in early ? early[ending as keyof typeof early] : null;
-  searches.set(session, { ...(searches.get(session) as SearchFacts), elapsedMs: elapsed, tried: s.expanded, note: s.shown.note ?? error?.message ?? null });
+  searches.set(session, { ...(searches.get(session) as SearchFacts), elapsedMs: elapsed, tried: s.expanded, note: s.shown.note ?? error?.message ?? null, ...(s.report && { report: s.report }) });
 
   // A crashed module can't search again, and one that grew its memory can't give it back:
   // start a fresh one for the next search
@@ -997,19 +1118,20 @@ function dropSharedHash(): void {
   if (location.hash.length > 1) history.replaceState(null, "", location.pathname + location.search);
 }
 
-/** Opens a shared link: its options are for this text only. */
-function openShared(): void {
+/** Opens a shared link, if this is one: its options are for this text only. */
+function openShared(): boolean {
   const fields = decodeHash(location.hash);
   const shared = fields.get("input");
-  if (!shared) return;
+  if (!shared) return false;
   input.value = shared.slice(0, MAX_INPUT_CHARS);
   submit({
     timeout: intField(fields, "timeout", 1, 60) ?? DEFAULTS.timeout,
-    regex: fields.get("crib")?.slice(0, 1000) ?? "",
+    regex: fields.get("crib")?.slice(0, MAX_CRIB_CHARS) ?? "",
     sensitivity: choiceField(fields, "sensitivity", SENSITIVITIES) ?? "medium",
     topResults: fields.get("all") === "1",
     wordlist: currentWords(),
   });
+  return true;
 }
 
 /** Opens a text that the chat decoded, with its steps. It's in the history once, however often it's opened. */
@@ -1025,4 +1147,8 @@ if (handedOver) input.value = handedOver.slice(0, MAX_INPUT_CHARS);
 inputChanged();
 const steps = pickUpSteps();
 if (steps) openSteps(steps);
-else openShared();
+else if (!openShared()) {
+  // It was one of the settings before it had this row
+  const old = takeOldCrib();
+  if (old) cribRow.set({ text: old, isRegex: true });
+}

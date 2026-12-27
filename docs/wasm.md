@@ -89,6 +89,7 @@ link all three.
 | `search.status` | `"running"`, `"decoded"`, `"not_found"` (nothing left to try) or `"timed_out"` |
 | `search.results()` | Every `SearchResult` so far |
 | `search.runDecoder(name, text, key?)` | Runs one decoder on `text`, checked with the search's options, without changing the search. With `key`, written as the decoder's `keyFormat` says, it decrypts with that key instead of trying them all. Returns `[{text, key, checker, checkerName, description, confidence}]`: every decoding, or the accepted one alone. Throws if there's no such decoder, if it takes no key, or if it can't use the key |
+| `search.report()` | Once the search is over, what it says besides its results (below). It uses the search up, as `free()` does. Throws while the search is running |
 | `search.free()` | Frees the search's memory in the module |
 | `decode(input, options?)` | The whole search at once: the first `SearchResult`, or `null`. Blocks up to the timeout |
 | `listDecoders()` | `[{name, id, aliases, tags, description, link, keyFormat}]` |
@@ -137,6 +138,17 @@ A `SearchResult` has:
 - `elapsedMs`;
 - `nodeId`: the node it was decoded from, the end of the winning branch, or `null` if
   the input was already plaintext.
+
+`search.report()` returns what `ciphey --json` says of the same search:
+
+- `onlyCrib`: whether the crib is all that speaks for the first result, and could be in it by
+  chance. Don't show such a result as certain;
+- `nearMisses`: without a result, the texts the search rejected, `[{text, matchesCrib,
+  readsBackwards, reversed, path, score, rejectedBecause}]`. Those that the crib matches come first.
+  They are clues, not answers;
+- `outerLayers`: without a result, `{path, text, truncated, explanation}` if the outer layers are
+  certain though what is inside couldn't be read, or if the input is a token without the crib in
+  its contents, else `null`.
 
 A step returns between two batches of up to ten nodes once its budget has passed, so one
 can run longer than the budget: as long as the slowest batch takes. Playfair's cracker

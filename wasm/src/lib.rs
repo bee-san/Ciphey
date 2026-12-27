@@ -5,6 +5,8 @@
 //!
 //! - `new Search(input, options)` and `search.step(budgetMs)` run the search a step at a
 //!   time and report the search tree as it grows, so a page can show it live;
+//! - `search.report()` says what a search that is over has to say besides its results: whether only
+//!   the crib speaks for the answer, and without one, what came near and which layers are certain;
 //! - `search.runDecoder(name, text, key)` runs one decoder with the search's options, and
 //!   with a key if there is one;
 //! - `decode(input, options)` runs a whole search and returns its answer;
@@ -23,6 +25,7 @@
 
 use std::time::Duration;
 
+use ciphey::agent::{NearMiss, NearMissStep, OuterLayers};
 use ciphey::detection::{CheckerKind, DetectOptions, Detection, Sensitivity};
 use ciphey::graph_svg::{render_svg, DecodeGraph, SvgOptions};
 use ciphey::search::{
@@ -140,6 +143,46 @@ export interface SearchProgress {
   results: SearchResult[];
   /** The search's first plaintext, from this step or an earlier one, or null. */
   result: SearchResult | null;
+}
+
+/** A decoder on the way to a `NearMiss` or through `OuterLayers`, and its key if it has one. */
+export interface ReportStep {
+  decoder: string;
+  key: string | null;
+}
+
+/** A text that a search rejected: a clue, not an answer. */
+export interface NearMiss {
+  /** Cut to 120 characters. The first one that the crib matches has up to 1,000. */
+  text: string;
+  /** Whether the crib matches it. Nothing else speaks for it, and a crib this short or common is found in random text as well. */
+  matchesCrib: boolean;
+  /** Whether the letters make more sense from right to left. `reversed` is the text turned round then. */
+  readsBackwards: boolean;
+  reversed: string | null;
+  path: ReportStep[];
+  /** How English the letters are for the number of keys tried, from 0 (chance) to 1 (like a sentence). */
+  score: number;
+  rejectedBecause: string;
+}
+
+/** Layers that are certainly right, though what is inside couldn't be read, or a token without the crib in its contents. */
+export interface OuterLayers {
+  path: ReportStep[];
+  /** What is left, cut to 4,096 characters. */
+  text: string;
+  truncated: boolean;
+  explanation: string;
+}
+
+/** What a search that is over says besides its results. */
+export interface SearchReport {
+  /** Whether the crib is all that speaks for the first result, and could be in it by chance: check that it makes sense. */
+  onlyCrib: boolean;
+  /** Only without a result: the texts that the crib matches first, then the most English ones. */
+  nearMisses: NearMiss[];
+  /** Only without a result. */
+  outerLayers: OuterLayers | null;
 }
 
 /** A decoder, as `listDecoders()` lists it. */
@@ -369,6 +412,17 @@ impl JsSearch {
             .map(JsSearchResult::from)
             .collect();
         to_js(&results)
+    }
+
+    /// What the search says besides its results, once it is over. It uses the search up, as
+    /// `free()` does.
+    ///
+    /// # Errors
+    ///
+    /// Throws if the search is still running.
+    #[wasm_bindgen(unchecked_return_type = "SearchReport")]
+    pub fn report(self) -> Result<JsValue, JsError> {
+        to_js(&search_report(self.search)?)
     }
 }
 
@@ -631,6 +685,94 @@ impl JsSearchProgress {
     }
 }
 
+/// A `NearMissStep`, as JavaScript gets it.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct JsReportStep {
+    /// `decoder`
+    pub decoder: String,
+    /// `key`
+    pub key: Option<String>,
+}
+
+/// `path`, as JavaScript gets it.
+fn report_steps(path: Vec<NearMissStep>) -> Vec<JsReportStep> {
+    path.into_iter()
+        .map(|NearMissStep { decoder, key }| JsReportStep { decoder, key })
+        .collect()
+}
+
+/// A `NearMiss`, as JavaScript gets it.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct JsNearMiss {
+    /// `text`
+    pub text: String,
+    /// `matchesCrib`
+    pub matches_crib: bool,
+    /// `readsBackwards`
+    pub reads_backwards: bool,
+    /// `reversed`
+    pub reversed: Option<String>,
+    /// `path`
+    pub path: Vec<JsReportStep>,
+    /// `score`
+    pub score: f64,
+    /// `rejectedBecause`
+    pub rejected_because: String,
+}
+
+impl From<NearMiss> for JsNearMiss {
+    fn from(miss: NearMiss) -> Self {
+        JsNearMiss {
+            text: miss.text,
+            matches_crib: miss.matches_crib,
+            reads_backwards: miss.reads_backwards,
+            reversed: miss.reversed,
+            path: report_steps(miss.path),
+            score: miss.score,
+            rejected_because: miss.rejected_because,
+        }
+    }
+}
+
+/// An `OuterLayers`, as JavaScript gets it.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct JsOuterLayers {
+    /// `path`
+    pub path: Vec<JsReportStep>,
+    /// `text`
+    pub text: String,
+    /// `truncated`
+    pub truncated: bool,
+    /// `explanation`
+    pub explanation: String,
+}
+
+impl From<OuterLayers> for JsOuterLayers {
+    fn from(layers: OuterLayers) -> Self {
+        JsOuterLayers {
+            path: report_steps(layers.path),
+            text: layers.text,
+            truncated: layers.truncated,
+            explanation: layers.explanation,
+        }
+    }
+}
+
+/// What a search that is over says besides its results, as JavaScript gets it.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct JsSearchReport {
+    /// `onlyCrib`
+    pub only_crib: bool,
+    /// `nearMisses`
+    pub near_misses: Vec<JsNearMiss>,
+    /// `outerLayers`
+    pub outer_layers: Option<JsOuterLayers>,
+}
+
 /// A `DecoderInfo`, as JavaScript gets it.
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -740,6 +882,27 @@ pub fn decodings(
         .into_iter()
         .map(JsDecoding::from)
         .collect())
+}
+
+/// `search.report()`, on Rust values.
+///
+/// # Errors
+///
+/// If the search is still running: its answer would only come at its end.
+pub fn search_report(search: Search) -> Result<JsSearchReport, Error> {
+    if search.state() == SearchState::Running {
+        return Err(Error("the search is still running".to_string()));
+    }
+    let answer = search.into_answer();
+    Ok(JsSearchReport {
+        only_crib: answer.only_crib,
+        near_misses: answer
+            .near_misses
+            .into_iter()
+            .map(JsNearMiss::from)
+            .collect(),
+        outer_layers: answer.outer_layers.map(JsOuterLayers::from),
+    })
 }
 
 /// `decode`, on Rust values.
@@ -1059,6 +1222,63 @@ mod tests {
         ] {
             assert!(json.get(field).is_some(), "{field}");
         }
+    }
+
+    /// The report of a whole search of `input` with the crib `regex`.
+    fn report_of(input: &str, regex: Option<&str>) -> (SearchState, JsSearchReport) {
+        let options = JsSearchOptions {
+            timeout: Some(60.0),
+            regex: regex.map(str::to_string),
+            ..JsSearchOptions::default()
+        };
+        let mut search = Search::new(input, search_options(options).unwrap()).unwrap();
+        while search.state() == SearchState::Running {
+            search.step(Duration::MAX);
+        }
+        (search.state(), search_report(search).unwrap())
+    }
+
+    #[test]
+    fn the_report_passes_on_what_isnt_an_answer() {
+        let _turn = turn();
+        // Text that Ciphey can read needs no crib to speak for it
+        let (state, report) = report_of("aGVsbG8gdGhlcmUgZ2VuZXJhbA==", Some("(?i)hello"));
+        assert_eq!(state, SearchState::Found);
+        assert!(!report.only_crib && report.near_misses.is_empty());
+        assert_eq!(report.outer_layers, None);
+
+        // Random letters: some text that a decoder makes of them has these two in it
+        let (state, report) = report_of("qzxjvkwpfmdhgtlbnrcysa", Some("(?i)the"));
+        assert_ne!(state, SearchState::Found);
+        let weak = report.near_misses.first().expect("a match by chance");
+        assert!(weak.matches_crib && weak.text.to_lowercase().contains("the"));
+        assert!(!weak.path.is_empty() && !weak.rejected_because.is_empty());
+
+        // The JSON JavaScript gets
+        let json = serde_json::to_value(&report).unwrap();
+        assert_eq!(json["onlyCrib"], false);
+        assert_eq!(json["outerLayers"], serde_json::Value::Null);
+        let first = &json["nearMisses"][0];
+        assert_eq!(first["matchesCrib"], true);
+        assert_eq!(first["reversed"], serde_json::Value::Null);
+        assert!(first["path"][0]["decoder"].is_string() && first["path"][0].get("key").is_some());
+        assert!(first["score"].is_number() && first["rejectedBecause"].is_string());
+        assert!(first["readsBackwards"].is_boolean());
+
+        // A token without the crib: its contents are certain all the same
+        let token = "eyJhbGciOiJIUzI1NiJ9.eyJ1c2VyIjoic2FtIn0.c2lnbmF0dXJl";
+        let (_, report) = report_of(token, Some("^no-such-text$"));
+        let layers = report.outer_layers.expect("the token's contents");
+        assert_eq!(layers.path[0].decoder, "JWT");
+        assert_eq!(layers.text, r#"{"user":"sam"}"#);
+        assert!(!layers.truncated && layers.explanation.contains("JSON Web Token"));
+    }
+
+    #[test]
+    fn a_running_search_has_no_report() {
+        let _turn = turn();
+        let search = Search::new("aGVsbG8=", SearchOptions::default()).unwrap();
+        assert!(search_report(search).is_err());
     }
 
     #[test]

@@ -41,8 +41,8 @@ A text is identified first, and decoded only if nobody knows what it is:
    is, so it's only named once step 3 has found nothing (`nameHash(text, true)`).
 2. **pyWhat** names formats. A match of the whole text with a rarity of 0.9 or more settles
    what the text is, and Ciphey is never asked: an AWS access key is an AWS access key, even
-   if some decoder can turn it into letters that look like words. (With a required text set
-   in Settings, the reader is after something else, so the search runs anyway.) Below that,
+   if some decoder can turn it into letters that look like words. (With a crib in the row
+   under the box, the reader is after something else, so the search runs anyway.) Below that,
    formats are loose enough to match ordinary Base64, so they're only listed as possibilities.
 3. **Ciphey** searches what pyWhat didn't know. Its plaintext is the answer. Hashes written as
    hex digits get here too: they're cracked if they're of a common password or of a word in the
@@ -51,15 +51,30 @@ A text is identified first, and decoded only if nobody knows what it is:
 The alphabet of an encoding, in any order, has each character once and nothing in it to decode.
 `src/lib/alphabets.ts` knows those, and settles them before pyWhat is asked.
 
-An example runs as soon as it's pressed.
+An example runs as soon as it's pressed, without what the row under the box has.
+
+**Answer contains**, that row, takes a known part of the answer, a crib. It's plain text, found in
+capitals and small letters alike, or with its checkbox ticked a regular expression, which is exact.
+A search, the history and a shared link only have the one regular expression that Ciphey takes
+(`src/lib/crib.ts` makes it from the row, and the row from it). Whether that is a valid one is for
+Ciphey to say (`cribIsValid()`), so a mistake is explained under the row and nothing is searched. That
+check waits until the search's worker has loaded: two workers that download the module at once can
+abort each other. New Scan clears the row. It was a setting before: what was saved there is put in
+the row once (`takeOldCrib()`).
+
+The result says what the answer had to contain, with Change, which goes back to the text and the row,
+and Search Without It. The history keeps a text's crib. A short crib is in many texts by chance, so
+Ciphey reports what only the crib speaks for apart (`search.report()` in
+[docs/wasm.md](../docs/wasm.md)). A result like that is called a possible answer, and texts that the
+search rejected are listed as Possible Answers, never as the answer.
 
 A token that only has to be read, a JSON Web Token or an origin trial token, always shows what it says
 at the top, as JSON with a line for each value. `src/lib/tokens.ts` reads it, by the rules of Ciphey's
 `src/decoders/tokens.rs` (both have the same tests), so it needs no search and no setting can hide it.
 It may have words around it ("Can you decode this?") and line breaks inside. In a longer text, such as a
-log, it's one thing among others, and that text is searched like any. With a required text set,
+log, it's one thing among others, and that text is searched like any. With a crib,
 Ciphey then looks for that in the contents, for up to 3 seconds. If it isn't in them, a line under the answer
-says so, with a button that clears it. If it's in something encoded inside them, that is under Other
+says so, with a button that clears the row, in place of the line about what it had to contain. If it's in something encoded inside them, that is under Other
 Answers.
 
 On the page it's all one tool, Ciphey. The parts it's made of are named only in the credits,
@@ -795,7 +810,12 @@ The target is WCAG 2.2 AA.
 - the history survives a reload, can be searched, opened, removed and turned off, opening a
   text leaves nothing of the last one on the page, and a long text it kept in part is whole
   again when opened; word lists, themes and settings are kept,
-  and a crib that isn't a valid regex is explained and not used;
+  and a required text from the time when it was a setting is in the row, once;
+- the row under the box takes plain text as it is, in capitals or not, and a regular expression that is
+  exact; one with a mistake is explained and not searched, also while Ciphey loads; Enter in it
+  identifies, New Scan clears it, the examples ignore it, and the history and a shared link keep it;
+  Change and Search Without It work; what only the crib speaks for is a possible answer; and a long
+  one fits at 320 px and with text twice as large;
 - a button on every page plays one key going down and coming up, and it reaches the speakers; so do
   Enter and Space, a label with its box, and a tap; a press that slides away only goes down, and a
   scroll, a disabled button, a link in a text and a click made by code are silent; no audio is asked

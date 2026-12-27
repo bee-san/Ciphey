@@ -167,6 +167,7 @@
   :is(.composer, .ai__composer) > textarea:focus-visible { outline: none; }
   :is(.composer, .ai__composer) .composer__error { margin: 0 12px 4px; }
   :is(.composer, .ai__composer) .dropzone__overlay { border-radius: calc(var(--round) - 1px); }
+  .crib-row { margin: 0 12px; }
   .composer__actions { gap: var(--large); padding: 12px; }
   .ai__composer .hint { padding: var(--large) 12px 0; }
   .chat__composer > textarea { min-height: 0; padding: 14px 18px 6px; }

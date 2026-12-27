@@ -46,6 +46,15 @@
       <textarea id="input" name="input" rows="5" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" enterkeyhint="go" placeholder="Paste any text, or drop a file here" aria-describedby="file-note input-error"></textarea>
       <p class="composer__error" id="input-error" hidden></p>
       <input type="file" id="file" aria-label="File to identify" hidden>
+      <div class="crib-row">
+        <div class="crib">
+          <label for="crib">Answer contains:</label>
+          <input type="text" id="crib" class="mono" maxlength="1000" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" enterkeyhint="go" placeholder="Such as flag{" aria-describedby="crib-error crib-hint">
+        </div>
+        <label class="crib-regex"><input type="checkbox" id="crib-regex" autocomplete="off">Regular expression</label>
+        <p class="field__error" id="crib-error" hidden></p>
+        <p class="field__hint" id="crib-hint">Optional. A known part of the answer, also called a crib. Answers without it are ignored.</p>
+      </div>
       <div class="composer__actions">
         <button type="button" class="button" id="open-file" data-icon="open">Open File…</button>
         <span class="composer__note" id="file-note">Text files, up to 65,536 characters</span>
@@ -166,12 +175,6 @@
       <div class="form__control">
         <div class="check"><input type="checkbox" role="switch" class="switch" id="top-results" aria-describedby="top-hint"><label for="top-results">Find every answer</label></div>
         <p class="field__hint" id="top-hint">Keeps searching after the first one, until the time limit.</p>
-      </div>
-      <label class="form__label" for="regex">Required text:</label>
-      <div class="form__control">
-        <input type="text" id="regex" class="mono" spellcheck="false" autocomplete="off" autocapitalize="off" maxlength="1000" placeholder="flag\{" aria-describedby="regex-hint regex-error">
-        <p class="field__hint" id="regex-hint">A regular expression, also called a crib. While it is set, nothing else counts as an answer, including the word lists.</p>
-        <p class="field__error" id="regex-error" hidden></p>
       </div>
 
       <h2>Identification</h2>

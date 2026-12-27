@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { identifies } from "../../src/decode/keys";
 import { nameAlphabet } from "../../src/lib/alphabets";
 import { hashList, nameHash } from "../../src/lib/hashes";
@@ -6,8 +6,8 @@ import { pairs, rule } from "../../src/lib/how";
 import { acceptedAs, explain, identifyByFormat, identifyLocally, insideMatches } from "../../src/lib/identity";
 import { BOX, edges, layout } from "../../src/lib/layout";
 import type { DecodeResult, IdentifyMatch } from "../../src/lib/protocol";
-import { answerOf, capped, chainTo, Graft, groupByDay, MAX_SESSIONS, newSession, parseHistory, type Session, summary, Tree, trimmed } from "../../src/lib/session";
-import { activeWords, addWords, DEFAULTS, parseLists, parseSettings, parseTags, wordsOf } from "../../src/lib/settings";
+import { answerOf, capped, chainTo, forgetAnswers, Graft, groupByDay, MAX_SESSIONS, newSession, parseHistory, type Session, summary, Tree, trimmed } from "../../src/lib/session";
+import { activeWords, addWords, DEFAULTS, loadSettings, parseLists, parseSettings, parseTags, saveSettings, takeOldCrib, wordsOf } from "../../src/lib/settings";
 import { stepList } from "../../src/lib/step-list";
 
 const match = (name: string, matched: string, rarity: number): IdentifyMatch => ({
@@ -226,6 +226,19 @@ describe("Session", () => {
   });
 });
 
+describe("a search without its crib", () => {
+  it("starts from the same texts, and none of the answers", () => {
+    const { session, tree } = searched();
+    const texts = session.nodes.map((n) => n.text);
+    session.ending = "found";
+    session.possible = [{ text: "a", chain: "b" }];
+    forgetAnswers(tree);
+    expect(session).toMatchObject({ answers: [], possible: [], ending: null, identity: null });
+    expect(session.nodes.map((n) => n.text)).toEqual(texts);
+    expect(session.nodes.some((n) => n.plain !== undefined || (n.onPath && n.parent !== null))).toBe(false);
+  });
+});
+
 describe("history", () => {
   it("comes back from storage as it was", () => {
     const { session } = searched();
@@ -233,6 +246,20 @@ describe("history", () => {
     session.identity = { label: "JSON Web Token", kind: "text", about: "x" };
     const [back] = parseHistory(JSON.parse(JSON.stringify([trimmed(session)])));
     expect(back).toEqual(session);
+  });
+  it("keeps the crib, a possible answer and the texts that could be one", () => {
+    const { session } = searched();
+    session.ending = "found";
+    session.crib = "(?i)in";
+    session.possible = [{ text: "xinx", chain: "Caesar → Reverse" }];
+    const answer = answerOf(session);
+    if (answer) answer.weak = true;
+    const [back] = parseHistory(JSON.parse(JSON.stringify([trimmed(session)])));
+    expect(back).toEqual(session);
+    expect(back && answerOf(back)?.weak).toBe(true);
+    // From before there were any, and what isn't one
+    const [old] = parseHistory([{ id: "a", at: 1, input: "x", nodes: [], possible: [{ text: 1 }, null, { text: "a", chain: "b" }], crib: 5 }]);
+    expect(old).toMatchObject({ crib: "", possible: [{ text: "a", chain: "b" }] });
   });
   it("keeps every path and a few of the other texts, cut short", () => {
     const session = newSession("s", 1, "x", null);
@@ -320,10 +347,24 @@ describe("stepList", () => {
 });
 
 describe("settings", () => {
+  afterEach(() => vi.unstubAllGlobals());
   it("takes only values that make sense from storage", () => {
     expect(parseSettings(null)).toEqual(DEFAULTS);
     expect(parseSettings({ timeout: 900, sensitivity: "max", minRarity: "1", ignore: ["URL", 3], keepHistory: false, regex: 4 })).toEqual({ ...DEFAULTS, ignore: ["URL"], keepHistory: false });
     expect(parseLists([{ name: "a", words: ["x", 1] }, { name: "empty", words: [] }, 7])).toEqual([{ name: "a", typed: false, on: true, words: ["x"] }]);
+  });
+  it("hands the required text over to the row once, and not before", () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) });
+    expect(takeOldCrib()).toBe("");
+    expect(kept.size).toBe(0);
+    kept.set("ciphey-settings", JSON.stringify({ timeout: 9, regex: "flag\\{" }));
+    // A shared link was opened first, and a setting changed: it's still to be handed over
+    saveSettings({ ...loadSettings(), timeout: 8 });
+    expect(takeOldCrib()).toBe("flag\\{");
+    expect(takeOldCrib()).toBe("");
+    expect(loadSettings()).toEqual({ ...DEFAULTS, timeout: 8 });
+    expect(JSON.parse(kept.get("ciphey-settings") ?? "")).not.toHaveProperty("regex");
   });
   it("reads word lists line by line and adds them up", () => {
     expect(wordsOf(" one \r\ntwo\n\none\n")).toEqual(["one", "two"]);

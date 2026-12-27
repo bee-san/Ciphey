@@ -58,6 +58,37 @@ export interface DecodeResult {
   nodeId: number | null;
 }
 
+/** A decoder on the way to a text of a `SearchReport`. */
+export interface ReportStep {
+  decoder: string;
+  key: string | null;
+}
+
+/** A text the search rejected: a clue, not an answer. */
+export interface NearMiss {
+  /** Cut to 120 characters, or to 1,000 for the best one that the crib matches. */
+  text: string;
+  /** Whether the crib matches it. Nothing else speaks for it, and it could match by chance. */
+  matchesCrib: boolean;
+  readsBackwards: boolean;
+  /** The text turned round, if it reads backwards. */
+  reversed: string | null;
+  path: ReportStep[];
+  /** How English it is, from 0 (chance) to 1 (like a sentence). */
+  score: number;
+  rejectedBecause: string;
+}
+
+/** What a search that is over says besides its results (docs/wasm.md). */
+export interface SearchReport {
+  /** Whether the crib is all that speaks for the first result, and could be in it by chance. */
+  onlyCrib: boolean;
+  /** Without a result: the texts that the crib matches first, then the most English ones. */
+  nearMisses: NearMiss[];
+  /** Without a result: layers that are certainly right, though what is inside couldn't be read. */
+  outerLayers: { path: ReportStep[]; text: string; truncated: boolean; explanation: string } | null;
+}
+
 /** A node of the search tree: the input (id 0) or the output of a decoder. */
 export interface TreeNode {
   id: number;
@@ -96,6 +127,8 @@ export interface SearchUpdate {
   nodes: TreeNode[];
   /** Plaintexts new since the last update. */
   results: DecodeResult[];
+  /** With the last update, if the search came to its end. */
+  report?: SearchReport;
   /** The bytes of WebAssembly memory the module holds (it never gives any back). */
   memoryBytes?: number;
 }

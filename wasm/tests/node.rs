@@ -107,6 +107,22 @@ fn search_steps_report_the_tree_and_the_answer() {
 }
 
 #[test]
+fn a_search_that_is_over_has_a_report() {
+    let base64 = "aGVsbG8gdGhlcmUgZ2VuZXJhbA==";
+    let running = JsSearch::new(base64, None).unwrap();
+    assert!(running.report().is_err());
+
+    let mut search = JsSearch::new(base64, options(json!({"timeout": 30}))).unwrap();
+    while search.status() == "running" {
+        search.step(f64::INFINITY).unwrap();
+    }
+    assert_eq!(
+        json(search.report().unwrap()),
+        json!({"onlyCrib": false, "nearMisses": [], "outerLayers": null})
+    );
+}
+
+#[test]
 fn decode_returns_the_answer_or_null() {
     let found = json(decode("aGVsbG8gdGhlcmUgZ2VuZXJhbA==", None).unwrap());
     assert_eq!(found["plaintext"], "hello there general");
