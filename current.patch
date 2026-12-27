@@ -15,32 +15,33 @@ index a64e5879..da1aa1e7 100644
  # benchmark's data has Gutenberg prose and other languages; the n-gram tables are binary
  # counts, letter sequences and word lists (with archaic words like "fro"); and the CTF
 diff --git a/Cargo.lock b/Cargo.lock
-index 830e3893..f8d0cd81 100644
+index 6be91ee1..84671519 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
-@@ -1040,8 +1040,7 @@ dependencies = [
+@@ -1040,9 +1040,9 @@ dependencies = [
+ 
  [[package]]
  name = "gibberish-or-not"
- version = "6.0.0"
--source = "registry+https://github.com/rust-lang/crates.io-index"
+-version = "6.0.0"
++version = "6.1.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
 -checksum = "833a7e9f0dc442dbf115c538902f5b59ab968e6aab7b6feee06d7a176168079a"
-+source = "git+https://github.com/bee-san/gibberish-or-not?rev=c03ccb60345fabd551be063b4c7b14a39ad8fd15#c03ccb60345fabd551be063b4c7b14a39ad8fd15"
++checksum = "12c9875825bd86a69a95bcc6e7a8882ba79585e21f668ba98c9878593eae2f9b"
  dependencies = [
   "once_cell",
   "phf",
 diff --git a/Cargo.toml b/Cargo.toml
-index c1de077a..74a5f2e3 100644
+index 34121af8..d308fdbc 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -42,8 +42,9 @@ mcp = ["dep:memory-stats", "dep:png", "dep:resvg", "dep:rmcp", "dep:rmcp-macros"
+@@ -42,8 +42,8 @@ mcp = ["dep:memory-stats", "dep:png", "dep:resvg", "dep:rmcp", "dep:rmcp-macros"
  chrono = "0.4.45"
  termcolor = "1.4"
  # Is a text natural language? One feature per language pack: Ciphey compiles in the ones
 -# measured in docs/plaintext-detection.md ("Languages"); 6.0 ships English only
 -gibberish-or-not = { version = "6", default-features = false, features = ["en"] }
-+# measured in docs/plaintext-detection.md ("Languages"). A pack that this version of
-+# gibberish-or-not doesn't have is a feature that does nothing
-+gibberish-or-not = { git = "https://github.com/bee-san/gibberish-or-not", rev = "c03ccb60345fabd551be063b4c7b14a39ad8fd15", default-features = false, features = ["en", "es", "fr", "de", "it", "pt", "nl", "pl", "tr", "ru", "zh", "ja", "ko"] }
++# measured in docs/plaintext-detection.md ("Languages")
++gibberish-or-not = { version = "6.1", default-features = false, features = ["en", "es", "fr", "de", "it", "pt", "nl", "pl", "tr", "ru", "zh", "ja", "ko"] }
  lazy-regex = "3.6.0"
  lazy_static = "1.4.0"
  log = "0.4"
@@ -146,158 +147,178 @@ index f65d55a2..33f24c35 100644
  gibberish-or-not's NOTICE has the details.
  
  Soundex cracker
-diff --git a/src/agent/guard.rs b/src/agent/guard.rs
-index a58335f4..96c9fe6a 100644
---- a/src/agent/guard.rs
-+++ b/src/agent/guard.rs
-@@ -42,11 +42,10 @@
- use std::ops::Range;
- use std::time::Duration;
+diff --git a/docs/benchmark-e2e.md b/docs/benchmark-e2e.md
+index 68a6f28f..bab200be 100644
+--- a/docs/benchmark-e2e.md
++++ b/docs/benchmark-e2e.md
+@@ -627,25 +627,27 @@ Base64, the other as hex (2026-12-23, `run.py` with its defaults on a GitHub Act
+ "Perfect packs" is a build whose checker accepts exactly these 24 sentences, so it shows how
+ many of the cases Ciphey's own rules let a language pack answer.
  
--use gibberish_or_not::is_word;
- use serde::{Deserialize, Serialize};
- use unicode_normalization::UnicodeNormalization;
+-| language | baseline (2026-11-04) | 0.13.0 | 0.13.0, perfect packs | now, perfect packs |
+-|---|---:|---:|---:|---:|
+-| German | 1/3 | 3/3 | 3/3 | 3/3 |
+-| French | 3/3 | 3/3 | 3/3 | 3/3 |
+-| Spanish | 3/3 | 1/3 | 3/3 | 3/3 |
+-| Italian | 1/3 | 3/3 | 3/3 | 3/3 |
+-| Portuguese | 0/3 | 0/3 | 3/3 | 3/3 |
+-| Dutch | 0/3 | 0/3 | 3/3 | 3/3 |
+-| Polish | 0/3 | 0/3 | 0/3 | 3/3 |
+-| Turkish | 0/3 | 0/3 | 3/3 | 3/3 |
+-| Russian | 0/3 | 0/3 | 1/3 | 3/3 |
+-| Chinese | 0/3 | 0/3 | 1/3 | 3/3 |
+-| Japanese | 0/3 | 0/3 | 1/3 | 3/3 |
+-| Korean | 0/3 | 0/3 | 2/3 | 3/3 |
+-| **all** | **8/36** | **10/36** | **26/36** | **36/36** |
++| language | baseline (2026-11-04) | 0.13.0 | 0.13.0, perfect packs | now, perfect packs | now, gibberish-or-not's packs |
++|---|---:|---:|---:|---:|---:|
++| German | 1/3 | 3/3 | 3/3 | 3/3 | 3/3 |
++| French | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
++| Spanish | 3/3 | 1/3 | 3/3 | 3/3 | 3/3 |
++| Italian | 1/3 | 3/3 | 3/3 | 3/3 | 3/3 |
++| Portuguese | 0/3 | 0/3 | 3/3 | 3/3 | 3/3 |
++| Dutch | 0/3 | 0/3 | 3/3 | 3/3 | 3/3 |
++| Polish | 0/3 | 0/3 | 0/3 | 3/3 | 3/3 |
++| Turkish | 0/3 | 0/3 | 3/3 | 3/3 | 3/3 |
++| Russian | 0/3 | 0/3 | 1/3 | 3/3 | 3/3 |
++| Chinese | 0/3 | 0/3 | 1/3 | 3/3 | 3/3 |
++| Japanese | 0/3 | 0/3 | 1/3 | 3/3 | 3/3 |
++| Korean | 0/3 | 0/3 | 2/3 | 3/3 | 3/3 |
++| **all** | **8/36** | **10/36** | **26/36** | **36/36** | **36/36** |
  
--use crate::checkers::english::is_convincing;
-+use crate::checkers::english::{is_convincing, is_word};
- use crate::detection::{detect_plaintext, DetectOptions};
+ Without packs the answers are 0.13.0's: gibberish-or-not 6.0 has only an English one, which
+-takes some French, German, Italian and Spanish text. What a new pack has to show is in
+-[plaintext-detection.md](plaintext-detection.md#adding-a-pack).
++takes some French, German, Italian and Spanish text. With the 12 packs (2026-12-25) the whole
++corpus went from 330 to 356 of 376 right, and no other case changed. Results on more text, and
++what a new pack has to show, are in
++[plaintext-detection.md](plaintext-detection.md#what-the-packs-change).
  
- use super::decode::{DecodeOutput, DecodeStatus, DecodeStep};
+ ### Transpositions of other languages
+ 
+diff --git a/docs/limits.md b/docs/limits.md
+index 9a09ebc1..e4a640cf 100644
+--- a/docs/limits.md
++++ b/docs/limits.md
+@@ -1,6 +1,6 @@
+ # Good to know
+ 
+-- Plaintext detection isn't perfect. Text that isn't English is often missed (transpositions of Catalan, Spanish, French, Italian, Portuguese, German and Dutch are found), and a near-miss key (Vigenère in particular) can still produce text that passes for English. [#1031](https://github.com/bee-san/Ciphey/issues/1031) has the evaluation. If you know anything about the answer, a crib (`-r`) or a wordlist helps a lot.
++- Plaintext detection isn't perfect. It knows English and, for text of 8 letters or more (12 behind a cipher), Spanish, French, German, Italian, Portuguese, Dutch, Polish, Turkish, Russian, Chinese, Japanese and Korean. A near-miss key (Vigenère in particular) can still produce text that passes for English. [#1031](https://github.com/bee-san/Ciphey/issues/1031) has the evaluation. If you know anything about the answer, a crib (`-r`) or a wordlist helps a lot.
+ - A flag whose prefix isn't a flag word (`SEKAI{…}` rather than `…CTF{…}` or `flag{…}`) looks the same as its own Caesar shifts, so under Caesar, ROT13 or Atbash Ciphey can't tell which one is right. Give it the format as a crib: `-r 'SEKAI\{'`.
+ - Text behind binary data (a signature, a length) in Base64 or hex is only found if it is a whole JSON object that ends where the data ends. Other readable text isn't, because a rule for it gives cut-off answers: of 468 English sentences in Windows-1252 with one curly quote or accent, it would have answered 343 with only what comes after that character.
+ - If a cached answer is wrong, delete `~/.ciphey/database.sqlite` to clear the cache.
+diff --git a/docs/plaintext-detection.md b/docs/plaintext-detection.md
+index 35a16738..8dbc1978 100644
+--- a/docs/plaintext-detection.md
++++ b/docs/plaintext-detection.md
+@@ -462,16 +462,53 @@ decoders that make most of it are careful about what they ask:
+ 
+ ## Languages
+ 
+-gibberish-or-not has one Cargo feature per language pack, and Ciphey compiles in the ones
+-it accepts text in (`gibberish-or-not`'s `features` in `Cargo.toml`): English only, as
+-gibberish-or-not 6.0 ships English only. The English checker asks the other languages' packs
+-about text its English rules reject (rules 2, 3 and 5 to 7 above) and about text it leaves to
+-gibberish-or-not, and reports their language (`Words (Spanish)`). Decoder output (rule 1) is
+-rejected in every language.
+-
+-French, German, Spanish and other Latin-script sentences are partly accepted already:
+-gibberish-or-not's English pack accepts many of them, labelled English, when the
+-other-language exemption (rule 7) lets them through.
++gibberish-or-not has one Cargo feature per language pack, and Ciphey compiles in all 13:
++English, Spanish, French, German, Italian, Portuguese, Dutch, Polish, Turkish, Russian,
++Chinese, Japanese and Korean (`gibberish-or-not`'s `features` in `Cargo.toml`). The English
++checker asks the other languages' packs about text its English rules reject (rules 2, 3 and 5
++to 7 above) and about text it leaves to gibberish-or-not, and reports their language
++(`Words (Spanish)`). Decoder output (rule 1) is rejected in every language.
++
++Only the English pack says what an English word is (`is_word` in `src/checkers/english.rs`).
++gibberish-or-not's own `is_word` looks in every list, where `maet` and `dias` are words too.
++
++### Junk that is language by chance
++
++With twelve more languages, more of what a search asks about is language by chance, so text in
++another language has to pass `is_plausible_in_another_language` as well:
++
++- **Length**: at least 8 letters, and 12 at Low, which is what the ciphers check with. A
++  Chinese, Japanese or Korean character counts as two. Of the 311 affine keys of a text of 8 to
++  11 letters, one or more makes another language of one text in seven.
++- **No repetitions**: patterns (`lezepnmalezepnma`) and text of two or three different letters.
++- **No encoding**: Core Socialist Values, Zalgo text and domains with an `xn--` label.
++
++### What the packs change
++
++Whole searches (`ciphey -d -c 10`), master against the same commit with the packs, on inputs
++made from gibberish-or-not's test split (sentences, text without spaces, phrases; plain, Base64,
++hex, reversed, and Caesar and Atbash for the Latin alphabet), 2026-12-25:
++
++| language | inputs | English pack only | all packs |
++|---|---:|---:|---:|
++| Spanish | 240 | 12.1% | 87.5% |
++| French | 240 | 53.3% | 90.4% |
++| German | 240 | 19.6% | 93.8% |
++| Italian | 240 | 34.2% | 96.2% |
++| Portuguese | 240 | 6.2% | 92.1% |
++| Dutch | 240 | 9.6% | 94.6% |
++| Polish | 240 | 2.5% | 90.4% |
++| Turkish | 240 | 0% | 91.7% |
++| Russian | 160 | 0% | 91.2% |
++| Chinese | 120 | 0% | 70.0% |
++| Japanese | 120 | 0% | 75.8% |
++| Korean | 120 | 0% | 86.7% |
++
++Sentences are found 95% of the time and phrases 73%, mostly because many are under the least
++length. Wrong answers to these inputs went from 64 to 24. On text without a plaintext they went
++from 83 to 69 of 1,410, because the packs together reject some junk that the English one alone
++takes, and corpus v1's 39 `no_answer` cases still have none. English didn't change: 352
++sentences behind 44 stacks of ciphers went from 332 to 333 right.
+ 
+ ### What Ciphey's rules leave of a language
+ 
+@@ -552,15 +589,16 @@ one binary passes whatever it answers. Compare two binaries and read the table.
+ 
+ What a pack changes besides the feature in `Cargo.toml`:
+ 
+-- `other_languages_are_reported` in `src/checkers/english.rs` asserts that Ciphey ships
+-  English only.
++- `the_packs_know_their_languages` in `src/checkers/english.rs` needs a sentence or two.
+ - `NOTICE` lists the sources of each pack's data, which can need attribution (Tatoeba is
+   CC BY).
+-- The size of the binary and of the site's WebAssembly module: up to 400 KB per pack.
+-- Short answers behind a cipher: with the Spanish pack, `hi mom` in decimal codes was answered
+-  with its Caesar shift `no sus`.
++- The size of the binary and of the site's WebAssembly module: about 400 KB per pack, and it
++  hardly compresses.
++- Tests whose text isn't English, or isn't language by design, can find it accepted.
+ - The time per check: most of what a search checks is junk, and each junk text that the
+-  quadgram veto rejects now goes to the other packs' own first test.
++  quadgram veto rejects now goes to the other packs' own first test. With twelve packs the
++  English checker's median went from 0.8 to 2.7 µs, and a search that takes 0.07 s takes 3 to
++  4% longer.
+ 
+ ## The quadgram model
+ 
+@@ -750,10 +788,10 @@ Base64 (a crib finds all five), and #1031's Vigenère sentence, which is found s
+ 
+ ## Known weaknesses
+ 
+-- **Other languages** are mostly missed, except behind a
+-  [transposition](#other-languages-behind-a-transposition): French, German and Spanish sentences pass only
+-  when gibberish-or-not's English pack takes them (31% of the informational set at Medium),
+-  until their own packs are measured and compiled in ([Languages](#languages)).
++- **Other languages** ([Languages](#languages)): text under 8 letters isn't accepted, nor under 12
++  behind a cipher (`Guten Tag` in Base64 is found, in ROT13 it isn't). The evidence that chooses
++  between answers is English only: reversed text can be answered with its words in the opposite
++  order (`Kaufland kein es gibt`, about 1 in 50), or without spaces as it is.
+ - **Short plaintext**: a word of one letter is never accepted, and one of two or three letters
+   only behind encodings ([Short words](#short-words)), not behind a cipher: `jr` can be `go`
+   or `we`, and only a crib can tell. So corpus v1's `short.04` isn't found. Four-letter words
 diff --git a/src/checkers/english.rs b/src/checkers/english.rs
-index f169718e..471249d0 100644
+index be5c7208..99e31bae 100644
 --- a/src/checkers/english.rs
 +++ b/src/checkers/english.rs
-@@ -1,10 +1,13 @@
- use crate::checkers::checker_result::CheckResult;
- use crate::checkers::lemmeknow_checker::{has_control_characters, is_ctf_flag_shaped};
-+use crate::decoders::core_socialist_values_decoder::is_core_socialist_values;
-+use crate::decoders::evidence::repetition_per_letter;
- use crate::decoders::nato_phonetic_decoder::decode_nato;
- use crate::decoders::pig_latin_decoder::is_pig_latin;
- use crate::decoders::xxencode_decoder::is_xxencoded_file;
-+use crate::decoders::zalgo_text_decoder::is_zalgo;
- use crate::storage::ngrams::{is_short_word, quadgram_score, quadgram_score_and_letters};
--use gibberish_or_not::{is_word, Detector, Lang, Sensitivity};
-+use gibberish_or_not::{Detector, Lang, Sensitivity};
- use once_cell::sync::Lazy;
- use pywhat::Identifier;
- 
-@@ -145,6 +148,59 @@ fn ask_packs(packs: Packs, text: &str, sensitivity: Sensitivity) -> Option<Lang>
-         Packs::Others => &OTHER_LANGUAGE_DETECTOR,
-     };
-     language(detector, text, sensitivity)
-+        .filter(|&found| found == Lang::En || is_plausible_in_another_language(text, sensitivity))
-+}
-+
-+/// Whether `text`, which a pack of [`OTHER_LANGUAGES`] accepts, can be an answer. With twelve
-+/// more languages, more of what a search asks about is language by chance:
-+///
-+/// * **Short text.** Of the 311 affine keys of a text of 8 to 11 letters, one or more makes
-+///   German, Polish ... of one text in seven, and from 12 letters on of one in 200. So Low, what
-+///   the ciphers check with, asks for [`OTHER_LANGUAGE_MIN_LETTERS_LOW`] letters, and the others
-+///   for [`OTHER_LANGUAGE_MIN_LETTERS`]. A Chinese, Japanese or Korean character counts as two.
-+/// * **Repetitions**: patterns and text of a few different letters (`nneeneenenneeneneneenn`),
-+///   see [`repetition_per_letter`].
-+/// * **Encodings that are words**: the twelve Core Socialist Values are Chinese, Zalgo text is
-+///   words with marks on them, and a domain name with an `xn--` label has other labels.
-+fn is_plausible_in_another_language(text: &str, sensitivity: Sensitivity) -> bool {
-+    let letters: usize = text
-+        .chars()
-+        .filter(|c| c.is_alphabetic())
-+        .map(|c| if is_cjk(c) { 2 } else { 1 })
-+        .sum();
-+    let least = match sensitivity {
-+        Sensitivity::Low => OTHER_LANGUAGE_MIN_LETTERS_LOW,
-+        Sensitivity::Medium | Sensitivity::High => OTHER_LANGUAGE_MIN_LETTERS,
-+    };
-+    letters >= least
-+        && repetition_per_letter(text) <= OTHER_LANGUAGE_MAX_REPETITION
-+        && !is_zalgo(text)
-+        && !is_core_socialist_values(text)
-+        && !has_punycode_label(text)
-+}
-+
-+/// See [`is_plausible_in_another_language`].
-+const OTHER_LANGUAGE_MIN_LETTERS: usize = 8;
-+
-+/// See [`is_plausible_in_another_language`].
-+const OTHER_LANGUAGE_MIN_LETTERS_LOW: usize = 12;
-+
-+/// Between writing (0.31 at most) and patterns (0.6 at least), see [`repetition_per_letter`].
-+const OTHER_LANGUAGE_MAX_REPETITION: f64 = 0.4;
-+
-+/// Whether `c` is a Han character, kana or Hangul syllable.
-+fn is_cjk(c: char) -> bool {
-+    matches!(c, '\u{3040}'..='\u{30FF}' | '\u{3400}'..='\u{9FFF}' | '\u{AC00}'..='\u{D7AF}' | '\u{F900}'..='\u{FAFF}' | '\u{20000}'..='\u{3FFFF}')
-+}
-+
-+/// Whether a label of a domain name in `text` starts with `xn--`: it is Punycode to decode.
-+fn has_punycode_label(text: &str) -> bool {
-+    text.split(|c: char| !c.is_ascii_alphanumeric() && c != '-')
-+        .any(|label| {
-+            label
-+                .get(..4)
-+                .is_some_and(|prefix| prefix.eq_ignore_ascii_case("xn--"))
-+        })
- }
- 
- /// What the checker reports text in `language` as: `Words` for English, `Words (French)`
-@@ -157,6 +213,12 @@ pub(crate) fn words_in(language: Lang) -> String {
-     }
- }
- 
-+/// Whether `description`, of a checker's result, is that of text in another language than
-+/// English, see [`words_in`].
-+pub(crate) fn is_in_another_language(description: &str) -> bool {
-+    description.starts_with("Words (")
-+}
-+
- /// given an input, check every item in the array and return true if any of them match
- impl Check for Checker<EnglishChecker> {
-     fn new() -> Self {
-@@ -197,12 +259,6 @@ impl Check for Checker<EnglishChecker> {
-     }
- }
- 
--/// Whether `text` reads as English, or another of Ciphey's languages, at `sensitivity`.
--/// See [`EnglishChecker`].
--pub(crate) fn is_english(text: &str, sensitivity: Sensitivity) -> bool {
--    identify(text, sensitivity).is_some()
--}
--
- /// The language `text` is written in at `sensitivity`, if it is natural language: see
- /// [`EnglishChecker`].
- pub(crate) fn identify(text: &str, sensitivity: Sensitivity) -> Option<Lang> {
-@@ -248,7 +304,14 @@ fn identify_with(
-         if quadgram_score(trimmed).is_some_and(|score| score < quadgram_veto(sensitivity)) {
-             return ask(Packs::Others, text);
-         }
--        return ask(Packs::All, trimmed);
-+        // A word that English shares with another language (`restaurant`) is English here
-+        return ask(Packs::All, trimmed).map(|language| {
-+            if language != Lang::En && is_word(trimmed) {
-+                Lang::En
-+            } else {
-+                language
-+            }
-+        });
-     }
- 
-     let words: Vec<&str> = normalised.split(' ').collect();
-@@ -780,6 +843,12 @@ fn word_coverage(letters: &str, min_length: usize) -> f64 {
-     1.0 - uncovered[letters.len()] as f64 / letters.len() as f64
- }
- 
-+/// Whether `word`, in any case, is in gibberish-or-not's English word list. Its own `is_word`
-+/// looks in the list of every language compiled in, where `maet` and `dias` are words too.
-+pub(crate) fn is_word(word: &str) -> bool {
-+    ENGLISH_DETECTOR.word_language(word).is_some()
-+}
-+
- /// Whether `letters` (lower case ASCII letters) is a run of English words, such as
- /// `meetmeatnoon`.
- fn splits_into_words(letters: &str) -> bool {
-@@ -1284,12 +1353,125 @@ mod tests {
+@@ -1447,12 +1447,61 @@ mod tests {
          );
          assert_eq!(words_in(Lang::Fr), "Words (French)");
          assert_eq!(words_in(Lang::En), "Words");
@@ -358,350 +379,9 @@ index f169718e..471249d0 100644
 +        }
 +    }
 +
-+    #[test]
-+    fn junk_is_not_another_language() {
-+        let plausible = |text| is_plausible_in_another_language(text, Sensitivity::Medium);
-+        for text in [
-+            "Hallo Welt",
-+            "Dzień dobry",
-+            "Questa sera andiamo a cena da mia nonna.",
-+            "questaseraandiamoacenadamianonna",
-+            "Завтра утром мы поедем на поезде в Москву.",
-+            "明日の朝、駅で友達に会います。",
-+            "여보세요",
-+        ] {
-+            assert!(plausible(text), "{text}");
-+        }
-+        for text in [
-+            // Too short
-+            "",
-+            "E EEN",
-+            "otra",
-+            "si sus",
-+            "日本",
-+            // Repetitions, and few different letters
-+            "lezepnmalezepnmalezepnmalezepnmalez",
-+            "nneeneenenneeneneneenn",
-+            "aimalamillalalliiaimlllaliilmamalimmmiialiilim",
-+            // Encodings
-+            "hello.xn--mller-kva.example.com",
-+            "h\u{34c}e\u{32c}l\u{32b}l\u{36c}o\u{36a} \u{32e}w\u{34e}o\u{359}r\u{342}l\u{327}d\u{353}",
-+            "公正爱国公正平等公正友善公正公正友善公正公正诚信平等文明富强法治法治公正诚信平等法治文明公正诚信文明公正自由",
-+        ] {
-+            assert!(!plausible(text), "{text}");
-+        }
-+        // The ciphers check with Low, and make short words of any text with one of their keys
-+        for text in ["DVONCAYRIM", "don ieeb der"] {
-+            assert!(plausible(text), "{text}");
-+            assert!(
-+                !is_plausible_in_another_language(text, Sensitivity::Low),
-+                "{text}"
-+            );
-+        }
-+    }
-+
-+    #[test]
-+    fn words_are_looked_up_in_english_only() {
-+        for word in ["team", "Said", "RESTAURANT"] {
-+            assert!(is_word(word), "{word}");
-+        }
-+        // Dutch, Spanish and German
-+        for word in ["maet", "dias", "wenk", "bahnhof"] {
-+            assert!(!is_word(word), "{word}");
-+        }
-+        // English written backwards
-+        for text in ["taht wenk eh", "dias eh", "maet"] {
-+            assert!(!english(text, Sensitivity::Medium), "{text}");
-+        }
-+        for word in ["restaurant", "question", "envelope"] {
-+            assert_eq!(
-+                identify(word, Sensitivity::Medium),
-+                Some(Lang::En),
-+                "{word}"
-+            );
-+        }
-+    }
-+
      #[test]
-     fn every_language_reaches_its_pack() {
-         let ask = |text, sensitivity| {
-diff --git a/src/checkers/mod.rs b/src/checkers/mod.rs
-index 1bfb1ab1..55ac6a2c 100644
---- a/src/checkers/mod.rs
-+++ b/src/checkers/mod.rs
-@@ -124,11 +124,11 @@ pub(crate) fn identify_plaintext(text: &str, sensitivity: Sensitivity) -> Option
-             "Common Password".to_string(),
-         ));
-     }
--    if english::is_english(text, sensitivity) {
-+    if let Some(language) = english::identify(text, sensitivity) {
-         return Some(Identification::by(
-             &*ENGLISH_CHECKER,
-             "EnglishChecker",
--            "Words".to_string(),
-+            english::words_in(language),
-         ));
-     }
-     if let Some(description) = code_checker::identify(text) {
-diff --git a/src/decoders/burrows_wheeler_decoder.rs b/src/decoders/burrows_wheeler_decoder.rs
-index 780d28e0..400f3a95 100644
---- a/src/decoders/burrows_wheeler_decoder.rs
-+++ b/src/decoders/burrows_wheeler_decoder.rs
-@@ -36,10 +36,11 @@ use super::interface::{Crack, Decoder};
- use super::redefence_decoder::{ciphertext, is_made_of_words};
- use super::route_transposition_decoder::word_coverage;
- use crate::checkers::checker_result::CheckResult;
-+use crate::checkers::english::is_word;
- use crate::checkers::lemmeknow_checker::is_marked_ctf_flag;
- use crate::checkers::CheckerTypes;
- use crate::storage::ngrams::{is_short_word, quadgram_score, quadgram_score_and_letters};
--use gibberish_or_not::{is_word, Sensitivity};
-+use gibberish_or_not::Sensitivity;
- use log::{debug, trace};
- use std::iter;
- 
-diff --git a/src/decoders/core_socialist_values_decoder.rs b/src/decoders/core_socialist_values_decoder.rs
-index 9f758225..f51ae928 100644
---- a/src/decoders/core_socialist_values_decoder.rs
-+++ b/src/decoders/core_socialist_values_decoder.rs
-@@ -209,6 +209,11 @@ fn decode_core_socialist_values(text: &str) -> Option<Vec<u8>> {
-     Some(bytes)
- }
- 
-+/// Whether `text` is Core Socialist Values code. The twelve values are words of Chinese.
-+pub(crate) fn is_core_socialist_values(text: &str) -> bool {
-+    decode_core_socialist_values(text).is_some()
-+}
-+
- /// Where `c` is in 富强民主文明和谐自由平等公正法治爱国敬业诚信友善 (0 to 23), so the value
- /// for digit `d` is the characters at `2d` and `2d + 1`. `None` for any other character.
- fn char_index(c: char) -> Option<u8> {
-diff --git a/src/decoders/evidence.rs b/src/decoders/evidence.rs
-index cfe80125..8e1ef7ba 100644
---- a/src/decoders/evidence.rs
-+++ b/src/decoders/evidence.rs
-@@ -25,9 +25,10 @@
- //! `noitisopporehrofootnosaerrehtonasawereht`.
- 
- use super::soundex_decoder::frequent_word;
-+use crate::checkers::english::is_word;
- use crate::storage::ngrams::LetterRun;
--use gibberish_or_not::is_word;
- use std::collections::HashMap;
-+use std::hash::Hash;
- 
- /// Only this many letters at the start are looked at. They are plenty.
- const MAX_LETTERS: usize = 1000;
-@@ -74,6 +75,23 @@ fn at_random(count: usize) -> f64 {
-     -26f64.log10() * count as f64
- }
- 
-+/// How much likelier each letter of `text`, in any alphabet, is as a repetition of what came before
-+/// it than at random, as a power of ten. It is near 0 for writing: of 14,000 texts in 12 languages
-+/// the highest had 0.31. Patterns (`lezepnmalezepnma`) and texts of two or three different letters
-+/// have 0.6 or more.
-+pub(crate) fn repetition_per_letter(text: &str) -> f64 {
-+    let letters: Vec<char> = text
-+        .chars()
-+        .filter(|c| c.is_alphabetic())
-+        .flat_map(char::to_lowercase)
-+        .take(MAX_LETTERS)
-+        .collect();
-+    let likeliest = (0..=2)
-+        .map(|before| repeated(&letters, before))
-+        .fold(f64::NEG_INFINITY, f64::max);
-+    (likeliest - at_random(letters.len())) / letters.len().max(1) as f64
-+}
-+
- /// log10 of the probability of the likeliest way to divide `letters` (lower case) into words and
- /// runs of unknown letters.
- fn as_words(letters: &str) -> f64 {
-@@ -104,8 +122,8 @@ fn word_probability(word: &str) -> Option<f64> {
- /// log10 of the probability of `letters` if each is one that already followed the `before` letters
- /// in front of it, the more often the likelier. It doesn't matter which letters they are, so it is
- /// the same for a text and its encryption with any alphabet.
--pub(super) fn repeated(letters: &[u8], before: usize) -> f64 {
--    let mut followers: HashMap<&[u8], HashMap<u8, f64>> = HashMap::new();
-+pub(super) fn repeated<T: Copy + Eq + Hash>(letters: &[T], before: usize) -> f64 {
-+    let mut followers: HashMap<&[T], HashMap<T, f64>> = HashMap::new();
-     let mut score = 0.0;
-     for (index, letter) in letters.iter().enumerate() {
-         let seen = followers
-diff --git a/src/decoders/freedom.rs b/src/decoders/freedom.rs
-index e730e969..cda9fbd2 100644
---- a/src/decoders/freedom.rs
-+++ b/src/decoders/freedom.rs
-@@ -28,9 +28,9 @@ use super::baconian_decoder::reads_letter_case;
- use super::crack_results::CrackResult;
- use super::evidence::evidence;
- use super::{hill_decoder, periodic_key, t9_decoder};
--use crate::checkers::english::{identify, is_convincing};
-+use crate::checkers::english::{identify, is_convincing, is_word};
- use crate::checkers::lemmeknow_checker::is_marked_ctf_flag;
--use gibberish_or_not::{is_word, Lang, Sensitivity};
-+use gibberish_or_not::{Lang, Sensitivity};
- use std::collections::HashSet;
- 
- /// How a decoder can turn text that says nothing into text that passes the checks.
-diff --git a/src/decoders/periodic_table_decoder.rs b/src/decoders/periodic_table_decoder.rs
-index a6579acd..ada51106 100644
---- a/src/decoders/periodic_table_decoder.rs
-+++ b/src/decoders/periodic_table_decoder.rs
-@@ -43,7 +43,7 @@ use super::crack_results::CrackResult;
- use super::interface::Crack;
- use super::interface::Decoder;
- 
--use gibberish_or_not::is_word;
-+use crate::checkers::english::is_word;
- use log::{debug, trace};
- 
- /// The element symbols by atomic number, from hydrogen (1) to oganesson (118)
-diff --git a/src/decoders/pig_latin_decoder.rs b/src/decoders/pig_latin_decoder.rs
-index 9edd3fa0..2acf3d9f 100644
---- a/src/decoders/pig_latin_decoder.rs
-+++ b/src/decoders/pig_latin_decoder.rs
-@@ -43,7 +43,7 @@ use super::interface::Crack;
- use super::interface::Decoder;
- use super::runic_decoder::COMMON_WORDS;
- 
--use gibberish_or_not::is_word;
-+use crate::checkers::english::is_word;
- use log::{debug, trace};
- use std::cmp::Reverse;
- 
-diff --git a/src/decoders/polybius_decoder.rs b/src/decoders/polybius_decoder.rs
-index db130d7a..c2bf54da 100644
---- a/src/decoders/polybius_decoder.rs
-+++ b/src/decoders/polybius_decoder.rs
-@@ -34,6 +34,7 @@
- //! References: <https://en.wikipedia.org/wiki/Polybius_square>,
- //! <https://www.dcode.fr/polybius-cipher> and pycipher's `PolybiusSquare`.
- 
-+use crate::checkers::english::is_in_another_language;
- use crate::checkers::CheckerTypes;
- use crate::decoders::interface::check_string_success;
- 
-@@ -119,7 +120,8 @@ impl Crack for Decoder<PolybiusDecoder> {
-     }
- 
-     /// Checks each reading of the coordinates and returns the first one the checker
--    /// identifies. If none is, returns the row-column readings.
-+    /// identifies, or the first in English if there is one: `KUMP OVER` passes as Dutch, but
-+    /// the next reading is `JUMP OVER`. If none is, returns the row-column readings.
-     fn crack(&self, text: &str, checker: &CheckerTypes) -> CrackResult {
-         trace!("Trying Polybius Square with text {:?}", text);
-         let mut results = CrackResult::new(self, text.to_string());
-@@ -130,19 +132,29 @@ impl Crack for Decoder<PolybiusDecoder> {
-         };
-         let readings = readings(&scan);
- 
-+        let mut in_another_language = None;
-         for reading in &readings {
-             if !check_string_success(&reading.text, text) {
-                 continue;
-             }
-             let checker_result = checker.check(&reading.text);
--            // If checkers return true, exit early with the correct result
--            if checker_result.is_identified {
--                trace!("Found a match with Polybius square {}", reading.key);
--                results.unencrypted_text = Some(vec![reading.text.clone()]);
--                results.update_checker(&checker_result);
--                results.key = Some(reading.key.clone());
--                return results;
-+            if !checker_result.is_identified {
-+                continue;
-+            }
-+            if is_in_another_language(&checker_result.description) {
-+                in_another_language.get_or_insert((reading, checker_result));
-+                continue;
-             }
-+            // Exit early with the correct result
-+            in_another_language = Some((reading, checker_result));
-+            break;
-+        }
-+        if let Some((reading, checker_result)) = in_another_language {
-+            trace!("Found a match with Polybius square {}", reading.key);
-+            results.unencrypted_text = Some(vec![reading.text.clone()]);
-+            results.update_checker(&checker_result);
-+            results.key = Some(reading.key.clone());
-+            return results;
-         }
- 
-         // Column-row readings are rare, and each candidate adds to the search's edge cost,
-diff --git a/src/decoders/porta_decoder.rs b/src/decoders/porta_decoder.rs
-index be81edf6..dbb3dc45 100644
---- a/src/decoders/porta_decoder.rs
-+++ b/src/decoders/porta_decoder.rs
-@@ -47,11 +47,11 @@ use super::route_transposition_decoder::drops_whitespace;
- use super::t9_decoder::listed_words;
- use super::trithemius_decoder::could_be_polyalphabetic;
- use super::vigenere_decoder::letter_values;
--use crate::checkers::english::has_mostly_words;
-+use crate::checkers::english::{has_mostly_words, is_word};
- use crate::checkers::lemmeknow_checker::is_marked_ctf_flag;
- use crate::checkers::CheckerTypes;
- use crate::config::get_config;
--use gibberish_or_not::{is_word, Sensitivity};
-+use gibberish_or_not::Sensitivity;
- use log::{debug, trace};
- use once_cell::sync::Lazy;
- 
-diff --git a/src/decoders/runic_decoder.rs b/src/decoders/runic_decoder.rs
-index 1ebd001e..43037ddf 100644
---- a/src/decoders/runic_decoder.rs
-+++ b/src/decoders/runic_decoder.rs
-@@ -48,7 +48,7 @@ use super::crack_results::CrackResult;
- use super::interface::Crack;
- use super::interface::Decoder;
- 
--use gibberish_or_not::is_word;
-+use crate::checkers::english::is_word;
- use log::{debug, trace};
- use once_cell::sync::Lazy;
- use std::collections::HashSet;
-@@ -398,10 +398,11 @@ mod tests {
- 
-     #[test]
-     fn hands_on_text_that_is_not_english() {
--        // The Golden Horns of Gallehus, in Proto-Norse
--        let result = run("ᚺᛟᚱᚾᚨ ᛏᚨᚹᛁᛞᛟ");
-+        // The Golden Horns of Gallehus, in Proto-Norse, without its last word: with
-+        // `tawido` it passes as Polish
-+        let result = run("ᚺᛟᚱᚾᚨ");
-         assert!(!result.success);
--        assert_eq!(result.unencrypted_text.unwrap(), ["horna tawido"]);
-+        assert_eq!(result.unencrypted_text.unwrap(), ["horna"]);
-     }
- 
-     #[test]
-diff --git a/src/decoders/substitution_key.rs b/src/decoders/substitution_key.rs
-index d9745cd6..8591b8b0 100644
---- a/src/decoders/substitution_key.rs
-+++ b/src/decoders/substitution_key.rs
-@@ -22,9 +22,9 @@
- use super::evidence::repeated;
- use super::playfair_decoder::Rng;
- use super::soundex_decoder::{probability, RAREST_PAIR, WORDS_FILE};
-+use crate::checkers::english::is_word;
- use crate::parallel::*;
- use crate::storage::ngrams::{LetterRun, QUADGRAM_SCALE, QUADGRAM_TABLE};
--use gibberish_or_not::is_word;
- use once_cell::sync::Lazy;
- use std::collections::HashMap;
- use std::ops::RangeInclusive;
-diff --git a/src/decoders/zalgo_text_decoder.rs b/src/decoders/zalgo_text_decoder.rs
-index 7b896299..5938b1b4 100644
---- a/src/decoders/zalgo_text_decoder.rs
-+++ b/src/decoders/zalgo_text_decoder.rs
-@@ -117,7 +117,7 @@ impl Crack for Decoder<ZalgoTextDecoder> {
- }
- 
- /// Whether `text` has enough combining marks. Doesn't allocate.
--fn is_zalgo(text: &str) -> bool {
-+pub(crate) fn is_zalgo(text: &str) -> bool {
-     if text.is_ascii() {
-         return false;
-     }
+     fn junk_is_not_another_language() {
+         let plausible = |text| is_plausible_in_another_language(text, Sensitivity::Medium);
 diff --git a/tests/reversed_ciphers.rs b/tests/reversed_ciphers.rs
 index e7798b41..67e3b328 100644
 --- a/tests/reversed_ciphers.rs
@@ -715,20 +395,22 @@ index e7798b41..67e3b328 100644
      );
      // a = 5, b = 8
      assert_cracked(
-diff --git a/tests/search.rs b/tests/search.rs
-index 20944c29..cc579d61 100644
---- a/tests/search.rs
-+++ b/tests/search.rs
-@@ -457,7 +457,8 @@ fn with_threads<T>(_: usize, f: impl FnOnce() -> T) -> T {
+diff --git a/web/engine/Cargo.lock b/web/engine/Cargo.lock
+index 79035ac7..bb85e403 100644
+--- a/web/engine/Cargo.lock
++++ b/web/engine/Cargo.lock
+@@ -123,9 +123,9 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
  
- fn nodes_count_characters_and_their_own_children() {
-     // Text that isn't ASCII: lengths and previews count characters, not bytes
--    let input = "Ünïcödé ﬁlé ☃ «quoted» 日本語のテキスト 😀😀";
-+    // (and nothing in it is a language that the checkers know)
-+    let input = "Ünïcödé ﬁlé ☃ «quoted» ข้อความ 😀😀";
-     let options = options().preview_chars(3);
-     let mut search = Search::new(input, options).unwrap();
-     let mut expanded = Vec::new();
+ [[package]]
+ name = "gibberish-or-not"
+-version = "6.0.0"
++version = "6.1.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "833a7e9f0dc442dbf115c538902f5b59ab968e6aab7b6feee06d7a176168079a"
++checksum = "12c9875825bd86a69a95bcc6e7a8882ba79585e21f668ba98c9878593eae2f9b"
+ dependencies = [
+  "once_cell",
+  "phf",
 diff --git a/web/engine/Cargo.toml b/web/engine/Cargo.toml
 index 1df33adf..f44da03d 100644
 --- a/web/engine/Cargo.toml

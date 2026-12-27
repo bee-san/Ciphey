@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        bin: [master, new]
+        bin: [master, en61, new]
     steps:
       - uses: actions/checkout@v7
         with: { path: tmp, persist-credentials: false }
@@ -19,28 +19,33 @@ jobs:
         with: { ref: master, path: src, fetch-depth: 0, persist-credentials: false }
       - run: git checkout -q "$(cat ../tmp/base)"
         working-directory: src
-      - if: matrix.bin == 'new'
+      - if: matrix.bin != 'master'
         run: git apply ../tmp/current.patch
         working-directory: src
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            src/target
-          key: bench-${{ matrix.bin }}-${{ github.sha }}
-          restore-keys: bench-${{ matrix.bin }}-
-      - run: cargo build --release --locked --bin ciphey
+      - if: matrix.bin == 'en61'
+        run: |
+          sed -i '/^gibberish-or-not = /s/features = \[.*\]/features = ["en"]/' Cargo.toml
+          grep -n '^gibberish-or-not = ' Cargo.toml
         working-directory: src
-      - run: mkdir -p up && cp src/target/release/ciphey "up/ciphey-${{ matrix.bin }}" && ls -l up
+      - run: cp ../tmp/zz.rs examples/zz.rs
+        working-directory: src
+      - run: cargo build --release --locked --bin ciphey --example zz
+        working-directory: src
+      - run: |
+          mkdir -p up out && cp src/target/release/ciphey "up/ciphey-${{ matrix.bin }}" && ls -l up | tee "out/size-${{ matrix.bin }}.txt"
+          src/target/release/examples/zz > "out/zz-${{ matrix.bin }}.txt" 2>&1 || true
       - uses: actions/upload-artifact@v7
         with: { name: "ciphey-${{ matrix.bin }}", path: up, retention-days: 3 }
-      - run: mkdir -p ../out && cargo bench --color never --locked --bench plaintext -- --e2e=3 > "../out/plaintext-${{ matrix.bin }}.txt" 2>&1 || true
+      - run: cargo bench --color never --locked --bench plaintext -- --e2e=3 > "../out/plaintext-${{ matrix.bin }}.txt" 2>&1 || true
         working-directory: src
       - uses: actions/upload-artifact@v7
         with: { name: "out-plaintext-${{ matrix.bin }}", path: out, retention-days: 3 }
   test:
     runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        bin: [en61, new]
     steps:
       - uses: actions/checkout@v7
         with: { path: tmp, persist-credentials: false }
@@ -48,10 +53,13 @@ jobs:
         with: { ref: master, path: src, fetch-depth: 0, persist-credentials: false }
       - run: git checkout -q "$(cat ../tmp/base)" && git apply ../tmp/current.patch
         working-directory: src
-      - run: mkdir -p ../out && cargo test --color never --locked --no-fail-fast > ../out/tests.txt 2>&1 || true
+      - if: matrix.bin == 'en61'
+        run: sed -i '/^gibberish-or-not = /s/features = \[.*\]/features = ["en"]/' Cargo.toml
+        working-directory: src
+      - run: mkdir -p ../out && cargo test --color never --locked --no-fail-fast > "../out/tests-${{ matrix.bin }}.txt" 2>&1 || true
         working-directory: src
       - uses: actions/upload-artifact@v7
-        with: { name: out-tests, path: out, retention-days: 3 }
+        with: { name: "out-tests-${{ matrix.bin }}", path: out, retention-days: 3 }
   eval:
     needs: build
     runs-on: ubuntu-22.04
@@ -77,7 +85,34 @@ jobs:
           python3 benches/e2e/run.py --check "master=$M" "new=$N" > ../out/corpus.txt 2>&1; echo "exit $?" >> ../out/corpus.txt
           python3 benches/e2e/run.py --category no_answer --check --allowed-failures 4 "$N" > ../out/gate.txt 2>&1; echo "exit $?" >> ../out/gate.txt
         shell: bash {0}
-      - run: python3 tmp/deep_run.py "out/${{ matrix.shard }}.jsonl" --shard "${{ matrix.shard }}/8" --timeout 10 --bin "master=$PWD/bin/ciphey-master" --bin "new=$PWD/bin/ciphey-new" tmp/set-*.json
+      - run: python3 tmp/deep_run.py "out/a-${{ matrix.shard }}.jsonl" --shard "${{ matrix.shard }}/8" --timeout 10 --bin "master=$PWD/bin/ciphey-master" --bin "new=$PWD/bin/ciphey-new" tmp/set-lang.json tmp/set-forms.json tmp/set-junk.json tmp/set-pairs.json
+      - run: python3 tmp/deep_run.py "out/b-${{ matrix.shard }}.jsonl" --shard "${{ matrix.shard }}/8" --timeout 10 --bin "master=$PWD/bin/ciphey-master" --bin "en61=$PWD/bin/ciphey-en61" --bin "new=$PWD/bin/ciphey-new" tmp/set-tiny.json tmp/set-none.json tmp/set-short.json
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "out-${{ matrix.shard }}", path: out, retention-days: 3 }
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: tmp, persist-credentials: false }
+      - uses: actions/checkout@v7
+        with: { ref: master, path: src, fetch-depth: 0, persist-credentials: false }
+      - run: git checkout -q "$(cat ../tmp/base)" && git apply ../tmp/current.patch
+        working-directory: src
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown --no-self-update && rustup default stable
+      - run: |
+          mkdir -p "$RUNNER_TEMP/t/bin"; cd "$RUNNER_TEMP/t"
+          wb=wasm-bindgen-0.2.130-x86_64-unknown-linux-musl
+          curl --proto '=https' --tlsv1.2 -sSfL -o wb.tar.gz "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/$wb.tar.gz"
+          echo "9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f  wb.tar.gz" | sha256sum -c -
+          tar xzf wb.tar.gz; mv "$wb/wasm-bindgen" bin/
+          curl --proto '=https' --tlsv1.2 -sSfL -o by.tar.gz "https://github.com/WebAssembly/binaryen/releases/download/version_133/binaryen-version_133-x86_64-linux.tar.gz"
+          echo "2dc9c7813f5375db93d96ead4b78222fcc3e2677bbb832297af4797782a37489  by.tar.gz" | sha256sum -c -
+          tar xzf by.tar.gz; ln -s "$PWD/binaryen-version_133/bin/wasm-opt" bin/wasm-opt
+          echo "$PWD/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: npm ci --ignore-scripts --no-audit --no-fund && npm run wasm && BASE_PATH=/Ciphey/ npm run build
+        working-directory: src/web
+      - uses: actions/upload-artifact@v7
+        with: { name: site, path: src/web/dist, retention-days: 3 }
