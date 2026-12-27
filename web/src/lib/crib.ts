@@ -31,3 +31,13 @@ export function fromRegex(regex: string): Crib {
   }
   return { text: regex, isRegex: regex !== "" };
 }
+
+/** What the page calls a plaintext that was accepted because `regex` matches it ("" if that isn't known). */
+export function acceptedBy(regex: string): string {
+  return regex && !fromRegex(regex).isRegex ? "contains the known text" : "matches the known pattern";
+}
+
+/** `label` in today's words: what was kept before the row replaced the setting still has the setting's name. */
+export function renewed(label: string, regex = ""): string {
+  return label.replace("matches the required text", acceptedBy(regex));
+}

@@ -135,6 +135,13 @@ describe("the conversation read back", () => {
     expect(back.slice(0, 3)).toEqual([turns[0], { ...turns[1], answer: { ...answer, session: { ...answer.session, nodes } } }, turns[2]]);
     expect(back[3]).toMatchObject({ said: "It", end: { kind: "stopped" } });
   });
+  it("has today’s words for an answer that was kept with the old ones", async () => {
+    const { answer } = await solved();
+    const old = { rows: [{ aside: "✓ matches the required text" }], answer: { ...answer, accepted: "matches the required text" } };
+    const kept = (crib: string) => parseTurns([{ who: "ciphey", id: "a", crib, ...old }])[0];
+    expect(kept("(?i)hello")).toMatchObject({ rows: [{ aside: "✓ contains the known text" }], answer: { accepted: "contains the known text" } });
+    expect(kept("(?i)^hello")).toMatchObject({ rows: [{ aside: "✓ matches the known pattern" }], answer: { accepted: "matches the known pattern" } });
+  });
   it("can be anything: what isn’t a turn is left out", () => {
     expect(parseTurns("x")).toEqual([]);
     expect(parseTurns([null, 1, { who: "reader", id: "a" }, { who: "nobody", id: "b" }])).toEqual([]);

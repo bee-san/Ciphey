@@ -7,6 +7,7 @@ import { oneLine } from "../ai/step-row";
 import { type Steps, withKey } from "../ai/steps";
 import type { Plaintext, TalkEnd } from "../ai/talk";
 import { confidence, isErrorKind } from "../ai/words";
+import { renewed } from "../lib/crib";
 import { preview } from "../lib/format";
 import { rule } from "../lib/how";
 import type { DecoderInfo } from "../lib/protocol";
@@ -227,7 +228,7 @@ const whole = (v: unknown): number => (Number.isInteger(v) && (v as number) >= 0
 /** A time a `Date` can have. */
 export const timeIn = (v: unknown): number => (typeof v === "number" && v >= 0 && v < 8.64e15 ? v : 0);
 
-function parseRow(v: Raw): RowModel {
+function parseRow(v: Raw, crib: string): RowModel {
   return {
     n: v.n === null ? null : whole(v.n),
     title: text(v.title),
@@ -236,7 +237,7 @@ function parseRow(v: Raw): RowModel {
     note: orNull(v.note),
     text: orNull(v.text),
     mark: v.mark === "answer" || v.mark === "wrong" ? v.mark : null,
-    aside: text(v.aside),
+    aside: renewed(text(v.aside), crib),
     off: v.off === true,
     shown: false,
     busy: false,
@@ -245,7 +246,7 @@ function parseRow(v: Raw): RowModel {
 
 const parseOthers = (v: unknown): Other[] => list(v).map((o) => ({ text: text(o.text), chain: text(o.chain) }));
 
-function parseAnswer(v: unknown): Answer | null {
+function parseAnswer(v: unknown, crib: string): Answer | null {
   if (!isRecord(v) || typeof v.plaintext !== "string") return null;
   const [session] = parseHistory([v.session]);
   if (!session) return null;
@@ -254,7 +255,7 @@ function parseAnswer(v: unknown): Answer | null {
     reading: orNull(v.reading),
     sure: text(v.sure),
     why: text(v.why),
-    accepted: orNull(v.accepted),
+    accepted: typeof v.accepted === "string" ? renewed(v.accepted, crib) : null,
     language: text(v.language),
     path: list(v.path).map((s) => ({ title: text(s.title), how: text(s.how), text: text(s.text) })),
     others: parseOthers(v.others),
@@ -282,19 +283,20 @@ export function parseTurns(raw: unknown): Turn[] {
       return [{ who: "reader", id: v.id, time: timeIn(v.time), message: v.message, at, file: at && orNull(v.file) }];
     }
     if (v.who !== "ciphey") return [];
+    const crib = text(v.crib);
     return [
       {
         who: "ciphey",
         id: v.id,
         time: timeIn(v.time),
         text: orNull(v.text),
-        crib: text(v.crib),
-        rows: list(v.rows).map(parseRow),
+        crib,
+        rows: list(v.rows).map((row) => parseRow(row, crib)),
         asked: whole(v.asked),
         model: text(v.model),
         host: text(v.host),
         baseUrl: text(v.baseUrl),
-        answer: parseAnswer(v.answer),
+        answer: parseAnswer(v.answer, crib),
         others: parseOthers(v.others),
         said: text(v.said),
         end: parseEnd(v.end),

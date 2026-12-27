@@ -2,6 +2,7 @@
 // knows, or what Ciphey's own checkers accepted, with a sentence that explains it.
 
 import { aboutAlphabet, nameAlphabet } from "./alphabets";
+import { acceptedBy } from "./crib";
 import { nameHash } from "./hashes";
 import type { DecodeResult, IdentifyMatch } from "./protocol";
 import { readToken } from "./tokens";
@@ -99,9 +100,9 @@ export function insideMatches(text: string, matches: readonly IdentifyMatch[]): 
   });
 }
 
-/** What a checker took a plaintext for, as the page says it: "English words", "your crib". */
+/** What a checker took a plaintext for, as the page says it: "English words", "contains the known text". */
 export function acceptedAs(r: Pick<DecodeResult, "checker" | "checkerName" | "description">): string {
-  if (r.checker === "regex") return "matches the required text";
+  if (r.checker === "regex") return acceptedBy(r.description?.replace(/^Regex matched: /, "") ?? "");
   if (r.checker === "wordlist") return "in the word lists";
   if (r.checker === "hash_match") return "the text behind the hash";
   if (r.checker === "english" && (!r.description || r.description === "Words")) return "English words";

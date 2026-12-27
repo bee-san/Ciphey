@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { identifies } from "../../src/decode/keys";
 import { nameAlphabet } from "../../src/lib/alphabets";
+import { toRegex } from "../../src/lib/crib";
 import { hashList, nameHash } from "../../src/lib/hashes";
 import { pairs, rule } from "../../src/lib/how";
 import { acceptedAs, explain, identifyByFormat, identifyLocally, insideMatches } from "../../src/lib/identity";
@@ -134,7 +135,9 @@ describe("identity", () => {
     expect(explain("Something else", "About it")).toBe("About it");
     expect(explain("Hash with 64 digits, like SHA-256")).toMatch(/fingerprint of some text/);
     expect(acceptedAs({ checker: "english", checkerName: "English Checker", description: "Words" })).toBe("English words");
-    expect(acceptedAs({ checker: "regex", checkerName: "Regex Checker", description: "Regex matched: x" })).toBe("matches the required text");
+    const crib = (description: string | null) => acceptedAs({ checker: "regex", checkerName: "Regex Checker", description });
+    expect(crib(`Regex matched: ${toRegex({ text: "flag{", isRegex: false })}`)).toBe("contains the known text");
+    for (const regex of ["Regex matched: f.ag\\{", "Regex matched: (?i)^THIS", null]) expect(crib(regex)).toBe("matches the known pattern");
     expect(acceptedAs({ checker: "hash_match", checkerName: "Hash Match", description: "A wordlist entry whose hash equals the input hash" })).toBe("the text behind the hash");
     expect(acceptedAs({ checker: "hex_digits", checkerName: "Hex Digits", description: "Hexadecimal digits" })).toBe("Hexadecimal digits");
     expect(acceptedAs({ checker: "hash_shape", checkerName: "Hash Shape", description: "Hash with 32 digits, like MD5" })).toBe("Hash with 32 digits, like MD5");
@@ -246,6 +249,16 @@ describe("history", () => {
     session.identity = { label: "JSON Web Token", kind: "text", about: "x" };
     const [back] = parseHistory(JSON.parse(JSON.stringify([trimmed(session)])));
     expect(back).toEqual(session);
+  });
+  it("has the row's words for an answer that was kept with the setting's", () => {
+    const plain = (crib?: string) => {
+      const nodes = [{ id: 0, parent: null }, { id: 1, parent: 0, decoder: "Base64", text: "flag{a}", length: 7, plain: "matches the required text" }];
+      return parseHistory([{ id: "a", at: 1, input: "ZmxhZ3thfQ==", nodes, answers: [1], crib }])[0]?.nodes[1]?.plain;
+    };
+    expect(plain("(?i)flag\\{")).toBe("contains the known text");
+    expect(plain("flag\\{")).toBe("matches the known pattern");
+    // From the time of the setting, which was always a regular expression and wasn't kept
+    expect(plain()).toBe("matches the known pattern");
   });
   it("keeps the crib, a possible answer and the texts that could be one", () => {
     const { session } = searched();
