@@ -1,7 +1,7 @@
 // One text and everything found out about it: the tree of texts Ciphey made from it, the ones
 // the reader decoded by hand, and what the text is. The history is a list of these.
 
-import { MAX_CRIB_CHARS } from "./crib";
+import { MAX_CRIB_CHARS, renewed } from "./crib";
 import { decoderName } from "./names";
 import type { Identity } from "./identity";
 import { type DecodeResult, PREVIEW_CHARS, type TreeNode } from "./protocol";
@@ -282,13 +282,14 @@ export function parseHistory(raw: unknown): Session[] {
     const input = text(v.input);
     if (typeof v.id !== "string" || typeof v.at !== "number" || !Number.isFinite(v.at) || !input || !Array.isArray(v.nodes)) return [];
     const s = newSession(v.id, v.at, input, text(v.file));
+    s.crib = (text(v.crib) ?? "").slice(0, MAX_CRIB_CHARS);
     const known = new Set([0]);
     for (const n of v.nodes.filter(isRecord)) {
       if (typeof n.id !== "number") continue;
       const marks = {
         ...(n.byHand === true ? { byHand: true } : {}),
         ...(n.onPath === true ? { onPath: true } : {}),
-        ...(typeof n.plain === "string" ? { plain: n.plain } : {}),
+        ...(typeof n.plain === "string" ? { plain: renewed(n.plain, s.crib) } : {}),
         ...(n.weak === true ? { weak: true } : {}),
       };
       if (n.id === 0) Object.assign(s.nodes[0] as SessionNode, marks);
@@ -306,7 +307,6 @@ export function parseHistory(raw: unknown): Session[] {
     if (Array.isArray(v.inside)) {
       s.inside = v.inside.filter(isRecord).flatMap((i) => (typeof i.name === "string" && typeof i.matched === "string" ? [{ name: i.name, matched: i.matched }] : []));
     }
-    s.crib = (text(v.crib) ?? "").slice(0, MAX_CRIB_CHARS);
     if (Array.isArray(v.possible)) {
       s.possible = v.possible.filter(isRecord).flatMap((p) => (typeof p.text === "string" && typeof p.chain === "string" ? [{ text: p.text, chain: p.chain }] : []));
     }

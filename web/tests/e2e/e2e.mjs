@@ -984,7 +984,11 @@ await check("home: plain text ignores capitals and isn’t a regular expression;
     const upper = b64("FLAG{YOU_FOUND_THE_CRIB}");
     assert((await search(upper, "flag{", false)).plaintext === "FLAG{YOU_FOUND_THE_CRIB}", "flag{ didn’t find FLAG{");
     assert((await search(FLAG, "f.ag", false)).plaintext === null, "a dot matched any character");
-    assert((await search(FLAG, "f.ag\\{", true)).plaintext === "flag{you_found_the_crib}", "the regular expression didn’t match");
+    const plain = await search(FLAG, "flag{", false);
+    assert(plain.title === "Decoded: contains the known text", `plain text: ${plain.title}`);
+    const exact = await search(FLAG, "f.ag\\{", true);
+    assert(exact.plaintext === "flag{you_found_the_crib}", "the regular expression didn’t match");
+    assert(exact.title === "Decoded: matches the known pattern", `a regular expression: ${exact.title}`);
     assert((await cribState(page)).must === "Must match: f.ag\\{", `it says ${(await cribState(page)).must}`);
     assert((await search(upper, "flag\\{", true)).plaintext === null, "a regular expression ignored capitals");
   }));
@@ -1191,7 +1195,7 @@ await check("home: a token’s contents are at the top, whatever the settings sa
     const seconds = (Date.now() - started) / 1000;
     assert(seconds < 15, `it looked for the crib for ${seconds} s`);
     assert(r.plaintext?.includes('"origin": "https://www.google.com:443"'), `then the contents were gone: ${r.plaintext}`);
-    assert(!/required text/i.test(r.title), `it was called a match: ${r.title}`);
+    assert(!/known (text|pattern)/.test(r.title), `it was called a match: ${r.title}`);
     assert((await page.$$eval("#must, #answer .answer__none", (els) => els.length)) === 0, "a second notice about the crib");
     const said = await text(page, "#crib-missing p");
     assert(said === "“flag{” isn’t in these contents.", `it says ${said}`);
@@ -1714,7 +1718,7 @@ await check("home: a share link opens, runs its search, and leaves the address b
   try {
     const r = await decodeResult(page, 60_000);
     assert(r.plaintext === example.plaintext, `got ${r.plaintext ?? r.title}`);
-    assert(/the required text/.test(r.title), `its crib wasn’t used: ${r.title}`);
+    assert(r.title === "Decoded: matches the known pattern", `its crib wasn’t used: ${r.title}`);
     // Shared again, the link has the same options
     await page.click("#share");
     const url = await page.$eval("#share-url", (el) => el.value);
@@ -3351,7 +3355,7 @@ await check("chat: a reply is about the same text, a question needs none, and th
     assert((await answered(page, 2)) === "Plaintext Found", await text(page, "#turns"));
     assert((await texts(page, ".answer__text")).join("; ") === "guvf vf abg n synt; this is not a flag", (await texts(page, ".answer__text")).join("; "));
     // What was asked for is what the checker goes by
-    assert((await texts(page, ".turn--ciphey:last-child .evidence dd"))[0] === "matches the required text", (await texts(page, ".turn--ciphey:last-child .evidence dd")).join("; "));
+    assert((await texts(page, ".turn--ciphey:last-child .evidence dd"))[0] === "matches the known pattern", (await texts(page, ".turn--ciphey:last-child .evidence dd")).join("; "));
     const { messages } = page.asked[2].body;
     const told = messages[3].content;
     assert(messages.slice(0, 4).map((m) => m.role).join() === "system,user,assistant,user" && /what is this\?/.test(messages[1].content), JSON.stringify(messages.slice(1, 4)));

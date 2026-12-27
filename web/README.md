@@ -79,7 +79,9 @@ Answers.
 
 On the page it's all one tool, Ciphey. The parts it's made of are named only in the credits,
 the footer and on the Identify page, never in a result. What comes back is always worded the
-same way, by what was done: "Identified: Email Address", "Decoded: English words". Each thing
+same way, by what was done: "Identified: Email Address", "Decoded: English words", or
+"Decoded: contains the known text" for what the row under the box asked for ("matches the known
+pattern" if that was a regular expression). Each thing
 done is a box under Steps. Another engine, such as a translator, would add its own verb
 ("Translated: French") and its own boxes, and nothing else would change.
 
