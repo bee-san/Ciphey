@@ -13,7 +13,7 @@ function trial(json: string, version = 3): string {
 }
 
 /** Their JSON gives two, one and no `=` at the end. */
-const TRIALS = ["F", "Fo", "Foo"].map((name) => `{"origin":"https://a.example","feature":"${name}","expiry":1}`);
+const TRIALS = ["A", "AB", "ABC"].map((name) => `{"origin":"https://a.example","feature":"${name}","expiry":1}`);
 const CLAIMS = '{"user":"sam","role":"admin"}';
 const url = (text: string | Buffer) => Buffer.from(text).toString("base64url");
 const jwt = (bytes: number, header = '{"alg":"HS256"}', claims = CLAIMS) => `${url(header)}.${url(claims)}.${url(signature(bytes))}`;
@@ -86,6 +86,7 @@ describe("tokens", () => {
       trial('{"origin":"a.example","feature":"F","expiry":1}'),
       trial('{"origin":"https://a.example","feature":"F","expiry":0}'),
       "eyJ ".repeat(50_000),
+      `eyJ${"=".repeat(60_000)}x.eyJ`,
       `${"Az ".repeat(50_000)}eyJ`,
     ];
     for (const other of others) expect(readToken(other), other.slice(0, 80)).toBeNull();

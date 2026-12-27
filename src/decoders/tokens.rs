@@ -278,7 +278,7 @@ mod tests {
 
     /// Origin trial tokens with two, one and no `=` at the end.
     fn trials() -> [String; 3] {
-        ["F", "Fo", "Foo"].map(|name| {
+        ["A", "AB", "ABC"].map(|name| {
             trial(&format!(
                 r#"{{"origin":"https://a.example","feature":"{name}","expiry":1}}"#
             ))

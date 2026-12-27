@@ -943,7 +943,7 @@ await check("home: a token’s contents are at the top, whatever the settings sa
     // And that isn't: the contents are there at once, and stay
     await settings(page, { crib: "flag\\{", timeout: 60 });
     await submit(page, TRIAL);
-    const early = await page.evaluate(() => [document.getElementById("progress").hidden, document.getElementById("plaintext")?.textContent.includes("google.com")]);
+    const early = await page.evaluate(() => [document.getElementById("progress").hidden, document.getElementById("plaintext")?.textContent.includes("StoragePartitioning3")]);
     assert(early[0] === false && early[1] === true, `right after pressing Identify: ${early}`);
     const started = Date.now();
     const r = await decodeResult(page);

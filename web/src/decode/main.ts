@@ -939,8 +939,12 @@ function finish(ending: Ending, error: Shown["error"] = null, speak = true): voi
     const found = first ? (first.id === from ? `Nothing left to decode: ${first.plain}.` : `Decoded: ${preview(first.text, 140)}`) : title;
     if (from !== 0) panel.say(error?.message ?? found);
     // An error notice is an alert, which a screen reader says by itself
-    if (speak && !error && s.shown.missing) announce(cribMissing(s.shown.options.regex, session.answers.length > 1));
-    else if (speak && !error && !(contents && from === 0)) announce(first ? `${headline(s.shown).title}: ${preview(first.text, 140)}` : title);
+    if (speak && !error) {
+      const answer = first ? `${headline(s.shown).title}: ${preview(first.text, 140)}` : title;
+      if (s.shown.missing) announce(cribMissing(s.shown.options.regex, session.answers.length > 1));
+      // The contents of a token were announced before its search
+      else if (!contents || from !== 0) announce(answer);
+    }
   }
   persist();
 }

@@ -34,16 +34,19 @@ const MAX_JWT_STARTS = 64;
 /** Lines that are shorter than this weren't broken by a program. */
 const MIN_LINE = 40;
 
+/** The bytes of Base64 in either alphabet, or null. The `=` at its end may be missing. */
 function bytesOf(base64: string): Uint8Array | null {
   try {
-    return Uint8Array.from(atob(base64.replace(/=+$/, "").replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+    const digits = /^[\w+/-]*/.exec(base64)?.[0] ?? "";
+    if (!/^=*$/.test(base64.slice(digits.length))) return null;
+    return Uint8Array.from(atob(digits.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
   } catch {
     return null;
   }
 }
 
 /** The JSON object in `bytes`, as it is written and as a value. */
-function objectIn(bytes: Uint8Array | null): { json: string; fields: Record<string, unknown> } | null {
+function jsonObject(bytes: Uint8Array | null): { json: string; fields: Record<string, unknown> } | null {
   if (!bytes) return null;
   try {
     const json = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
@@ -78,7 +81,7 @@ function trialAt(text: string, start: number): Found | null {
   const most = Math.ceil(((HEAD_BYTES + length) * 4) / 3);
   const { chars, end } = visible(text, start, BASE64, most);
   if (chars.length < most || BASE64.test(text[end] ?? "")) return null;
-  const found = objectIn(bytesOf(chars)?.subarray(HEAD_BYTES) ?? null);
+  const found = jsonObject(bytesOf(chars)?.subarray(HEAD_BYTES) ?? null);
   if (!found) return null;
   const { origin, feature, expiry } = found.fields;
   if (typeof origin !== "string" || !origin.includes("://") || typeof feature !== "string" || !feature) return null;
@@ -114,7 +117,7 @@ function jwtAt(text: string, start: number): Found | null {
   const part = (from: number) => {
     const { chars, end } = visible(text, from, /[\w=-]/, Infinity);
     const dot = /^\s*\./.exec(text.slice(end));
-    return dot && { object: objectIn(bytesOf(chars)), length: chars.length, end: end + dot[0].length };
+    return dot && { object: jsonObject(bytesOf(chars)), length: chars.length, end: end + dot[0].length };
   };
   const header = part(start);
   if (typeof header?.object?.fields.alg !== "string") return null;
@@ -177,7 +180,7 @@ export function indented(json: string): string {
   let depth = 0;
   const line = () => `\n${"  ".repeat(depth)}`;
   return json.trim().replace(/"(?:[^"\\]|\\.)*"|\s+|[[{]\s*[\]}]|[[\]{},:]/gs, (part) => {
-    if (part[0] === '"') return part;
+    if (part.startsWith('"')) return part;
     if (!part.trim()) return "";
     if (part.length > 1) return part.replace(/\s+/g, "");
     if (part === ":") return ": ";
