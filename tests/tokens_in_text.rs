@@ -74,6 +74,18 @@ fn a_line_break_in_a_token_doesnt_hide_its_contents() {
 
 #[test]
 #[serial]
+fn a_line_break_in_the_signature_of_a_quoted_token_doesnt_hide_its_contents() {
+    let (head, signature) = JWT.rsplit_once('.').unwrap();
+    // As long as the signatures of RS256, so most of it is behind the line break
+    let long = signature.repeat(8);
+    let lines = format!("{head}.{}\n{}", &long[..9], &long[9..]);
+    assert_cracked(&format!("\"{lines}\""), JWT_JSON, &["JWT"]);
+    let header = format!("curl -H \"Authorization: Bearer {lines}\"");
+    assert_cracked(&header, JWT_JSON, &["JWT"]);
+}
+
+#[test]
+#[serial]
 fn a_crib_that_isnt_in_a_token_still_leaves_its_contents() {
     for (token, json, decoder) in TOKENS {
         for text in [token.to_string(), format!("Can u decode this {token}")] {

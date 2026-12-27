@@ -33,6 +33,8 @@ const MAX_TRIAL_JSON = 4096;
 const MAX_JWT_STARTS = 64;
 /** Lines that are shorter than this weren't broken by a program. */
 const MIN_LINE = 40;
+/** The marks that a token can be between, each with the one that ends it: quotes, brackets and the tags of HTML. */
+const MARKS = ['""', "''", "``", "“”", "‘’", "()", "[]", "<>", "><"];
 
 /** The bytes of Base64 in either alphabet, or null. The `=` at its end may be missing. */
 function bytesOf(base64: string): Uint8Array | null {
@@ -99,13 +101,19 @@ function trialAt(text: string, start: number): Found | null {
   };
 }
 
-/** The signature at the start of `text`, after `before` characters of its line. It goes on after a line break if a program broke the line, not if a word follows. */
-function signatureOf(text: string, before: number): string {
+/** Whether `mark` ends what a mark in `before` began, as the second quote does. */
+const closes = (before: string, mark: string) => MARKS.some(([open, close]) => close === mark && before.includes(open as string));
+
+/** The signature at `from`, of the token of `whole` at `start`. It goes on after a line break if a program broke the line, not if a word follows. */
+function signatureOf(whole: string, start: number, from: number): string {
+  const text = whole.slice(from);
   let signature = /^[\w=-]*/.exec(text)?.[0] ?? "";
-  let line = before + signature.length;
+  let line = from - Math.max(start, whole.lastIndexOf("\n", from - 1) + 1) + signature.length;
   while (line >= MIN_LINE) {
-    const next = /^\r?\n([\w=-]*)(?=\s|$)/.exec(text.slice(signature.length));
+    const next = /^\r?\n([\w=-]*)/.exec(text.slice(signature.length));
     if (!next || /^[A-Za-z]?[a-z]*$/.test(next[1] as string)) break;
+    const after = text[signature.length + next[0].length] ?? "";
+    if (after.trim() && !closes(whole.slice(0, start), after)) break;
     signature += next[0];
     line = (next[1] as string).length;
   }
@@ -123,7 +131,7 @@ function jwtAt(text: string, start: number): Found | null {
   if (typeof header?.object?.fields.alg !== "string") return null;
   const claims = part(header.end);
   if (!claims?.object) return null;
-  const signature = signatureOf(text.slice(claims.end), claims.end - Math.max(start, text.lastIndexOf("\n", claims.end - 1) + 1));
+  const signature = signatureOf(text, start, claims.end);
   const end = claims.end + signature.length;
   // Not a part of something else, such as the five parts of an encrypted token
   if (/^(\.[\w-]|[\w+/-])/.test(text.slice(end, end + 2))) return null;
