@@ -25,6 +25,7 @@ use serde_json::{Map, Value};
 use super::crack_results::CrackResult;
 use super::interface::Crack;
 use super::interface::Decoder;
+use super::tokens::{only_token, JWT};
 
 /// With a regex crib, at most this many string values of the payload are checked
 const MAX_CRIB_VALUES: usize = 32;
@@ -72,13 +73,18 @@ impl Crack for Decoder<JwtDecoder> {
         }
     }
 
-    /// Decodes the payload of a JWT. Text that doesn't start like one is rejected without
-    /// further work, so the decoder costs the search next to nothing.
+    /// Decodes the payload of a JWT, also if it has [words around it or line breaks
+    /// inside](super::tokens). Text without the start of one is rejected without further
+    /// work, so the decoder costs the search next to nothing.
     fn crack(&self, text: &str, checker: &CheckerTypes) -> CrackResult {
         trace!("Trying JWT with text {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
 
-        let Some(token) = parse(text) else {
+        let inside = || {
+            let token = only_token(text).filter(|token| token.decoder == JWT)?;
+            parse(&token.text)
+        };
+        let Some(token) = parse(text).or_else(inside) else {
             trace!("Not a JWT: {:?}", text);
             return results;
         };
@@ -137,6 +143,11 @@ struct Jwt {
     payload: String,
     /// The payload's members
     claims: Map<String, Value>,
+}
+
+/// Whether `text` is a JWT.
+pub(crate) fn is_jwt(text: &str) -> bool {
+    parse(text).is_some()
 }
 
 /// Parses `text` as a JWS compact serialization whose header and payload are JSON objects
@@ -403,7 +414,6 @@ mod tests {
         // " [1]": starts like whitespace before an object, but is an array
         assert_not_decoded("IFsxXQ.eyJtZXNzYWdlIjoiaGVsbG8gd29ybGQifQ.");
         assert_not_decoded("eyJhbGciOjF9.eyJtZXNzYWdlIjoiaGVsbG8gd29ybGQifQ.");
-        assert_not_decoded("eyJhbGciOiJub25lIn0. eyJtZXNzYWdlIjoiaGVsbG8gd29ybGQifQ.");
     }
 
     #[test]
@@ -467,6 +477,25 @@ mod tests {
     }
 
     #[test]
+    fn line_breaks_inside_and_words_around_are_ignored() {
+        // Terminals and chats break long lines
+        let lines = JWT_IO.as_bytes().chunks(64);
+        let lines: Vec<&str> = lines.map(|l| std::str::from_utf8(l).unwrap()).collect();
+        for text in [
+            lines.join("\n"),
+            lines.join("\r\n"),
+            JWT_IO.replace('.', ". "),
+            format!("What does this say?\n\n{JWT_IO}"),
+            format!("{JWT_IO}\n\nCan you decode this?"),
+            format!("Authorization: Bearer {JWT_IO}"),
+            format!("\"{JWT_IO}\","),
+        ] {
+            assert_decodes_to(&text, JWT_IO_PAYLOAD);
+            assert_eq!(crack(&text).key.as_deref(), Some(JWT_IO_HEADER), "{text:?}");
+        }
+    }
+
+    #[test]
     fn base64_padding_is_tolerated() {
         // {"alg":"none"} and {"y":2}, both padded
         assert_decodes_to("eyJhbGciOiJub25lIn0=.eyJ5IjoyfQ==.", r#"{"y":2}"#);
@@ -499,8 +528,6 @@ mod tests {
         assert_not_decoded("eyJhbGciOiJub25lIn0.eyJ5I=joyfQ.");
         // A length that no base64 encoding has
         assert_not_decoded("eyJhbGciOiJub25lIn0.eyJ5IjoyfQAAA.");
-        // Whitespace inside the token
-        assert_not_decoded("eyJhbGciOiJub25lIn0. eyJ5IjoyfQ.");
     }
 
     #[test]

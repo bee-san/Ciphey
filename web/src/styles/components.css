@@ -291,6 +291,9 @@ p.notice { display: block; }
 .notice--warning { background: var(--warning-soft); border-color: var(--warning); }
 .notice--good { background: var(--success-soft); border-color: var(--success); }
 .notice__title { font-weight: 700; }
+/* A sentence and the button that goes with it */
+.notice--row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--medium) var(--large); }
+.notice--row p { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
 .notice ul { margin: 0; padding-left: 1.2em; display: grid; gap: var(--small); }
 
 .badge { display: inline-flex; align-items: center; gap: var(--small); padding: 0 var(--medium); border-radius: var(--radius); font-size: 0.75rem; border: 1px solid var(--border-strong); color: var(--text-muted); white-space: nowrap; }

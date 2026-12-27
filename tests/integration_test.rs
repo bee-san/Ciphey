@@ -482,6 +482,32 @@ fn test_jwt_is_decoded() {
     assert_eq!(cached_last.checker_name, "JWT Structure");
 }
 
+/// Earlier versions cached the text itself as the answer, because its words are English.
+#[test]
+#[serial]
+fn test_cached_words_around_a_jwt_arent_the_answer() {
+    let _test_db = TestDatabase::default();
+    set_test_db_path();
+    database::setup_database().unwrap();
+
+    let text = format!("{JWT_IO_TOKEN}\n\nCan you decode this?");
+    let old = database::CacheEntry {
+        uuid: Uuid::new_v4(),
+        encoded_text: text.clone(),
+        decoded_text: text.clone(),
+        path: vec![],
+        execution_time_ms: 1,
+    };
+    database::insert_cache(&old).unwrap();
+
+    let result = perform_cracking(&text, Config::default())
+        .unwrap()
+        .expect("the JWT should be decoded");
+    assert_eq!(result.text[0], JWT_IO_PAYLOAD);
+    let row = database::read_cache(&text).unwrap().expect("a new row");
+    assert_eq!(row.decoded_text, JWT_IO_PAYLOAD);
+}
+
 #[test]
 #[serial]
 fn test_jwt_with_flag_claim_is_decoded() {

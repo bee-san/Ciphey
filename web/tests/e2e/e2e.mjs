@@ -447,7 +447,9 @@ for (const example of EXAMPLES) {
     await decode.waitForFunction(
       (t, label) => {
         const at = document.querySelector("#answer .answer__text")?.textContent;
-        return document.getElementById("progress").hidden && at === t && (!label || document.querySelector(".answer__title").textContent.includes(label));
+        // A token's contents get a line for each value
+        const same = at === t || (at?.startsWith("{") && at.replace(/\s/g, "") === t);
+        return document.getElementById("progress").hidden && same && (!label || document.querySelector(".answer__title").textContent.includes(label));
       },
       { timeout: 40_000 },
       want,
@@ -909,6 +911,78 @@ await check("home: a text file opens into the box, and a binary file is refused"
   const message = await text(decode, "#input-error");
   assert(/doesn’t look like text/.test(message), `got ${message}`);
   return message;
+});
+
+// A token that google.com sends to every visitor. It expired in 2025
+const TRIAL = "A7vZI3v+Gz7JfuRolKNM4Aff6zaGuT7X0mf3wtoZTnKv6497cVMnhy03KDqX7kBz/q/iidW7srW31oQbBt4VhgoAAACUeyJvcmlnaW4iOiJodHRwczovL3d3dy5nb29nbGUuY29tOjQ0MyIsImZlYXR1cmUiOiJEaXNhYmxlVGhpcmRQYXJ0eVN0b3JhZ2VQYXJ0aXRpb25pbmczIiwiZXhwaXJ5IjoxNzU3OTgwODAwLCJpc1N1YmRvbWFpbiI6dHJ1ZSwiaXNUaGlyZFBhcnR5Ijp0cnVlfQ==";
+
+await check("home: a token’s contents are at the top, whatever the settings say", async () => {
+  const page = await open("");
+  try {
+    await engineReady(page);
+    const contents = async (text) => {
+      await submit(page, text);
+      const r = await decodeResult(page);
+      assert(r.title === "Identified: Origin Trial Token. Its contents:", `for ${text.slice(0, 30)}… the title is ${r.title}`);
+      assert(JSON.parse(r.plaintext).feature === "DisableThirdPartyStoragePartitioning3" && r.plaintext.includes('\n  "expiry": 1757980800,'), `the contents are ${r.plaintext}`);
+      assert(r.path === "Input > Origin Trial Token", `the path is ${r.path}`);
+      return page.$$eval("#answer > *", (els) => els.length);
+    };
+    const lines = TRIAL.match(/.{1,76}/g).join("\n");
+    for (const text of [TRIAL, `${TRIAL}\n\nCan u decode this`, `Can u decode this ${TRIAL}`, `"${TRIAL}"`, lines, `${lines}\n\nCan u decode this`]) {
+      const blocks = await contents(text);
+      assert(blocks === 1, `${blocks} blocks, not only the answer`);
+      const boxes = await page.$$eval("#graph .box", (els) => els.length);
+      assert(boxes === 2, `${boxes} steps for a token`);
+    }
+
+    // Required text that is in the contents
+    await settings(page, { crib: "google" });
+    assert((await contents(TRIAL)) === 1, "it complains about text that is there");
+
+    // And that isn't: the contents are there at once, and stay
+    await settings(page, { crib: "flag\\{", timeout: 60 });
+    await submit(page, TRIAL);
+    const early = await page.evaluate(() => [document.getElementById("progress").hidden, document.getElementById("plaintext")?.textContent.includes("StoragePartitioning3")]);
+    assert(early[0] === false && early[1] === true, `right after pressing Identify: ${early}`);
+    const started = Date.now();
+    const r = await decodeResult(page);
+    const seconds = (Date.now() - started) / 1000;
+    assert(seconds < 15, `it looked for the required text for ${seconds} s`);
+    assert(r.plaintext?.includes('"origin": "https://www.google.com:443"'), `then the contents were gone: ${r.plaintext}`);
+    assert(!/required text/i.test(r.title), `it was called a match: ${r.title}`);
+    const said = await text(page, "#crib-missing p");
+    assert(said === "The required text flag\\{ isn’t in these contents.", `it says ${said}`);
+    await axe(page, "home (required text isn’t in a token)");
+
+    // One press clears it, and Undo brings it back
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("ciphey-settings")).regex);
+    await page.click("#crib-missing button");
+    assert((await saved()) === "" && !(await page.$("#crib-missing")), "Clear Required Text didn’t");
+    await page.click("#undo");
+    assert((await saved()) === "flag\\{" && (await page.$("#crib-missing")) !== null, "Undo didn’t");
+    await page.click("#crib-missing button");
+    return `${seconds.toFixed(1)} s until the notice`;
+  } finally {
+    await page.closeAll();
+  }
+});
+
+await check("home: required text behind a token’s contents is another answer", async () => {
+  const page = await open("");
+  try {
+    await engineReady(page);
+    await settings(page, { crib: "flag\\{", timeout: 60 });
+    // {"data":"synt{wjg_vf_abg_rapelcgvba}"}, whose value is in ROT13
+    await submit(page, `${b64('{"alg":"none"}').replace(/=/g, "")}.${b64('{"data":"synt{wjg_vf_abg_rapelcgvba}"}').replace(/=/g, "")}.`);
+    const r = await decodeResult(page);
+    assert(r.title === "Identified: JSON Web Token. Its contents:" && r.plaintext.includes("synt{"), `the answer is ${r.title} ${r.plaintext}`);
+    const other = await text(page, ".others");
+    assert(other.includes("flag{jwt_is_not_encryption}"), `the other answers: ${other}`);
+    assert(/listed under Other Answers/.test(await text(page, "#crib-missing p")), "the notice doesn’t lead there");
+  } finally {
+    await page.closeAll();
+  }
 });
 
 await check("home: an encoding’s alphabet is identified, not decoded", async () => {

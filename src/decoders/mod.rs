@@ -357,6 +357,8 @@ pub(crate) mod other_languages;
 pub(crate) mod outer_layers;
 /// The pig_latin_decoder module decodes Pig Latin (`ellohay orldway`)
 pub mod pig_latin_decoder;
+/// Tokens that only have to be read, wherever they are in a text
+pub(crate) mod tokens;
 
 /// The soundex_decoder module cracks Soundex codes (`H400 W643`)
 pub mod soundex_decoder;

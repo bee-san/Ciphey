@@ -9,6 +9,7 @@
 use std::collections::HashSet;
 
 use super::freedom::{freedom, Freedom};
+use super::tokens::is_reader;
 use crate::CrackResult;
 
 /// The decoders whose output is bytes that could be any for a text that isn't written with them.
@@ -35,6 +36,9 @@ const OF_BYTES: &[&str] = &[
 
 /// How much less likely than one in ten a decoding by chance has to be, as a power of ten.
 const LEAST: f64 = 12.0;
+
+/// The same for the contents of a [token](super::tokens), which are beyond any doubt.
+const TOKEN: f64 = 100.0;
 
 /// A kind of characters: what they are called, a test, and how many there are.
 type Kind = (&'static str, fn(u8) -> bool, f64);
@@ -140,7 +144,15 @@ impl OuterLayers {
         text: &str,
         key: Option<String>,
     ) -> Option<OuterLayers> {
-        let certainty = Certainty::of(last.decoder, text)?;
+        let certainty = if is_reader(last.decoder) {
+            Certainty {
+                characters: text.chars().count(),
+                kind: "JSON",
+                log10: TOKEN,
+            }
+        } else {
+            Certainty::of(last.decoder, text)?
+        };
         let is_layer = |step: &CrackResult| {
             step.decoder == "Reverse" || freedom(step.decoder) == Freedom::Fixed
         };
@@ -241,5 +253,8 @@ mod tests {
         assert!(!one.is_better_than(&one));
         assert!(layers(&["Base85", "Reverse"]).is_none());
         assert!(layers(&["caesar", "Base85"]).is_none());
+        // A token's layout says that its contents are right, whatever they are
+        assert!(layers(&["JWT"]).unwrap().is_better_than(&one));
+        assert!(layers(&["caesar", "JWT"]).is_none());
     }
 }

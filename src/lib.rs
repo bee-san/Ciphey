@@ -274,7 +274,7 @@ pub fn perform_cracking_with_report(
     match cache_result {
         Ok(Some(row)) => {
             log::debug!("Cache hit for text: {}", text);
-            if let Some(result) = cached_result(row) {
+            if let Some(result) = cached_result(&text, row) {
                 return Ok(Some((result, Vec::new())));
             }
             if let Err(e) = storage::database::delete_cache(&text) {
@@ -353,10 +353,10 @@ pub fn perform_cracking_with_report(
     Ok(found)
 }
 
-/// The result stored in a cache row, if its plaintext still passes the checkers (and the
-/// human checker, if it is on).
+/// The result stored in the cache row of `text`, if its plaintext still passes the checkers (and
+/// the human checker, if it is on).
 #[cfg(not(target_family = "wasm"))]
-fn cached_result(row: storage::database::CacheRow) -> Option<DecoderResult> {
+fn cached_result(text: &str, row: storage::database::CacheRow) -> Option<DecoderResult> {
     let path: Vec<CrackResult> = row
         .path
         .iter()
@@ -364,6 +364,12 @@ fn cached_result(row: storage::database::CacheRow) -> Option<DecoderResult> {
         .collect::<Result<_, _>>()
         .map_err(|e| log::warn!("Error deserializing cache result: {e}"))
         .ok()?;
+    // Earlier versions took a token with words around it for English
+    let token = decoders::tokens::only_token(text);
+    if token.is_some_and(|token| path.iter().all(|step| step.decoder != token.decoder)) {
+        log::debug!("The cached answer isn't what the token says");
+        return None;
+    }
     if !check_plaintext(&row.decoded_text).is_identified {
         log::debug!(
             "Cached plaintext {:?} is not accepted any more",
@@ -387,9 +393,14 @@ fn check_if_input_text_is_plaintext(text: &str) -> CheckResult {
     check_input(text, gibberish_or_not::Sensitivity::Medium)
 }
 
-/// [`check_if_input_text_is_plaintext`] with the English checker at `sensitivity`.
+/// [`check_if_input_text_is_plaintext`] with the English checker at `sensitivity`. A text about a
+/// [token](decoders::tokens) isn't plaintext either, whatever the words around it say.
 pub(crate) fn check_input(text: &str, sensitivity: gibberish_or_not::Sensitivity) -> CheckResult {
-    if get_config().regex.is_none() && checkers::lemmeknow_checker::is_unmarked_ctf_flag(text) {
+    let has_more_to_say = || {
+        checkers::lemmeknow_checker::is_unmarked_ctf_flag(text)
+            || decoders::tokens::only_token(text).is_some()
+    };
+    if get_config().regex.is_none() && has_more_to_say() {
         return CheckResult::new(&Checker::<Athena>::new());
     }
     check_plaintext_at(text, sensitivity)

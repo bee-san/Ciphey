@@ -27,6 +27,7 @@ use crate::decoders::modhex_decoder::is_modhex;
 use crate::decoders::monoalphabetic_substitution_decoder::crack_quickly;
 use crate::decoders::other_languages::english_only;
 use crate::decoders::reverse_each_word_decoder::reads_backwards;
+use crate::decoders::tokens::reader_of;
 use crate::decoders::xxencode_decoder::is_xxencoded_file;
 use crate::decoders::DECODER_MAP;
 use crate::filtration_system::get_all_decoders;
@@ -885,6 +886,8 @@ fn expand_node<'a>(current_node: &'a AStarNode, expander: &Expander<'a, '_>) -> 
     // ROT18 changes the digits in a file and keeps the words around the data, which pass for
     // English then
     let is_xxencoded_file = is_xxencoded_file(text);
+    // What a token says is certain, so everything else made of it is junk
+    let token_reader = reader_of(text);
     // With `top_results` the user wants to see every match
     let weighs_crib = get_config().regex.is_some() && !get_config().top_results;
 
@@ -895,6 +898,7 @@ fn expand_node<'a>(current_node: &'a AStarNode, expander: &Expander<'a, '_>) -> 
         .filter(|(d, _)| !prune_free || pass.allows(&path_names, d.get_name()))
         .filter(|(d, _)| !is_modhex || matches!(d.get_name(), "Modhex" | "Reverse"))
         .filter(|(d, _)| !is_xxencoded_file || d.get_name() == "Xxencode")
+        .filter(|(d, _)| token_reader.is_none_or(|reader| d.get_name() == reader))
         .flat_map_iter(|(decoder, success_rate)| {
             if expander.has_to_stop() {
                 return None;

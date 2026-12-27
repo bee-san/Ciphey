@@ -28,6 +28,7 @@ use super::crack_results::CrackResult;
 use super::interface::Crack;
 use super::interface::Decoder;
 use super::json_after_binary_decoder::without_control_characters;
+use super::tokens::{only_token, ORIGIN_TRIAL};
 use super::xor_single_byte_decoder::decode_base64;
 
 /// The bytes of the signature, which follow the version
@@ -75,12 +76,16 @@ impl Crack for Decoder<OriginTrialDecoder> {
         }
     }
 
-    /// Reads the JSON of a token. Other text is rejected at its first two characters, or
-    /// after decoding it from Base64.
+    /// Reads the JSON of a token, also if it has [words around it or line breaks
+    /// inside](super::tokens).
     fn crack(&self, text: &str, checker: &CheckerTypes) -> CrackResult {
         trace!("Trying Origin Trial Token with text {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
-        if let Some(token) = parse(text) {
+        let inside = || {
+            let token = only_token(text).filter(|token| token.decoder == ORIGIN_TRIAL)?;
+            parse(&token.text)
+        };
+        if let Some(token) = parse(text).or_else(inside) {
             // Without a crib this is always accepted: it's a JSON object
             results.update_checker(&checker.check(&token.json));
             results.unencrypted_text = Some(vec![token.json]);

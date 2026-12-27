@@ -122,6 +122,17 @@ export class SettingsView {
     saveSettings(this.settings);
   }
 
+  /** Clears the required text if it's `regex` (a shared link has its own), and returns what undoes that. */
+  clearCrib(regex: string): () => void {
+    if (this.settings.regex !== regex) return () => {};
+    const set = (to: string) => {
+      this.change({ regex: to });
+      this.fill();
+    };
+    set("");
+    return () => set(regex);
+  }
+
   private showRarity(): void {
     const r = this.settings.minRarity;
     byId("rarity-value").textContent = r === 0 ? "Off" : `Below ${r.toFixed(1)}`;

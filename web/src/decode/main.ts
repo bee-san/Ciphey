@@ -10,6 +10,7 @@ import { SENSITIVITIES } from "../lib/protocol";
 import { activeWords, DEFAULTS } from "../lib/settings";
 import { answerOf, chainTo, type Ending, Graft, isWhole, newSession, type Session, type SessionNode, Tree } from "../lib/session";
 import { choiceField, decodeHash, intField, MAX_SHARE_CHARS, shareUrl } from "../lib/share";
+import { indented, readToken } from "../lib/tokens";
 import { announce, button, byId, copyButton, copyText, drawIcons, h, icon, notify, printable, readTextFile, setError, showBlocks, wireFileInput } from "../shell/dom";
 import { EngineClient } from "../shell/engine";
 import { handOff, pickUp, pickUpSteps } from "../shell/handoff";
@@ -24,7 +25,7 @@ import { identifies } from "./keys";
 import { Panel } from "./panel";
 import { type PictureHost, pictureButtons, syncPictureButtons } from "./picture-buttons";
 import { SettingsView } from "./settings-view";
-import { checkInput, CRIB_INVALID, inputLimit, MAX_INPUT_CHARS, memoryBudget, nothingFound } from "./words";
+import { checkInput, CRIB_INVALID, cribMissing, inputLimit, MAX_INPUT_CHARS, memoryBudget, nothingFound } from "./words";
 
 initSounds();
 
@@ -49,6 +50,8 @@ const INPUT_LIMIT = inputLimit(MEMORY_BUDGET);
 const FRESH_WORKER_ABOVE = 512 * 1024 ** 2;
 /** Other plaintexts listed under the answer. */
 const MAX_OTHERS = 20;
+/** The most seconds to look for the required text in what is encoded inside a token. */
+const TOKEN_SECONDS = 3;
 
 const clip = new Clip();
 const bench = new Bench();
@@ -100,6 +103,8 @@ interface Shown {
   elapsedMs: number;
   /** Why the last search ended early although it had found something. */
   note: string | null;
+  /** Whether the required text isn't in the contents of the token. */
+  missing: boolean;
 }
 
 type View = "new" | "result" | "settings";
@@ -231,7 +236,11 @@ function open(s: Session): void {
   // The session being identified or searched keeps its own state
   const busy = [identifying, search?.shown].find((x) => x?.session === s);
   if (busy) shown = busy;
-  else if (shown?.session !== s) shown = { session: s, tree: new Tree(s), options: currentOptions(), error: null, elapsedMs: 0, note: null };
+  else if (shown?.session !== s) {
+    shown = { session: s, tree: new Tree(s), options: currentOptions(), error: null, elapsedMs: 0, note: null, missing: false };
+    // An older version may have kept it without its contents
+    showContents(shown);
+  }
   showResult();
 }
 
@@ -347,8 +356,16 @@ function submit(options: DecodeOptions): void {
   const known = identifyLocally(text);
   // With a crib set, the reader is after something else than what the text looks like
   session.identity = known?.kind === "sure" && options.regex ? null : known;
-  shown = { session, tree: new Tree(session), options, error: null, elapsedMs: 0, note: null };
+  shown = { session, tree: new Tree(session), options, error: null, elapsedMs: 0, note: null, missing: false };
   if (settingsView.settings.keepHistory) past.add(session);
+  if (showContents(shown)) {
+    session.ending = "identified";
+    persist();
+    if (options.regex) lookInToken(shown);
+    showResult();
+    announce(headline(shown).title);
+    return;
+  }
   // Alphabets and salted hashes such as bcrypt say what they are; plain hex could still be encoded bytes
   if (session.identity?.kind === "sure" || (session.identity?.kind === "hash" && !/^\s*[0-9a-f]+\s*$/i.test(text))) {
     session.ending = "identified";
@@ -358,6 +375,32 @@ function submit(options: DecodeOptions): void {
   }
   showResult();
   announce(session.ending ? headline(shown).title : "Identifying…");
+}
+
+/**
+ * If the text is a token, makes what it says the answer and returns true. Nothing has to be searched
+ * for, and no setting can hide it.
+ */
+function showContents({ session, tree }: Shown): boolean {
+  const token = readToken(session.input);
+  if (!token) return false;
+  session.identity = identifyLocally(session.input);
+  // The words around it don't count
+  delete (tree.get(0) as SessionNode).plain;
+  const node = tree.add(0, { decoder: token.decoder, key: token.key, text: token.contents, length: Array.from(token.contents).length });
+  node.plain ??= "contents of the token";
+  session.answers = [node.id, ...session.answers.filter((id) => id !== node.id && id !== 0)];
+  tree.remarkPaths();
+  if (!accepted.has(node)) accepted.set(node, { checker: null, checkerName: "The token’s own layout", description: null, confidence: null, deepPass: false, elapsedMs: null });
+  return true;
+}
+
+/** Looks for the required text in the contents of a token, and for a short time in what is encoded in them. */
+function lookInToken(s: Shown): void {
+  // A text still waiting for pyWhat is left as it is: stopped
+  if (identifying) identifying.session.ending = "stopped";
+  identifying = null;
+  start(s, 0, s.session.input, Math.min(s.options.timeout, TOKEN_SECONDS));
 }
 
 /**
@@ -435,7 +478,8 @@ function headline(s: Shown): Headline {
   const id: Identity | null = session.identity;
   const answer = answerOf(session);
   if (id?.kind === "sure") return { title: `Identified: ${id.label}`, text: session.input, about: id.about, good: true };
-  if (answer && id?.kind === "text") return { title: `Identified: ${id.label}. Its contents:`, text: answer.text, about: id.about, good: true };
+  const token = id?.kind === "text" ? readToken(session.input) : null;
+  if (id && token) return { title: `Identified: ${id.label}. Its contents:`, text: indented(token.contents), about: id.about, good: true };
   if (answer) {
     const label = answer.plain ?? "";
     const own = answer.parent === null;
@@ -466,10 +510,11 @@ function drawResult(): void {
   const blocks: HTMLElement[] = [];
   if (head.good) {
     const answer = answerOf(session);
-    const text = h("pre", { class: "answer__text", id: "plaintext", tabindex: 0, "aria-label": "Answer" }, head.text);
+    const isToken = session.identity?.kind === "text";
+    const text = h("pre", { class: `answer__text${isToken ? " answer__text--data" : ""}`, id: "plaintext", tabindex: 0, "aria-label": "Answer" }, head.text);
     const node = answer && head.text === answer.text ? answer : null;
     // How the text was decoded, in a line: the steps have the rest. The title names a token already
-    const chain = node && node.parent !== null && session.identity?.kind !== "text" ? `${chainTo(session, node.id)} → ${node.plain}` : null;
+    const chain = node && node.parent !== null && !isToken ? `${chainTo(session, node.id)} → ${node.plain}` : null;
     const open = button("Details", "info", { id: "details-open", "aria-haspopup": "dialog", onclick: () => openDetails(cardNode(s), open) });
     // A long plaintext from the history was kept in part: make the rest again
     if (node && !isWhole(node)) void whole(tree, node).then((t) => t !== null && shown === s && (text.textContent = t));
@@ -489,6 +534,8 @@ function drawResult(): void {
         h("div", { class: "answer__actions" }, copyButton("Copy", () => text.textContent ?? "", { spoken: "Copied" }), open, shareButton(s, "share")),
       ),
     );
+    if (isToken && s.error) blocks.push(errorNotice(s));
+    if (s.missing) blocks.push(missingNotice(s));
   } else if (s.error) {
     blocks.push(errorNotice(s));
   } else if (!searching) {
@@ -543,6 +590,31 @@ function errorNotice(s: Shown): HTMLElement {
     h("p", { class: "notice__title" }, e.load ? "Ciphey didn’t load, so it couldn’t search." : "Ciphey couldn’t search this text."),
     h("p", {}, e.message),
     e.load ? h("div", {}, button("Try Again", "again", { onclick: () => again(s) })) : null,
+  );
+}
+
+/** Says that the required text isn't in the contents of the token, which are shown all the same. */
+function missingNotice(s: Shown): HTMLElement {
+  const { regex } = s.options;
+  const clear = () => {
+    const undo = settingsView.clearCrib(regex);
+    const set = (to: string) => {
+      s.options = { ...s.options, regex: to };
+      s.missing = to !== "";
+      if (shown === s) drawResult();
+    };
+    set("");
+    byId("result-title").focus({ preventScroll: true });
+    notify("Required text cleared.", () => {
+      undo();
+      set(regex);
+    });
+  };
+  return h(
+    "div",
+    { class: "notice notice--row", id: "crib-missing" },
+    h("p", {}, cribMissing(regex, s.session.answers.length > 1)),
+    button("Clear Required Text", "x", { onclick: clear }),
   );
 }
 
@@ -646,8 +718,10 @@ function decodeAs(node: SessionNode, decoder: string, made: Decoding): void {
   persist();
 }
 
+/** Makes `id` the main answer. Only the contents of a token stay before it. */
 function putFirst(session: Session, id: number): void {
-  session.answers = [id, ...session.answers.filter((a) => a !== id)];
+  const first = session.identity?.kind === "text" ? session.answers.slice(0, 1) : [];
+  session.answers = [...new Set([...first, id, ...session.answers])];
 }
 
 async function runFrom(node: SessionNode): Promise<void> {
@@ -677,6 +751,8 @@ interface Search {
   memoryBytes: number;
   frame: number;
   found: SessionNode[];
+  /** The seconds it may take. */
+  timeout: number;
 }
 
 /** Each text's last search, and who accepted each answer, for the details. The history doesn't keep them. */
@@ -744,15 +820,16 @@ engine.start();
 // pyWhat answers first, so it loads with the page too
 identifier.start();
 
-function start(s: Shown, from: number, text: string): void {
+function start(s: Shown, from: number, text: string, timeout = s.options.timeout): void {
   if (search) cancel(false);
   s.error = null;
   s.note = null;
+  s.missing = false;
   s.session.ending = null;
-  const request: DecodeRequest = { type: "decode", id: nextId++, input: text, options: s.options, memoryLimit: MEMORY_BUDGET };
-  search = { id: request.id, shown: s, graft: new Graft(s.tree, from), request, started: performance.now(), expanded: 0, memoryBytes: 0, frame: 0, found: [] };
+  const request: DecodeRequest = { type: "decode", id: nextId++, input: text, options: { ...s.options, timeout }, memoryLimit: MEMORY_BUDGET };
+  search = { id: request.id, shown: s, graft: new Graft(s.tree, from), request, started: performance.now(), expanded: 0, memoryBytes: 0, frame: 0, found: [], timeout };
   const { wordlist, ...options } = s.options;
-  searches.set(s.session, { ...options, wordLists: listsOf.get(wordlist) ?? [], from, running: false, elapsedMs: 0, tried: 0, note: null });
+  searches.set(s.session, { ...options, timeout, wordLists: listsOf.get(wordlist) ?? [], from, running: false, elapsedMs: 0, tried: 0, note: null });
   waiting = !ready;
   if (ready) engine.post(request);
   else if (loadError) restartEngine();
@@ -762,7 +839,7 @@ function start(s: Shown, from: number, text: string): void {
 /** Moves the clock on while the search runs. */
 function tick(): void {
   if (!search) return;
-  const { timeout } = search.shown.options;
+  const { timeout } = search;
   const elapsed = performance.now() - search.started;
   // A decoder that has started finishes even if the time limit passes meanwhile
   const late = elapsed >= timeout * 1000;
@@ -832,15 +909,18 @@ function finish(ending: Ending, error: Shown["error"] = null, speak = true): voi
   cancelAnimationFrame(s.frame);
   search = null;
   const hadFocus = document.activeElement === byId("stop");
-  const { session, options } = s.shown;
+  const { session } = s.shown;
+  const contents = session.identity?.kind === "text" ? answerOf(session) : null;
   const elapsed = performance.now() - s.started;
-  session.ending = s.found.length ? "found" : ending;
+  session.ending = s.found.length ? "found" : contents ? "identified" : ending;
+  // Its first step reads the token, so after that it is known
+  s.shown.missing = contents !== null && s.graft.from === 0 && s.expanded > 0 && !s.found.includes(contents);
   s.shown.error = s.found.length ? null : error;
   s.shown.elapsedMs = elapsed;
   const early = {
     stopped: `The search was stopped after ${duration(elapsed)}.`,
     memory: `Ciphey stopped after ${duration(elapsed)} to stay within the browser’s memory.`,
-    timed_out: `The time limit of ${plural(options.timeout, "second")} ended the search.`,
+    timed_out: `The time limit of ${plural(s.timeout, "second")} ended the search.`,
     error: error?.message ?? null,
   };
   s.shown.note = s.found.length && ending in early ? early[ending as keyof typeof early] : null;
@@ -859,7 +939,12 @@ function finish(ending: Ending, error: Shown["error"] = null, speak = true): voi
     const found = first ? (first.id === from ? `Nothing left to decode: ${first.plain}.` : `Decoded: ${preview(first.text, 140)}`) : title;
     if (from !== 0) panel.say(error?.message ?? found);
     // An error notice is an alert, which a screen reader says by itself
-    if (speak && !error) announce(first ? `${headline(s.shown).title}: ${preview(first.text, 140)}` : title);
+    if (speak && !error) {
+      const answer = first ? `${headline(s.shown).title}: ${preview(first.text, 140)}` : title;
+      if (s.shown.missing) announce(cribMissing(s.shown.options.regex, session.answers.length > 1));
+      // The contents of a token were announced before its search
+      else if (!contents || from !== 0) announce(answer);
+    }
   }
   persist();
 }
