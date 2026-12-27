@@ -863,6 +863,7 @@ The target is WCAG 2.2 AA.
   limit counts characters; typing is announced once it pauses; and its filters, sorting and
   `#text=` links work;
 - Is it language? says a sentence is language and a keyboard mash and a Caesar shift aren't;
+- nothing on Identify and Is it language? moves when their engines have loaded;
 - on the AI page, a scripted model steers the real decoders to a plaintext, and every step is
   listed with its reason and its branch; it can be stopped, gone on with after a wrong answer or
   at the limit, and brought back after New; a refused key, a busy service and a model that can't be

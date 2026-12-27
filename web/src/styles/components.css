@@ -87,8 +87,6 @@
 .workbench { display: grid; gap: var(--grid); align-items: start; }
 @media (min-width: 960px) {
   .workbench { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
-  /* In one column its line stays, or the panel below would jump up */
-  .engine-status:empty { display: none; }
 }
 
 /* A framed view */
@@ -405,7 +403,9 @@ progress::-moz-progress-bar { background: var(--accent); }
   .label-short { display: inline; }
 }
 
-.engine-status { color: var(--text-muted); font-size: 0.8125rem; display: inline-flex; align-items: center; gap: var(--medium); }
+.engine-status { color: var(--text-muted); font-size: 0.8125rem; display: flex; align-items: center; gap: var(--medium); }
+/* Its line stays when it's empty, or what's below would jump up */
+.engine-status:empty::before { content: "\200b"; }
 .engine-status .link-button { white-space: nowrap; }
 .panel--input .actions .engine-status { margin-left: auto; }
 

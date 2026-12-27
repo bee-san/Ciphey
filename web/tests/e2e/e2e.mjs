@@ -2917,6 +2917,30 @@ await check("language: gibberish-or-not loads", async () => {
   await engineReady(language);
   assert((await text(language, "#engine-status")) === "", "it still says that gibberish-or-not is loading");
 });
+await check("tools: nothing moves when the engine has loaded", async () => {
+  const note = (html) => /id="languages-note">([^<]*)</.exec(html)?.[1];
+  assert(note(await sourceHtml("language/")) === (await text(language, "#languages-note")), "the languages in language/index.html aren't the module's");
+  for (const path of ["identify/", "language/"]) {
+    const page = await open(path);
+    try {
+      await engineReady(page);
+      for (const width of [390, 768, 820, 1280]) {
+        await page.setViewport({ width, height: 900 });
+        const [loading, loaded] = await page.evaluate(() => {
+          const status = document.getElementById("engine-status");
+          const tops = () => [".panel--output", ".site-footer"].map((s) => document.querySelector(s).getBoundingClientRect().top + scrollY);
+          const after = tops();
+          status.append(Object.assign(document.createElement("span"), { className: "spinner" }), "Loading…");
+          return [tops(), after];
+        });
+        await page.evaluate(() => document.getElementById("engine-status").replaceChildren());
+        assert(loading.every((y, i) => Math.abs(y - loaded[i]) < 1), `${path} at ${width} px: ${loading} while loading, then ${loaded}`);
+      }
+    } finally {
+      await page.closeAll();
+    }
+  }
+});
 for (const [input, verdict] of [
   ["The quick brown fox jumps over the lazy dog", "Language"],
   ["asdkj qweoiu zxcmnb lkjqwe", "Not language"],
