@@ -1,6 +1,7 @@
 // One text and everything found out about it: the tree of texts Ciphey made from it, the ones
 // the reader decoded by hand, and what the text is. The history is a list of these.
 
+import { MAX_CRIB_CHARS } from "./crib";
 import { decoderName } from "./names";
 import type { Identity } from "./identity";
 import { type DecodeResult, PREVIEW_CHARS, type TreeNode } from "./protocol";
@@ -20,10 +21,19 @@ export interface SessionNode {
   onPath?: boolean;
   /** What a checker accepted it as: "English words". */
   plain?: string;
+  /** Only the crib speaks for it, and could be in it by chance: a possible answer. */
+  weak?: boolean;
 }
 
 /** How the last search ended. */
 export type Ending = "found" | "identified" | "nothing" | "timed_out" | "stopped" | "memory" | "error";
+
+/** A text that the crib matches and nothing else speaks for, which the search therefore rejected. */
+export interface Possible {
+  text: string;
+  /** The decoders on the way to it, as chainTo() writes them. */
+  chain: string;
+}
 
 export interface Session {
   id: string;
@@ -36,8 +46,12 @@ export interface Session {
   /** Formats found inside the text, or that it could be. */
   inside: Array<{ name: string; matched: string }>;
   nodes: SessionNode[];
+  /** The crib it was searched with, as a regular expression, or "" (lib/crib.ts). */
+  crib: string;
   /** The nodes accepted as plaintext, the first found first. */
   answers: number[];
+  /** If there is none: what could be one. */
+  possible: Possible[];
   ending: Ending | null;
 }
 
@@ -52,9 +66,22 @@ export function newSession(id: string, at: number, input: string, file: string |
     identity: null,
     inside: [],
     nodes: [{ id: 0, parent: null, decoder: null, key: null, text: input, length: chars(input), onPath: true }],
+    crib: "",
     answers: [],
+    possible: [],
     ending: null,
   };
+}
+
+/** Forgets what searches said of the session's texts, for one that asks for something else. The texts stay. */
+export function forgetAnswers(tree: Tree): void {
+  const { session } = tree;
+  for (const n of session.nodes) {
+    delete n.plain;
+    delete n.weak;
+  }
+  Object.assign(session, { answers: [], possible: [], inside: [], identity: null, ending: null });
+  tree.remarkPaths();
 }
 
 /** Whether the node's whole text is known. */
@@ -178,6 +205,7 @@ export class Graft {
         ? (this.tree.get(this.from) as SessionNode)
         : this.tree.add(parent, { decoder: last.decoder, key: last.key, text: result.plaintext, length: chars(result.plaintext) });
     node.plain = label;
+    delete node.weak;
     this.tree.markPath(node.id);
     const { answers } = this.tree.session;
     if (!answers.includes(node.id)) answers.push(node.id);
@@ -192,9 +220,13 @@ export function answerOf(s: Session): SessionNode | null {
 
 /** The decoders on the way to node `id`, as one line: `Hexadecimal → Base64 ×5 → Caesar`. */
 export function chainTo(s: Session, id: number): string {
+  return chainOf(new Tree(s).pathTo(id).slice(1));
+}
+
+export function chainOf(steps: ReadonlyArray<{ decoder: string | null }>): string {
   const runs: Array<{ name: string; times: number }> = [];
-  for (const n of new Tree(s).pathTo(id).slice(1)) {
-    const name = decoderName(n.decoder ?? "");
+  for (const { decoder } of steps) {
+    const name = decoderName(decoder ?? "");
     const last = runs.at(-1);
     if (last?.name === name) last.times++;
     else runs.push({ name, times: 1 });
@@ -257,6 +289,7 @@ export function parseHistory(raw: unknown): Session[] {
         ...(n.byHand === true ? { byHand: true } : {}),
         ...(n.onPath === true ? { onPath: true } : {}),
         ...(typeof n.plain === "string" ? { plain: n.plain } : {}),
+        ...(n.weak === true ? { weak: true } : {}),
       };
       if (n.id === 0) Object.assign(s.nodes[0] as SessionNode, marks);
       // Parents come before children, so the tree has no gaps or loops
@@ -272,6 +305,10 @@ export function parseHistory(raw: unknown): Session[] {
     }
     if (Array.isArray(v.inside)) {
       s.inside = v.inside.filter(isRecord).flatMap((i) => (typeof i.name === "string" && typeof i.matched === "string" ? [{ name: i.name, matched: i.matched }] : []));
+    }
+    s.crib = (text(v.crib) ?? "").slice(0, MAX_CRIB_CHARS);
+    if (Array.isArray(v.possible)) {
+      s.possible = v.possible.filter(isRecord).flatMap((p) => (typeof p.text === "string" && typeof p.chain === "string" ? [{ text: p.text, chain: p.chain }] : []));
     }
     s.ending = ENDINGS.find((e) => e === v.ending) ?? "stopped";
     return [s];

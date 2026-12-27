@@ -42,7 +42,7 @@ export function whereIs(tree: Tree, node: SessionNode): string {
     return `${tree.session.file ? `From ${tree.session.file}` : "The original text"}${what ? `. Identified: ${what}` : ""}`;
   }
   const step = tree.pathTo(node.id).length - 1;
-  return `Step ${step}${node.byHand ? ", added by hand" : ""}${node.plain ? `. Decoded: ${node.plain}` : ""}`;
+  return `Step ${step}${node.byHand ? ", added by hand" : ""}${node.plain ? `. ${node.weak ? "Possible answer" : "Decoded"}: ${node.plain}` : ""}`;
 }
 
 export class Panel {

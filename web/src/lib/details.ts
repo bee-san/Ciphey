@@ -3,13 +3,14 @@
 // such as a chat with a language model. The dialog and the Markdown are both made from
 // sections(), so neither can leave out a field the other has.
 
+import { fromRegex } from "./crib";
 import { capitalise, count, duration, fraction, plural, preview } from "./format";
 import { type HashName, nameHash } from "./hashes";
 import { type Pair, pairs, rule } from "./how";
 import type { Identity } from "./identity";
 import { plainText } from "./markup";
 import { decoderName } from "./names";
-import type { Accepted, DecodeOptions, DecoderInfo, Identified, IdentifyMatch } from "./protocol";
+import type { Accepted, DecodeOptions, DecoderInfo, Identified, IdentifyMatch, SearchReport } from "./protocol";
 import { answerOf, type Ending, isWhole, KEPT_SIDE_NODES, type Session, type SessionNode, type Tree, trimmed } from "./session";
 
 /** The last search of a session. The history doesn't keep it. */
@@ -24,6 +25,8 @@ export interface SearchFacts extends Omit<DecodeOptions, "wordlist"> {
   tried: number;
   /** Why it ended early, or what went wrong. */
   note: string | null;
+  /** What Ciphey said at its end: what came near, and the layers it's sure of. Only in the raw data. */
+  report?: SearchReport;
 }
 
 /** What the page knows about a text, for describe(). */
@@ -76,6 +79,8 @@ export interface Detail {
   /** The session's main answer, which may be another text than this one. */
   answer: Text | null;
   isAnswer: boolean;
+  /** Whether it's only a possible answer. */
+  isWeak: boolean;
   text: Text & { utf8Bytes: number | null };
   made: {
     decoder: string;
@@ -126,6 +131,7 @@ export function describe(k: Known): Detail {
     input: session.input,
     answer: answer && (answer === node ? text : partOf(answer)),
     isAnswer: answer === node,
+    isWeak: node.weak === true,
     text: { ...text, utf8Bytes: text.whole ? new TextEncoder().encode(text.value).length : null },
     made: before
       ? {
@@ -262,6 +268,7 @@ function formatSection(d: Detail): Section {
   }
   if (accepted) {
     facts.push({ label: "Accepted as an answer", value: capitalise(accepted.as) });
+    if (d.isWeak) facts.push({ label: "How sure it is", value: "Only a possible answer: nothing but the text asked for speaks for it, which could be in it by chance" });
     if (accepted.checker === undefined) facts.push({ label: "Accepted by", value: "Unknown: the history doesn’t keep it" });
     else {
       facts.push({ label: "Accepted by", value: accepted.checkerName ?? accepted.checker ?? "Unknown" });
@@ -335,6 +342,12 @@ function pathSection({ path, session, search }: Detail): Section {
   };
 }
 
+function cribFact(regex: string): Fact {
+  if (!regex) return { label: "Must contain", value: "Nothing in particular" };
+  const { text, isRegex } = fromRegex(regex);
+  return { label: isRegex ? "Must match the regular expression" : "Must contain", value: text, code: true };
+}
+
 function searchSection({ search, session, path, filters }: Detail): Section {
   const facts: Fact[] = [
     { label: "Checked", value: when.format(session.at) },
@@ -350,7 +363,7 @@ function searchSection({ search, session, path, filters }: Detail): Section {
       { label: "Time limit", value: plural(search.timeout, "second") },
       { label: "Texts tried", value: count(search.tried) },
       { label: "Sensitivity", value: capitalise(search.sensitivity) },
-      search.regex ? { label: "Required text", value: search.regex, code: true } : { label: "Required text", value: "None" },
+      cribFact(search.regex),
       { label: "Find every answer", value: search.topResults ? "On" : "Off" },
       search.wordLists.length
         ? { label: "Word lists", value: search.wordLists.map((l) => `${l.name} (${plural(l.words, "word")}): ${l.first.join(", ")}${l.words > l.first.length ? ", …" : ""}`), code: true }

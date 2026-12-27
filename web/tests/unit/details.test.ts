@@ -116,7 +116,7 @@ describe("everything about a box", () => {
       "Time limit": ["7 seconds"],
       "Texts tried": ["42"],
       Sensitivity: ["High"],
-      "Required text": ["sam@"],
+      "Must match the regular expression": ["sam@"],
       "Find every answer": ["On"],
       "Word lists": [`names.txt (30 words): ${Array.from({ length: 20 }, (_, i) => `name${i}`).join(", ")}, …`],
       "Rarity range of formats": ["0.2 to 1"],

@@ -1,7 +1,7 @@
 // The Settings view: every change is saved as it's made, and used from the next text on.
 
-import { checkCrib, checkTimeout, CRIB_INVALID } from "./words";
-import type { Bench, Identifier } from "./engines";
+import { checkTimeout } from "./words";
+import type { Identifier } from "./engines";
 import { COMMON_LISTS } from "./common-lists";
 import { fetchWords, fitting, type GithubFile, githubFile, listName, MAX_READ_CHARS } from "./github";
 import { bytes, count, plural } from "../lib/format";
@@ -14,7 +14,6 @@ import { chosenTheme, setTheme, systemTheme, THEMES } from "../shell/theme";
 const FULL = "The browser has no room to save this list. Remove another one first.";
 
 export interface SettingsHost {
-  bench: Bench;
   identifier: Identifier;
   /** Empties the history, and returns what puts it back. */
   clearHistory(): () => void;
@@ -28,8 +27,6 @@ export class SettingsView {
   private readonly typingSounds = byId<HTMLInputElement>("typing-sounds");
   private readonly timeout = byId<HTMLInputElement>("timeout");
   private readonly topResults = byId<HTMLInputElement>("top-results");
-  private readonly regex = byId<HTMLInputElement>("regex");
-  private readonly regexError = byId("regex-error");
   private readonly rarity = byId<HTMLInputElement>("rarity");
   private readonly ignore = byId<HTMLInputElement>("ignore");
   private readonly ignoreError = byId("ignore-error");
@@ -57,7 +54,6 @@ export class SettingsView {
     });
     for (const s of SENSITIVITIES) byId(`sens-${s}`).addEventListener("change", () => this.change({ sensitivity: s }));
     this.topResults.addEventListener("change", () => this.change({ topResults: this.topResults.checked }));
-    this.regex.addEventListener("input", () => void this.saveCrib());
     this.rarity.addEventListener("input", () => {
       this.change({ minRarity: Number(this.rarity.value) });
       this.showRarity();
@@ -106,11 +102,9 @@ export class SettingsView {
     this.timeout.value = String(s.timeout);
     byId<HTMLInputElement>(`sens-${s.sensitivity}`).checked = true;
     this.topResults.checked = s.topResults;
-    this.regex.value = s.regex;
     this.rarity.value = String(s.minRarity);
     this.ignore.value = s.ignore.join(", ");
     this.keep.checked = s.keepHistory;
-    setError(this.regex, this.regexError, null);
     setError(this.ignore, this.ignoreError, null);
     this.showRarity();
     this.drawThemes();
@@ -122,33 +116,11 @@ export class SettingsView {
     saveSettings(this.settings);
   }
 
-  /** Clears the required text if it's `regex` (a shared link has its own), and returns what undoes that. */
-  clearCrib(regex: string): () => void {
-    if (this.settings.regex !== regex) return () => {};
-    const set = (to: string) => {
-      this.change({ regex: to });
-      this.fill();
-    };
-    set("");
-    return () => set(regex);
-  }
-
   private showRarity(): void {
     const r = this.settings.minRarity;
     byId("rarity-value").textContent = r === 0 ? "Off" : `Below ${r.toFixed(1)}`;
     // The Tron themes light the slider up to its value
     this.rarity.style.setProperty("--tr-value", String(r));
-  }
-
-  /** Only a crib Ciphey can read is saved, so a search never fails because of it. */
-  private async saveCrib(): Promise<void> {
-    const regex = this.regex.value;
-    const length = checkCrib(regex);
-    if (!length.ok) return setError(this.regex, this.regexError, length.message);
-    const ok = regex === "" || (await this.host.bench.cribIsValid(regex));
-    if (this.regex.value !== regex) return;
-    setError(this.regex, this.regexError, ok === false ? CRIB_INVALID : null);
-    if (ok !== false) this.change({ regex });
   }
 
   private saveIgnored(): void {

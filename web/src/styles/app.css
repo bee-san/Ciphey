@@ -74,6 +74,28 @@
 .composer__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--medium); }
 .composer__note { flex: 1 1 120px; min-width: 0; font-size: 0.8125rem; color: var(--text-muted); overflow-wrap: anywhere; }
 
+/* What the answer has to have in it: the field and its box to tick share one frame, so the row is as
+   slim as a button. The field's own frame is off, by its id, which outweighs every theme's */
+.crib-row { --corner: var(--radius); display: grid; grid-template: "field regex" auto "error error" auto "hint hint" auto / minmax(0, 1fr) auto; row-gap: var(--small); }
+.crib, .crib-regex { border: 1px solid var(--border-strong); background: var(--surface); }
+.crib { grid-area: field; display: flex; flex-wrap: wrap; min-width: 0; border-right-color: var(--border); border-radius: var(--corner) 0 0 var(--corner); }
+.crib > label { display: flex; align-items: center; min-height: 44px; padding-left: var(--large); font-weight: 600; }
+.crib > #crib { flex: 1 1 8rem; width: 0; min-width: 0; min-height: 44px; padding: 0 var(--large); border: 0; background: none; box-shadow: none; clip-path: none; font-family: var(--font-mono); }
+.crib > #crib:focus-visible { outline: none; }
+.crib:hover { border-color: var(--accent-border); }
+.crib:has(> #crib:focus-visible) { outline: 2px solid var(--focus); border-color: var(--focus); }
+.crib:has(> [aria-invalid="true"]) { border-color: var(--danger); }
+.crib-regex { grid-area: regex; display: flex; align-items: center; gap: var(--medium); min-height: 44px; padding: 0 var(--large); border-left: 0; border-radius: 0 var(--corner) var(--corner) 0; }
+.crib-regex:hover { border-color: var(--accent-border); }
+#crib-error { grid-area: error; }
+#crib-hint { grid-area: hint; }
+/* (in em, so that it's also for larger text in a wider window) */
+@media (max-width: 37.5em) {
+  .crib-row { grid-template: "field" auto "error" auto "hint" auto "regex" auto / minmax(0, 1fr); }
+  .crib { border-right-color: var(--border-strong); border-radius: var(--corner); }
+  .crib-regex { justify-self: start; padding: 0; border: 0; background: none; }
+}
+
 /* What the page is for, as a clip, until there is a history or it's hidden. A card of its own, so
    that the box in the clip isn't taken for the page's */
 .clip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--large) var(--grid); margin-top: var(--large); padding: var(--large); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
@@ -115,6 +137,12 @@
 /* The buttons of an answer are as tall for a mouse as for a finger */
 .answer__actions > .button { min-height: 44px; }
 .answer__none ul { margin: 0; padding-left: 1.2em; display: grid; gap: var(--small); }
+
+/* What the answer had to have in it, and the buttons to ask for something else */
+.must { display: flex; flex-wrap: wrap; align-items: center; gap: var(--medium) var(--large); }
+.must p { min-width: 0; margin-right: var(--large); overflow-wrap: anywhere; }
+.must code { padding: 2px var(--large); border: 1px solid var(--border-strong); border-radius: var(--radius-s); background: var(--surface-sunken); font-size: 1rem; unicode-bidi: isolate; }
+.must > .button { min-height: 44px; }
 
 .others, .inside { display: grid; gap: var(--small); }
 .others ul, .inside ul { list-style: none; margin: 0; padding: 0; display: grid; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }

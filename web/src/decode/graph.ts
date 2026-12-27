@@ -280,6 +280,7 @@ export class Graph {
 
   private tag(n: SessionNode): string {
     if (n.parent === null) return this.isAnswer(n) || this.tree?.session.identity ? "✓ Identified" : "";
+    if (n.weak) return "Possible";
     if (n.plain !== undefined) return "✓ Decoded";
     if (n.key) return `key ${preview(n.key, 8)}`;
     return n.byHand ? "by hand" : "";

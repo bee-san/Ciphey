@@ -68,7 +68,7 @@ function describe(error: unknown): { message: string; kind?: DecodeErrorKind } {
         kind: "crash",
       };
     }
-    return { message: "Ciphey ran out of memory. Try a shorter time limit, or give it part of the answer in Settings.", kind: "memory" };
+    return { message: "Ciphey ran out of memory. Try a shorter time limit, or give it a part of the answer.", kind: "memory" };
   }
   return { message: text };
 }
@@ -217,6 +217,8 @@ async function run(request: Decode): Promise<void> {
     return;
   }
   const texts = new Map<number, { parent: number | null; text: string }>();
+  // Whether report() has used the search up, so there is nothing left to free
+  let spent = false;
   // The most one step has grown the memory: the next may grow it as much
   let stepGrowth = 0;
   current = { id, search, texts };
@@ -241,6 +243,8 @@ async function run(request: Decode): Promise<void> {
         queuedChildren: n.children,
       }));
       for (const n of nodes) texts.set(n.id, { parent: n.parent, text: n.text });
+      spent = p.status !== "running";
+      const report = spent ? search.report() : undefined;
       post({
         type: "update",
         id,
@@ -253,6 +257,7 @@ async function run(request: Decode): Promise<void> {
           depth: p.depth,
           nodes,
           results: p.results.map((r) => withStepTexts(r, texts)),
+          report,
           memoryBytes: memoryBytes(),
         },
       });
@@ -265,7 +270,7 @@ async function run(request: Decode): Promise<void> {
     const d = describe(error);
     post({ type: "error", id, message: d.message, kind: d.kind });
   } finally {
-    if (!dead) search.free();
+    if (!dead && !spent) search.free();
     if (current?.search === search) current = null;
   }
 }

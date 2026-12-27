@@ -8,8 +8,8 @@
 // Home: every example is identified or decoded; the tree grows while a search runs; a search
 // can be stopped, and one with no plaintext ends with advice; a selected box says how it was
 // made and can be decoded further; the answer's card opens everything known about it, to copy
-// or share; the steps can be saved as an SVG; the history, the word lists and the themes are kept; a bad
-// crib is reported at the crib; Share makes a link with a preview, and the link that one leads
+// or share; the steps can be saved as an SVG; the history, the word lists and the themes are kept; the
+// row under the box takes a part of the answer, as text or as a regular expression; Share makes a link with a preview, and the link that one leads
 // to opens and runs its search; every button clicks like a key of a
 // keyboard, unless that is switched off, and typing does if it's switched on.
 // Identify: a few strings are identified and highlighted, and the filters and sorting work. Is it language?: a sentence
@@ -271,10 +271,17 @@ async function setValue(page, selector, value) {
 const text = (page, selector) => page.$eval(selector, (el) => el.textContent.trim());
 const texts = (page, selector) => page.$$eval(selector, (els) => els.map((el) => el.textContent.trim()));
 
-/** Fills in the box and presses Identify. */
-async function submit(page, value) {
+/** Fills in the row under the box: with plain text, or with a regular expression. */
+async function setCrib(page, value, isRegex = false) {
+  await page.$eval("#crib-regex", (el, on) => el.checked !== on && el.click(), isRegex);
+  await setValue(page, "#crib", value);
+}
+
+/** Fills in the box, and the row if there is a regular expression for it, and presses Identify. */
+async function submit(page, value, crib) {
   await page.click("#new");
   await setValue(page, "#input", value);
+  if (crib) await setCrib(page, crib, true);
   await page.click("#identify");
 }
 
@@ -300,7 +307,7 @@ async function decodeResult(page, timeout = 40_000) {
 const detailsReady = (page) => page.waitForSelector('#details[open] .details__body[aria-busy="false"]', { timeout: 30_000 });
 
 /** Changes settings through the Settings view, and goes back to the box. */
-async function settings(page, { timeout, crib, every, keep }) {
+async function settings(page, { timeout, every, keep }) {
   await page.click("#open-settings");
   const set = async (selector, value) => {
     await setValue(page, selector, value);
@@ -310,11 +317,6 @@ async function settings(page, { timeout, crib, every, keep }) {
   if (timeout !== undefined) await set("#timeout", String(timeout));
   if (every !== undefined) await tick("#top-results", every);
   if (keep !== undefined) await tick("#keep-history", keep);
-  if (crib !== undefined) {
-    await set("#regex", crib);
-    // It's saved once Ciphey has read it
-    await page.waitForFunction((c) => (JSON.parse(localStorage.getItem("ciphey-settings"))?.regex ?? "") === c, { timeout: 30_000 }, crib);
-  }
   await page.click("#new");
 }
 
@@ -389,6 +391,8 @@ async function axeEverywhere(name, path, prepare) {
 const b64 = (t) => Buffer.from(t).toString("base64");
 const HARD = "SGVsbG8gZnJvbSB0aGUgb3RoZXIgc2lkZSBvZiB0aGUgd29ybGQ=XqZ7";
 const NEVER = "^ZZZZ-no-such-plaintext$";
+/** Base64 of a sentence without a flag. */
+const SENTENCE = b64("Meet me at the old bridge at nine");
 /** 65,536 characters: one step on them takes seconds. */
 const LONG = "aGVsbG8gdGhlcmUgZ2VuZXJhbA".repeat(2521).slice(0, 65536);
 
@@ -412,8 +416,8 @@ for (const [width, height, saved] of [[390, 844], [320, 700], [1280, 900], [390,
           const at = (el) => el.getBoundingClientRect();
           const nav = [...document.querySelectorAll(".sidebar__logo, .sidebar__item")].filter((el) => el.checkVisibility()).map(at);
           return {
-            // A link in a sentence is as tall as its line
-            short: seen.filter((el) => getComputedStyle(el).display !== "inline" && at(el).height < 44).map((el) => `${name(el)} ${at(el).height}`),
+            // A link in a sentence is as tall as its line, and a checkbox is pressed on its label too
+            short: seen.filter((el) => getComputedStyle(el).display !== "inline" && at(el.closest("label") ?? el).height < 44).map((el) => `${name(el)} ${at(el).height}`),
             gap: Math.max(...nav.slice(1).map((r, i) => r.top - nav[i].bottom)),
             main: seen.filter((el) => el.matches(".button--primary")).map(name).join(),
             current: [...document.querySelectorAll('.sidebar__item[aria-current="page"]')].map(name).join(),
@@ -509,7 +513,7 @@ await check("home: the answer’s card opens everything known about it, to copy 
     assert((await steps()) === before, "the steps moved");
     assert((await page.$eval('#graph .box[aria-pressed="true"]', (el) => el.textContent)).includes("Morse Code"), "the answer’s box isn’t the selected one");
     const said = await page.$eval("#details", (el) => el.innerText);
-    const want = ["Details: Morse Code", "Step 1. Decoded: English words", "Answer", plaintext, "How It Was Made", "Each group of dots and dashes is one letter", "-.-. → C", input, "What It Is", "No known format.", "Hash", "Not a hash.", "Steps", "Other texts tried at this step:", "Search", "Sensitivity:", "Time limit:", "Required text:", "Word lists:", "Rarity range of formats:", "Raw Data"];
+    const want = ["Details: Morse Code", "Step 1. Decoded: English words", "Answer", plaintext, "How It Was Made", "Each group of dots and dashes is one letter", "-.-. → C", input, "What It Is", "No known format.", "Hash", "Not a hash.", "Steps", "Other texts tried at this step:", "Search", "Sensitivity:", "Time limit:", "Must contain:", "Word lists:", "Rarity range of formats:", "Raw Data"];
     for (const part of want) assert(said.includes(part), `the details don’t say ${part}`);
 
     // A copy, once its button says so
@@ -594,8 +598,8 @@ await check("home: the steps can be kept as an SVG, which opens by itself and ha
     await client.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: dir, browserContextId: page.browserContext().id });
     await page.bringToFront();
     await engineReady(page);
-    const run = async (input) => {
-      await submit(page, input);
+    const run = async (input, crib) => {
+      await submit(page, input, crib);
       return decodeResult(page);
     };
     const download = async (where, name) => {
@@ -644,8 +648,8 @@ await check("home: the steps can be kept as an SVG, which opens by itself and ha
     assert(none.boxes[0].all.includes("✓ Identified") && /^Input\. Accepted by .+: hello there general kenobi$/.test(none.about), `plaintext: ${none.about}`);
 
     // Nothing found
-    await settings(page, { timeout: 1, crib: NEVER });
-    await run(HARD);
+    await settings(page, { timeout: 1 });
+    await run(HARD, NEVER);
     const off = await page.$$eval("[data-picture]", (els) => els.map((el) => `${el.dataset.picture}: ${el.disabled}, ${el.dataset.tip}`));
     assert(off.join("; ") === ["download", "copy"].map((b) => `${b}: true, No answer was found`).join("; "), `with no answer: ${off}`);
     return `${one.boxes.length}, ${three.boxes.length} and ${none.boxes.length} boxes, ${source.length} characters for the first`;
@@ -731,8 +735,10 @@ await check("home: decoded HTML is shown as text, never run", async () => {
 });
 
 await check("home: the tree grows while searching, then advice when nothing is found", async () => {
-  await settings(decode, { timeout: 3, crib: NEVER });
-  await submit(decode, HARD);
+  await settings(decode, { timeout: 3 });
+  await submit(decode, HARD, NEVER);
+  // (the first regular expression is checked first, which loads a worker)
+  await decode.waitForSelector("#view-result:not([hidden])", { timeout: 30_000 });
   // At least 1.5 s in, and the tree has grown (up to 2.5 s on a slow machine)
   await new Promise((r) => setTimeout(r, 1500));
   await decode.waitForFunction(() => document.querySelectorAll("#graph .box").length > 10, { timeout: 1000 }).catch(() => {});
@@ -745,7 +751,7 @@ await check("home: the tree grows while searching, then advice when nothing is f
   assert(midway.nodes > 10, `only ${midway.nodes} boxes after 1.5 s`);
   assert(/texts tried/.test(midway.stats), `no counters: ${midway.stats}`);
   const r = await decodeResult(decode, 15_000);
-  assert(/No answer found in 3 seconds|tried everything/.test(r.title ?? ""), `got ${r.title}`);
+  assert(/No matching answer found in 3 seconds|tried everything/.test(r.title ?? ""), `got ${r.title}`);
   const tips = await texts(decode, "#answer li");
   assert(tips.length >= 2, "no advice");
   return `${midway.nodes} boxes drawn at 1.5 s; "${r.title}"`;
@@ -753,7 +759,7 @@ await check("home: the tree grows while searching, then advice when nothing is f
 
 await check("home: a hash that can’t be cracked is named", async () => {
   // Both from Discord. Hex is known by its form; a DES hash looks like any other word until nothing is found
-  await settings(decode, { timeout: 10, crib: "" });
+  await settings(decode, { timeout: 10 });
   await submit(decode, "1e743ed952f1091ef677b8ffad29ef46");
   const md5 = await decodeResult(decode);
   assert(md5.title === "Possible MD5 hash", `got ${md5.title}`);
@@ -762,13 +768,13 @@ await check("home: a hash that can’t be cracked is named", async () => {
   assert(/This could be a hash: DES \(Unix\)\.$/.test(des.title ?? ""), `got ${des.title}`);
   const tips = (await texts(decode, "#answer li")).join(" ");
   assert(/hashcat 1500/.test(tips), `no hashcat mode: ${tips}`);
-  await settings(decode, { timeout: 3, crib: NEVER });
+  await settings(decode, { timeout: 3 });
   return `"${md5.title}"; "${des.title}"`;
 });
 
 await check("home: the tree draws at most 60 boxes, and more when asked", async () => {
   // Leetspeak and hex digits: many decoders can read it
-  await submit(decode, "5f4dcc3b5aa765d61d8327deb882cf99zz!!");
+  await submit(decode, "5f4dcc3b5aa765d61d8327deb882cf99zz!!", NEVER);
   await decodeResult(decode);
   const drawn = () => decode.$$eval("#graph .box", (els) => els.length);
   const before = await drawn();
@@ -864,14 +870,14 @@ await check("home: zoom, fit and the arrow keys", async () => {
 });
 
 await check("home: a stop reaches the worker (no restart), and a stuck step gets a new worker", async () => {
-  await settings(decode, { timeout: 30, crib: NEVER });
-  await submit(decode, HARD);
+  await settings(decode, { timeout: 30 });
+  await submit(decode, HARD, NEVER);
   await tried(decode);
   const watching = restartsWithin(decode, 1200);
   await decode.keyboard.press("Escape");
   assert(!(await watching), "a stop between steps restarted the worker (the stop didn’t reach it)");
   // One step takes seconds, so the stop can't get in
-  await submit(decode, LONG);
+  await submit(decode, LONG, NEVER);
   // Right after the first step's update the worker is in its second long step
   await tried(decode);
   const restarting = restartsWithin(decode, 1500);
@@ -881,12 +887,12 @@ await check("home: a stop reaches the worker (no restart), and a stuck step gets
 });
 
 await check("home: Escape stops a search, and the next search runs", async () => {
-  await submit(decode, HARD);
+  await submit(decode, HARD, NEVER);
   await new Promise((r) => setTimeout(r, 1000));
   await decode.keyboard.press("Escape");
   const r = await decodeResult(decode, 5_000);
   assert(/The search was stopped/.test(r.title ?? ""), `got ${r.title}`);
-  await settings(decode, { timeout: 10, crib: "" });
+  await settings(decode, { timeout: 10 });
   const example = EXAMPLES.find((e) => e.id === "base64x3");
   await submit(decode, example.input);
   const next = await decodeResult(decode);
@@ -913,6 +919,239 @@ await check("home: a text file opens into the box, and a binary file is refused"
   return message;
 });
 
+// --- Home: what the answer contains ---------------------------------------------------------
+
+const FLAG = b64("flag{you_found_the_crib}");
+/** The row, and what the result page says of it. */
+const cribState = (page) =>
+  page.evaluate(() => ({
+    text: document.getElementById("crib").value,
+    isRegex: document.getElementById("crib-regex").checked,
+    error: document.getElementById("crib-error").hidden ? null : document.getElementById("crib-error").textContent,
+    invalid: document.getElementById("crib").getAttribute("aria-invalid"),
+    must: document.querySelector("#must p")?.textContent ?? null,
+    view: ["new", "result", "settings"].find((v) => !document.getElementById(`view-${v}`).hidden),
+  }));
+const pressMust = (page, label) => page.$$eval("#must button", (els, l) => els.find((el) => el.textContent === l).click(), label);
+async function onHome(fn, options, path = "") {
+  const page = await open(path, options);
+  try {
+    if (!options?.early) await engineReady(page);
+    return await fn(page);
+  } finally {
+    await page.closeAll();
+  }
+}
+
+await check("home: the crib is typed as it is, Enter starts Identify, and New Scan clears it", () =>
+  onHome(async (page) => {
+    assert((await page.$$eval(".button--primary", (els) => els.filter((el) => el.getClientRects().length).map((el) => el.textContent.trim()))).join() === "Identify", "Identify isn’t the only filled button");
+    await page.type("#input", SENTENCE);
+    // Only the keyboard: the row is the next stop, then its checkbox, then the buttons
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("flag{");
+    const stops = [];
+    for (let i = 0; i < 3; i++) {
+      stops.push(await page.evaluate(() => document.activeElement.id));
+      await page.keyboard.press("Tab");
+    }
+    assert(stops.join() === "crib,crib-regex,open-file", `the Tab stops are ${stops}`);
+    await page.focus("#crib");
+    await settings(page, { timeout: 2 });
+    assert((await cribState(page)).text === "", "New Scan left the crib");
+
+    // A sentence that Ciphey finds without it isn't an answer with it
+    await setValue(page, "#input", SENTENCE);
+    await page.type("#crib", "flag{");
+    await page.keyboard.press("Enter");
+    const none = await decodeResult(page);
+    assert(none.plaintext === null && /^No matching answer found in 2 seconds\.$|found no matching answer/.test(none.title), `got ${none.plaintext ?? none.title}`);
+    assert((await cribState(page)).must === "Must contain: flag{", `it says ${(await cribState(page)).must}`);
+    assert(/Check the spelling, or search without it/.test((await texts(page, "#answer li")).join(" ")), "no tip about the crib");
+    assert((await page.$$eval("#crib-missing, #must", (els) => els.length)) === 1, "not one line about it");
+  }));
+
+await check("home: plain text ignores capitals and isn’t a regular expression; with the box ticked it’s one, and exact", () =>
+  onHome(async (page) => {
+    const search = async (input, crib, isRegex) => {
+      await page.click("#new");
+      await setValue(page, "#input", input);
+      await setCrib(page, crib, isRegex);
+      await page.click("#identify");
+      return decodeResult(page);
+    };
+    await settings(page, { timeout: 2 });
+    const upper = b64("FLAG{YOU_FOUND_THE_CRIB}");
+    assert((await search(upper, "flag{", false)).plaintext === "FLAG{YOU_FOUND_THE_CRIB}", "flag{ didn’t find FLAG{");
+    assert((await search(FLAG, "f.ag", false)).plaintext === null, "a dot matched any character");
+    assert((await search(FLAG, "f.ag\\{", true)).plaintext === "flag{you_found_the_crib}", "the regular expression didn’t match");
+    assert((await cribState(page)).must === "Must match: f.ag\\{", `it says ${(await cribState(page)).must}`);
+    assert((await search(upper, "flag\\{", true)).plaintext === null, "a regular expression ignored capitals");
+  }));
+
+await check("home: Ciphey’s hard flag is found with its crib (Reverse, Base64 and XOR)", () =>
+  onHome(async (page) => {
+    await page.type("#input", "c9GY1hWd+NHZpFHaipFDulHY");
+    await page.type("#crib", "AXO-{");
+    await page.keyboard.press("Enter");
+    const r = await decodeResult(page, 60_000);
+    assert(r.plaintext === "AXO-{CIPHER_TITAN}", `got ${r.plaintext ?? r.title}`);
+    return r.path;
+  }));
+
+await check("home: a mistake in a regular expression is explained under the row, and nothing is searched", async () => {
+  // While Ciphey is still loading: two workers that download it at once can abort each other
+  await onHome(async (page) => {
+    const loads = [];
+    page.on("workercreated", (w) => w.url().includes("decode.worker") && loads.push(w.url()));
+    await setValue(page, "#input", FLAG);
+    await setCrib(page, "flag{", true);
+    await page.click("#identify");
+    await page.waitForSelector("#crib-error:not([hidden])", { timeout: 60_000 });
+    const s = await cribState(page);
+    assert(s.view === "new" && s.invalid === "true", JSON.stringify(s));
+    assert(/mistake/.test(s.error) && /clear the “Regular expression” checkbox/.test(s.error) && !/regex|parse/i.test(s.error), `it says ${s.error}`);
+    assert((await page.evaluate(() => document.activeElement.id)) === "crib", "the focus isn’t on the row");
+    assert((await page.evaluate(() => localStorage.getItem("ciphey-history"))) === null, "it was searched");
+    // The advice works
+    await page.click("#crib-regex");
+    assert((await cribState(page)).error === null, "the error stayed");
+    await page.click("#identify");
+    assert((await decodeResult(page)).plaintext === "flag{you_found_the_crib}", "not found after clearing the checkbox");
+  }, { early: true });
+});
+
+await check("home: Change goes back to the text and its crib, and Search Without It finds the answer", () =>
+  onHome(async (page) => {
+    await settings(page, { timeout: 2 });
+    await setValue(page, "#input", SENTENCE);
+    await page.type("#crib", "flag{");
+    await page.keyboard.press("Enter");
+    await decodeResult(page);
+    await pressMust(page, "Change");
+    const back = await cribState(page);
+    assert(back.view === "new" && back.text === "flag{" && !back.isRegex, JSON.stringify(back));
+    assert((await page.$eval("#input", (el) => el.value)) === SENTENCE, "the text is gone");
+    assert((await page.evaluate(() => document.activeElement.id)) === "crib", "the focus isn’t on the row");
+    await page.keyboard.type("bridge");
+    await page.keyboard.press("Enter");
+    const found = await decodeResult(page);
+    assert(found.plaintext === "Meet me at the old bridge at nine", `with another crib: ${found.plaintext ?? found.title}`);
+    assert((await cribState(page)).must === "Must contain: bridge", "a result doesn’t say what it had to contain");
+
+    await submit(page, SENTENCE, "flag\\{");
+    await decodeResult(page);
+    const before = await page.$$eval(".history__open", (els) => els.length);
+    await pressMust(page, "Search Without It");
+    const without = await decodeResult(page);
+    assert(without.plaintext === "Meet me at the old bridge at nine", `without it: ${without.plaintext ?? without.title}`);
+    assert((await cribState(page)).must === null && (await page.$$eval(".history__open", (els) => els.length)) === before, "it’s another search in the history");
+  }));
+
+await check("home: the examples ignore the crib, and the history keeps it", () =>
+  onHome(async (page) => {
+    await settings(page, { timeout: 2 });
+    await page.type("#crib", "flag{");
+    const example = EXAMPLES.find((e) => e.id === "base64x3");
+    await page.click(`[data-example="${example.id}"]`);
+    const shown = await decodeResult(page);
+    assert(shown.plaintext === example.plaintext && (await cribState(page)).must === null, `the example gave ${shown.plaintext ?? shown.title}`);
+
+    await page.click("#new");
+    await setValue(page, "#input", SENTENCE);
+    await page.type("#crib", "flag{");
+    await page.keyboard.press("Enter");
+    await decodeResult(page);
+    await page.reload({ waitUntil: "load" });
+    await engineReady(page);
+    assert((await cribState(page)).text === "", "a new visit starts with a crib");
+    await page.click(".history__open");
+    assert((await cribState(page)).must === "Must contain: flag{", `from the history: ${(await cribState(page)).must}`);
+    await page.$$eval("#answer .answer__actions button", (els) => els.find((el) => el.textContent === "Search Again").click());
+    const again = await decodeResult(page);
+    assert(again.plaintext === null, `Search Again forgot the crib: ${again.plaintext}`);
+  }));
+
+await check("home: what was the required text in Settings is in the row once, as a regular expression", () =>
+  onHome(async (page) => {
+    const first = await cribState(page);
+    assert(first.text === "^flag\\{" && first.isRegex, JSON.stringify(first));
+    await page.click("#open-settings");
+    assert(!/required text/i.test(await text(page, "#view-settings")), "Settings still has it");
+    await page.evaluate(() => (window.__kept = localStorage.getItem("ciphey-settings")));
+    const kept = await page.evaluate(() => JSON.parse(window.__kept));
+    assert(kept.regex === undefined && kept.timeout === 9, `the settings are ${JSON.stringify(kept)}`);
+    await page.click("#new");
+    assert((await cribState(page)).text === "", "it came back");
+  }, { stored: { "ciphey-settings": { timeout: 9, regex: "^flag\\{" } } }));
+
+await check("home: text that only the crib speaks for is a possible answer, never the answer", () =>
+  onHome(async (page) => {
+    await settings(page, { timeout: 3 });
+    await setValue(page, "#input", Buffer.from("x7Gk9Qz2Lm").toString("hex"));
+    await page.type("#crib", "x7");
+    await page.keyboard.press("Enter");
+    const weak = await decodeResult(page);
+    assert(weak.plaintext === "x7Gk9Qz2Lm" && /^Possible answer: /.test(weak.title), `got ${weak.title} ${weak.plaintext}`);
+    assert(/turns up by chance/.test(await text(page, "#answer")) && !(await texts(page, "#graph .box__tag")).includes("✓ Decoded"), "it’s shown as certain");
+
+    await page.click("#new");
+    await setValue(page, "#input", "qzxjvkwpfmdhgtlbnrcysa");
+    await page.type("#crib", "the");
+    await page.keyboard.press("Enter");
+    const none = await decodeResult(page);
+    assert(none.plaintext === null && /no certain answer/i.test(none.title), `got ${none.title} ${none.plaintext}`);
+    const rows = await texts(page, "#possible li code");
+    assert(rows.length > 0 && rows.every((r) => /the/i.test(r)), `the possible ones: ${rows}`);
+    await axe(page, "home (possible answers)");
+    return `${rows.length} possible`;
+  }));
+
+await check("home: a shared link carries the crib there and back", () =>
+  onHome(async (page) => {
+    await page.type("#input", FLAG);
+    await page.type("#crib", "flag{");
+    await page.keyboard.press("Enter");
+    await decodeResult(page);
+    await page.click("#share");
+    const link = new URL(await page.$eval("#share-url", (el) => el.value));
+    const [input, crib] = ["i", "c"].map((k) => Buffer.from(link.searchParams.get(k), "base64url").toString());
+    assert(input === FLAG && crib === "(?i)flag\\{", `the link has ${input} and ${crib}`);
+    // What the previews' server sends people on to
+    return onHome(async (other) => {
+      const r = await decodeResult(other, 60_000);
+      const s = await cribState(other);
+      assert(r.plaintext === "flag{you_found_the_crib}" && s.must === "Must contain: flag{", `opened: ${r.title}, ${s.must}`);
+      await pressMust(other, "Change");
+      const row = await cribState(other);
+      assert(row.text === "flag{" && !row.isRegex, JSON.stringify(row));
+      return s.must;
+    }, {}, `#input=${encodeURIComponent(input)}&crib=${encodeURIComponent(crib)}`);
+  }));
+
+for (const theme of ["light", "tron-legacy", "nerv", "lumon"]) {
+  await check(`home: the row fits in ${theme} with a long crib, on a phone and with text twice as large`, () =>
+    onHome(async (page) => {
+      await setValue(page, "#input", SENTENCE);
+      await setCrib(page, `the quick brown fox and flag{${"0123456789".repeat(20)}`);
+      const measured = [];
+      for (const [width, zoom] of [[1280, 1], [390, 1], [320, 1], [1280, 2], [390, 2]]) {
+        await page.setViewport({ width, height: 844 });
+        const m = await page.evaluate((z) => {
+          const root = document.documentElement;
+          root.style.fontSize = "";
+          if (z > 1) root.style.fontSize = `${z * parseFloat(getComputedStyle(root).fontSize)}px`;
+          const size = (s) => document.querySelector(s).getBoundingClientRect();
+          return { sideways: root.scrollWidth - innerWidth, heights: ["#crib", ".crib > label", ".crib-regex"].map((s) => size(s).height), width: size("#crib").width, out: size(".crib-row").right > innerWidth };
+        }, zoom);
+        assert(m.sideways <= 0 && !m.out, `${width} px at ${zoom}x scrolls sideways by ${m.sideways}`);
+        assert(m.heights.every((h) => h >= 44) && m.width >= 100, `${width} px at ${zoom}x: ${JSON.stringify(m)}`);
+        measured.push(Math.round(m.width));
+      }
+      return `the field is ${measured.join(", ")} px wide`;
+    }, { saved: theme === "light" ? undefined : theme }));
+}
+
 // A token that google.com sends to every visitor. It expired in 2025
 const TRIAL = "A7vZI3v+Gz7JfuRolKNM4Aff6zaGuT7X0mf3wtoZTnKv6497cVMnhy03KDqX7kBz/q/iidW7srW31oQbBt4VhgoAAACUeyJvcmlnaW4iOiJodHRwczovL3d3dy5nb29nbGUuY29tOjQ0MyIsImZlYXR1cmUiOiJEaXNhYmxlVGhpcmRQYXJ0eVN0b3JhZ2VQYXJ0aXRpb25pbmczIiwiZXhwaXJ5IjoxNzU3OTgwODAwLCJpc1N1YmRvbWFpbiI6dHJ1ZSwiaXNUaGlyZFBhcnR5Ijp0cnVlfQ==";
 
@@ -920,8 +1159,8 @@ await check("home: a token’s contents are at the top, whatever the settings sa
   const page = await open("");
   try {
     await engineReady(page);
-    const contents = async (text) => {
-      await submit(page, text);
+    const contents = async (text, crib) => {
+      await submit(page, text, crib);
       const r = await decodeResult(page);
       assert(r.title === "Identified: Origin Trial Token. Its contents:", `for ${text.slice(0, 30)}… the title is ${r.title}`);
       assert(JSON.parse(r.plaintext).feature === "DisableThirdPartyStoragePartitioning3" && r.plaintext.includes('\n  "expiry": 1757980800,'), `the contents are ${r.plaintext}`);
@@ -936,31 +1175,35 @@ await check("home: a token’s contents are at the top, whatever the settings sa
       assert(boxes === 2, `${boxes} steps for a token`);
     }
 
-    // Required text that is in the contents
-    await settings(page, { crib: "google" });
-    assert((await contents(TRIAL)) === 1, "it complains about text that is there");
+    // A crib that is in the contents: the card, and what they had to contain
+    assert((await contents(TRIAL, "google")) === 2 && (await page.$("#crib-missing")) === null, "it complains about text that is there");
 
     // And that isn't: the contents are there at once, and stay
-    await settings(page, { crib: "flag\\{", timeout: 60 });
-    await submit(page, TRIAL);
+    await settings(page, { timeout: 60 });
+    await page.click("#new");
+    await setValue(page, "#input", TRIAL);
+    await setCrib(page, "flag{");
+    await page.click("#identify");
     const early = await page.evaluate(() => [document.getElementById("progress").hidden, document.getElementById("plaintext")?.textContent.includes("StoragePartitioning3")]);
     assert(early[0] === false && early[1] === true, `right after pressing Identify: ${early}`);
     const started = Date.now();
     const r = await decodeResult(page);
     const seconds = (Date.now() - started) / 1000;
-    assert(seconds < 15, `it looked for the required text for ${seconds} s`);
+    assert(seconds < 15, `it looked for the crib for ${seconds} s`);
     assert(r.plaintext?.includes('"origin": "https://www.google.com:443"'), `then the contents were gone: ${r.plaintext}`);
     assert(!/required text/i.test(r.title), `it was called a match: ${r.title}`);
+    assert((await page.$$eval("#must, #answer .answer__none", (els) => els.length)) === 0, "a second notice about the crib");
     const said = await text(page, "#crib-missing p");
-    assert(said === "The required text flag\\{ isn’t in these contents.", `it says ${said}`);
-    await axe(page, "home (required text isn’t in a token)");
+    assert(said === "“flag{” isn’t in these contents.", `it says ${said}`);
+    await axe(page, "home (the crib isn’t in a token)");
 
     // One press clears it, and Undo brings it back
-    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("ciphey-settings")).regex);
+    const kept = () => page.evaluate(() => [document.getElementById("crib").value, JSON.parse(localStorage.getItem("ciphey-history"))[0].crib].join());
+    assert((await kept()) === "flag{,(?i)flag\\{", `before: ${await kept()}`);
     await page.click("#crib-missing button");
-    assert((await saved()) === "" && !(await page.$("#crib-missing")), "Clear Required Text didn’t");
+    assert((await kept()) === "," && !(await page.$("#crib-missing")), `Clear left ${await kept()}`);
     await page.click("#undo");
-    assert((await saved()) === "flag\\{" && (await page.$("#crib-missing")) !== null, "Undo didn’t");
+    assert((await kept()) === "flag{,(?i)flag\\{" && (await page.$("#crib-missing")) !== null, `Undo left ${await kept()}`);
     await page.click("#crib-missing button");
     return `${seconds.toFixed(1)} s until the notice`;
   } finally {
@@ -968,13 +1211,13 @@ await check("home: a token’s contents are at the top, whatever the settings sa
   }
 });
 
-await check("home: required text behind a token’s contents is another answer", async () => {
+await check("home: a crib behind a token’s contents is another answer", async () => {
   const page = await open("");
   try {
     await engineReady(page);
-    await settings(page, { crib: "flag\\{", timeout: 60 });
+    await settings(page, { timeout: 60 });
     // {"data":"synt{wjg_vf_abg_rapelcgvba}"}, whose value is in ROT13
-    await submit(page, `${b64('{"alg":"none"}').replace(/=/g, "")}.${b64('{"data":"synt{wjg_vf_abg_rapelcgvba}"}').replace(/=/g, "")}.`);
+    await submit(page, `${b64('{"alg":"none"}').replace(/=/g, "")}.${b64('{"data":"synt{wjg_vf_abg_rapelcgvba}"}').replace(/=/g, "")}.`, "flag\\{");
     const r = await decodeResult(page);
     assert(r.title === "Identified: JSON Web Token. Its contents:" && r.plaintext.includes("synt{"), `the answer is ${r.title} ${r.plaintext}`);
     const other = await text(page, ".others");
@@ -1188,18 +1431,6 @@ await check("settings: an import that can’t work says why, and a list too big 
     problems.console.push(...logged.filter((m) => !/Failed to load resource/.test(m)));
     await page.closeAll();
   }
-});
-
-await check("settings: a crib that isn’t a valid regex is explained at the crib, and isn’t used", async () => {
-  await decode.click("#open-settings");
-  await setValue(decode, "#regex", "flag{");
-  await decode.waitForFunction(() => !document.getElementById("regex-error").hidden, { timeout: 20_000 });
-  const message = await text(decode, "#regex-error");
-  const state = await decode.evaluate(() => [document.getElementById("regex").getAttribute("aria-invalid"), JSON.parse(localStorage.getItem("ciphey-settings"))?.regex]);
-  assert(state[0] === "true", "the crib isn’t marked invalid");
-  assert(!state[1], `saved ${state[1]}`);
-  assert(/backslash/.test(message), `message: ${message}`);
-  return message.slice(0, 60);
 });
 
 await check("settings: every theme changes the colours, and the choice is remembered", async () => {
@@ -1617,8 +1848,8 @@ async function keyboardPass(path, tabs, saved) {
           const ring = focused.outlineStyle !== "none" && parseFloat(focused.outlineWidth) >= 2;
           const label = el.id || el.dataset.example || el.textContent.trim().slice(0, 20) || el.tagName;
           const on = look(focused);
-          // A segmented radio shows its ring on its label, and the text to decode on its box
-          const holder = el.matches(".segmented input") ? el.nextElementSibling : el.matches("textarea") ? el.closest(".composer, .ai__composer") : null;
+          // A segmented radio shows its ring on its label, and the text to decode and the crib on their boxes
+          const holder = el.matches(".segmented input") ? el.nextElementSibling : el.matches("textarea") ? el.closest(".composer, .ai__composer") : el.matches("#crib") ? el.closest(".crib") : null;
           const shown = holder && getComputedStyle(holder);
           const labelRing = shown ? shown.outlineStyle !== "none" && parseFloat(shown.outlineWidth) >= 2 : false;
           el.blur();
@@ -1659,8 +1890,8 @@ await check("home: a search started while a step is stuck runs on the new worker
  */
 async function memorySearch(page, input = "kq8vZ2mXw!9tLr#", every = false) {
   await engineReady(page);
-  await settings(page, every ? { timeout: 60, every } : { timeout: 60, crib: "^no-such-plaintext$" });
-  await submit(page, input);
+  await settings(page, every ? { timeout: 60, every } : { timeout: 60 });
+  await submit(page, input, every ? undefined : NEVER);
 }
 
 await check("home: on a small device the search stops on memory, keeps what it found, and gets a fresh worker", async () => {
@@ -1727,8 +1958,8 @@ await check("home: when the browser refuses memory, it says so (not a crib, not 
 });
 
 await check("home: keyboard focus is visible on every stop, skip link first", async () => {
-  const order = await keyboardPass("", 12);
-  const want = ["input", "open-file", "identify", "jwt", "base64x3"];
+  const order = await keyboardPass("", 14);
+  const want = ["input", "crib", "crib-regex", "open-file", "identify", "jwt", "base64x3"];
   for (const id of want) assert(order.includes(id), `${id} isn’t reachable: ${order.join(" > ")}`);
   assert(want.every((id, i) => i === 0 || order.indexOf(want[i - 1]) < order.indexOf(id)), `order ${order.join(" > ")}`);
   return order.join(" > ");
@@ -2159,7 +2390,7 @@ await check("sound: a press lets go once, over its own control, with the mouse a
       assertPair(await press(selector), selector);
       assert((await page.$eval(selector, (el) => (el.control ?? el).checked)) !== before, `${selector} didn’t change`);
     }
-    assertSilent(await press('label[for="regex"]'), "the label of a text box");
+    assertSilent(await press('label[for="timeout"]'), "the label of a text box");
     await page.focus("#top-results");
     assertPair(await heard(page, () => keyboard.press("Space")), "Space on a switch");
     assertSilent(await heard(page, () => keyboard.press("Enter")), "Enter on a switch");
@@ -3621,10 +3852,10 @@ await check("home: a 20 s search with no plaintext ends without a crash", async 
   const page = await open("");
   try {
     await engineReady(page);
-    await settings(page, { timeout: 20, crib: "^no-such-plaintext$" });
-    await submit(page, "kq8vZ2mXw!9tLr#");
+    await settings(page, { timeout: 20 });
+    await submit(page, "kq8vZ2mXw!9tLr#", NEVER);
     const r = await decodeResult(page, 60_000);
-    assert(/No answer found in 20 seconds|tried everything|before the browser ran out of memory/.test(r.title ?? ""), `got ${r.title}`);
+    assert(/No matching answer found in 20 seconds|tried everything|before the browser ran out of memory/.test(r.title ?? ""), `got ${r.title}`);
     return r.title;
   } finally {
     await page.closeAll();
@@ -3652,8 +3883,7 @@ await axeEverywhere("home (details)", "", async (page) => {
 });
 await axeEverywhere("home (searching)", "", async (page) => {
   await engineReady(page);
-  await settings(page, { crib: "^no$" });
-  await submit(page, HARD);
+  await submit(page, HARD, NEVER);
   await new Promise((r) => setTimeout(r, 1200));
 });
 await axeEverywhere("home (nothing found)", "", async (page) => {
@@ -3669,8 +3899,17 @@ await axeEverywhere("home (settings)", "", async (page) => {
   await page.click("#add-words");
   await setValue(page, "#github-link", "https://example.com/names.txt");
   await page.click("#github-import");
-  await setValue(page, "#regex", "flag{");
-  await page.waitForFunction(() => !document.getElementById("regex-error").hidden, { timeout: 20_000 });
+});
+await axeEverywhere("home (a mistake in the crib)", "", async (page) => {
+  await setCrib(page, "flag{", true);
+  await page.waitForSelector("#crib-error:not([hidden])", { timeout: 60_000 });
+});
+await axeEverywhere("home (nothing has the crib)", "", async (page) => {
+  await engineReady(page);
+  await settings(page, { timeout: 1 });
+  await submit(page, SENTENCE, "flag\\{");
+  await decodeResult(page);
+  assert((await page.$("#must")) !== null, "no line about the crib");
 });
 await axeEverywhere("home (share dialog)", "", async (page) => {
   await engineReady(page);

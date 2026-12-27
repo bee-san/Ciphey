@@ -1,13 +1,18 @@
 // The limits of a search, and the page's sentences about how one ended, kept apart from the
 // DOM so they can be tested.
 
+import { fromRegex, MAX_CRIB_CHARS } from "../lib/crib";
 import { duration, preview } from "../lib/format";
 import { hashList, type HashName } from "../lib/hashes";
 import type { Ending } from "../lib/session";
 
-/** What the crib field says when Ciphey can't read the crib as a regular expression. */
-export const CRIB_INVALID =
-  "This isn’t a valid regular expression. To match a symbol such as { ( [ . * + ? as itself, put a backslash before it: flag\\{ matches flag{.";
+/** What the row says when Ciphey can't read its regular expression. */
+export const CRIB_INVALID = "This regular expression has a mistake in it, such as a bracket that isn’t closed. To look for exactly what is typed, clear the “Regular expression” checkbox.";
+export const CRIB_TOO_LONG = `This is too long: ${MAX_CRIB_CHARS.toLocaleString("en")} characters fit, and symbols such as { count as two. A shorter part of the answer does as well.`;
+/** Under an answer that nothing but the crib speaks for. */
+export const WEAK_ANSWER = "Only the text asked for speaks for this answer, and short text turns up by chance. Check that it makes sense, or ask for a longer part of the answer.";
+/** Over the texts that the crib matched and the search rejected. */
+export const POSSIBLE_ANSWERS = "These match, but nothing else speaks for them, and short text turns up by chance. One is right only if all of it makes sense.";
 
 /** The most characters Ciphey's search takes here (the MCP server's limit too). */
 export const MAX_INPUT_CHARS = 65_536;
@@ -54,21 +59,22 @@ export function checkInput(text: string, max = MAX_INPUT_CHARS): InputCheck {
 }
 
 /** What a search that found no plaintext says, and what to try next. `hashes` are those the text could be. */
-export function nothingFound(ending: Ending, o: { timeout: number; crib: boolean; elapsedMs: number; hashes: readonly HashName[] }): { title: string; tips: string[] } {
+export function nothingFound(ending: Ending, o: { timeout: number; crib: boolean; possible: boolean; elapsedMs: number; hashes: readonly HashName[] }): { title: string; tips: string[] } {
   const tips: string[] = [];
+  const answer = o.possible ? "certain answer" : o.crib ? "matching answer" : "answer";
   let title: string;
   switch (ending) {
     case "stopped":
       return { title: "The search was stopped before it found an answer.", tips };
     case "memory":
-      title = `Ciphey stopped after ${duration(o.elapsedMs)}, before the browser ran out of memory. It had found no answer.`;
+      title = `Ciphey stopped after ${duration(o.elapsedMs)}, before the browser ran out of memory. It had found no ${answer}.`;
       break;
     case "timed_out":
-      title = `No answer found in ${o.timeout} ${o.timeout === 1 ? "second" : "seconds"}.`;
+      title = `No ${answer} found in ${o.timeout} ${o.timeout === 1 ? "second" : "seconds"}.`;
       if (o.timeout < 60) tips.push("Give it more time in Settings.");
       break;
     default:
-      title = "Ciphey tried everything it knows and found no answer.";
+      title = `Ciphey tried everything it knows and found no ${answer}.`;
   }
   const likeliest = o.hashes[0];
   if (likeliest) {
@@ -76,17 +82,21 @@ export function nothingFound(ending: Ending, o: { timeout: number; crib: boolean
     tips.push(`A hash can’t be decoded, only cracked: by hashing guesses until one matches. It could be ${hashList(o.hashes)}.`);
   }
   tips.push(
-    o.crib
-      ? "Only text that matches the required text counts as an answer. Check it in Settings."
-      : "Add a known part of the answer as required text in Settings. That helps most when the answer isn’t English.",
+    o.possible
+      ? "Ask for a longer part of the answer to tell the possible ones apart."
+      : o.crib
+        ? "Check the spelling, or search without it to see any answer."
+        : "Add a known part of the answer, such as flag{. That helps most when the answer isn’t English.",
   );
   tips.push("Or select a box below and choose a decoder by hand.");
   return { title, tips };
 }
 
-/** What the page says under a token's contents if the required text isn't in them. `elsewhere`: it's in a text made from them. */
-export function cribMissing(crib: string, elsewhere: boolean): string {
-  return `The required text ${preview(crib, 40)} isn’t in these contents.${elsewhere ? " It’s in a text decoded from them, listed under Other Answers." : ""}`;
+/** What the page says under a token's contents if the crib isn't in them. `elsewhere`: it's in a text made from them. */
+export function cribMissing(regex: string, elsewhere: boolean): string {
+  const { text, isRegex } = fromRegex(regex);
+  const missing = isRegex ? `Nothing in these contents matches ${preview(text, 40)}.` : `“${preview(text, 40)}” isn’t in these contents.`;
+  return `${missing}${elsewhere ? " It’s in a text decoded from them, listed under Other Answers." : ""}`;
 }
 
 export function checkTimeout(raw: string): { ok: true; value: number } | { ok: false; message: string } {
@@ -95,9 +105,3 @@ export function checkTimeout(raw: string): { ok: true; value: number } | { ok: f
   if (value < 1 || value > 60) return { ok: false, message: "The time limit is from 1 to 60 seconds." };
   return { ok: true, value };
 }
-
-export function checkCrib(raw: string): InputCheck {
-  if (raw.length > 1000) return { ok: false, message: "The required text is limited to 1,000 characters." };
-  return { ok: true };
-}
-
