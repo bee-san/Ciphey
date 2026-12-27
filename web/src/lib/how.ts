@@ -29,15 +29,22 @@ export function rule(decoder: string, key: string | null): string | null {
   return RULES[decoder]?.(key) ?? null;
 }
 
-/** How a sentence of the engine's begins, or what it has in it, if it's about Ciphey's search for the key and not about the cipher. */
-const INSIDE =
-  /^(Uses (Low|Medium|High) sensitivity|Tries |Finds |Recovers |Reads transforms |Ciphey (finds|reads|tries) |This (decoder|implementation) |It only takes a key |Only the shift whose |Only works end to end |The key is recovered |The cracker |Name That Hash |A built-in list |A crib recovers |With a crib |Words are looked up |The English words that )|\b(so (the|this) cracker|is worked out from the text)\b/;
+/** How the engine's sentences about Ciphey's search for a key begin, unlike those about the cipher. */
+const INSIDE = [
+  "Uses Low sensitivity", "Uses Medium sensitivity", "Uses High sensitivity",
+  "Tries ", "Finds ", "Recovers ", "Reads transforms ", "Ciphey finds ", "Ciphey reads ", "Ciphey tries ",
+  "This decoder ", "This implementation ", "The cracker ", "It only takes a key ", "Only the shift whose ", "Only works end to end ",
+  "The key is recovered ", "Name That Hash ", "A built-in list ", "A crib recovers ", "With a crib ", "Words are looked up ", "The English words that ",
+];
+/** What one of them has in it, however it begins. */
+const INSIDE_WORDS = ["so the cracker", "so this cracker", "is worked out from the text"];
+const isInside = (sentence: string): boolean => INSIDE.some((start) => sentence.startsWith(start)) || INSIDE_WORDS.some((words) => sentence.includes(words));
 
 /** The engine's description of a decoder without how Ciphey finds its key, which is for the docs. */
 export const aboutDecoder = (description: string): string =>
   description
     .split(/(?<=[.!?]) (?=[A-Z])/)
-    .filter((sentence) => !INSIDE.test(sentence))
+    .filter((sentence) => !isInside(sentence))
     .join(" ")
     .replace(/; (also tries|the decoder picks) [^.]*(?=\.|$)/, "");
 
