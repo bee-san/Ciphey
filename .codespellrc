@@ -2,8 +2,9 @@
 # "ue" appears in Caesar-cipher test vectors in caesar_decoder.rs.
 # "sais", "ist", "sie", "alle", "meus" and "bu" are words in other languages (english.rs);
 # "Te" and "Nd" are tellurium and neodymium (periodic_table_decoder.rs);
+# "mot" is Multilingual Open Text's repository (NOTICE);
 # "fpr" is the plaintext benchmark's false-positive-rate key (benches/plaintext.rs).
-ignore-words-list = ue,sais,ist,sie,alle,meus,bu,te,nd,fpr
+ignore-words-list = ue,sais,ist,sie,alle,meus,bu,te,nd,fpr,mot
 # Encoded benchmark inputs and near misses are gibberish by design, and the plaintext
 # benchmark's data has Gutenberg prose and other languages; the n-gram tables are binary
 # counts, letter sequences and word lists (with archaic words like "fro"); and the CTF
