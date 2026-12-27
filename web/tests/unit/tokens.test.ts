@@ -61,6 +61,40 @@ describe("tokens", () => {
       for (let at = 1; at < last; at++) expect(contents(`${token.slice(0, at)}\n${token.slice(at)}`), `at ${at}`).toBe(json);
     }
   });
+  it("are found between marks with a line break in their signature", () => {
+    for (const token of [jwt(32), jwt(64), jwt(255)]) {
+      for (let at = token.lastIndexOf(".") + 1; at < token.length; at++) {
+        // A few letters in a line of their own could be a word
+        if (/^[A-Za-z]?[a-z]*$/.test(token.slice(at))) continue;
+        for (const lineBreak of ["\n", "\r\n"]) {
+          const lines = token.slice(0, at) + lineBreak + token.slice(at);
+          for (const text of [
+            `"${lines}"`,
+            `'${lines}'`,
+            `\`${lines}\``,
+            `“${lines}”`,
+            `‘${lines}’`,
+            `(${lines})`,
+            `[${lines}]`,
+            `<${lines}>`,
+            `<jwt>${lines}</jwt>`,
+            `As Alice says: "${lines}".`,
+            `"Authorization: Bearer ${lines}"`,
+            `"${lines}"\n\nCan u decode this`,
+          ]) {
+            expect(readToken(text), text).toMatchObject({ contents: CLAIMS, length: token.length });
+          }
+        }
+      }
+      for (const width of [64, 76]) expect(contents(`"${wrapped(token, width)}"`)).toBe(CLAIMS);
+    }
+  });
+  it("don’t have what follows them in their signature", () => {
+    const token = jwt(32);
+    for (const text of [`${token}\nUser-1: sam`, `${token}\nUser-1"`, `"${token}\nUser-1: sam"`, `"${token}"\nUser-1"`, `"${token}\nthanks"`]) {
+      expect(readToken(text), text).toMatchObject({ contents: CLAIMS, length: token.length });
+    }
+  });
   it("among other things aren’t what a text is about", () => {
     const token = jwt(32);
     expect(readToken(`${"The gateway wrote this to its log before it stopped. ".repeat(6)}${token}`)).toBeNull();

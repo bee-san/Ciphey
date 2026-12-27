@@ -33,6 +33,19 @@ const MAX_JWT_STARTS: usize = 64;
 /// Lines that are shorter than this weren't broken by a program.
 const MIN_LINE: usize = 40;
 
+/// The marks that a token can be between: quotes, brackets and the tags of HTML.
+const MARKS: [(char, char); 9] = [
+    ('"', '"'),
+    ('\'', '\''),
+    ('`', '`'),
+    ('\u{201c}', '\u{201d}'),
+    ('\u{2018}', '\u{2019}'),
+    ('(', ')'),
+    ('[', ']'),
+    ('<', '>'),
+    ('>', '<'),
+];
+
 /// A token in a text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Token {
@@ -207,10 +220,7 @@ fn jwt_at(text: &str, start: usize) -> Option<Token> {
     if dots < 2 {
         return None;
     }
-    let line = text[start..end]
-        .rfind('\n')
-        .map_or(start, |at| start + at + 1);
-    let signature = &text[end..signature_end(text, line, end)];
+    let signature = &text[end..signature_end(text, start, end)];
     end += signature.len();
     // Not a part of something else, such as the five parts of an encrypted token
     let after = &bytes[end..];
@@ -227,10 +237,13 @@ fn jwt_at(text: &str, start: usize) -> Option<Token> {
     })
 }
 
-/// Where the signature ends that starts at `from`, in the line of `text` that starts at `line`. It goes
-/// on after a line break if a program broke the line, and not if a word follows.
-fn signature_end(text: &str, mut line: usize, from: usize) -> usize {
+/// Where the signature ends that starts at `from`, of the token of `text` that starts at `start`. It
+/// goes on after a line break if a program broke the line, and not if a word follows.
+fn signature_end(text: &str, start: usize, from: usize) -> usize {
     let bytes = text.as_bytes();
+    let mut line = text[start..from]
+        .rfind('\n')
+        .map_or(start, |at| start + at + 1);
     let run = |from: usize| {
         let digits = bytes[from..].iter();
         from + digits
@@ -246,13 +259,23 @@ fn signature_end(text: &str, mut line: usize, from: usize) -> usize {
         };
         let next = end + line_break;
         let next_end = run(next);
-        let is_alone = bytes.get(next_end).is_none_or(u8::is_ascii_whitespace);
+        let is_alone = text[next_end..]
+            .chars()
+            .next()
+            .is_none_or(|c| c.is_ascii_whitespace() || closes(&text[..start], c));
         if !is_alone || is_word(&text[next..next_end]) {
             break;
         }
         (line, end) = (next, next_end);
     }
     end
+}
+
+/// Whether `mark` ends what a mark in `before` began, as the second quote does.
+fn closes(before: &str, mark: char) -> bool {
+    MARKS
+        .iter()
+        .any(|&(open, close)| close == mark && before.contains(open))
 }
 
 /// Whether `run` could be a word: nothing but letters, with no capital after the first.
@@ -359,6 +382,55 @@ mod tests {
         for at in 1..token.rfind('.').unwrap() {
             let (start, end) = token.split_at(at);
             assert_found(&format!("{start}\n{end}"), &token);
+        }
+    }
+
+    #[test]
+    fn a_token_between_marks_is_found_with_a_line_break_in_its_signature() {
+        for token in [jwt(32), jwt(64), jwt(255)] {
+            let signature = token.rfind('.').unwrap() + 1;
+            for at in signature..token.len() {
+                // A few letters in a line of their own could be a word
+                if is_word(&token[at..]) {
+                    continue;
+                }
+                let (start, end) = token.split_at(at);
+                for lines in [format!("{start}\n{end}"), format!("{start}\r\n{end}")] {
+                    for text in [
+                        format!("\"{lines}\""),
+                        format!("'{lines}'"),
+                        format!("`{lines}`"),
+                        format!("\u{201c}{lines}\u{201d}"),
+                        format!("\u{2018}{lines}\u{2019}"),
+                        format!("({lines})"),
+                        format!("[{lines}]"),
+                        format!("<{lines}>"),
+                        format!("<jwt>{lines}</jwt>"),
+                        format!("As Alice says: \"{lines}\"."),
+                        format!("\"Authorization: Bearer {lines}\""),
+                        format!("\"{lines}\"\n\nCan u decode this"),
+                    ] {
+                        assert_found(&text, &token);
+                    }
+                }
+            }
+            for width in [64, 76] {
+                assert_found(&format!("\"{}\"", wrapped(&token, width)), &token);
+            }
+        }
+    }
+
+    #[test]
+    fn what_follows_a_token_isnt_a_part_of_its_signature() {
+        let token = jwt(32);
+        for text in [
+            format!("{token}\nUser-1: sam"),
+            format!("{token}\nUser-1\""),
+            format!("\"{token}\nUser-1: sam\""),
+            format!("\"{token}\"\nUser-1\""),
+            format!("\"{token}\nthanks\""),
+        ] {
+            assert_eq!(only_token(&text).unwrap().text, token, "{text:?}");
         }
     }
 
