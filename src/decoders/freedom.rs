@@ -27,9 +27,11 @@
 use super::baconian_decoder::reads_letter_case;
 use super::crack_results::CrackResult;
 use super::evidence::evidence;
+use super::other_languages::another_language;
 use super::{hill_decoder, periodic_key, t9_decoder};
+use crate::checkers::crib::Stakes;
 use crate::checkers::english::{identify, is_convincing, is_word};
-use crate::checkers::lemmeknow_checker::is_marked_ctf_flag;
+use crate::checkers::lemmeknow_checker::{is_ctf_flag, is_marked_ctf_flag};
 use gibberish_or_not::{Lang, Sensitivity};
 use std::collections::HashSet;
 
@@ -79,6 +81,7 @@ pub const FITTING: &[&str] = &[
     "Beaufort",
     "Hill",
     "Null cipher",
+    "Word search",
     "simplesubstitution",
     "Monoalphabetic Substitution",
     "Repeating-key XOR",
@@ -151,7 +154,15 @@ const REVERSALS: &[&str] = &["Reverse", "Reverse each word"];
 /// they find is as good as without it. The other order needs no search of its own: reversing a
 /// text and changing its letters can be undone in either order, and only the text that is the
 /// right way round looks like English to a cracker.
-const AFTER_REVERSAL: &[&str] = &["Affine", "Beaufort", "Vigenere"];
+const AFTER_REVERSAL: &[&str] = &["Affine", "Beaufort", "Vigenere", SINGLE_BYTE_XOR];
+
+/// The cracker of XOR with one byte.
+const SINGLE_BYTE_XOR: &str = "Single-byte XOR";
+
+/// log10 of how many keys it has.
+fn log10_bytes() -> f64 {
+    255f64.log10()
+}
 
 /// The cracker of simple substitutions, the ones of Caesar and Affine among them.
 ///
@@ -200,9 +211,19 @@ const MARGIN: f64 = 3.0;
 /// The [`evidence`] of a CTF flag with a flag word in it, see [`margin_over_choices`].
 const FLAG_EVIDENCE: f64 = 8.0;
 
+/// The crackers of transpositions, which look for other languages than English as well.
+const TRANSPOSITIONS: &[&str] = &[
+    "railfence",
+    "Route Transposition",
+    "Skip",
+    "Columnar Transposition",
+    "Double Transposition",
+    "Redefence",
+];
+
 /// Text without spaces needs [`evidence`] from this many letters on, see [`outweighs_chance`].
-/// Shorter ones are single words, which the English checker looks up.
-const MIN_LETTERS_FOR_EVIDENCE: usize = 8;
+/// The English checker takes nothing shorter but single words, which it looks up.
+const MIN_LETTERS_FOR_EVIDENCE: usize = 6;
 
 /// log10 of how many readings of its input the decoder of `step` chose this one from, 0 if that
 /// isn't known here.
@@ -246,6 +267,9 @@ fn log10_readings(step: &CrackResult) -> f64 {
 ///   as ROT47's other shifts make it. If there is a free step too, it has to be like the Null
 ///   cipher.
 /// * **T9** reads most short runs of digits as a word (`496 a us won by`).
+///
+/// There is evidence for English only. The crackers of [`TRANSPOSITIONS`] ask for their own when they
+/// find [another language](super::other_languages).
 pub(crate) fn outweighs_chance(path: &[CrackResult], text: &str) -> bool {
     let decoders: Vec<&str> = path.iter().map(|step| step.decoder).collect();
     let has_free_step = counted_free_steps(&decoders).next().is_some();
@@ -264,6 +288,7 @@ pub(crate) fn outweighs_chance(path: &[CrackResult], text: &str) -> bool {
                 t9_decoder::evidence(&step.encrypted_text, sentence) >= MIN_T9_EVIDENCE
             }),
         SUBSTITUTION => true,
+        name if TRANSPOSITIONS.contains(&name) && another_language(text).is_some() => true,
         name if name == "Hill" || is_unspaced && freedom(name) != Freedom::Fixed => {
             evidence(text) >= log10_readings(step)
         }
@@ -292,8 +317,25 @@ fn is_unspaced_sentence(text: &str) -> bool {
 /// A short text can't have that much. Behind the steps with few readings, the [`STACKED`] ones, and
 /// behind Vigenère, whose cracker asks for evidence itself, known words will do too
 /// ([`is_convincing`]).
+///
+/// A CTF flag has few letters that say anything (`AXO-{CIPHER_TITAN}` has 0.2). Behind Caesar or
+/// Vigenère its shape is no evidence, because they leave the braces where they are. XOR changes
+/// them like every other byte, so what the flag checker takes is a flag: of 5 million random
+/// strings of small letters a key made one of 107, and of random bytes none.
 pub(crate) fn outweighs_readings(path: &[CrackResult], text: &str) -> bool {
-    let readings: f64 = path.iter().map(log10_readings).sum();
+    let is_xored = |step: &CrackResult| step.decoder == SINGLE_BYTE_XOR;
+    if path.last().is_some_and(is_xored) && is_ctf_flag(text) {
+        return true;
+    }
+    // Not in `log10_readings`, which would ask more of XOR by itself: `helloworld` might not do
+    let keys = |step| {
+        if is_xored(step) {
+            log10_bytes()
+        } else {
+            log10_readings(step)
+        }
+    };
+    let readings: f64 = path.iter().map(keys).sum();
     if evidence(text) >= readings + MARGIN {
         return true;
     }
@@ -304,6 +346,9 @@ pub(crate) fn outweighs_readings(path: &[CrackResult], text: &str) -> bool {
     });
     words_will_do && is_convincing(text) && (!is_unspaced_sentence(text) || evidence(text) >= 0.0)
 }
+
+/// How many letters the key of a step has that doesn't say which it was.
+const USUAL_KEYWORD: usize = 6;
 
 /// log10 of how many keys the decoder of `step` tried on the way to this one, for the deep pass.
 ///
@@ -326,7 +371,10 @@ fn log10_choices(step: &CrackResult) -> f64 {
                 .map_or(2.0, |skip| (4.0 * skip).log10())
         }
         "Vigenere" | "Vigenere Autokey" | "Beaufort" | "Porta" => {
-            let letters = key.bytes().filter(u8::is_ascii_alphabetic).count();
+            let letters = match key.bytes().filter(u8::is_ascii_alphabetic).count() {
+                0 => USUAL_KEYWORD,
+                letters => letters,
+            };
             if step.decoder == "Porta" {
                 periodic_key::log10_keys::<13>(letters)
             } else {
@@ -343,12 +391,12 @@ fn log10_choices(step: &CrackResult) -> f64 {
         "Redefence" => 34_404f64.log10(),
         "Route Transposition" => 150f64.log10(),
         "Trithemius" => 1_300f64.log10(),
-        "Single-byte XOR" | "ASCII shift" => 255f64.log10(),
+        SINGLE_BYTE_XOR | "ASCII shift" => log10_bytes(),
         "Repeating-key XOR" => {
             let bytes = key
                 .strip_prefix("0x")
                 .map_or(key.len(), |hex| hex.len() / 2);
-            255f64.log10() * bytes as f64
+            log10_bytes() * bytes as f64
         }
         "Playfair"
         | "Bifid"
@@ -360,6 +408,47 @@ fn log10_choices(step: &CrackResult) -> f64 {
         "Two-square" | "Four-square" => 2.0 * 12_000f64.log10(),
         "Polybius Square" | "Pollux" | "Keyboard shift" | "Keyboard layout" => 1.0,
         _ => log10_readings(step),
+    }
+}
+
+/// About how many texts the decoder called `name` shows a crib, as a power of ten. Most crackers
+/// check every key or the best of each length then.
+fn log10_shown(name: &str) -> f64 {
+    match name {
+        "caesar" => 25f64.log10(),
+        "railfence" => 72f64.log10(),
+        "rot47" => 93f64.log10(),
+        "Affine" => 285f64.log10(),
+        "Route Transposition" => 150f64.log10(),
+        "ASCII shift" | SINGLE_BYTE_XOR => log10_bytes(),
+        _ => match freedom(name) {
+            Freedom::Fixed => 0.0,
+            Freedom::Transform => 1.0,
+            Freedom::Fitting => 2.0,
+        },
+    }
+}
+
+/// How many decoders of its kind the one called `name` stands for in [`stakes`], as a power of ten:
+/// each of them could have led to a match as well.
+fn log10_others(name: &str) -> f64 {
+    if freedom(name) == Freedom::Fixed {
+        0.7
+    } else {
+        1.0
+    }
+}
+
+/// How many texts a crib was shown on paths like `path`, the steps so far, and then `next`, a decoder
+/// that runs now.
+pub(crate) fn stakes(path: &[CrackResult], next: Option<&str>) -> Stakes {
+    let names = || path.iter().map(|step| step.decoder).chain(next);
+    let others: f64 = names().map(log10_others).sum();
+    Stakes {
+        shown: others + names().map(log10_shown).sum::<f64>(),
+        keys: others + path.iter().map(log10_choices).sum::<f64>() + next.map_or(0.0, log10_shown),
+        is_fitted: names().any(|name| freedom(name) == Freedom::Fitting && name != SINGLE_BYTE_XOR),
+        ..Stakes::default()
     }
 }
 
@@ -376,6 +465,24 @@ pub(crate) fn margin_over_choices(path: &[CrackResult], text: &str) -> f64 {
         evidence(text)
     };
     evidence - choices
+}
+
+/// The same for a plaintext in another language than English at the end of a transposition. `None`
+/// for any other.
+pub(crate) fn margin_in_another_language(path: &[CrackResult], text: &str) -> Option<f64> {
+    let last = path.last()?;
+    if !TRANSPOSITIONS.contains(&last.decoder) {
+        return None;
+    }
+    let (_, evidence) = another_language(text)?;
+    // The numbers of columns, and the pairs of them with the outer orders that were tried, which
+    // aren't in `log10_choices`
+    let unlisted = match last.decoder {
+        "Columnar Transposition" => 1.0,
+        "Double Transposition" => 3.5,
+        _ => 0.0,
+    };
+    Some(evidence - unlisted - path.iter().map(log10_choices).sum::<f64>())
 }
 
 /// [`log10_readings`], or about how many there are if that doesn't know the decoder of `step`: a
@@ -591,6 +698,32 @@ mod tests {
     }
 
     #[test]
+    fn xor_behind_a_reversal_needs_evidence_or_a_flag() {
+        let passes = |last: &'static str, text: &str| {
+            let path = [step("Reverse", "", "", ""), step(last, "", text, "0x21")];
+            outweighs_readings(&path, text)
+        };
+        // Its letters say nothing, but XOR doesn't leave braces where they are, as Affine does
+        for flag in [
+            "AXO-{CIPHER_TITAN}",
+            "SEKAI{y0u_f0und_m3}",
+            "flag{7e1b9e3a}",
+        ] {
+            assert!(passes("Single-byte XOR", flag), "{flag}");
+            assert!(!passes("Affine", flag), "{flag}");
+        }
+        // Contents that aren't words, and no flag word in front
+        assert!(!passes("Single-byte XOR", "zw{~|~vw|}"));
+        assert!(passes(
+            "Single-byte XOR",
+            "Cooking MC's like a pound of bacon"
+        ));
+        // Words by chance, with one of 255 keys
+        assert!(!passes("Single-byte XOR", "glad he dines"));
+        assert!(!passes("Single-byte XOR", "ananananananananan"));
+    }
+
+    #[test]
     fn t9_needs_evidence() {
         let passes = |digits: &str, sentence: &str| {
             outweighs_chance(&[step("T9", digits, sentence, "")], sentence)
@@ -630,6 +763,8 @@ mod tests {
             &["Reverse", "Affine"],
             &["Reverse", "Beaufort"],
             &["Base64", "Reverse each word", "Vigenere"],
+            &["Reverse", "Single-byte XOR"],
+            &["Reverse", "Base64", "Single-byte XOR"],
         ] {
             assert!(!too_free(path), "{path:?}");
         }
@@ -643,6 +778,8 @@ mod tests {
             &["caesar", "Affine"],
             &["Affine", "Reverse"],
             &["Reverse", "Porta"],
+            &["Reverse", "Repeating-key XOR"],
+            &["caesar", "Single-byte XOR"],
             &["Reverse", "caesar", "Base64"],
             &["Reverse", "caesar", "Reverse"],
         ] {

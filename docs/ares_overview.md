@@ -113,7 +113,7 @@ ciphey supports a growing list of decoders, including:
 
 ### Discord Bot
 
-The simplest way to use ciphey is through the Discord bot. Join the [Discord Server](http://discord.skerritt.blog), go to the #bots channel, and use the `$ciphey` command. Type `$help` for more information.
+The simplest way to use ciphey is through the Discord bot. Join the [Discord Server](https://characterdictionary.tokyo/discord), go to the #bots channel, and use the `$ciphey` command. Type `$help` for more information.
 
 ### CLI Installation
 

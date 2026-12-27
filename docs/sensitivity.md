@@ -36,11 +36,11 @@ In ciphey, different decoders use different sensitivity levels based on their ch
 Besides gibberish-or-not's thresholds, the sensitivity picks the English checker's own
 thresholds (see [plaintext-detection.md](plaintext-detection.md) for all the rules):
 
-| Sensitivity | gibberish-or-not's minimum score | Share of English words needed (3+ words) | Letters in a single word |
-|---|---|---|---|
-| Low | 0.9 | 50% | 5+ |
-| Medium | 0.75 | 50% | 4+ |
-| High | 0.5 | 35% | 4+ |
+| Sensitivity | gibberish-or-not's minimum score | Share of English words needed (3+ words) | Letters in a single word | Words run together (`crackme`) must be likelier than chance by |
+|---|---|---|---|---|
+| Low | 0.9 | 50% | 5+ | 300 times |
+| Medium | 0.75 | 50% | 4+ | 8 times |
+| High | 0.5 | 35% | 4+ | 8 times |
 
 Vigenère also only tries keys up to a third of the text's letters long.
 

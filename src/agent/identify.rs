@@ -28,10 +28,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::decoders::api::{decode_with, list_decoders, DecodeOptions};
 use crate::decoders::freedom::{freedom, Freedom};
+use crate::decoders::outer_layers::Certainty;
 use crate::decoders::{identify_hash, HashCandidate};
 use crate::detection::{detect_plaintext, CheckerKind, DetectOptions};
 use crate::parallel::*;
 
+use super::alphabet::encoding_alphabet;
 use super::{capped, letters_and_digits, printable_share, round2};
 
 /// The most guesses [`identify`] returns.
@@ -57,8 +59,8 @@ pub struct Identification {
 #[cfg_attr(feature = "mcp", derive(rmcp::schemars::JsonSchema))]
 #[cfg_attr(feature = "mcp", schemars(crate = "rmcp::schemars"))]
 pub struct Guess {
-    /// `encoding`, `cipher`, `hash`, `format` (a JWT, an IP address, an API key, ...),
-    /// `plaintext` or `random` (no structure Ciphey knows).
+    /// `encoding`, `cipher`, `hash`, `format` (a JWT, an IP address, an API key, the alphabet
+    /// of an encoding, ...), `plaintext` or `random` (no structure Ciphey knows).
     pub kind: String,
     /// What it is, such as "Base64", "MD5" or "Caesar cipher".
     pub name: String,
@@ -100,6 +102,7 @@ pub fn identify(text: &str) -> Identification {
     let plain = as_plaintext(trimmed);
     let input_is_english = plain.as_ref().is_some_and(|g| g.name == "English text");
     guesses.extend(plain);
+    guesses.extend(alphabet(trimmed));
     let hashes = hashes(trimmed);
     let trial = trimmed.len() <= MAX_TRIAL_DECODE_BYTES;
     let encodings = if trial {
@@ -120,11 +123,14 @@ pub fn identify(text: &str) -> Identification {
         g
     }));
     guesses.extend(encodings);
+    if trial && !guesses.iter().any(|guess| guess.confidence >= CERTAIN) {
+        guesses.extend(reversed_encoding(trimmed));
+    }
     // A format, crypt hash or encoding this certain leaves nothing for the crackers to
     // find, and an encoding's letter statistics say nothing about ciphers
     let certain = guesses
         .iter()
-        .any(|g| g.kind != "plaintext" && g.confidence >= 0.9);
+        .any(|g| g.kind != "plaintext" && g.confidence >= CERTAIN);
     if trial && !certain {
         guesses.extend(ciphers(trimmed).into_iter().map(|mut g| {
             if input_is_english {
@@ -180,6 +186,13 @@ fn as_plaintext(text: &str) -> Option<Guess> {
             found.description
         )],
     ))
+}
+
+/// The alphabet of an encoding, which has nothing in it to decode.
+fn alphabet(text: &str) -> Option<Guess> {
+    let found = encoding_alphabet(text)?;
+    let evidence = vec![found.explanation()];
+    Some(Guess::new("format", &found.name(), 0.97, evidence))
 }
 
 /// Modular crypt and other password hash formats, which say what they are: a pattern of
@@ -313,6 +326,7 @@ const PRIORS: &[(f64, &[&str])] = &[
         0.97,
         &[
             "JWT",
+            "Origin Trial Token",
             "MIME Encoded-Word",
             "Uuencode",
             "AAEncode",
@@ -368,6 +382,8 @@ const PRIORS: &[(f64, &[&str])] = &[
             "Upside-down Text",
             "Zalgo Text",
             "Runic",
+            "Twin Hex",
+            "JSON after binary",
         ],
     ),
     (
@@ -481,6 +497,41 @@ fn fits_alphabet(decoder: &str, text: &str) -> bool {
         .all(allowed)
 }
 
+/// From this confidence on, a guess leaves nothing to look for.
+const CERTAIN: f64 = 0.9;
+
+/// The confidence of an encoding if [chance is out of the question](Certainty).
+const FAR_BEYOND_CHANCE: f64 = 0.95;
+
+/// The encoding that `text` is written with from its end to its start, if that is certain.
+fn reversed_encoding(text: &str) -> Option<Guess> {
+    let reversed: String = text.chars().rev().collect();
+    let options = DecodeOptions::default();
+    let decoders = list_decoders().iter();
+    let found = decoders.filter(|info| fits_alphabet(info.name, &reversed));
+    let found = found.filter_map(|info| {
+        if !Certainty::is_known(info.name) {
+            return None;
+        }
+        let decoded = decode_with(info.function, &reversed, &options).ok()?;
+        let output = decoded.candidates.into_iter().next()?.text;
+        Some((Certainty::of(info.name, &output)?, info.name, output))
+    });
+    let (certainty, name, output) = found.max_by(|a, b| a.0.log10.total_cmp(&b.0.log10))?;
+    let mut guess = Guess::new(
+        "encoding",
+        &format!("{name}, reversed"),
+        FAR_BEYOND_CHANCE,
+        vec![
+            format!("it decodes from the last character to the first: use Reverse, then {name}"),
+            certainty.explanation(),
+        ],
+    );
+    guess.decoder = Some("Reverse".to_string());
+    guess.preview = Some(preview(&output));
+    Some(guess)
+}
+
 /// Encodings that decode `text` in one step.
 fn encodings(text: &str) -> Vec<Guess> {
     let options = DecodeOptions::default();
@@ -575,6 +626,10 @@ fn encodings(text: &str) -> Vec<Guess> {
                 ),
             ],
         );
+        if let Some(certainty) = Certainty::of(info.name, &candidate.text) {
+            guess.confidence = guess.confidence.max(FAR_BEYOND_CHANCE);
+            guess.evidence.push(certainty.explanation());
+        }
         guess.decoder = Some(info.name.to_string());
         guess.preview = Some(preview(&candidate.text));
         guesses.push(guess);
@@ -722,6 +777,12 @@ const CRACKERS: &[(&str, &str, f64, bool)] = &[
         "Null cipher",
         "Null cipher (hidden in the first letters)",
         0.45,
+        false,
+    ),
+    (
+        "Word search",
+        "Word search (words hidden in a grid of letters)",
+        0.75,
         false,
     ),
 ];
@@ -928,6 +989,23 @@ mod tests {
     }
 
     #[test]
+    fn origin_trial_tokens_are_named() {
+        let token = "A7vZI3v+Gz7JfuRolKNM4Aff6zaGuT7X0mf3wtoZTnKv6497cVMnhy03KDqX7kBz/q/iidW7srW31oQbBt4VhgoAAACUeyJvcmlnaW4iOiJodHRwczovL3d3dy5nb29nbGUuY29tOjQ0MyIsImZlYXR1cmUiOiJEaXNhYmxlVGhpcmRQYXJ0eVN0b3JhZ2VQYXJ0aXRpb25pbmczIiwiZXhwaXJ5IjoxNzU3OTgwODAwLCJpc1N1YmRvbWFpbiI6dHJ1ZSwiaXNUaGlyZFBhcnR5Ijp0cnVlfQ==";
+        let found = identify(token);
+        let top = &found.guesses[0];
+        assert_eq!(top.name, "Origin Trial Token");
+        assert!(top.confidence > 0.95, "{top:?}");
+        assert!(top
+            .preview
+            .as_deref()
+            .unwrap()
+            .starts_with("{\"origin\":\"https://www.google.com:443\""));
+        // Another version isn't one, but the JSON is still there
+        let found = identify(&token.replacen("A7", "B7", 1));
+        assert_eq!(found.guesses[0].name, "JSON after binary");
+    }
+
+    #[test]
     fn crypt_formats_are_named() {
         // Made up, and put together here: a scanner can't tell one from a real password's hash
         let digits = |count: usize| "./Az09".chars().cycle().take(count).collect::<String>();
@@ -1011,6 +1089,16 @@ mod tests {
         let binary =
             identify("01101000 01101001 00100000 01110100 01101000 01100101 01110010 01100101");
         assert_eq!(binary.guesses[0].name, "Binary", "{:?}", names(&binary));
+    }
+
+    #[test]
+    fn an_alphabet_isnt_random_data() {
+        // From Discord: the Base58 alphabet, every 21st character
+        let found = identify("Jf2Pk7UqCZvHe1Nj6TpBYuGdzMi5SoAXtFcyLh4Rn9WsEbxKg3Qm8VrDaw");
+        assert_eq!(names(&found), ["Base58 alphabet in another order"]);
+        let top = &found.guesses[0];
+        assert_eq!((top.kind.as_str(), top.confidence), ("format", 0.97));
+        assert!(top.evidence[0].contains("every 21st character"), "{top:?}");
     }
 
     #[test]

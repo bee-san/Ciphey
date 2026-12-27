@@ -78,9 +78,8 @@ const ALPHABETS: [Alphabet; 2] = [
 /// `a1mQrLC0`), and shorter words too often decode to a few printable characters.
 const MIN_DIGITS: usize = 8;
 
-/// Inputs with more digits are rejected. 1130 digits are at most 842 bytes, and the search
-/// drops texts of 821 to 5000 bytes anyway (see `calculate_string_quality`). This bounds the
-/// big-integer work, like in the Base36 decoder.
+/// Inputs with more digits are rejected. 1130 digits are at most 842 bytes. This
+/// bounds the big-integer work, like in the Base36 decoder.
 const MAX_DIGITS: usize = 1130;
 
 impl Crack for Decoder<Base62Decoder> {

@@ -22,7 +22,7 @@
 /* --- The site's tokens again, for what isn't cream. A screen comes first; the last one in its
    list is the theme's sample in Settings, on a page of any theme --- */
 
-:root[data-theme="lumon"] :is(.intro, .page-intro, .ai__intro, .composer, .ai__composer, .graph, .steps, .details__head, .toast),
+:root[data-theme="lumon"] :is(.intro, .page-intro, .ai__intro, .composer, .ai__composer, .graph, .step-list, .steps, .details__head, .toast),
 .theme__sample[data-theme="lumon"] {
   color-scheme: dark;
   --bg: #0e1b2a;
@@ -148,6 +148,7 @@
   :is(.composer, .ai__composer) .dropzone__overlay { border-radius: inherit; }
   :is(.graph, .steps) { border: 0; border-radius: var(--screen) var(--screen) 0 0; }
   .steps { padding: var(--screen) 0 var(--large); }
+  .step-list { padding: var(--large); border-radius: var(--screen); }
   section:has(> :is(.graph, .steps))::after { border-radius: 0 0 var(--screen) var(--screen); }
   /* Not where it would run into them: beside the open panel in a small window, and on a phone */
   @media (min-width: 600px) and (max-width: 1023px), (min-width: 1100px) {

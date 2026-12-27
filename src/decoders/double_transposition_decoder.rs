@@ -27,11 +27,13 @@ use super::columnar_transposition_decoder::{
 };
 use super::crack_results::CrackResult;
 use super::interface::{check_string_success, Crack, Decoder};
+use super::other_languages::{self, layout, Found, Statistics};
 use super::playfair_decoder::Rng;
 use super::redefence_decoder::ciphertext;
 use crate::checkers::lemmeknow_checker::is_marked_ctf_flag;
 use crate::checkers::CheckerTypes;
-use crate::storage::ngrams::{quadgram_score, LetterRun};
+use crate::storage::ngrams::languages::Language;
+use crate::storage::ngrams::quadgram_score;
 use gibberish_or_not::Sensitivity;
 use log::{debug, trace};
 use std::fmt;
@@ -117,9 +119,10 @@ impl Crack for Decoder<DoubleTranspositionDecoder> {
         trace!("Trying double transposition with text {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
         let reading = ciphertext(text)
-            .and_then(|chars| best_reading(&chars))
+            .and_then(|chars| best_english_reading(&chars))
             .filter(|reading| check_string_success(&reading.plaintext, text));
         let Some(reading) = reading else {
+            other_languages::crack(text, checker, &mut results, reading_in, DoubleKey::decrypt);
             return results;
         };
         debug!("Double transposition reads {:?}", reading.plaintext);
@@ -186,7 +189,7 @@ struct Reading {
     key: DoubleKey,
     /// The text.
     plaintext: String,
-    /// The mean log10 probability of its letter quadgrams.
+    /// The mean log10 probability of its letters.
     score: f64,
     /// How much likelier it is as English than as random letters, minus log10 of the keys
     /// that were tried.
@@ -196,10 +199,10 @@ struct Reading {
 }
 
 impl Reading {
-    /// The reading of `chars` under `key`, scored by its letter quadgrams.
-    fn new(chars: &[char], key: DoubleKey) -> Reading {
+    /// The reading of `chars` under `key`, scored by the `statistics` of a language.
+    fn new(chars: &[char], key: DoubleKey, statistics: Statistics) -> Reading {
         let plaintext = key.decrypt(chars);
-        let score = quadgram_score(&plaintext).unwrap_or(f64::NEG_INFINITY);
+        let score = score(&plaintext, statistics);
         Reading {
             key,
             plaintext,
@@ -210,17 +213,44 @@ impl Reading {
     }
 
     /// Fills in the evidence, given how many keys were tried to find the reading.
-    fn with_evidence(mut self, tried: usize) -> Reading {
-        self.evidence = evidence(&self.plaintext, &self.key, tried);
+    fn with_evidence(mut self, tried: usize, statistics: Statistics) -> Reading {
+        self.evidence = evidence(&self.plaintext, &self.key, tried, statistics);
         self.tried = tried;
         self
     }
 }
 
-/// The best reading of `chars` as a double transposition, if it has enough evidence.
-fn best_reading(chars: &[char]) -> Option<Reading> {
-    let letters = pair_indexes(chars);
-    if chars.len() < MIN_CHARS || !has_english_letters(&letters) {
+/// How likely `plaintext` is by the `statistics` of a language, to compare readings of a text by:
+/// the mean log10 probability of its letter quadgrams in English.
+fn score(plaintext: &str, statistics: Statistics) -> f64 {
+    match statistics {
+        Statistics::English => quadgram_score(plaintext).unwrap_or(f64::NEG_INFINITY),
+        Statistics::Other(language) => language.order_evidence(plaintext),
+    }
+}
+
+/// The best reading of `chars` as a double transposition of English, if it has enough evidence.
+fn best_english_reading(chars: &[char]) -> Option<Reading> {
+    if !has_english_letters(&pair_indexes(chars)) {
+        return None;
+    }
+    best_reading(chars, Statistics::English)
+}
+
+/// The best reading of `chars` in another language than English.
+fn reading_in(chars: &[char], language: &'static Language) -> Option<Found<DoubleKey>> {
+    let reading = best_reading(chars, Statistics::Other(language))?;
+    Some(Found {
+        log10_keys: log10_keys(&reading.key, reading.tried),
+        padding: 0,
+        key: reading.key,
+    })
+}
+
+/// The best reading of `chars` as a double transposition by the `statistics` of a language, if it
+/// has enough evidence.
+fn best_reading(chars: &[char], statistics: Statistics) -> Option<Reading> {
+    if chars.len() < MIN_CHARS {
         return None;
     }
     let lengths = key_lengths(chars.len());
@@ -228,11 +258,11 @@ fn best_reading(chars: &[char]) -> Option<Reading> {
     let tried = lengths.len() * TRIED_PER_PAIR;
     let mut readings = Vec::new();
     for (inner, outer) in lengths {
-        let reading = search(chars, inner, outer, 0).with_evidence(tried);
+        let reading = search(chars, inner, outer, 0, statistics).with_evidence(tried, statistics);
         let sure = reading.evidence >= SURE_EVIDENCE;
         readings.push(reading);
         if sure {
-            return easiest_to_spell(chars, readings);
+            return best_spelled(chars, readings, statistics);
         }
     }
     // The best few pairs are climbed again, shaken when they get stuck
@@ -248,9 +278,10 @@ fn best_reading(chars: &[char]) -> Option<Reading> {
         .collect();
     ranked.sort_by(|a, b| b.0.total_cmp(&a.0));
     for &(_, inner, outer) in ranked.iter().take(CLIMBED) {
-        readings.push(search(chars, inner, outer, KICKS).with_evidence(tried));
+        let reading = search(chars, inner, outer, KICKS, statistics);
+        readings.push(reading.with_evidence(tried, statistics));
     }
-    easiest_to_spell(chars, readings)
+    best_spelled(chars, readings, statistics)
 }
 
 /// The pairs of key lengths to try, cheapest first: 2 to [`MAX_COLUMNS`] columns, each with
@@ -277,20 +308,26 @@ fn log_factorial(n: usize) -> f64 {
 /// random outer order improved by turning blocks of columns, which also turns the plaintext
 /// by whole columns. Then `kicks` times the order is shaken and climbed again, to get out
 /// of a reading that reads almost as well as English but isn't.
-fn search(chars: &[char], inner: usize, outer: usize, kicks: usize) -> Reading {
+fn search(
+    chars: &[char],
+    inner: usize,
+    outer: usize,
+    kicks: usize,
+    statistics: Statistics,
+) -> Reading {
     let mut random = Rng::new(inner as u64 * 31 + outer as u64 + kicks as u64 * 7919);
     let mut order: Vec<u8> = (0..outer as u8).collect();
     for i in (1..outer).rev() {
         order.swap(i, random.below(i + 1));
     }
-    let mut best = climb(chars, inner, &mut order);
+    let mut best = climb(chars, inner, &mut order, statistics);
     for _ in 0..kicks {
         let mut shaken = order.clone();
         for _ in 0..2 {
             let (i, j) = (random.below(outer), random.below(outer));
             shaken.swap(i, j);
         }
-        let reading = climb(chars, inner, &mut shaken);
+        let reading = climb(chars, inner, &mut shaken, statistics);
         if reading.score > best.score {
             best = reading;
             order = shaken;
@@ -300,10 +337,10 @@ fn search(chars: &[char], inner: usize, outer: usize, kicks: usize) -> Reading {
 }
 
 /// The best reading found from `order` by turning blocks of columns of the outer key.
-fn climb(chars: &[char], inner: usize, order: &mut [u8]) -> Reading {
-    let mut best = evaluate(chars, inner, order);
+fn climb(chars: &[char], inner: usize, order: &mut [u8], statistics: Statistics) -> Reading {
+    let mut best = evaluate(chars, inner, order, statistics);
     improve(order, |order| {
-        let reading = evaluate(chars, inner, order);
+        let reading = evaluate(chars, inner, order, statistics);
         if reading.score > best.score {
             best = reading;
         }
@@ -313,14 +350,14 @@ fn climb(chars: &[char], inner: usize, order: &mut [u8]) -> Reading {
 }
 
 /// The best inner key for the outer key `order`, and the plaintext it gives.
-fn evaluate(chars: &[char], inner: usize, order: &[u8]) -> Reading {
+fn evaluate(chars: &[char], inner: usize, order: &[u8], statistics: Statistics) -> Reading {
     let outer = Key::new(order);
     let middle: Vec<char> = outer.decrypt(chars).chars().collect();
     let letters = pair_indexes(&middle);
     let mut best: Option<Reading> = None;
-    for key in best_orders_of(&letters, inner, INNER_ORDERS) {
+    for key in best_orders_of(&letters, inner, INNER_ORDERS, statistics.pairs()) {
         let plaintext = key.decrypt(&middle);
-        let score = quadgram_score(&plaintext).unwrap_or(f64::NEG_INFINITY);
+        let score = score(&plaintext, statistics);
         if best.as_ref().is_none_or(|b| score > b.score) {
             best = Some(Reading {
                 key: DoubleKey { inner: key, outer },
@@ -334,27 +371,33 @@ fn evaluate(chars: &[char], inner: usize, order: &[u8]) -> Reading {
     best.expect("the letter-pair search returns at least one order")
 }
 
-/// How much likelier `plaintext` is as English than as random letters that are as frequent
-/// as in English, as a power of ten, minus log10 of the keys that were tried.
-fn evidence(plaintext: &str, key: &DoubleKey, tried: usize) -> f64 {
-    let mut run = LetterRun::default();
+/// log10 of how many keys there are for as many columns as `key` has, times those that were `tried`.
+fn log10_keys(key: &DoubleKey, tried: usize) -> f64 {
+    log_factorial(key.inner.order().len())
+        + log_factorial(key.outer.order().len())
+        + (tried as f64).log10()
+}
+
+/// How much likelier `plaintext` is as English, or in another language that the `statistics` are
+/// of, than as random letters that are as frequent as in it, as a power of ten, minus log10 of the
+/// keys that were tried.
+fn evidence(plaintext: &str, key: &DoubleKey, tried: usize, statistics: Statistics) -> f64 {
+    let mut letter_evidence = statistics.letter_evidence();
     let mut likelihood = 0.0;
     for letter in plaintext.bytes().filter(u8::is_ascii_alphabetic) {
-        likelihood += run.push(letter) - LetterRun::default().push(letter);
+        likelihood += letter_evidence(letter);
     }
-    let keys = log_factorial(key.inner.order().len())
-        + log_factorial(key.outer.order().len())
-        + (tried as f64).log10();
     let flag = if is_marked_ctf_flag(plaintext) {
         FLAG_EVIDENCE
     } else {
         0.0
     };
-    likelihood - keys + flag
+    likelihood - log10_keys(key, tried) + flag
 }
 
-/// The reading that is easiest to spell with dictionary words among the likeliest.
-fn easiest_to_spell(chars: &[char], readings: Vec<Reading>) -> Option<Reading> {
+/// The reading that is easiest to spell with dictionary words among the likeliest. There are no
+/// words of the other languages, so there it goes by the layout.
+fn best_spelled(chars: &[char], readings: Vec<Reading>, statistics: Statistics) -> Option<Reading> {
     let mut readings: Vec<Reading> = readings
         .into_iter()
         .filter(|reading| reading.evidence >= MIN_EVIDENCE)
@@ -365,11 +408,16 @@ fn easiest_to_spell(chars: &[char], readings: Vec<Reading>) -> Option<Reading> {
     // as well: words tell them apart
     let turned: Vec<Reading> = readings
         .iter()
-        .flat_map(|reading| turned_readings(chars, reading))
+        .flat_map(|reading| turned_readings(chars, reading, statistics))
         .collect();
     readings.extend(turned);
-    let score = |reading: &Reading| {
-        reading.evidence - SPELLING_WEIGHT * f64::from(spelling_cost(&reading.plaintext))
+    let score = |Reading {
+                     plaintext,
+                     evidence,
+                     ..
+                 }: &Reading| match statistics {
+        Statistics::English => evidence - SPELLING_WEIGHT * f64::from(spelling_cost(plaintext)),
+        Statistics::Other(_) => evidence + layout(plaintext),
     };
     readings
         .into_iter()
@@ -378,7 +426,7 @@ fn easiest_to_spell(chars: &[char], readings: Vec<Reading>) -> Option<Reading> {
 
 /// Readings with the inner or the outer key turned by whole columns, which moves letters
 /// from one end of the plaintext to the other.
-fn turned_readings(chars: &[char], reading: &Reading) -> Vec<Reading> {
+fn turned_readings(chars: &[char], reading: &Reading, statistics: Statistics) -> Vec<Reading> {
     let turn = |order: &[u8], by: usize| {
         let mut turned = order.to_vec();
         turned.rotate_left(by);
@@ -395,7 +443,7 @@ fn turned_readings(chars: &[char], reading: &Reading) -> Vec<Reading> {
     });
     turned_inners
         .chain(turned_outers)
-        .map(|key| Reading::new(chars, key).with_evidence(reading.tried))
+        .map(|key| Reading::new(chars, key, statistics).with_evidence(reading.tried, statistics))
         .collect()
 }
 

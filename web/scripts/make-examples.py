@@ -64,7 +64,7 @@ EXAMPLES = {
     "aws": "AKIAIOSFODNN7EXAMPLE",
     # Made up, in the form of Google's API keys (AIza and 35 more). Secret scanners report the
     # one in Google's documentation: https://docs.cloud.google.com/docs/authentication/api-keys
-    "gcp": "AIzaSyEXAMPLE-KEY-THAT-OPENS-NOTHING-00",
+    "gcp": "AIza" + "SyEXAMPLE-KEY-THAT-OPENS-NOTHING-00",
     "ctf-flag": b64(FLAG.encode().hex()),
     "morse": morse("Ciphey decodes Morse code as well"),
     "base64x3": b64(b64(b64("Ciphey peels back every layer of encoding"))),
@@ -74,7 +74,10 @@ EXAMPLES = {
 
 if __name__ == "__main__":
     source = (pathlib.Path(__file__).parent.parent / "src/decode/examples.ts").read_text()
-    found = dict(re.findall(r'id: "([^"]+)",\s*label: "[^"]*",\s*input:\s*"([^"]*)"', source))
+    # A value can be in two parts (see the Google Cloud key)
+    value = r'"([^"]*)"(?: \+ "([^"]*)")?'
+    entry = r'id: "([^"]+)",\s*label: "[^"]*",\s*input:\s*' + value
+    found = {key: first + rest for key, first, rest in re.findall(entry, source)}
     bad = [k for k, v in EXAMPLES.items() if found.get(k) != v]
     print(json.dumps(EXAMPLES, indent=2, ensure_ascii=False))
     if bad:

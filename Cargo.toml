@@ -1,7 +1,7 @@
 [package]
 name = "ciphey"
 repository = "https://github.com/bee-san/ciphey"
-version = "0.13.0"
+version = "0.15.0"
 edition = "2021"
 description = "Automated decoding tool, Ciphey but in Rust"
 license = "MIT"
@@ -42,8 +42,7 @@ mcp = ["dep:memory-stats", "dep:png", "dep:resvg", "dep:rmcp", "dep:rmcp-macros"
 chrono = "0.4.45"
 termcolor = "1.4"
 # Is a text natural language? One feature per language pack: Ciphey compiles in the ones
-# measured in docs/plaintext-detection.md ("Languages"). A pack that this version of
-# gibberish-or-not doesn't have is a feature that does nothing
+# measured in docs/plaintext-detection.md ("Languages")
 gibberish-or-not = { version = "6.1", default-features = false, features = ["en", "es", "fr", "de", "it", "pt", "nl", "pl", "tr", "ru", "zh", "ja", "ko"] }
 lazy-regex = "3.6.0"
 lazy_static = "1.4.0"
@@ -59,6 +58,8 @@ proc-macro2 = "1.0.106" # Required due to https://github.com/rust-lang/rust/issu
 # a new pre-release can add regexes that take decoder junk; web/engine has the same version
 pywhat = { version = "=6.0.0-alpha.2", default-features = false }
 regex = "1.12.4"
+# What a crib looks for, to work out how likely it is to be found by chance. `regex` needs it too
+regex-syntax = "0.8.12"
 # Draws that picture from the SVG, in pure Rust (feature `mcp`). `raster-images` is for emoji.
 resvg = { version = "0.51.0", optional = true, default-features = false, features = ["memmap-fonts", "raster-images", "system-fonts", "text"] }
 # Official MCP Rust SDK, only used by `ciphey-mcp` (feature `mcp`). Pinned exactly so

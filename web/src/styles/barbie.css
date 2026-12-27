@@ -88,12 +88,12 @@
     object-position: -100vw;
     forced-color-adjust: none;
   }
-  :is(.brand, .sidebar__settings, .sidebar__chat, .tools-nav a, .site-header .icon-button) { color: var(--on-accent); }
+  :is(.brand, .sidebar__item, .tools-nav a, .site-header .icon-button) { color: var(--on-accent); }
   .tools-nav a { padding-inline: 14px; border-radius: calc(var(--control) / 2); }
   .site-header .icon-button:active { background: var(--accent-soft); }
-  :is(.sidebar__settings, .sidebar__chat, .tools-nav a, .site-header .icon-button):hover { background: var(--surface-hover); color: var(--text); }
+  :is(.sidebar__item, .tools-nav a, .site-header .icon-button):hover { background: var(--surface-hover); color: var(--text); }
   :is(.sidebar__new, .tools-nav a[aria-current="page"]) { background: var(--surface); border-color: var(--surface); color: var(--accent-text); font-weight: 700; box-shadow: none; }
-  .sidebar__settings[aria-current] { background: var(--accent-soft); border-color: var(--accent-soft); color: var(--accent-text); }
+  .sidebar__item[aria-current] { color: var(--accent-text); }
   .sidebar__new:is(:hover, :active):not(:disabled) { background: var(--accent-soft); border-color: var(--accent-soft); }
   .history__list { border: 0; }
   .skip-link { background: var(--surface); color: var(--accent-text); }
@@ -129,6 +129,8 @@
     pointer-events: none;
     animation: barbie-twinkle 0.6s ease-out;
   }
+  /* In the list it is at the edge of the page */
+  .step-list .box--answer::after { right: -6px; }
   /* Selected, it stays filled and gets a second line inside its frame */
   .box--answer[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--on-accent); }
   .box--answer[aria-pressed="true"] :is(.box__text, .box__tag) { color: inherit; }

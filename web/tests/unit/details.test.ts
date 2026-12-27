@@ -141,6 +141,8 @@ describe("everything about a box", () => {
     const hash = sections(details(lone("5f4dcc3b5aa765d61d8327deb882cf99"))).find((s) => s.title === "Hash");
     expect(hash?.blocks[1]).toEqual({ kind: "facts", facts: [["MD5", 0], ["NTLM", 1000], ["MD4", 900], ["LM", 3000]].map(([label, mode]) => ({ label, value: `Hashcat mode ${mode}` })) });
     expect(toMarkdown(details(lone("hello")))).toContain("## Hash\n\nNot a hash.");
+    // A form that ordinary text has too, and here nothing else was found
+    expect(toMarkdown(details(lone("lbyjpfdh38hec")))).toContain("DES (Unix)");
   });
 
   it("says what isn’t known instead of guessing", () => {

@@ -19,6 +19,9 @@
 
 use once_cell::sync::Lazy;
 
+/// Letter statistics of languages other than English
+pub(crate) mod languages;
+
 /// Number of letter quadgrams, `AAAA` to `ZZZZ`.
 const QUADGRAMS: usize = 26 * 26 * 26 * 26;
 

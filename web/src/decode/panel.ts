@@ -7,7 +7,7 @@ import { pairs, rule } from "../lib/how";
 import { safeHref } from "../lib/markup";
 import { decoderName } from "../lib/names";
 import type { DecodeOptions, DecoderInfo, Decoding } from "../lib/protocol";
-import type { SessionNode, Tree } from "../lib/session";
+import { answerOf, type SessionNode, type Tree } from "../lib/session";
 import type { Settings } from "../lib/settings";
 import { button, h, icon, printable } from "../shell/dom";
 import type { Bench, Identifier } from "./engines";
@@ -132,7 +132,7 @@ export class Panel {
       before.textContent = wholeParent ?? `${parent.text}…`;
       this.explain(how, node, wholeParent ?? parent.text, whole);
     }
-    const hashes = nameHash(whole);
+    const hashes = nameHash(whole, !parent && !answerOf(tree.session));
     hash.textContent = hashes.length ? hashList(hashes) : "Not a hash";
     this.listWays(decodeAs, find, node, whole, turn);
     const { matches } = (await this.host.identifier.identify(whole, this.host.settings())) ?? { matches: [] };

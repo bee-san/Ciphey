@@ -28,11 +28,13 @@
 
 use super::crack_results::CrackResult;
 use super::interface::{check_string_success, Crack, Decoder};
+use super::other_languages::{self, layout, Found};
 use super::railfence_decoder::railfence_decoder;
 use super::redefence_decoder::{ciphertext, is_made_of_words, NOT_A_LETTER, PAIRS};
 use crate::checkers::checker_result::CheckResult;
 use crate::checkers::lemmeknow_checker::is_marked_ctf_flag;
 use crate::checkers::CheckerTypes;
+use crate::storage::ngrams::languages::{Language, PairTable};
 use crate::storage::ngrams::quadgram_score;
 use gibberish_or_not::Sensitivity;
 use log::{debug, trace};
@@ -90,6 +92,8 @@ impl Crack for Decoder<SkipDecoder> {
             results.update_checker(&check);
             results.unencrypted_text = Some(vec![plaintext]);
             results.key = Some(key.to_string());
+        } else {
+            other_languages::crack(text, checker, &mut results, reading_in, Key::decrypt);
         }
         results
     }
@@ -125,6 +129,18 @@ struct Key {
     start: usize,
 }
 
+impl Key {
+    /// Undoes the transposition of `chars`.
+    fn decrypt(&self, chars: &[char]) -> String {
+        let len = chars.len();
+        let mut plaintext = vec![' '; len];
+        for (i, &c) in chars.iter().enumerate() {
+            plaintext[(self.start + i * self.skip) % len] = c;
+        }
+        plaintext.into_iter().collect()
+    }
+}
+
 impl fmt::Display for Key {
     /// `skip=3, start=0`
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -148,7 +164,7 @@ fn solve(chars: &[char], text: &str, checker: &CheckerTypes) -> Option<(Key, Che
 /// The [`MAX_CHECKED`] plaintexts of `chars` that read most like English, best first, with
 /// their keys. Each has another skip.
 fn best_readings(chars: &[char]) -> Vec<(Key, String)> {
-    let mut ranked: Vec<(f64, usize, Vec<char>)> = shortlist(chars)
+    let mut ranked: Vec<(f64, usize, Vec<char>)> = shortlist(chars, &PAIRS)
         .into_iter()
         .filter_map(|(distance, skip)| {
             let reading: Vec<char> = (0..chars.len())
@@ -170,12 +186,38 @@ fn best_readings(chars: &[char]) -> Vec<(Key, String)> {
         .collect()
 }
 
-/// The [`SHORTLIST`] distances with the most English letter pairs, each with the skip that
+/// The best reading of `chars` in another language than English. `None` if a rail fence gives a
+/// better one, as in [`is_rail_fence`].
+fn reading_in(chars: &[char], language: &'static Language) -> Option<Found<Key>> {
+    let evidence = |text: &str| language.order_evidence(text) + layout(text);
+    // Small skips are the likeliest ones
+    let log10_keys = |skip: usize| (4.0 * skip as f64).log10();
+    let readings = shortlist(chars, &language.pairs)
+        .into_iter()
+        .map(|(_, skip)| {
+            let key = Key { skip, start: 0 };
+            let reading: Vec<char> = key.decrypt(chars).chars().collect();
+            let start = best_start(&reading);
+            let key = Key { skip, start };
+            (evidence(&key.decrypt(chars)), key)
+        });
+    let (best, key) = readings
+        .max_by(|(a, k), (b, l)| (a - log10_keys(k.skip)).total_cmp(&(b - log10_keys(l.skip))))?;
+    let ciphertext: String = chars.iter().collect();
+    let is_rail_fence =
+        (2..10).any(|rails| evidence(&railfence_decoder(&ciphertext, rails, 0)) > best);
+    (!is_rail_fence).then_some(Found {
+        key,
+        log10_keys: log10_keys(key.skip),
+        padding: 0,
+    })
+}
+
+/// The [`SHORTLIST`] distances with the likeliest letter pairs by `table`, each with the skip that
 /// puts neighbours in the plaintext that far apart.
-fn shortlist(chars: &[char]) -> Vec<(usize, usize)> {
+fn shortlist(chars: &[char], table: &PairTable) -> Vec<(usize, usize)> {
     let len = chars.len();
     let letters: Vec<usize> = chars.iter().copied().map(pair_index).collect();
-    let table = &*PAIRS;
     let mut scored: Vec<(f32, usize, usize)> = (2..len - 1)
         .filter_map(|distance| {
             let skip = inverse(distance, len)?;
@@ -192,7 +234,7 @@ fn shortlist(chars: &[char]) -> Vec<(usize, usize)> {
         .collect()
 }
 
-/// The index of `c` in [`PAIRS`].
+/// The index of `c` in a [`PairTable`].
 fn pair_index(c: char) -> usize {
     match c.to_ascii_uppercase() {
         letter @ 'A'..='Z' => letter as usize - 'A' as usize,

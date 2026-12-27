@@ -369,11 +369,12 @@ key chosen to make the output read well). Encodings are *fixed*: their input has
   margin of their own the null cipher, T9, and Baconian in the letter case of a text behind another
   cipher.
 * Behind two, both must be transforms that people stack (Caesar, ROT47, ROT18, Atbash, Reverse,
-  Reverse each word, the rail fence), or Reverse or Reverse each word and then Affine, Beaufort or
-  Vigenère. The answer has to be 1,000 times likelier in English than the number of readings
-  explains. Behind two transforms, or a reversal and Vigenère, known words will do instead: at least
-  60% of them, with six letters or more in those of three letters and up. So will a CTF flag with a
-  flag word in its prefix behind two transforms.
+  Reverse each word, the rail fence), or Reverse or Reverse each word and then Affine, Beaufort,
+  Vigenère or single-byte XOR. The answer has to be 1,000 times likelier in English than the number
+  of readings explains. Behind two transforms, or a reversal and Vigenère, known words will do
+  instead: at least 60% of them, with six letters or more in those of three letters and up. So will a
+  CTF flag with a flag word in its prefix behind two transforms, and any CTF flag that the flag
+  checker takes behind a reversal and single-byte XOR, which changes the braces too.
 * Other paths are left to [the deep pass](#the-deep-pass), if there is time for it. A final Reverse
   right after a key-fitting step doesn't count as a step: "repeating-key XOR, then reverse" is a real
   layering.
@@ -647,6 +648,56 @@ takes some French, German, Italian and Spanish text. With the 12 packs (2026-12-
 corpus went from 330 to 356 of 376 right, and no other case changed. Results on more text, and
 what a new pack has to show, are in
 [plaintext-detection.md](plaintext-detection.md#what-the-packs-change).
+
+### Transpositions of other languages
+
+The transposition crackers used to rank and accept readings by English letter statistics only. Now they
+also try [the languages that the letters are frequent in](plaintext-detection.md#other-languages-behind-a-transposition).
+
+**Result** (2026-12-26, both builds on GitHub Actions runners with 4 logical CPUs, 10 s timeout, no crib;
+"before" is master at `6e59cfdb`). Passages of 40 to 300 letters, 148 for each language, from books that the
+letter statistics weren't made from: half of them capitals without spaces or accents, half as written. Right /
+wrong, the rest had no answer:
+
+| language | before | now |
+|---|---:|---:|
+| Catalan | 2 / 7 | 134 / 2 |
+| Spanish | 5 / 5 | 133 / 4 |
+| French | 13 / 4 | 139 / 1 |
+| Italian | 12 / 2 | 139 / 3 |
+| Portuguese | 1 / 6 | 131 / 2 |
+| German | 2 / 2 | 139 / 0 |
+| Dutch | 1 / 1 | 136 / 1 |
+| **these seven, of 1,036** | **36 / 27** | **951 / 13** |
+| English | 141 / 4 | 141 / 4 |
+
+The same without the English ones, by cipher:
+
+| cipher | texts | before | now |
+|---|---:|---:|---:|
+| columnar, 3 to 9 columns | 140 | 3 / 2 | 130 / 1 |
+| columnar, 10 to 12 columns | 112 | 0 / 2 | 93 / 1 |
+| columnar, padded with X | 140 | 3 / 4 | 134 / 1 |
+| double columnar, 3 to 6 columns twice | 84 | 0 / 2 | 71 / 5 |
+| rail fence | 140 | 10 / 5 | 136 / 0 |
+| redefence | 140 | 7 / 5 | 122 / 2 |
+| scytale | 140 | 8 / 5 | 135 / 1 |
+| skip | 140 | 5 / 2 | 130 / 2 |
+
+No text that was right before is lost, and the answers to the English ones are the same. Most of the wrong
+answers have the plaintext with a letter or a few at the wrong end. Of the 168 texts of 40 letters 130 are
+right, of the 448 of 200 and 300 letters 444.
+
+| | before | now |
+|---|---:|---:|
+| corpus v1: right / wrong of 376 | 337 / 6 | 337 / 6 |
+| `no_answer` answered (false positives) | 0/39 | 0/39 |
+| 630 texts in these languages, shuffled or in 18 to 25 columns, answered | 8 | 2 |
+| run time per case of corpus v1, geometric mean | 1 | 0.99 (95% CI 0.97 to 1.02) |
+| CPU time per case on one thread, every third case, geometric mean | 1 | 1.02 (95% CI 1.00 to 1.04) |
+
+The CPU time is that of six of the 126 cases, which are in another language or short enough to look like it,
+and take 0.06 to 0.22 s longer.
 
 ## Limitations
 

@@ -16,10 +16,12 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use super::round2;
+use super::{capped, round2, MAX_STEP_OUTPUT_CHARS};
 use crate::checkers::english::known_share;
 use crate::decoders::freedom::SUBSTITUTION;
-use crate::searchers::near_misses::{self, Ending};
+use crate::decoders::outer_layers;
+use crate::searchers::near_misses::{self, CribMatch, Ending, Evidence};
+use crate::CrackResult;
 use crate::SearchReport;
 
 /// The most characters of a near miss that an answer has.
@@ -28,6 +30,10 @@ const MAX_TEXT_CHARS: usize = 120;
 /// The most characters that the texts of all near misses have between them, which keeps the
 /// report to about 400 tokens. The first near miss is always there.
 const MAX_ALL_TEXT_CHARS: usize = 360;
+
+/// The most characters of the best text that the crib matched. It may well be the answer, so there is
+/// more of it.
+const MAX_CRIB_MATCH_CHARS: usize = 1_000;
 
 /// The longest text that a next step repeats.
 const MAX_ARGUMENT_CHARS: usize = 80;
@@ -47,13 +53,18 @@ pub enum StoppedBecause {
     Timeout,
 }
 
-/// A reading that Ciphey REJECTED: it has some English in it, but not enough to be an answer.
+/// A reading that Ciphey REJECTED: it has some English in it, or the crib matches it, but not enough
+/// to be an answer.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "mcp", derive(rmcp::schemars::JsonSchema))]
 #[cfg_attr(feature = "mcp", schemars(crate = "rmcp::schemars"))]
 pub struct NearMiss {
-    /// The rejected text, cut to 120 characters.
+    /// The rejected text, cut to 120 characters. The first one that the crib matches has up to 1,000.
     pub text: String,
+    /// True if the `regex` crib matches it. Nothing else speaks for it, and a crib this short or
+    /// common is found in random text as well.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub matches_crib: bool,
     /// True if the letters make more sense from right to left.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub reads_backwards: bool,
@@ -81,6 +92,62 @@ pub struct NearMissStep {
     pub key: Option<String>,
 }
 
+/// The outer layers of a text whose inside Ciphey couldn't read. They are certain, but what is left
+/// isn't a plaintext.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "mcp", derive(rmcp::schemars::JsonSchema))]
+#[cfg_attr(feature = "mcp", schemars(crate = "rmcp::schemars"))]
+pub struct OuterLayers {
+    /// The decoders that take them off, in order.
+    pub path: Vec<NearMissStep>,
+    /// What is left, still encrypted or encoded. Cut to 4,096 characters.
+    pub text: String,
+    /// Whether `text` was cut.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub truncated: bool,
+    /// All that in a sentence or two, and why it is certain.
+    pub explanation: String,
+}
+
+/// The outer layers in `report`, for an answer.
+pub(super) fn outer_layers(report: &SearchReport) -> Option<OuterLayers> {
+    report.outer_layers.as_ref().map(OuterLayers::new)
+}
+
+impl OuterLayers {
+    /// `layers` as an answer has them.
+    fn new(layers: &outer_layers::OuterLayers) -> OuterLayers {
+        let (text, truncated) = capped(&layers.text, MAX_STEP_OUTPUT_CHARS);
+        let names: Vec<&str> = layers.path.iter().map(|step| step.decoder).collect();
+        let why = layers.certainty.explanation();
+        let last = layers.path.last();
+        let repaired = match last.and_then(|step| step.key.as_deref()) {
+            Some(key) => format!(" Characters were missing ({key})."),
+            None => String::new(),
+        };
+        OuterLayers {
+            path: steps(&layers.path),
+            text,
+            truncated,
+            explanation: format!(
+                "The outer layers are certain: {}. After that, {why}.{repaired} What is inside is still \
+                 encrypted or encoded, and Ciphey couldn't read it.",
+                names.join(", then ")
+            ),
+        }
+    }
+}
+
+/// `path` as `verify` takes it.
+fn steps(path: &[CrackResult]) -> Vec<NearMissStep> {
+    path.iter()
+        .map(|step| NearMissStep {
+            decoder: step.decoder.to_string(),
+            key: step.key.clone(),
+        })
+        .collect()
+}
+
 /// A tool call that tries something the search didn't.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "mcp", derive(rmcp::schemars::JsonSchema))]
@@ -94,11 +161,15 @@ pub struct NextStep {
     pub why: String,
 }
 
-/// The near misses in `report`, for an answer.
+/// The near misses in `report`, for an answer: those that the crib matches first.
 pub(super) fn near_misses(report: &SearchReport) -> Vec<NearMiss> {
+    let matches = report.crib_matches.iter().enumerate();
+    let mut found: Vec<NearMiss> = matches
+        .map(|(index, found)| crib_match(found, index))
+        .collect();
     let mut chars = 0;
     let misses = report.near_misses.iter().map(near_miss);
-    misses
+    let misses = misses
         .enumerate()
         .take_while(|(index, miss)| {
             chars += miss.text.chars().count();
@@ -108,8 +179,31 @@ pub(super) fn near_misses(report: &SearchReport) -> Vec<NearMiss> {
                 .map_or(0, |text| text.chars().count());
             *index == 0 || chars <= MAX_ALL_TEXT_CHARS
         })
-        .map(|(_, miss)| miss)
-        .collect()
+        .map(|(_, miss)| miss);
+    found.extend(misses);
+    found
+}
+
+/// `found`, the text at `index` of those that the crib matched, as an answer has it.
+fn crib_match(found: &CribMatch, index: usize) -> NearMiss {
+    let most = if index == 0 {
+        MAX_CRIB_MATCH_CHARS
+    } else {
+        MAX_TEXT_CHARS
+    };
+    let one_in = 10f64.powf(-found.weight.log10_chance).round();
+    NearMiss {
+        text: cut_to(most, found.text.chars()),
+        matches_crib: true,
+        reads_backwards: false,
+        reversed: None,
+        path: steps(&found.path),
+        score: Evidence::of(&found.text).map_or(0.0, |evidence| round2(evidence.score())),
+        rejected_because: format!(
+            "the crib is all that speaks for it: one in {one_in} random texts of this length \
+             matches it, and a search goes through many more"
+        ),
+    }
 }
 
 /// `miss` as an answer has it.
@@ -118,16 +212,10 @@ fn near_miss(miss: &near_misses::NearMiss) -> NearMiss {
     let reversed = backwards.then(|| cut(miss.text.chars().rev()));
     NearMiss {
         text: cut(miss.text.chars()),
+        matches_crib: false,
         reads_backwards: backwards,
         reversed,
-        path: miss
-            .path
-            .iter()
-            .map(|step| NearMissStep {
-                decoder: step.decoder.to_string(),
-                key: step.key.clone(),
-            })
-            .collect(),
+        path: steps(&miss.path),
         score: round2(miss.evidence.score()),
         rejected_because: rejected_because(miss),
     }
@@ -162,8 +250,13 @@ fn rejected_because(miss: &near_misses::NearMiss) -> String {
 
 /// The first [`MAX_TEXT_CHARS`] of `chars`, and `…` if there are more.
 pub(super) fn cut(chars: impl Iterator<Item = char>) -> String {
+    cut_to(MAX_TEXT_CHARS, chars)
+}
+
+/// The first `most` of `chars`, and `…` if there are more.
+fn cut_to(most: usize, chars: impl Iterator<Item = char>) -> String {
     let mut chars = chars.peekable();
-    let mut text: String = chars.by_ref().take(MAX_TEXT_CHARS).collect();
+    let mut text: String = chars.by_ref().take(most).collect();
     if chars.peek().is_some() {
         text.push('…');
     }
@@ -228,7 +321,14 @@ pub(super) fn next_steps(
             "the time ran out before everything was tried",
         );
     }
-    if had_crib {
+    if !report.crib_matches.is_empty() {
+        add(
+            "decode",
+            json!({ "regex": "(?i)LONGER CRIB" }),
+            "only with more of the plaintext than now, 5+ letters: this `regex` is found in random \
+             text too",
+        );
+    } else if had_crib {
         add(
             "decode",
             json!({}),
@@ -277,6 +377,8 @@ mod tests {
             ending: Some(Ending::Finished),
             elapsed: Duration::from_millis(1_640),
             near_misses,
+            crib_matches: vec![],
+            outer_layers: None,
             skipped: vec![
                 ("Vigenere", "Columnar Transposition"),
                 ("railfence", "Playfair"),
@@ -362,6 +464,23 @@ mod tests {
         assert_eq!(steps(&report(vec![]), digits, false), expected);
         assert!(next_steps(&report(vec![]), digits, false, true, 10).is_empty());
         assert_eq!(skipped(&report(vec![]), digits), None);
+    }
+
+    #[test]
+    fn an_alphabet_leaves_nothing_to_try() {
+        let near = report(vec![miss(BACKWARDS, "Affine", "a=25, b=6")]);
+        let empty = DecodeOutput::without_plaintext(DecodeStatus::NotFound, 10);
+        // From Discord
+        let text = "Jf2Pk7UqCZvHe1Nj6TpBYuGdzMi5SoAXtFcyLh4Rn9WsEbxKg3Qm8VrDaw";
+        let answer = empty.clone().or_report(&near, text);
+        assert_eq!(answer.alphabet.as_ref().unwrap().encoding, "Base58");
+        assert_eq!(answer.stopped_because, Some(StoppedBecause::SearchFinished));
+        assert!(answer.near_misses.is_empty() && answer.next_steps.is_empty());
+        assert_eq!(answer.skipped, None);
+        assert_eq!(empty.or_report(&near, INPUT).alphabet, None);
+        // A plaintext that was found is the answer
+        let decoded = DecodeOutput::without_plaintext(DecodeStatus::Decoded, 10);
+        assert_eq!(decoded.or_report(&near, text).alphabet, None);
     }
 
     #[test]

@@ -25,7 +25,7 @@
     "postcss": "8.5.32",
     "puppeteer-core": "25.16.0",
     "typescript": "7.0.2",
-    "vite": "8.3.5",
+    "vite": "8.3.7",
     "vitest": "5.1.0"
   }
 }

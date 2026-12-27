@@ -30,7 +30,7 @@ A finding marked **Policy hold** doesn't stop the submission: a person at Anthro
 | Identifier | `ciphey` |
 | One line | Decode text without knowing how it was encoded: Base64, hex, Morse code, Caesar, Vigenère and many more, also in layers. Runs on your computer. |
 | Logo | [`claude/directory-plugin/logo.png`](../claude/directory-plugin/logo.png) (512 × 512, transparent) |
-| Documentation | <https://github.com/bee-san/Ciphey#use-ciphey-from-ai-assistants> |
+| Documentation | <https://github.com/bee-san/Ciphey/blob/master/docs/mcp.md> |
 | Privacy policy | <https://bee-san.github.io/Ciphey/privacy.html> |
 | Support | <https://github.com/bee-san/Ciphey/issues> |
 | Repository | <https://github.com/bee-san/Ciphey> |
@@ -64,7 +64,7 @@ Long description:
 | `identify` | Identify a string | true | false | false | Says what a string is, without decoding it: ranked guesses at an encoding, a hash type, a format or a cipher |
 | `extract` | Extract encoded parts | true | false | false | Finds the encoded parts of a longer text and decodes each one |
 | `guard` | Check a message for hidden content | true | false | false | Decodes what is hidden in a message and flags instructions to an AI, secrets, commands, URLs and IP addresses |
-| `explain` | Explain a structured string | true | false | false | Takes a JWT, URL, UUID, Unix timestamp or IP address apart |
+| `explain` | Explain a structured string | true | false | false | Takes a JWT, Chrome origin trial token, URL, UUID, Unix timestamp or IP address apart |
 | `encode` | Encode text | true | false | false | The reverse of `decode_with` |
 | `verify` | Verify a decoding | true | false | false | Replays a decoding and compares the result with the claimed plaintext |
 | `list_decoders` | List decoders | true | false | false | Lists the encodings and ciphers |

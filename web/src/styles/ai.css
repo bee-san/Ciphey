@@ -17,6 +17,8 @@
 #checked ul { margin: 0; padding-left: 1.2em; }
 .ai__composer, .ai__run, .hint { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--large); }
 .ai__composer textarea { min-height: calc(7 * var(--grid)); }
+/* Where the text goes is read before it is sent, so it isn't small print */
+.ai__sends { color: var(--text); font-size: 0.9375rem; }
 .ai__run { gap: var(--grid); }
 .hint { gap: var(--small); }
 .hint label { font-size: 0.8125rem; color: var(--text-muted); }

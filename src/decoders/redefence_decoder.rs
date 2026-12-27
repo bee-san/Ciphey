@@ -37,10 +37,12 @@
 
 use super::crack_results::CrackResult;
 use super::interface::{check_string_success, Crack, Decoder};
+use super::other_languages::{self, layout, Found};
 use super::route_transposition_decoder::{
     check_letters, drops_whitespace, fits_english_letters, word_coverage,
 };
 use crate::checkers::CheckerTypes;
+use crate::storage::ngrams::languages::{Language, PairTable};
 use crate::storage::ngrams::{quadgram_score, quadgram_score_and_letters, BIGRAMS};
 use gibberish_or_not::Sensitivity;
 use log::{debug, trace};
@@ -91,13 +93,16 @@ const OFFSET_ZERO_BONUS: f64 = 4.0;
 /// space: they are rotated plaintexts too (`.Meet me at the lighthouse`).
 const ROTATED_PENALTY: f64 = 10.0;
 
+/// How many keys there are.
+const KEYS: f64 = 34_404.0;
+
 /// Stands for every character that isn't an ASCII letter in [`PAIRS`].
 pub(super) const NOT_A_LETTER: usize = 26;
 
 /// log10 probability of every pair of characters, with the letters as 0 to 25 and
 /// everything else as [`NOT_A_LETTER`]. A word starts or ends with a given letter about once
 /// in 400 pairs, and two characters that aren't letters are rare.
-pub(super) static PAIRS: Lazy<[[f32; 27]; 27]> = Lazy::new(|| {
+pub(super) static PAIRS: Lazy<PairTable> = Lazy::new(|| {
     let mut pairs = [[-2.6; 27]; 27];
     for (row, letters) in pairs.iter_mut().zip(BIGRAMS.iter()) {
         for (pair, &score) in row.iter_mut().zip(letters) {
@@ -144,28 +149,8 @@ impl Crack for Decoder<RedefenceDecoder> {
     fn crack(&self, text: &str, checker: &CheckerTypes) -> CrackResult {
         trace!("Trying Redefence with text {:?}", text);
         let mut results = CrackResult::new(self, text.to_string());
-        let Some(chars) = ciphertext(text) else {
-            return results;
-        };
-        let spaced = chars.iter().any(|c| c.is_whitespace());
-        let checker = checker.with_sensitivity(Sensitivity::Low);
-        for (key, plaintext) in best_readings(&chars) {
-            if key.is_rail_fence() {
-                debug!("Redefence leaves {key} to the rail fence decoder");
-                return results;
-            }
-            if !check_string_success(&plaintext, text) || !(spaced || is_made_of_words(&plaintext))
-            {
-                continue;
-            }
-            let check = checker.check(&plaintext);
-            if check.is_identified {
-                debug!("Redefence found {key}: {plaintext}");
-                results.key = Some(key.to_string());
-                results.unencrypted_text = Some(vec![plaintext]);
-                results.update_checker(&check);
-                return results;
-            }
+        if !crack_english(text, checker, &mut results) {
+            other_languages::crack(text, checker, &mut results, reading_in, Key::decrypt);
         }
         results
     }
@@ -190,6 +175,49 @@ impl Crack for Decoder<RedefenceDecoder> {
     fn get_link(&self) -> &str {
         self.link
     }
+}
+
+/// Puts the English plaintext of `text` into `results`, if there is one. Returns whether `text` is
+/// done with: it is in English, if only as a rail fence.
+fn crack_english(text: &str, checker: &CheckerTypes, results: &mut CrackResult) -> bool {
+    let Some(chars) = ciphertext(text) else {
+        return false;
+    };
+    let spaced = chars.iter().any(|c| c.is_whitespace());
+    let checker = checker.with_sensitivity(Sensitivity::Low);
+    for (key, plaintext) in best_readings(&chars) {
+        if key.is_rail_fence() {
+            debug!("Redefence leaves {key} to the rail fence decoder");
+            return false;
+        }
+        if !check_string_success(&plaintext, text) || !(spaced || is_made_of_words(&plaintext)) {
+            continue;
+        }
+        let check = checker.check(&plaintext);
+        if check.is_identified {
+            debug!("Redefence found {key}: {plaintext}");
+            results.key = Some(key.to_string());
+            results.unencrypted_text = Some(vec![plaintext]);
+            results.update_checker(&check);
+            return true;
+        }
+    }
+    false
+}
+
+/// The best reading of `chars` in another language than English. `None` if that is a rail fence.
+fn reading_in(chars: &[char], language: &'static Language) -> Option<Found<Key>> {
+    let readings = shortlist(chars, &language.pairs).into_iter().map(|key| {
+        let plaintext = key.decrypt(chars);
+        let evidence = language.order_evidence(&plaintext) + layout(&plaintext);
+        (evidence - key.log10_keys(), key)
+    });
+    let (_, key) = readings.max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)))?;
+    (!key.is_rail_fence()).then_some(Found {
+        key,
+        log10_keys: key.log10_keys(),
+        padding: 0,
+    })
 }
 
 /// The characters of `text` that were transposed, or `None` if it can't be a transposition
@@ -243,6 +271,16 @@ impl Key {
         self.order().is_sorted() || self.order().iter().rev().is_sorted()
     }
 
+    /// log10 of how many keys there are, with those that nobody uses counted as more.
+    fn log10_keys(&self) -> f64 {
+        let unusual = if self.offset == 0 {
+            0.0
+        } else {
+            OFFSET_ZERO_BONUS
+        };
+        KEYS.log10() + unusual
+    }
+
     /// Undoes the transposition of `chars`.
     fn decrypt(&self, chars: &[char]) -> String {
         let mut lengths = [0; MAX_RAILS];
@@ -287,7 +325,7 @@ fn rail(position: usize, rails: usize, offset: usize) -> usize {
 /// The at most [`MAX_CHECKED`] different plaintexts of `chars` that read most like English,
 /// best first, with their keys.
 fn best_readings(chars: &[char]) -> Vec<(Key, String)> {
-    let mut ranked: Vec<(f64, Key, String)> = shortlist(chars)
+    let mut ranked: Vec<(f64, Key, String)> = shortlist(chars, &PAIRS)
         .into_iter()
         .filter_map(|key| {
             let plaintext = key.decrypt(chars);
@@ -328,10 +366,10 @@ pub(super) fn is_made_of_words(plaintext: &str) -> bool {
         .is_some_and(|fitness| fitness + WORD_WEIGHT * word_coverage(plaintext) >= MIN_WORD_FITNESS)
 }
 
-/// The [`SHORTLIST`] keys whose plaintexts have the most English letter pairs, in no
+/// The [`SHORTLIST`] keys whose plaintexts have the likeliest letter `pairs`, in no
 /// particular order. Rail fences are among them: if one of those reads best, the text isn't
 /// Redefence.
-fn shortlist(chars: &[char]) -> Vec<Key> {
+fn shortlist(chars: &[char], pairs: &PairTable) -> Vec<Key> {
     let letters: Vec<usize> = chars
         .iter()
         .map(|c| match c.to_ascii_uppercase() {
@@ -342,7 +380,7 @@ fn shortlist(chars: &[char]) -> Vec<Key> {
     let mut scored = Vec::new();
     for rails in MIN_RAILS..=MAX_RAILS.min(chars.len() / MIN_CHARS_PER_RAIL) {
         for offset in 0..rails - 1 {
-            score_orders(&letters, rails, offset, &mut scored);
+            score_orders(&letters, rails, offset, pairs, &mut scored);
         }
     }
     if scored.len() > SHORTLIST {
@@ -365,12 +403,18 @@ struct Pair {
 }
 
 /// Adds every order of the rails to `scored`, with the summed log10 probability of the
-/// letter pairs of its plaintext.
+/// letter pairs of its plaintext by `table`.
 ///
 /// The pairs between rail `k` and rail `k + 1` depend only on where in the ciphertext the
 /// two rails start, and so on which rails are read before each of them, not in what order.
 /// With 7 rails that is a few hundred sums for each `k`, against 5,040 orders.
-fn score_orders(letters: &[usize], rails: usize, offset: usize, scored: &mut Vec<(f32, Key)>) {
+fn score_orders(
+    letters: &[usize],
+    rails: usize,
+    offset: usize,
+    table: &PairTable,
+    scored: &mut Vec<(f32, Key)>,
+) {
     let mut lengths = [0; MAX_RAILS];
     let mut pairs: [Vec<Pair>; MAX_RAILS - 1] = Default::default();
     let mut previous: Option<(usize, usize)> = None;
@@ -395,7 +439,6 @@ fn score_orders(letters: &[usize], rails: usize, offset: usize, scored: &mut Vec
         previous = Some((rail, index));
     }
 
-    let table = &*PAIRS;
     let sum = |k: usize, upper_start: usize, lower_start: usize| -> f32 {
         pairs[k]
             .iter()
@@ -521,7 +564,7 @@ mod tests {
         let mut scored = Vec::new();
         for rails in MIN_RAILS..=MAX_RAILS {
             for offset in 0..rails - 1 {
-                score_orders(&[], rails, offset, &mut scored);
+                score_orders(&[], rails, offset, &PAIRS, &mut scored);
             }
         }
         scored.into_iter().map(|(_, key)| key).collect()
@@ -658,7 +701,7 @@ mod tests {
     #[test]
     fn every_key_decrypts_what_it_encrypted() {
         let keys = all_keys();
-        assert_eq!(keys.len(), 34_404);
+        assert_eq!(keys.len() as f64, KEYS);
         for key in keys.into_iter().step_by(7) {
             for len in [15, 36, 61] {
                 let plaintext: String = LIGHTHOUSE.chars().take(len).collect();
@@ -709,7 +752,7 @@ mod tests {
         let letters: Vec<usize> = chars.iter().copied().map(index).collect();
         for (rails, offset) in [(3, 1), (4, 1), (5, 3)] {
             let mut scored = Vec::new();
-            score_orders(&letters, rails, offset, &mut scored);
+            score_orders(&letters, rails, offset, &PAIRS, &mut scored);
             for (score, key) in scored {
                 let plaintext: Vec<usize> = key.decrypt(&chars).chars().map(index).collect();
                 let expected: f32 = plaintext.windows(2).map(|p| PAIRS[p[0]][p[1]]).sum();

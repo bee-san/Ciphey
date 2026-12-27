@@ -53,10 +53,9 @@ pub struct Base36Decoder;
 /// or more letters.
 const MIN_DIGITS: usize = 8;
 
-/// Inputs longer than this are rejected. 1300 digits decode to at most 841 bytes, and the
-/// search drops results and candidates of 821 to 5000 bytes anyway (see
-/// `calculate_string_quality`). The cap bounds the big-integer work on every long
-/// single-case alphanumeric string the search produces.
+/// Inputs longer than this are rejected. 1300 digits decode to at most 841 bytes. The
+/// cap bounds the big-integer work on every long single-case alphanumeric string the search
+/// produces.
 const MAX_LEN: usize = 1300;
 
 impl Crack for Decoder<Base36Decoder> {

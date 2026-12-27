@@ -5,10 +5,14 @@
 //! ``0-9A-Za-z!#$%&()*+-;<=>?@^_`{|}~`` and a digit's value is its index. A final group of
 //! n bytes (1 to 3) is written as n + 1 characters. Unlike Ascii85 there are no `<~ ~>`
 //! delimiters, no whitespace and no `z` shortcut: four zero bytes encode as `00000`.
+//! If nothing comes out, some characters may be missing, see `repair.rs`.
 //! Reference: <https://datatracker.ietf.org/doc/html/rfc1924>
 //!
 //! Call base85_decoder.crack to use. It returns a `CrackResult`; its `unencrypted_text`
 //! is `Some` if the text decoded.
+
+/// Puts back what the formatting of a chat ate.
+mod repair;
 
 use crate::checkers::CheckerTypes;
 use crate::decoders::interface::check_string_success;
@@ -78,13 +82,22 @@ impl Crack for Decoder<Base85Decoder> {
 
         let encoded = text.trim();
         if !looks_like_base85(encoded) {
-            debug!("Failed to decode Base85 because the text failed the alphabet, length or symbol pre-check");
+            debug!(
+                "Failed to decode Base85 because the text failed the alphabet or symbol pre-check"
+            );
             return results;
         }
 
-        let Some(decoded_text) = decode_base85(encoded).and_then(printable_utf8) else {
-            debug!("Failed to decode Base85 because a group overflowed or the output isn't printable UTF-8");
-            return results;
+        let decoded_text = match decode_base85(encoded).and_then(printable_utf8) {
+            Some(decoded_text) => decoded_text,
+            None => {
+                let Some(repaired) = repair::repair(encoded) else {
+                    debug!("Failed to decode Base85 because of its length, because a group overflowed or because the output isn't printable UTF-8");
+                    return results;
+                };
+                results.key = Some(repaired.key());
+                repaired.text
+            }
         };
 
         if !check_string_success(&decoded_text, text) {
@@ -133,13 +146,12 @@ fn digit_value(byte: u8) -> Option<u64> {
 }
 
 /// Cheap structural checks, so the search spends almost nothing on text that isn't Base85.
-/// The text must be non-empty, have a length an encoder can produce (a lone trailing digit
-/// can't hold a byte), use only the alphabet, and contain at least one symbol: text made
+/// The text must be non-empty, use only the alphabet, and contain at least one symbol: text made
 /// only of letters and digits is far more often a word, Base62 or Base64. Sentences
 /// (spaces) fail the alphabet check, as do Z85 with any of `.` `/` `:` `[` `]` and Ascii85
 /// with any of `"` `'` `,` `.` `/` `:` `[` `\` `]`.
 fn looks_like_base85(text: &str) -> bool {
-    if text.is_empty() || text.len() % 5 == 1 {
+    if text.is_empty() {
         return false;
     }
     let mut has_symbol = false;

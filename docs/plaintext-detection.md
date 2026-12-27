@@ -33,7 +33,8 @@ microseconds.
    rejects answers behind too many decoders that can bend any text into words
    (`src/decoders/freedom.rs`; [benchmark-e2e.md](benchmark-e2e.md#inputs-with-no-answer-the-release-gate)
    has the rule and what it costs). Short words behind encodings are kept for the end
-   ([Short words](#short-words)).
+   ([Short words](#short-words)), and so are hashes ([Hashes](#hashes)) and the hex digits of
+   binary in groups of four bits ([Groups of four bits](#groups-of-four-bits)).
 5. **The human checker** (`src/checkers/human_checker.rs`) has the last word: Ciphey shows
    the candidate and asks y/N. `-d` (and API mode) turns it off, so the first candidate the
    checkers accept is the answer. A candidate the human rejected is never asked about again.
@@ -55,6 +56,11 @@ and stop at the first that identifies the text (`identify_plaintext` in
 | 4 | Common passwords | a common password of 5+ characters | Common Password |
 | 5 | English | English text, with or without spaces | Words |
 | 6 | Code | source code, shell commands, query strings | Source code or shell command |
+
+No checker accepts an **empty text or one of only whitespace** (`is_blank`), even if the crib
+matches it (`.*`, `\s`) or the wordlist has it. The search and the answer check that once more,
+for decoders that report success without a checker. Such a text can still be a step on the
+way: a program in Whitespace is nothing else.
 
 The order is cheapest and most specific first. English goes before code so that text that
 reads as English is reported as words. The sub-checkers are built once, and nothing is
@@ -102,12 +108,14 @@ DTMF decoder still takes keys that lemmeknow 0.8's phone number pattern matches 
 dialled (`18005551234`), with the human checker's agreement.
 
 When pyWhat finds nothing, the checker looks for a **CTF flag** in any format,
-`^[A-Za-z][A-Za-z0-9_]{1,19}\{[^{}\n]{1,200}\}$` (matched by hand: the regex crate compiles
-the bounded repeat into hundreds of states). Caesar shifts, Atbash and Vigenère keep a
-flag's shape, so:
+`^[A-Za-z][A-Za-z0-9_.:-]{1,19}\{[^{}\n]{1,200}\}$` (matched by hand: the regex crate compiles
+the bounded repeat into hundreds of states), so `AXO-{...}` and `flag:{...}`
+are flags too. Caesar shifts, Atbash and Vigenère keep a flag's shape, so:
 
 - A prefix with a **flag word** (ending in `ctf` or `flag`, starting with `flag`, or `htb`,
   `thm`, `hackthebox`, `tryhackme`, `seccon`) makes any contents a flag: `picoCTF{7e1b9e3a}`.
+  With punctuation only `flag-{...}` and `flag:{...}` do: keys that made `thm-{...}` of three
+  random letters and a hyphen were wrong.
 - A prefix that is a shift or an Atbash of a flag word (`synt`, `uozt`, `cvpbPGS`) is an
   encoded flag, not a flag.
 - A prefix without a flag word (`SEKAI`, `dice`, `ENO`) needs contents of letters, digits
@@ -117,8 +125,20 @@ flag's shape, so:
   keys made flag-shaped junk out of digit strings (`wyv{wxwwwyvvyzyvxvy}`) and shifts of
   `SEKAI{y0u_f0und_m3}` were accepted (`NZFVD{t0p_a0piy_h3}`). Such a flag is also not
   taken as the input itself, from Caesar, Atbash or Vigenère, or when the input was
-  flag-shaped (see the A\* sanity check). Use a crib (`-r 'SEKAI\{'`) for flags with hex or
-  random contents.
+  flag-shaped (see the A\* sanity check). Use a crib (`-r 'SEKAI\{'`) for flags with random
+  contents. Punctuation in the prefix and spaces in the braces make it a sentence instead of a flag
+  (`note:{come at once}`), which the English checker decides about.
+- Such a prefix may also have a **long hex number** in its braces, like an MD5 hash or a UUID
+  (`CLV{43b4acdcbb71c75d1b69fbb80279732b}`): 16 or more hex digits in one case, at least four
+  of them letters. Atbash or a Caesar shift of it would have letters after `f`. The exception
+  is a small shift, mostly by one, of a number without an `f` (or without an `a`): inside
+  Base64, the shifted flag is then taken for the real one. ROT18 changes digits, which a hash
+  can't show, so it doesn't take such flags. Shorter hex (`SEKAI{7e1b9e3a}`) still needs a crib.
+- **Single-byte XOR** changes the braces like every other byte, so a flag is evidence for its key.
+  Reversed text behind it is taken as a flag by the rules above, without a flag word too, while
+  other crackers behind a reversal need letters that read as English. Of 5 million texts each of
+  11 kinds of junk, XOR made such a flag out of 1 in 47,000 lower case strings, and fewer of the
+  others.
 
 ### JSON
 
@@ -170,10 +190,20 @@ IFukwKGsFW8MOq3IRFqrxE1hxTNEbUPR`. Then:
 
    Words of 12+ letters that change case only between runs of two letters or more are
    cased like writing too: alternating-case words run together, `hiTHEREwelcomeTOlinear`.
+
+   Whatever these rules and the language packs say, what Ciphey itself says when it finds
+   nothing is no answer (`src/checkers/failure_message.rs`): Python Ciphey returned `Failed to
+   crack` in place of a plaintext, and the Discord bot showed it as one. Only the whole
+   message is rejected, not a text with it inside. The search doesn't go on from it, and it
+   isn't a near miss. A crib or a wordlist that asks for it still finds it.
 2. **Space-less letters** (no whitespace, only ASCII, 8+ letters, 90%+ letters), what
    classical ciphers leave plaintext as: gibberish-or-not decides (`MEETMEATNOON`,
    `HELLOWORLD`, not the railfence shuffle `HWORLDELLO`), unless the quadgram score is
-   below -6.5 (-7.5 at High).
+   below -6.5 (-7.5 at High). 20 letters or more that are as frequent as in one of the
+   languages of [`other_trigrams.bin`](#other-languages-behind-a-transposition) are also rejected
+   if they are much likelier in any other order than in this one, in English and in each of them
+   (`is_in_disorder`): the pack took many a transposition of Spanish, French or Italian for words.
+   What is rejected here can still be [words run together](#words-run-together).
 3. **Text with spaces** whose quadgram score is below -6.5 (-7.5 at High) over 12+ letters
    is far from English: rejected (wrong Caesar shifts, reversed text).
 
@@ -190,7 +220,8 @@ IFukwKGsFW8MOq3IRFqrxE1hxTNEbUPR`. Then:
    in 150 strings of four letters is a dictionary word, and the ciphers that check at Low
    ask about their most English-looking key, so they found `SHAG` and `MEAN` in junk. It
    doesn't label a number with more digits than its letters (`flag = 5093751751…`, Big
-   integer's input).
+   integer's input). Text without spaces can be [words run together](#words-run-together)
+   instead.
 6. **Two words** that aren't both words are rejected (`terces pot`, `peg knioge`).
 7. **No English word at all** is rejected, and so are **fewer than half English words**
    (35% at High) unless two different common words of French, German, Spanish, Italian,
@@ -212,6 +243,38 @@ gibberish-or-not's English word list, or a word of 10+ letters it doesn't have t
 into words (`understanding`) or scores -4.6 or better with varied letters
 (`decompresses`, not `otstontnottr`).
 
+#### Words run together
+
+`crackme`, `goodjob` and `ilikecats` aren't in the dictionary, and gibberish-or-not is asked
+about 8 letters or more only and isn't sure of the shorter ones. So six or more letters without
+spaces also pass if they split into known words with no letter left over (`is_run_of_words`).
+Random letters do that too (`soexpo`), so they must be likelier as English than by chance as
+well, by the `evidence` of `src/decoders/evidence.rs`: 8 times at Medium and High, and 300 times
+at Low, for the ciphers that show the checker many readings of a text. Caesar has 25, so 25 times
+is enough there: that is why `dontpanic` (13 times) is found in Base64 but not behind Caesar. One
+word over and over (`andandanda`) doesn't count, because ciphers make it of any pattern.
+
+Accepted by the English checker, on phrases that the numbers weren't chosen on:
+
+| texts | | Low before | Low now | Medium before | Medium now |
+|---|---:|---:|---:|---:|---:|
+| short messages (`breakme`, `nicetry`) | 50 | 78% | 88% | 78% | 100% |
+| 2 to 4 words of a novel, 6 or 7 letters | 691 | 1.4% | 58% | 1.4% | 93% |
+| the same, 8 to 20 letters | 4,515 | 97.0% | 98.2% | 97.9% | 99.1% |
+| the same phrases with their letters shuffled | 5,206 | 0.40% | 0.46% | 0.67% | 0.98% |
+| random letters, 6 to 60 | 80,000 | 0.00% | 0.00% | 0.00% | 0.01% |
+
+And what Caesar makes of them:
+
+| texts | right before | right now | wrong before | wrong now |
+|---|---:|---:|---:|---:|
+| short messages | 76% | 100% | 0% | 0% |
+| 2 to 4 words of a novel, 6 or 7 letters | 1.2% | 88.3% | 0% | 0% |
+| the same, 8 to 20 letters | 95.3% | 98.6% | 0% | 0% |
+| 6 or 7 random letters | | | 0.04% | 0.44% |
+| 8 to 10 random letters | | | 0.03% | 0.07% |
+| 11 to 60 random letters | | | 0.02% | 0.02% |
+
 #### Short words
 
 The checker takes no word of one to three letters by itself, and no phrase of such words
@@ -229,6 +292,54 @@ before (`LACE` through ROT47 and the periodic table), and two are read as octal 
 decimal, with the right word as the alternative. Of 1,410 inputs without a
 plaintext, 1,020 of them short, 12 get a short word, most of them from Morse code and small
 numbers, where a word is often there: `.-- .` is `WE`.
+
+#### Groups of four bits
+
+`1011 1001 1010 1100` is `B9AC`: binary in groups of four bits is a way to write hexadecimal
+digits. No checker takes such digits for a plaintext, and often they aren't one, because the bits
+are those of a text. So the search first looks for text in the bits, in every way it knows, and
+goes on from 32 digits or more too, which can be a hash. If it ends without another answer, the
+digits are the answer (`is_hex_answer` in `src/searchers/astar.rs`), reported as `Hexadecimal digits`
+by the checker `Hex Digits`, and `decode` gives them a confidence of 0.6. As for short words, only
+encodings may come before the Binary step, and with a crib the crib decides.
+
+Two kinds of digits are never the answer. Six bytes or more of printable text that no checker knows,
+such as a sentence in another language, are a text, not digits. And a byte order mark by itself,
+`FEFF` or `FFFE`, says how a text is written that isn't there.
+
+Binary without groups, in groups of eight, or with a group that is longer or shorter than four bits
+isn't read as digits.
+
+#### Hashes
+
+No checker can read `9bc33b88eb5e31f11417ed34210798aa...`, but behind Base64 it says something:
+32, 40, 56, 64, 96 or 128 hexadecimal digits don't come out of a wrong decoder. So once an encoding
+leads to such digits, the search drops everything else that is queued (`follow_hash` in
+`src/searchers/astar.rs`) and only goes on from them. The hash cracker tries its words, and other
+decoders may find another layer, because the bytes of a cipher or a compressed text can look like a
+hash too. If nothing comes of it, the hash is the answer: `Hash with 64 digits, like SHA-256`, from
+the checker `Hash Shape`.
+
+`look_of_a_hash` in `src/decoders/hash_decoder.rs` has the rules: one case, letters and numerals, eight
+different digits or more, and not the bytes of a printable text. The last step has to be an encoding
+(`Freedom::Fixed` in `src/decoders/freedom.rs`), with no key-fitting cracker before it. A hash that is
+the input itself is no answer, since nothing was decoded: `ciphey --json` lists the types it can be. With a
+crib, the crib decides.
+
+Of 266 random hashes behind one to five layers (14 encodings, some with ROT13, Atbash or Reverse on the
+outside) none was found before this, and 265 are now. None of 2,398 texts without a hash gets one:
+random letters, digits and bytes as long as hashes, in groups and behind encodings, and the 390 inputs
+without a plaintext of `benches/e2e/corpus.py` with other seeds. Modhex is left out for them: it makes
+hexadecimal digits of any text in its letters, such as 40 random numerals behind ROT47.
+
+#### Long texts in between
+
+The layers of a deep chain are long: 64 digits behind five of them were 5,036 characters. The search
+follows a text of any length that encodings (or Reverse) led to. It doesn't follow texts of 821 to
+5,000 bytes that a cipher made or that have control characters in them, which are garbage from Base91,
+and the ciphers of any text over 820 bytes come after its encodings
+(`is_worth_following` and `LONG_DETOUR` in `src/searchers/astar.rs`), because each cipher makes up to 93
+texts that are as long. So ROT47 of 1,300 characters of Base64 isn't found, but Base64 of ROT47 is.
 
 #### What the English rules do
 
@@ -304,6 +415,18 @@ taken).
 and the classical ciphers check every key instead of their best-ranked ones, so the crib
 picks the key. `--wordlist FILE` accepts exact lines of the file before anything else.
 
+In a search a match alone isn't enough (`src/checkers/crib.rs`). `(?i)the` is in one of 63 texts of
+280 random capital letters, and the search makes thousands. So a match is an answer if
+
+- it outweighs the number of texts tried on such a path by a factor of 30. How likely it is comes from
+  the pattern itself and from how often the text has each character, or
+- the text around it reads as English, or as one of the other languages that Ciphey has letter
+  statistics of, by as much more than chance, or
+- the search would take the text without a crib, and no cracker chose the key that reads best.
+
+Otherwise the search goes on, and `near_misses` has the match with `matches_crib`. `--top-results` still
+lists every match, and `decode_with` and `detect_plaintext` still take any.
+
 ## Sensitivity
 
 gibberish-or-not's `Sensitivity` also selects Ciphey's thresholds (see `docs/sensitivity.md`):
@@ -321,7 +444,9 @@ The checkers can't tell junk that is shaped like plaintext from plaintext, so th
 decoders that make most of it are careful about what they ask:
 
 - **Caesar** ranks its 25 shifts by letter-pair fitness and asks about the best one (after
-  any shift giving a flag with a flag word). **ROT47** asks about shift 47 and then the
+  any shift giving a flag with a flag word). If that is rejected, it asks about the likeliest
+  shift that is [words run together](#words-run-together): letter pairs rank `etcemog` above
+  `crackme`. **ROT47** asks about shift 47 and then the
   best-ranked shift; **railfence** about its best-ranked key. With a crib they ask about
   every key.
 - **Vigenère** only tries keys of 3 letters up to a fifth of the text's letters
@@ -422,6 +547,26 @@ text that all packs together reject, and of which at least half the words are En
 7), is put to the English pack alone. With the Spanish pack
 no English text of that corpus is lost then, and 307 of its 161,646 junk texts are accepted at
 Medium: 295 without this rule, 303 with English only.
+
+### Other languages behind a transposition
+
+A transposition keeps the letters and changes only their order, so how frequent they are says
+which language a text is in before it is decrypted. Rail fence, redefence, route (scytale),
+skip, columnar and double columnar look for English first. If they find none and the letters are
+at least as likely in Catalan, Spanish, French, Italian, Portuguese, German or Dutch, they try up
+to three of these languages ([`src/decoders/other_languages.rs`](../src/decoders/other_languages.rs)).
+
+No language pack is needed for that. A plaintext is accepted for its evidence: its letters have to
+be 100,000 times likelier in this order than in any other, after a discount for the number of keys.
+It is reported as `Words (Catalan)`. Related languages can be mistaken for each other in a short
+text, which changes the label and not the plaintext.
+
+This is done for the input itself and behind encodings, not behind another cipher.
+[benchmark-e2e.md](benchmark-e2e.md#transpositions-of-other-languages) has the results.
+
+`src/storage/ngrams/other_trigrams.bin` (123 KB) has the letter trigrams of the seven languages,
+without accents. `python3 src/storage/ngrams/gen_other_trigrams.py` makes it from 302 public-domain
+books. To add a language, add its books there and its name to `WORDS` in `languages.rs`.
 
 ### Adding a pack
 
@@ -663,8 +808,9 @@ Base64 (a crib finds all five), and #1031's Vigenère sentence, which is found s
 - **Partly decrypted Vigenère** (a key with one wrong letter) is accepted by the English
   checker 4% of the time at Medium; only the Vigenère decoder's own word-ratio rule keeps
   it out of results.
-- **Flags without a flag word** whose contents aren't words (`SEKAI{7e1b9e3a}`) and any
-  such flag under Caesar, ROT13, Atbash or the rail fence need a crib.
+- **Flags without a flag word** whose contents aren't words or a long hex number
+  (`SEKAI{7e1b9e3a}`) and any such flag under Caesar, ROT13, Atbash or the rail fence need a
+  crib.
 - **Formats**: dates of birth, social security numbers and AWS secret keys are among the
   patterns that are ignored because they only check characters and length (AWS access key IDs,
   `AKIA...`, are identified); and the `lemmeknow_*` config keys have no effect.

@@ -313,8 +313,8 @@ fn guard(
     })
 }
 
-/// Takes a structured string apart: a JSON Web Token, a URL, a UUID, a Unix timestamp, an IP
-/// address, or Base64 or hex of a file. Any text gets statistics, such as its entropy.
+/// Takes a structured string apart: a JSON Web Token, a Chrome origin trial token, a URL, a
+/// UUID, a Unix timestamp, an IP address, or Base64 or hex of a file. Any text gets statistics, such as its entropy.
 #[pyfunction]
 fn explain(py: Python<'_>, text: String) -> PyResult<Bound<'_, PyAny>> {
     answer(py, SearchOptions::new(), move |_| {

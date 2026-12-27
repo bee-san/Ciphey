@@ -8,7 +8,7 @@ import { safeHref } from "../lib/markup";
 import { decoderName } from "../lib/names";
 import type { DecoderInfo } from "../lib/protocol";
 import type { SessionNode } from "../lib/session";
-import { byId, characterCount, h, icon } from "../shell/dom";
+import { byId, characterCount, drawToggle, h } from "../shell/dom";
 import { findDecoder } from "./search";
 import { drawRow, lastThoughts, markedPath, oneLine, type RowModel, rowOf } from "./step-row";
 import { lanes, type Step, type Steps } from "./steps";
@@ -167,7 +167,7 @@ export class StepsView {
 
     this.list.style.setProperty("--lanes", String(Math.max(...[...rows.values()].map((r) => r.place?.lane ?? 0)) + 1));
     this.arrange([this.rail, ...[...rows.values()].map((r) => r.el), ...(running && !steps.current ? [this.waiting] : [])]);
-    this.pathOnly.replaceChildren(icon(this.onlyPath ? "tree" : "filter"), this.onlyPath ? "Show All Steps" : "Show Path Only");
+    drawToggle(this.pathOnly, "Show Path Only", "filter", this.onlyPath);
     this.pathOnly.hidden = path.length === last + 1;
     this.drawPanel(steps, current);
     this.drawRail();

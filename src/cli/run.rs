@@ -4,10 +4,13 @@
 use std::ffi::OsString;
 
 use super::{exit_with_json_error, parse_cli_from, print_json_line, AgentTool};
-use crate::agent::{explain, extract, guard, identify, DecodeOutput};
-use crate::cli_pretty_printing::{failed_to_decode, program_exiting_successful_decoding, success};
+use crate::agent::decode::hash_types;
+use crate::agent::{explain, extract, guard, identify, DecodeOutput, DecodeStatus};
+use crate::cli_pretty_printing::{
+    failed_to_decode, failed_to_decode_hash, program_exiting_successful_decoding, success,
+};
 use crate::config::{set_global_config, Config};
-use crate::{perform_cracking, perform_cracking_with_report, CipheyError, SearchReport};
+use crate::{perform_cracking_with_report, CipheyError, SearchReport};
 
 /// Runs the `ciphey` command with `args`, the program's name first, and returns its exit code.
 ///
@@ -27,7 +30,10 @@ pub fn run(args: impl IntoIterator<Item = OsString>) -> i32 {
     }
     let (text, config) = (request.text, request.config);
     let api_mode = config.api_mode;
-    let result = perform_cracking(&text, config);
+    let timeout = config.timeout;
+    let mut report = SearchReport::default();
+    let result = perform_cracking_with_report(&text, config, &mut report);
+    let is_unsolved = matches!(result, Ok(None) | Err(CipheyError::Timeout { .. }));
     success(&format!(
         "DEBUG: run.rs - Result from perform_cracking: {:?}",
         result.as_ref().map(Option::is_some)
@@ -35,7 +41,7 @@ pub fn run(args: impl IntoIterator<Item = OsString>) -> i32 {
     match result {
         // TODO: As result have array of CrackResult used,
         // we can print in better way with more info
-        Ok(Some(result)) => {
+        Ok(Some((result, _))) => {
             success(&format!(
                 "DEBUG: run.rs - Got successful result with {} decoders in path",
                 result.path.len()
@@ -43,11 +49,11 @@ pub fn run(args: impl IntoIterator<Item = OsString>) -> i32 {
             program_exiting_successful_decoding(result);
         }
         Ok(None) => {
-            success("DEBUG: run.rs - Got None result, calling failed_to_decode");
-            failed_to_decode()
+            success("DEBUG: run.rs - Got None result, calling nothing_found");
+            nothing_found(&text, api_mode);
         }
         Err(CipheyError::Timeout { secs }) => {
-            failed_to_decode();
+            nothing_found(&text, api_mode);
             if !api_mode {
                 eprintln!("Timed out after {secs}s, try a longer --cracking-timeout");
             }
@@ -57,7 +63,26 @@ pub fn run(args: impl IntoIterator<Item = OsString>) -> i32 {
             return 1;
         }
     }
+    if is_unsolved {
+        crate::cli_pretty_printing::name_alphabet(&text);
+        let answer = DecodeOutput::without_plaintext(DecodeStatus::NotFound, timeout);
+        crate::cli_pretty_printing::what_was_found(&answer.or_report(&report, &text));
+    }
     0
+}
+
+/// Says that no plaintext was found for `text`, and which hash it could be if it has the form of
+/// one. Prints nothing in API mode.
+fn nothing_found(text: &str, api_mode: bool) {
+    if api_mode {
+        return;
+    }
+    let hashes = hash_types(text);
+    if hashes.is_empty() {
+        failed_to_decode();
+    } else {
+        failed_to_decode_hash(&hashes);
+    }
 }
 
 /// `ciphey --json`: decodes `text`, prints the answer as one line of JSON and returns the

@@ -93,6 +93,7 @@ const ICONS = {
   download: '<path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M2.5 13.5h11"/>',
   settings: '<path d="M2 4.5h7M12 4.5h2M2 11.5h2M7 11.5h7"/><circle cx="10.5" cy="4.5" r="1.5"/><circle cx="5.5" cy="11.5" r="1.5"/>',
   run: '<path d="M4.5 3l8 5-8 5z"/>',
+  pause: '<path d="M5.5 3.5v9M10.5 3.5v9"/>',
   stop: '<path d="M4.5 4.5h7v7h-7z"/>',
   "zoom-in": '<circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5M5 7h4M7 5v4"/>',
   "zoom-out": '<circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5M5 7h4"/>',
@@ -127,6 +128,16 @@ export function drawIcons(root: ParentNode = document): void {
 /** A button with an icon before its label. */
 export function button(label: string, name: IconName, attrs: Attrs = {}, tone?: "danger"): HTMLButtonElement {
   return h("button", { type: "button", class: "button", ...attrs }, icon(name, tone), label);
+}
+
+/**
+ * Draws a button that stays pressed. Its label is the same either way: `aria-pressed`, a fill
+ * (components.css) and a tick in place of its icon `off` say that it's on.
+ */
+export function drawToggle(el: HTMLElement, label: string, off: IconName, on: boolean): void {
+  if (el.getAttribute("aria-pressed") === String(on)) return;
+  el.setAttribute("aria-pressed", String(on));
+  el.replaceChildren(icon(on ? "check" : off), label);
 }
 
 /** The dialog in front, if one is open. What is behind it can't be focused, pressed or heard. */

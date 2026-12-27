@@ -40,4 +40,4 @@ Ciphey 6 is a rewrite in Rust, and its Python API and command-line options are d
 
 ## Links
 
-[Source and issues](https://github.com/bee-san/Ciphey) · [Try it in your browser](https://bee-san.github.io/Ciphey/) · [Discord](http://discord.skerritt.blog)
+[Source and issues](https://github.com/bee-san/Ciphey) · [Try it in your browser](https://bee-san.github.io/Ciphey/) · [Discord](https://characterdictionary.tokyo/discord)

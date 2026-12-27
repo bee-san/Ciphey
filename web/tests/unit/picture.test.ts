@@ -68,6 +68,10 @@ describe("the picture of the steps", () => {
       return pictureOf(tree, english).map((n) => n.checker);
     };
     expect(identified("sure")).toEqual(["pyWhat"]);
+    // The page knows alphabets by itself
+    const alphabet = new Tree(newSession("s", 0, "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", null));
+    alphabet.session.identity = { label: "Base32 alphabet", kind: "sure", about: "" };
+    expect(pictureOf(alphabet, english)[0]?.checker).toBe("Ciphey");
     // A hash is no plaintext, and a token's contents are the answer
     expect(identified("hash")).toEqual([null]);
     expect(identified("text")).toEqual([null]);

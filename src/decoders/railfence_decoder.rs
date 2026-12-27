@@ -5,18 +5,23 @@
 //! Ranks every rails/offset candidate by English letter-pair fitness and only asks the
 //! checker (at Low sensitivity) about the best one.
 
-use crate::checkers::lemmeknow_checker::{is_ctf_flag_shaped, is_marked_ctf_flag};
+use crate::checkers::lemmeknow_checker::{
+    has_punctuated_prefix, is_ctf_flag_shaped, is_marked_ctf_flag,
+};
 use crate::checkers::CheckerTypes;
 use crate::config::get_config;
 use crate::decoders::interface::check_string_success;
 use crate::storage::ngrams::bigram_fitness;
+use crate::storage::ngrams::languages::Language;
 use gibberish_or_not::Sensitivity;
 
 use super::crack_results::{CandidateKeys, CrackResult};
 use super::interface::Crack;
 use super::interface::Decoder;
+use super::other_languages::{self, layout, Found};
 
 use log::{info, trace};
+use std::fmt;
 
 /// The key of the `index`th candidate: `crack` tries every offset of 2 rails, then of 3...
 fn key_at(index: usize) -> String {
@@ -121,16 +126,21 @@ impl Crack for Decoder<RailfenceDecoder> {
             // A candidate that is a CTF flag (`picoCTF{...}`) goes first: only the right
             // key puts the prefix and braces back together. A flag without a flag word in
             // its prefix (`SEKAI{...}`) only counts if no other key gives a flag shape and
-            // the input didn't have one: otherwise the braces may just have landed there.
+            // the input didn't have one: otherwise the braces may just have landed there. With
+            // punctuation in the prefix (`note:{come at once}`) the ranking and the checker decide.
+            let is_flag_shaped = |text: &str| {
+                is_ctf_flag_shaped(text)
+                    && (is_marked_ctf_flag(text) || !has_punctuated_prefix(text))
+            };
             let flag_shaped: Vec<usize> = (0..decoded_strings.len())
-                .filter(|&i| is_ctf_flag_shaped(&decoded_strings[i]))
+                .filter(|&i| is_flag_shaped(&decoded_strings[i]))
                 .collect();
             let trusted_flag = flag_shaped
                 .iter()
                 .copied()
                 .find(|&i| is_marked_ctf_flag(&decoded_strings[i]))
                 .or_else(|| {
-                    (flag_shaped.len() == 1 && !is_ctf_flag_shaped(text)).then(|| flag_shaped[0])
+                    (flag_shaped.len() == 1 && !is_flag_shaped(text)).then(|| flag_shaped[0])
                 });
             to_check.retain(|index| !flag_shaped.contains(index));
             if let Some(flag) = trusted_flag {
@@ -146,6 +156,10 @@ impl Crack for Decoder<RailfenceDecoder> {
                     return results;
                 }
             }
+        }
+        let decrypt = |key: &Key, chars: &[char]| key.decrypt(chars);
+        if other_languages::crack(text, checker, &mut results, reading_in, decrypt) {
+            return results;
         }
         results.unencrypted_text = Some(decoded_strings);
         results.candidate_keys = CandidateKeys::Numbered(key_at);
@@ -171,6 +185,53 @@ impl Crack for Decoder<RailfenceDecoder> {
     fn get_link(&self) -> &str {
         self.link
     }
+}
+
+/// A rail fence.
+struct Key {
+    /// How many rails it has.
+    rails: usize,
+    /// How far into the zigzag the text starts.
+    offset: usize,
+}
+
+impl Key {
+    /// Undoes the transposition of `chars`.
+    fn decrypt(&self, chars: &[char]) -> String {
+        railfence_decoder(&chars.iter().collect::<String>(), self.rails, self.offset)
+    }
+
+    /// log10 of how many keys there are, with those that nobody uses counted as more.
+    fn log10_keys(&self) -> f64 {
+        match self.offset {
+            0 => 8f64.log10(),
+            _ => 72f64.log10() + 3.0,
+        }
+    }
+}
+
+impl fmt::Display for Key {
+    /// As [`key_at`] has it.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "rails={}, offset={}", self.rails, self.offset)
+    }
+}
+
+/// The best reading of `chars` in another language than English.
+fn reading_in(chars: &[char], language: &'static Language) -> Option<Found<Key>> {
+    let keys = (2..=MAX_RAILS)
+        .flat_map(|rails| (0..=rails * 2 - 3).map(move |offset| Key { rails, offset }));
+    let readings = keys.map(|key| {
+        let plaintext = key.decrypt(chars);
+        let evidence = language.order_evidence(&plaintext) + layout(&plaintext);
+        (evidence - key.log10_keys(), key)
+    });
+    let (_, key) = readings.max_by(|a, b| a.0.total_cmp(&b.0))?;
+    Some(Found {
+        log10_keys: key.log10_keys(),
+        padding: 0,
+        key,
+    })
 }
 
 /// Most rails tried.

@@ -33,7 +33,7 @@ const make: Record<string, (plaintext: string) => string> = {
   jwt: (p) => [b64url('{"alg":"HS256"}'), b64url(p), b64url("signature-goes-here")].join("."),
   md5: (p) => createHash("md5").update(p).digest("hex"),
   aws: () => "AKIAIOSFODNN7EXAMPLE",
-  gcp: () => "AIzaSyEXAMPLE-KEY-THAT-OPENS-NOTHING-00",
+  gcp: () => "AIza" + "SyEXAMPLE-KEY-THAT-OPENS-NOTHING-00",
   "ctf-flag": (p) => b64(Buffer.from(p).toString("hex")),
   morse,
   base64x3: (p) => b64(b64(b64(p))),

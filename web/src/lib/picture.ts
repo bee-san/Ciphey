@@ -1,6 +1,7 @@
 // The steps as a picture to keep: what the renderer (src/graph_svg.rs, in Ciphey's module)
 // needs to draw a session's tree, and what the file is called.
 
+import { nameAlphabet } from "./alphabets";
 import type { PictureNode } from "./protocol";
 import { answerOf, type Session, type SessionNode, type Tree } from "./session";
 
@@ -30,7 +31,8 @@ export function pictureOf(tree: Tree, checkerOf: (node: SessionNode) => string |
   const { session } = tree;
   const checker = (n: SessionNode): string | null => {
     if (n.plain !== undefined) return checkerOf(n) || "Ciphey";
-    return n.parent === null && session.identity?.kind === "sure" ? "pyWhat" : null;
+    if (n.parent !== null || session.identity?.kind !== "sure") return null;
+    return nameAlphabet(session.input) ? "Ciphey" : "pyWhat";
   };
   // The renderer takes the first answer it's given for the main one
   const first = new Set(answerOf(session) ? mainPath(tree) : []);

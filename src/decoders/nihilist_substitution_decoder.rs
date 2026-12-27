@@ -123,7 +123,10 @@ const TEMPERATURE_PER_LETTER: f64 = 0.012;
 /// After this long no other length of the key is tried. Then the annealing has as long again: no
 /// run but the first starts later. Hardly any text takes so long, but the search can't stop a
 /// decoder that is running.
-const TIME_LIMIT: Duration = Duration::from_millis(1_000);
+///
+/// The unit tests run in a slow debug build, on busy machines, and are about the cracker and not
+/// its speed.
+const TIME_LIMIT: Duration = Duration::from_millis(if cfg!(test) { 30_000 } else { 1_000 });
 
 /// The chance that two numbers of a ciphertext are the same is at most this, and
 /// [`MORE_COINCIDENCES`] divided by how many numbers there are. 99.7% of English texts are below

@@ -14,7 +14,7 @@
     "url": "https://github.com/bee-san/Ciphey.git"
   },
   "homepage": "https://github.com/bee-san/Ciphey",
-  "documentation": "https://github.com/bee-san/Ciphey#use-ciphey-from-ai-assistants",
+  "documentation": "https://github.com/bee-san/Ciphey/blob/master/docs/mcp.md",
   "support": "https://github.com/bee-san/Ciphey/issues",
   "icon": "icon.png",
   "server": {
@@ -50,7 +50,7 @@
     },
     {
       "name": "explain",
-      "description": "Take a JWT, URL, UUID, Unix timestamp or IP address apart."
+      "description": "Take a JWT, Chrome origin trial token, URL, UUID, Unix timestamp or IP address apart."
     },
     {
       "name": "extract",

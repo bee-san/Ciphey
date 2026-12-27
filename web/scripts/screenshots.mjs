@@ -121,6 +121,8 @@ await shot("home-details", "", DESKTOP, "light", async (p) => {
   await p.waitForSelector('#details .details__body[aria-busy="false"]');
 });
 await shot("home-result-mobile", "", PHONE, "dark", (p) => check(p, "ctf-flag"));
+// All of the steps on a phone: taller than its screen, so at 1x
+await shot("home-steps-mobile", "", { ...PHONE, height: 1240, deviceScaleFactor: 1 }, "light", (p) => check(p, "base64x5"));
 await shot("home-hash", "", DESKTOP, "light", (p) => check(p, "md5"));
 await shot("home-settings", "", DESKTOP, "light", async (p) => {
   await check(p, "ctf-flag");
