@@ -231,6 +231,8 @@ pub fn perform_cracking_with_report(
     // * in top_results mode: every candidate has to be found by searching, and the one
     //   returned is just the first candidate, not a confirmed plaintext
     // WebAssembly builds have no cache: it is a SQLite database in the home directory.
+    // * for a token, which is read at once: earlier versions took one with words around it for
+    //   English, and that answer may be in the cache
     // * without a database: `DB_PATH` set to `None` (ciphey-mcp's workers and `ciphey --json`)
     // * in the library's unit tests: storage's tests count the rows of the database they
     //   share with every other test, so searches running alongside mustn't add any
@@ -238,6 +240,7 @@ pub fn perform_cracking_with_report(
     let use_cache = modified_config.regex.is_none()
         && !modified_config.top_results
         && !matches!(storage::database::DB_PATH.get(), Some(None))
+        && decoders::tokens::only_token(text).is_none()
         && !cfg!(test);
 
     // The search runs for this call's timeout; the rest of the config is the process's,
@@ -387,9 +390,14 @@ fn check_if_input_text_is_plaintext(text: &str) -> CheckResult {
     check_input(text, gibberish_or_not::Sensitivity::Medium)
 }
 
-/// [`check_if_input_text_is_plaintext`] with the English checker at `sensitivity`.
+/// [`check_if_input_text_is_plaintext`] with the English checker at `sensitivity`. A text about a
+/// [token](decoders::tokens) isn't plaintext either, whatever the words around it say.
 pub(crate) fn check_input(text: &str, sensitivity: gibberish_or_not::Sensitivity) -> CheckResult {
-    if get_config().regex.is_none() && checkers::lemmeknow_checker::is_unmarked_ctf_flag(text) {
+    let has_more_to_say = || {
+        checkers::lemmeknow_checker::is_unmarked_ctf_flag(text)
+            || decoders::tokens::only_token(text).is_some()
+    };
+    if get_config().regex.is_none() && has_more_to_say() {
         return CheckResult::new(&Checker::<Athena>::new());
     }
     check_plaintext_at(text, sensitivity)

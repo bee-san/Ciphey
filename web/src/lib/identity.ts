@@ -4,11 +4,12 @@
 import { aboutAlphabet, nameAlphabet } from "./alphabets";
 import { nameHash } from "./hashes";
 import type { DecodeResult, IdentifyMatch } from "./protocol";
+import { readToken } from "./tokens";
 
 export interface Identity {
   /** What it is: "JSON Web Token". */
   label: string;
-  /** `hash`: a digest, which can't be decoded. `sure`: nothing to search for. */
+  /** `hash`: a digest, which can't be decoded. `sure`: nothing to search for. `text`: a token (lib/tokens.ts), whose contents are the answer. */
   kind: "hash" | "sure" | "text";
   /** What to know about it, in Rich markup (lib/markup.ts), or "". */
   about: string;
@@ -50,46 +51,12 @@ export function explain(label: string, description: string | null = null): strin
   return description ?? "";
 }
 
-/** Whether `text` is a JSON Web Token: three Base64url parts, the first a JSON header with an `alg`. */
-export function isJwt(text: string): boolean {
-  const parts = text.trim().split(".");
-  if (parts.length !== 3 || !parts.slice(0, 2).every((p) => /^[\w-]{4,}$/.test(p)) || !/^[\w-]*$/.test(parts[2] as string)) return false;
-  try {
-    const header: unknown = JSON.parse(atob((parts[0] as string).replace(/-/g, "+").replace(/_/g, "/")));
-    return typeof header === "object" && header !== null && "alg" in header;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * When a Chrome origin trial token expires, or null if `text` isn't one: Base64 of a version (2 or 3),
- * a signature of 64 bytes, the length of the rest and a JSON object. Ciphey reads the JSON, with
- * more checks (src/decoders/origin_trial_decoder.rs).
- */
-export function originTrialExpiry(text: string): Date | null {
-  const token = text.trim();
-  if (!/^A[g-z\d+/_-][\w+/-]{90,}={0,2}$/.test(token) || token.length > 6144) return null;
-  try {
-    const bytes = Uint8Array.from(atob(token.replace(/=+$/, "").replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
-    if (new DataView(bytes.buffer).getUint32(65) !== bytes.length - 69) return null;
-    const json: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(69)));
-    if (typeof json !== "object" || json === null || !("origin" in json && "feature" in json && "expiry" in json)) return null;
-    const { origin, feature, expiry } = json;
-    if (typeof origin !== "string" || typeof feature !== "string" || !Number.isInteger(expiry)) return null;
-    const seconds = expiry as number;
-    return seconds > 0 && seconds < 2 ** 31 ? new Date(seconds * 1000) : null;
-  } catch {
-    return null;
-  }
-}
-
 /** What the page can tell about a text without an engine: a token or a hash. */
 export function identifyLocally(text: string): Identity | null {
-  if (isJwt(text)) return { label: "JSON Web Token", kind: "text", about: explain("JSON Web Token") };
-  const expiry = originTrialExpiry(text);
-  if (expiry) {
-    const label = "Origin Trial Token";
+  const token = readToken(text);
+  if (token) {
+    const { label, expiry } = token;
+    if (!expiry) return { label, kind: "text", about: explain(label) };
     const day = expiry.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
     return { label, kind: "text", about: `${explain(label)} This one ${expiry.getTime() <= Date.now() ? "expired on" : "is valid until"} ${day}.` };
   }

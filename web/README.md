@@ -53,6 +53,15 @@ The alphabet of an encoding, in any order, has each character once and nothing i
 
 An example runs as soon as it's pressed.
 
+A token that only has to be read, a JSON Web Token or an origin trial token, always shows what it says
+at the top, as JSON with a line for each value. `src/lib/tokens.ts` reads it, by the rules of Ciphey's
+`src/decoders/tokens.rs` (both have the same tests), so it needs no search and no setting can hide it.
+It may have words around it ("Can you decode this?") and line breaks inside. In a longer text, such as a
+log, it's one thing among others, and that text is searched like any. With a required text set,
+Ciphey then looks for that in the contents, for up to 3 seconds. If it isn't in them, a line under the answer
+says so, with a button that clears it. If it's in something encoded inside them, that is under Other
+Answers.
+
 On the page it's all one tool, Ciphey. The parts it's made of are named only in the credits,
 the footer and on the Identify page, never in a result. What comes back is always worded the
 same way, by what was done: "Identified: Email Address", "Decoded: English words". Each thing

@@ -1,7 +1,7 @@
 // The limits of a search, and the page's sentences about how one ended, kept apart from the
 // DOM so they can be tested.
 
-import { duration } from "../lib/format";
+import { duration, preview } from "../lib/format";
 import { hashList, type HashName } from "../lib/hashes";
 import type { Ending } from "../lib/session";
 
@@ -82,6 +82,11 @@ export function nothingFound(ending: Ending, o: { timeout: number; crib: boolean
   );
   tips.push("Or select a box below and choose a decoder by hand.");
   return { title, tips };
+}
+
+/** What the page says under a token's contents if the required text isn't in them. `elsewhere`: it's in a text made from them. */
+export function cribMissing(crib: string, elsewhere: boolean): string {
+  return `The required text ${preview(crib, 40)} isn’t in these contents.${elsewhere ? " It’s in a text decoded from them, listed under Other Answers." : ""}`;
 }
 
 export function checkTimeout(raw: string): { ok: true; value: number } | { ok: false; message: string } {

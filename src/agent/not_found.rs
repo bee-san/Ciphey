@@ -18,8 +18,9 @@ use serde_json::{json, Value};
 
 use super::{capped, round2, MAX_STEP_OUTPUT_CHARS};
 use crate::checkers::english::known_share;
+use crate::config::get_config;
 use crate::decoders::freedom::SUBSTITUTION;
-use crate::decoders::outer_layers;
+use crate::decoders::{outer_layers, tokens};
 use crate::searchers::near_misses::{self, CribMatch, Ending, Evidence};
 use crate::CrackResult;
 use crate::SearchReport;
@@ -93,14 +94,15 @@ pub struct NearMissStep {
 }
 
 /// The outer layers of a text whose inside Ciphey couldn't read. They are certain, but what is left
-/// isn't a plaintext.
+/// isn't a plaintext. Or a token (a JSON Web Token, a Chrome origin trial token) and its contents,
+/// which can be read, but don't have the `regex` in them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "mcp", derive(rmcp::schemars::JsonSchema))]
 #[cfg_attr(feature = "mcp", schemars(crate = "rmcp::schemars"))]
 pub struct OuterLayers {
     /// The decoders that take them off, in order.
     pub path: Vec<NearMissStep>,
-    /// What is left, still encrypted or encoded. Cut to 4,096 characters.
+    /// What is left, still encrypted or encoded, or the token's contents. Cut to 4,096 characters.
     pub text: String,
     /// Whether `text` was cut.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -119,8 +121,17 @@ impl OuterLayers {
     fn new(layers: &outer_layers::OuterLayers) -> OuterLayers {
         let (text, truncated) = capped(&layers.text, MAX_STEP_OUTPUT_CHARS);
         let names: Vec<&str> = layers.path.iter().map(|step| step.decoder).collect();
-        let why = layers.certainty.explanation();
         let last = layers.path.last();
+        if let Some(token) = last.filter(|step| tokens::is_reader(step.decoder)) {
+            let explanation = token_explanation(token.decoder, get_config().regex.is_some());
+            return OuterLayers {
+                path: steps(&layers.path),
+                text,
+                truncated,
+                explanation,
+            };
+        }
+        let why = layers.certainty.explanation();
         let repaired = match last.and_then(|step| step.key.as_deref()) {
             Some(key) => format!(" Characters were missing ({key})."),
             None => String::new(),
@@ -136,6 +147,20 @@ impl OuterLayers {
             ),
         }
     }
+}
+
+/// What to say about the contents of a token that `decoder` read, which aren't the answer.
+fn token_explanation(decoder: &str, had_crib: bool) -> String {
+    let name = match decoder {
+        tokens::JWT => "a JSON Web Token",
+        _ => "a Chrome origin trial token",
+    };
+    let crib = if had_crib {
+        " The `regex` crib isn't in them."
+    } else {
+        ""
+    };
+    format!("This is {name}, and these are its contents.{crib}")
 }
 
 /// `path` as `verify` takes it.

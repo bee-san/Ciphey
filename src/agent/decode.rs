@@ -129,7 +129,8 @@ pub struct DecodeOutput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub elapsed_secs: Option<f64>,
     /// Only if nothing was found: layers that are certainly right, though what is inside couldn't
-    /// be read. Tell the user about them: it is a part of the way.
+    /// be read, or the contents of a token that don't have the `regex` in them. Tell the user about
+    /// them: it is a part of the way.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub outer_layers: Option<OuterLayers>,
     /// Only if nothing was found: readings that Ciphey REJECTED. Those that only the `regex` speaks

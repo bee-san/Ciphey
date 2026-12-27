@@ -110,6 +110,7 @@
 .answer__title { font-weight: 700; }
 .answer__chain { overflow-wrap: anywhere; }
 .answer__text { margin: 0; font-size: 1.1rem; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow: auto; unicode-bidi: plaintext; }
+.answer__text--data { font: 1rem/1.5 var(--font-mono); }
 .answer__actions { display: flex; flex-wrap: wrap; gap: var(--medium); }
 /* The buttons of an answer are as tall for a mouse as for a finger */
 .answer__actions > .button { min-height: 44px; }

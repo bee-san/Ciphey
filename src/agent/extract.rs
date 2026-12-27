@@ -33,8 +33,8 @@ use serde::{Deserialize, Serialize};
 use crate::clock::Instant;
 use crate::config::Config;
 use crate::decoders::api::{decode_with, DecodeOptions};
-use crate::decoders::origin_trial_decoder;
 use crate::decoders::xor_single_byte_decoder::decode_base64;
+use crate::decoders::{origin_trial_decoder, tokens};
 
 use super::decode::{confidence_for, DecodeOutput, DecodeStatus, DecodeStep};
 use super::flags::flags;
@@ -314,6 +314,15 @@ pub(super) fn find_spans(text: &str) -> Vec<Found> {
                 shape: index,
             }));
         }
+    }
+    // The patterns stop at a line break in a token
+    for token in tokens::find(text) {
+        let shape = shapes.iter().position(|s| s.decoder == token.decoder);
+        found.extend(shape.map(|shape| Found {
+            start: token.range.start,
+            end: token.range.end,
+            shape,
+        }));
     }
     // Most specific shape first, then the longest
     found.sort_by_key(|f| (f.shape, std::cmp::Reverse(f.end - f.start), f.start));
