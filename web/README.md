@@ -637,17 +637,23 @@ design/                                                  the social card, and th
 
   | Module | Raw | gzip -9 |
   | --- | ---: | ---: |
-  | Home (Ciphey) | 4,481,496 B | 2,297,507 B |
-  | Identify (pyWhat) | 1,529,257 B | 525,903 B |
-  | Is it language? (gibberish-or-not) | 1,255,545 B | 1,029,302 B |
+  | Home (Ciphey) | 11,651,022 B | 7,742,086 B |
+  | Identify (pyWhat) | 1,527,397 B | 525,575 B |
+  | Is it language? (gibberish-or-not) | 6,146,184 B | 5,608,760 B |
+
+  The 12 language packs besides English are 4.6 MB of the first and the last (compressed), and
+  hardly compress. With them the home page is ready after 8.1 s instead of 4.4 s on a cold cache at
+  12 Mbit/s (`npm run measure`); its first paint doesn't wait for them. To leave them out of the home
+  page, give `gibberish-or-not` only the `en` feature for `wasm32` in Ciphey's `Cargo.toml`: Ciphey
+  then finds only English there, unlike everywhere else.
 
   `scripts/build-wasm.sh` writes the source paths the modules embed (in panic messages)
   relative to the cargo home, the repository and the target directory, so a build is the same
   on every machine with the same toolchain: GitHub's runner builds these three byte for byte.
 
-  With one module, Identify would load 3.9 MB instead of 0.5 MB, and every page would wait
+  With one module, Identify would load over 8 MB instead of 0.5 MB, and every page would wait
   for the biggest one. Separate modules cost a visitor who opens all three pages about
-  0.5 MB more in total.
+  5 MB more in total, because two of them have the language packs.
 - **The search tree.** Ciphey reports the nodes it *expands* (runs every decoder on), each
   with its parent, so the tree is always connected. The page draws the first 60 (more
   when asked) and every node on the way to a plaintext, folds a parent's outputs from one decoder (Caesar's 25

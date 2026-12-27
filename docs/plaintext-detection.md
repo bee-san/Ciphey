@@ -480,35 +480,58 @@ another language has to pass `is_plausible_in_another_language` as well:
 - **Length**: at least 8 letters, and 12 at Low, which is what the ciphers check with. A
   Chinese, Japanese or Korean character counts as two. Of the 311 affine keys of a text of 8 to
   11 letters, one or more makes another language of one text in seven.
-- **No repetitions**: patterns (`lezepnmalezepnma`) and text of two or three different letters.
+- **No repetitions**: patterns (`lezepnmalezepnma`) and text of a few different letters, which Morse
+  code with the wrong symbols gives (`METEM'MEO`).
 - **No encoding**: Core Socialist Values, Zalgo text and domains with an `xn--` label.
+
+And what any pack takes, English too, must not be likelier from right to left
+(`is_likelier_backwards`). The search stops at text that is accepted, so reversed text would be
+answered as it is. At Medium the checker accepted 684 of 39,163 texts in 13 languages when they were
+reversed, and now accepts 87. Of the 35,230 it accepted as they are, the two rules reject 13.
 
 ### What the packs change
 
-Whole searches (`ciphey -d -c 10`), master against the same commit with the packs, on inputs
-made from gibberish-or-not's test split (sentences, text without spaces, phrases; plain, Base64,
-hex, reversed, and Caesar and Atbash for the Latin alphabet), 2026-12-25:
+Whole searches (`ciphey -d -c 10`), master (`257d4c7a`, gibberish-or-not 6.0) against the same commit
+with the packs of 6.1, on GitHub Actions runners, 2026-12-27. The inputs are made from
+gibberish-or-not's test split: sentences, text without spaces and phrases, each plain, in Base64, in
+hex and reversed, and for the Latin alphabet also behind Caesar and Atbash.
 
 | language | inputs | English pack only | all packs |
 |---|---:|---:|---:|
-| Spanish | 240 | 12.1% | 87.5% |
-| French | 240 | 53.3% | 90.4% |
-| German | 240 | 19.6% | 93.8% |
-| Italian | 240 | 34.2% | 96.2% |
-| Portuguese | 240 | 6.2% | 92.1% |
-| Dutch | 240 | 9.6% | 94.6% |
-| Polish | 240 | 2.5% | 90.4% |
-| Turkish | 240 | 0% | 91.7% |
-| Russian | 160 | 0% | 91.2% |
-| Chinese | 120 | 0% | 70.0% |
-| Japanese | 120 | 0% | 75.8% |
-| Korean | 120 | 0% | 86.7% |
+| Spanish | 240 | 14.6% | 91.2% |
+| French | 240 | 44.6% | 93.3% |
+| German | 240 | 25.0% | 93.8% |
+| Italian | 240 | 25.4% | 97.9% |
+| Portuguese | 240 | 15.4% | 90.8% |
+| Dutch | 240 | 10.8% | 96.7% |
+| Polish | 240 | 0% | 91.7% |
+| Turkish | 240 | 0% | 89.6% |
+| Russian | 160 | 2.5% | 85.0% |
+| Chinese | 120 | 0% | 66.7% |
+| Japanese | 120 | 0% | 76.7% |
+| Korean | 120 | 0% | 83.3% |
+| **all** | 2,440 | 13.5% | 90.0% |
 
-Sentences are found 95% of the time and phrases 73%, mostly because many are under the least
-length. Wrong answers to these inputs went from 64 to 24. On text without a plaintext they went
-from 83 to 69 of 1,410, because the packs together reject some junk that the English one alone
-takes, and corpus v1's 39 `no_answer` cases still have none. English didn't change: 352
-sentences behind 44 stacks of ciphers went from 332 to 333 right.
+Sentences are found 96% of the time and phrases 76%, mostly because many phrases are under the
+least length. Wrong answers to these inputs went from 62 to 19.
+
+| texts without a plaintext | inputs | wrong, English pack only | wrong, all packs |
+|---|---:|---:|---:|
+| corpus v1's `no_answer` | 39 | 0 | 0 |
+| random and scrambled text, letter statistics of English | 1,410 | 84 | 70 |
+| junk under 10 characters, plain, in Base64, hex and decimal codes | 1,320 | 58 | 69 |
+| the same, random strings of common kana and Han characters | 240 | 1 | 110 |
+
+- **Short junk**: gibberish-or-not itself takes ten times as much junk under 10 characters with all
+  packs as with English alone (0.66% against 0.059% at Medium). The least length keeps most of it out:
+  of random strings of 3 to 7 Latin letters the checker takes as many as without the packs. At 8 and 9
+  letters it takes 1.1% of random strings with the letter frequencies of English instead of 0.2%, and
+  0.03% instead of 0.01% if every letter is as frequent. All that searches add is made of syllables
+  (`senajuro`) or came out of a cipher.
+- **Short Chinese and Japanese**: of 3 to 9 random characters that are frequent in one of them, 13 to
+  42% pass. Nothing else turned into such text: these strings were the input, plain or encoded.
+- **English** didn't get worse: 352 sentences behind 44 stacks of ciphers went from 332 to 333 right,
+  987 short texts from 945 to 948, and 600 reversed texts, alone and with an encoding, from 557 to 590.
 
 ### What Ciphey's rules leave of a language
 
@@ -596,9 +619,9 @@ What a pack changes besides the feature in `Cargo.toml`:
   hardly compresses.
 - Tests whose text isn't English, or isn't language by design, can find it accepted.
 - The time per check: most of what a search checks is junk, and each junk text that the
-  quadgram veto rejects now goes to the other packs' own first test. With twelve packs the
-  English checker's median went from 0.8 to 2.7 µs, and a search that takes 0.07 s takes 3 to
-  4% longer.
+  quadgram veto rejects now goes to the other packs' own first test. With twelve packs a
+  check by the English checker takes about twice as long in the median, and a search 3 to 7%
+  longer (0.073 instead of 0.068 s for short English texts).
 
 ## The quadgram model
 
@@ -791,7 +814,8 @@ Base64 (a crib finds all five), and #1031's Vigenère sentence, which is found s
 - **Other languages** ([Languages](#languages)): text under 8 letters isn't accepted, nor under 12
   behind a cipher (`Guten Tag` in Base64 is found, in ROT13 it isn't). The evidence that chooses
   between answers is English only: reversed text can be answered with its words in the opposite
-  order (`Kaufland kein es gibt`, about 1 in 50), or without spaces as it is.
+  order (`Kaufland kein es gibt`, about 1 in 50). A few random kana or common Han characters pass
+  as Japanese or Chinese.
 - **Short plaintext**: a word of one letter is never accepted, and one of two or three letters
   only behind encodings ([Short words](#short-words)), not behind a cipher: `jr` can be `go`
   or `we`, and only a crib can tell. So corpus v1's `short.04` isn't found. Four-letter words

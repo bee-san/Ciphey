@@ -644,8 +644,8 @@ many of the cases Ciphey's own rules let a language pack answer.
 | **all** | **8/36** | **10/36** | **26/36** | **36/36** | **36/36** |
 
 Without packs the answers are 0.13.0's: gibberish-or-not 6.0 has only an English one, which
-takes some French, German, Italian and Spanish text. With the 12 packs (2026-12-25) the whole
-corpus went from 330 to 356 of 376 right, and no other case changed. Results on more text, and
+takes some French, German, Italian and Spanish text. With the 12 packs of gibberish-or-not 6.1 (2026-12-27) the
+whole corpus went from 337 to 363 of 376 right, and no other case changed. Results on more text, and
 what a new pack has to show, are in
 [plaintext-detection.md](plaintext-detection.md#what-the-packs-change).
 

@@ -157,7 +157,7 @@ fn ask_packs(packs: Packs, text: &str, sensitivity: Sensitivity) -> Option<Lang>
 }
 
 /// Whether `detector` is surer of `text` from right to left. The packs take some reversed text for
-/// language (`.ton wonk I ,devil eh woH`), and the search would stop there instead of turning it
+/// language (`elkilnisekteveteve`), and the search would stop there instead of turning it
 /// round. Of 35,200 texts in 13 languages that the checker accepts at Medium, this rejects 8, and
 /// of 684 that it accepts backwards, 87 are left.
 fn is_likelier_backwards(detector: &Detector, text: &str) -> bool {
