@@ -85,7 +85,7 @@ jobs:
           python3 benches/e2e/run.py --check "master=$M" "new=$N" > ../out/corpus.txt 2>&1; echo "exit $?" >> ../out/corpus.txt
           python3 benches/e2e/run.py --category no_answer --check --allowed-failures 4 "$N" > ../out/gate.txt 2>&1; echo "exit $?" >> ../out/gate.txt
         shell: bash {0}
-      - run: python3 tmp/deep_run.py "out/a-${{ matrix.shard }}.jsonl" --shard "${{ matrix.shard }}/8" --timeout 10 --bin "master=$PWD/bin/ciphey-master" --bin "new=$PWD/bin/ciphey-new" tmp/set-lang.json tmp/set-forms.json tmp/set-junk.json tmp/set-pairs.json
+      - run: python3 tmp/deep_run.py "out/a-${{ matrix.shard }}.jsonl" --shard "${{ matrix.shard }}/8" --timeout 10 --bin "master=$PWD/bin/ciphey-master" --bin "new=$PWD/bin/ciphey-new" tmp/set-lang.json tmp/set-forms.json tmp/set-junk.json tmp/set-pairs.json tmp/set-lang2.json tmp/set-rev.json
       - run: python3 tmp/deep_run.py "out/b-${{ matrix.shard }}.jsonl" --shard "${{ matrix.shard }}/8" --timeout 10 --bin "master=$PWD/bin/ciphey-master" --bin "en61=$PWD/bin/ciphey-en61" --bin "new=$PWD/bin/ciphey-new" tmp/set-tiny.json tmp/set-none.json tmp/set-short.json
       - uses: actions/upload-artifact@v7
         if: always()
