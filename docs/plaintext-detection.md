@@ -462,16 +462,76 @@ decoders that make most of it are careful about what they ask:
 
 ## Languages
 
-gibberish-or-not has one Cargo feature per language pack, and Ciphey compiles in the ones
-it accepts text in (`gibberish-or-not`'s `features` in `Cargo.toml`): English only, as
-gibberish-or-not 6.0 ships English only. The English checker asks the other languages' packs
-about text its English rules reject (rules 2, 3 and 5 to 7 above) and about text it leaves to
-gibberish-or-not, and reports their language (`Words (Spanish)`). Decoder output (rule 1) is
-rejected in every language.
+gibberish-or-not has one Cargo feature per language pack, and Ciphey compiles in all 13:
+English, Spanish, French, German, Italian, Portuguese, Dutch, Polish, Turkish, Russian,
+Chinese, Japanese and Korean (`gibberish-or-not`'s `features` in `Cargo.toml`). The English
+checker asks the other languages' packs about text its English rules reject (rules 2, 3 and 5
+to 7 above) and about text it leaves to gibberish-or-not, and reports their language
+(`Words (Spanish)`). Decoder output (rule 1) is rejected in every language.
 
-French, German, Spanish and other Latin-script sentences are partly accepted already:
-gibberish-or-not's English pack accepts many of them, labelled English, when the
-other-language exemption (rule 7) lets them through.
+Only the English pack says what an English word is (`is_word` in `src/checkers/english.rs`).
+gibberish-or-not's own `is_word` looks in every list, where `maet` and `dias` are words too.
+
+### Junk that is language by chance
+
+With twelve more languages, more of what a search asks about is language by chance, so text in
+another language has to pass `is_plausible_in_another_language` as well:
+
+- **Length**: at least 8 letters, and 12 at Low, which is what the ciphers check with. A
+  Chinese, Japanese or Korean character counts as two. Of the 311 affine keys of a text of 8 to
+  11 letters, one or more makes another language of one text in seven.
+- **No repetitions**: patterns (`lezepnmalezepnma`) and text of a few different letters, which Morse
+  code with the wrong symbols gives (`METEM'MEO`).
+- **No encoding**: Core Socialist Values, Zalgo text and domains with an `xn--` label.
+
+And what any pack takes, English too, must not be likelier from right to left
+(`is_likelier_backwards`). The search stops at text that is accepted, so reversed text would be
+answered as it is. At Medium the checker accepted 684 of 39,163 texts in 13 languages when they were
+reversed, and now accepts 87. Of the 35,230 it accepted as they are, the two rules reject 13.
+
+### What the packs change
+
+Whole searches (`ciphey -d -c 10`), master (`257d4c7a`, gibberish-or-not 6.0) against the same commit
+with the packs of 6.1, on GitHub Actions runners, 2026-12-27. The inputs are made from
+gibberish-or-not's test split: sentences, text without spaces and phrases, each plain, in Base64, in
+hex and reversed, and for the Latin alphabet also behind Caesar and Atbash.
+
+| language | inputs | English pack only | all packs |
+|---|---:|---:|---:|
+| Spanish | 240 | 14.6% | 91.2% |
+| French | 240 | 44.6% | 93.3% |
+| German | 240 | 25.0% | 93.8% |
+| Italian | 240 | 25.4% | 97.9% |
+| Portuguese | 240 | 15.4% | 90.8% |
+| Dutch | 240 | 10.8% | 96.7% |
+| Polish | 240 | 0% | 91.7% |
+| Turkish | 240 | 0% | 89.6% |
+| Russian | 160 | 2.5% | 85.0% |
+| Chinese | 120 | 0% | 66.7% |
+| Japanese | 120 | 0% | 76.7% |
+| Korean | 120 | 0% | 83.3% |
+| **all** | 2,440 | 13.5% | 90.0% |
+
+Sentences are found 96% of the time and phrases 76%, mostly because many phrases are under the
+least length. Wrong answers to these inputs went from 62 to 19.
+
+| texts without a plaintext | inputs | wrong, English pack only | wrong, all packs |
+|---|---:|---:|---:|
+| corpus v1's `no_answer` | 39 | 0 | 0 |
+| random and scrambled text, letter statistics of English | 1,410 | 84 | 70 |
+| junk under 10 characters, plain, in Base64, hex and decimal codes | 1,320 | 58 | 69 |
+| the same, random strings of common kana and Han characters | 240 | 1 | 110 |
+
+- **Short junk**: gibberish-or-not itself takes ten times as much junk under 10 characters with all
+  packs as with English alone (0.66% against 0.059% at Medium). The least length keeps most of it out:
+  of random strings of 3 to 7 Latin letters the checker takes as many as without the packs. At 8 and 9
+  letters it takes 1.1% of random strings with the letter frequencies of English instead of 0.2%, and
+  0.03% instead of 0.01% if every letter is as frequent. All that searches add is made of syllables
+  (`senajuro`) or came out of a cipher.
+- **Short Chinese and Japanese**: of 3 to 9 random characters that are frequent in one of them, 13 to
+  42% pass. Nothing else turned into such text: these strings were the input, plain or encoded.
+- **English** didn't get worse: 352 sentences behind 44 stacks of ciphers went from 332 to 333 right,
+  987 short texts from 945 to 948, and 600 reversed texts, alone and with an encoding, from 557 to 590.
 
 ### What Ciphey's rules leave of a language
 
@@ -552,15 +612,16 @@ one binary passes whatever it answers. Compare two binaries and read the table.
 
 What a pack changes besides the feature in `Cargo.toml`:
 
-- `other_languages_are_reported` in `src/checkers/english.rs` asserts that Ciphey ships
-  English only.
+- `the_packs_know_their_languages` in `src/checkers/english.rs` needs a sentence or two.
 - `NOTICE` lists the sources of each pack's data, which can need attribution (Tatoeba is
   CC BY).
-- The size of the binary and of the site's WebAssembly module: up to 400 KB per pack.
-- Short answers behind a cipher: with the Spanish pack, `hi mom` in decimal codes was answered
-  with its Caesar shift `no sus`.
+- The size of the binary and of the site's WebAssembly module: about 400 KB per pack, and it
+  hardly compresses.
+- Tests whose text isn't English, or isn't language by design, can find it accepted.
 - The time per check: most of what a search checks is junk, and each junk text that the
-  quadgram veto rejects now goes to the other packs' own first test.
+  quadgram veto rejects now goes to the other packs' own first test. With twelve packs a
+  check by the English checker takes about twice as long in the median, and a search 3 to 7%
+  longer (0.073 instead of 0.068 s for short English texts).
 
 ## The quadgram model
 
@@ -750,10 +811,11 @@ Base64 (a crib finds all five), and #1031's Vigenère sentence, which is found s
 
 ## Known weaknesses
 
-- **Other languages** are mostly missed, except behind a
-  [transposition](#other-languages-behind-a-transposition): French, German and Spanish sentences pass only
-  when gibberish-or-not's English pack takes them (31% of the informational set at Medium),
-  until their own packs are measured and compiled in ([Languages](#languages)).
+- **Other languages** ([Languages](#languages)): text under 8 letters isn't accepted, nor under 12
+  behind a cipher (`Guten Tag` in Base64 is found, in ROT13 it isn't). The evidence that chooses
+  between answers is English only: reversed text can be answered with its words in the opposite
+  order (`Kaufland kein es gibt`, about 1 in 50). A few random kana or common Han characters pass
+  as Japanese or Chinese.
 - **Short plaintext**: a word of one letter is never accepted, and one of two or three letters
   only behind encodings ([Short words](#short-words)), not behind a cipher: `jr` can be `go`
   or `we`, and only a crib can tell. So corpus v1's `short.04` isn't found. Four-letter words

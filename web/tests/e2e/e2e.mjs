@@ -1463,12 +1463,13 @@ await check("home: the clock waits for Ciphey to load (a share link on a slow co
   try {
     const cdp = await page.createCDPSession();
     await cdp.send("Network.enable");
-    await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 60, downloadThroughput: (3e6 / 8) | 0, uploadThroughput: (1e6 / 8) | 0 });
+    await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 60, downloadThroughput: (6e6 / 8) | 0, uploadThroughput: (1e6 / 8) | 0 });
     const example = EXAMPLES.find((e) => e.id === "base64x3");
     await page.goto(`${base}#input=${encodeURIComponent(example.input)}&timeout=3`, { waitUntil: "load" });
     const seen = new Set();
     let firstAfterLoad = null;
-    for (let i = 0; i < 300; i++) {
+    // The module is about 8 MB: 11 s
+    for (let i = 0; i < 600; i++) {
       const s = await page.evaluate(() => {
         const bar = document.getElementById("progress-bar");
         const searching = !document.getElementById("progress").hidden;
@@ -2626,8 +2627,8 @@ await check("language: over 10,000 characters it says only the first are checked
 });
 
 await check("language: the verdict follows the sensitivity", async () => {
-  // Scores 0.835: language at High (0.5) and Medium (0.75), not at Low (0.9)
-  await setValue(language, "#text", "the quick brwn fx");
+  // Scores 0.845: language at High (0.5) and Medium (0.75), not at Low (0.9)
+  await setValue(language, "#text", "quick brown fx");
   const at = async (level) => {
     await language.click(`label[for="sens-${level}"]`);
     await new Promise((r) => setTimeout(r, 200));

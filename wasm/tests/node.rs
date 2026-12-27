@@ -165,7 +165,7 @@ fn statuses_and_character_counts() {
     );
 
     // Lengths and previews count characters (code points), not UTF-16 units or bytes
-    let input = "Ünïcödé 😀😀 日本語";
+    let input = "Ünïcödé 😀😀 ☃☂ ♞";
     let mut search = JsSearch::new(input, options(json!({"previewChars": 9}))).unwrap();
     let root = json(search.step(0.0).unwrap())["nodes"][0].clone();
     assert_eq!(root["text"], "Ünïcödé 😀");

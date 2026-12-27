@@ -1040,9 +1040,9 @@ dependencies = [
 
 [[package]]
 name = "gibberish-or-not"
-version = "6.0.0"
+version = "6.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "833a7e9f0dc442dbf115c538902f5b59ab968e6aab7b6feee06d7a176168079a"
+checksum = "12c9875825bd86a69a95bcc6e7a8882ba79585e21f668ba98c9878593eae2f9b"
 dependencies = [
  "once_cell",
  "phf",

@@ -153,6 +153,16 @@ fn ask_packs(packs: Packs, text: &str, sensitivity: Sensitivity) -> Option<Lang>
     };
     language(detector, text, sensitivity)
         .filter(|&found| found == Lang::En || is_plausible_in_another_language(text, sensitivity))
+        .filter(|_| !is_likelier_backwards(detector, text))
+}
+
+/// Whether `detector` is surer of `text` from right to left. The packs take some reversed text for
+/// language (`elkilnisekteveteve`), and the search would stop there instead of turning it
+/// round. Of 35,200 texts in 13 languages that the checker accepts at Medium, this rejects 8, and
+/// of 684 that it accepts backwards, 87 are left.
+fn is_likelier_backwards(detector: &Detector, text: &str) -> bool {
+    let backwards: String = text.chars().rev().collect();
+    detector.detect(&backwards).score > detector.detect(text).score
 }
 
 /// Whether `text`, which a pack of [`OTHER_LANGUAGES`] accepts, can be an answer. With twelve
@@ -163,7 +173,8 @@ fn ask_packs(packs: Packs, text: &str, sensitivity: Sensitivity) -> Option<Lang>
 ///   the ciphers check with, asks for [`OTHER_LANGUAGE_MIN_LETTERS_LOW`] letters, and the others
 ///   for [`OTHER_LANGUAGE_MIN_LETTERS`]. A Chinese, Japanese or Korean character counts as two.
 /// * **Repetitions**: patterns and text of a few different letters (`nneeneenenneeneneneenn`),
-///   see [`repetition_per_letter`].
+///   see [`repetition_per_letter`]. Morse code with the wrong symbols gives a few letters too
+///   (`METEM'MEO`), see [`has_few_letters`].
 /// * **Encodings that are words**: the twelve Core Socialist Values are Chinese, Zalgo text is
 ///   words with marks on them, and a domain name with an `xn--` label has other labels.
 fn is_plausible_in_another_language(text: &str, sensitivity: Sensitivity) -> bool {
@@ -177,6 +188,7 @@ fn is_plausible_in_another_language(text: &str, sensitivity: Sensitivity) -> boo
         Sensitivity::Medium | Sensitivity::High => OTHER_LANGUAGE_MIN_LETTERS,
     };
     letters >= least
+        && !has_few_letters(text)
         && repetition_per_letter(text) <= OTHER_LANGUAGE_MAX_REPETITION
         && !is_zalgo(text)
         && !is_core_socialist_values(text)
@@ -191,6 +203,29 @@ const OTHER_LANGUAGE_MIN_LETTERS_LOW: usize = 12;
 
 /// Between writing (0.31 at most) and patterns (0.6 at least), see [`repetition_per_letter`].
 const OTHER_LANGUAGE_MAX_REPETITION: f64 = 0.4;
+
+/// Whether `text` has fewer different letters than writing: under 5, or under 6 from 12 letters on.
+/// Of 26,000 texts in 12 languages 7 do (`Relaja la raja`). A Chinese, Japanese or Korean text can
+/// have 4 characters in all, so they don't count.
+fn has_few_letters(text: &str) -> bool {
+    let mut letters: Vec<char> = Vec::new();
+    let mut count = 0;
+    for c in text.chars().filter(|c| c.is_alphabetic()) {
+        if is_cjk(c) {
+            return false;
+        }
+        count += 1;
+        for c in c.to_lowercase() {
+            if !letters.contains(&c) {
+                letters.push(c);
+            }
+        }
+        if letters.len() >= 6 {
+            return false;
+        }
+    }
+    letters.len() < if count < 12 { 5 } else { 6 }
+}
 
 /// Whether `c` is a Han character, kana or Hangul syllable.
 fn is_cjk(c: char) -> bool {
@@ -1447,10 +1482,59 @@ mod tests {
         );
         assert_eq!(words_in(Lang::Fr), "Words (French)");
         assert_eq!(words_in(Lang::En), "Words");
-        // Ciphey ships English only, so far
-        assert!(OTHER_LANGUAGES.is_empty());
         let english = Checker::<EnglishChecker>::new().check("hello there general");
         assert_eq!(english.description, "Words");
+    }
+
+    /// The plaintexts of the `language` cases in benches/data/e2e/corpus-v1.tsv.
+    #[test]
+    fn the_packs_know_their_languages() {
+        for (language, text) in [
+            (
+                Lang::De,
+                "Das Wetter ist heute schön, deshalb gehen wir in den Park.",
+            ),
+            (Lang::De, "Wir treffen uns morgen um acht Uhr am Bahnhof."),
+            (
+                Lang::Fr,
+                "Nous allons au marché pour acheter des fruits et du pain.",
+            ),
+            (
+                Lang::Fr,
+                "Le petit chat dort sur le canapé depuis ce matin.",
+            ),
+            (Lang::Es, "La biblioteca cierra a las ocho de la noche."),
+            (Lang::Es, "Mañana vamos a la playa con nuestros amigos."),
+            (Lang::It, "Il treno per Roma parte alle nove e mezza."),
+            (Lang::It, "Questa sera andiamo a cena da mia nonna."),
+            (Lang::Pt, "Amanhã vou visitar os meus avós no campo."),
+            (Lang::Pt, "O comboio para Lisboa sai às nove horas."),
+            (Lang::Nl, "De winkel op de hoek verkoopt heerlijk brood."),
+            (Lang::Nl, "Morgen gaan we met de fiets naar het strand."),
+            (Lang::Pl, "Mój brat lubi czytać książki o historii."),
+            (Lang::Pl, "Jutro rano jedziemy pociągiem do Krakowa."),
+            (Lang::Tr, "Bu akşam arkadaşlarımla sinemaya gideceğim."),
+            (Lang::Tr, "Yarın sabah erkenden işe gitmem gerekiyor."),
+            (Lang::Ru, "Моя сестра любит читать книги по вечерам."),
+            (Lang::Ru, "Завтра утром мы поедем на поезде в Москву."),
+            (Lang::Zh, "今天天气很好，我们去公园散步吧。"),
+            (Lang::Zh, "我们明天早上八点在火车站见面。"),
+            (
+                Lang::Ja,
+                "この本はとても面白いので、毎晩少しずつ読んでいます。",
+            ),
+            (Lang::Ja, "明日の朝、駅で友達に会います。"),
+            (Lang::Ko, "오늘은 날씨가 좋아서 공원에 산책하러 갑니다."),
+            (Lang::Ko, "내일 아침에 기차역에서 친구를 만날 거예요."),
+        ] {
+            if OTHER_LANGUAGES.contains(&language) {
+                assert_eq!(
+                    identify(text, Sensitivity::Medium),
+                    Some(language),
+                    "{text}"
+                );
+            }
+        }
     }
 
     #[test]
@@ -1478,6 +1562,8 @@ mod tests {
             "lezepnmalezepnmalezepnmalezepnmalez",
             "nneeneenenneeneneneenn",
             "aimalamillalalliiaimlllaliilmamalimmmiialiilim",
+            "METEM'MEO",
+            "EI O E T E TEAI E A T T",
             // Encodings
             "hello.xn--mller-kva.example.com",
             "h\u{34c}e\u{32c}l\u{32b}l\u{36c}o\u{36a} \u{32e}w\u{34e}o\u{359}r\u{342}l\u{327}d\u{353}",
@@ -1492,6 +1578,23 @@ mod tests {
                 !is_plausible_in_another_language(text, Sensitivity::Low),
                 "{text}"
             );
+        }
+    }
+
+    #[test]
+    fn reversed_text_is_no_language() {
+        for text in [
+            "How he lived, I know not.",
+            "Wir treffen uns morgen um acht Uhr am Bahnhof.",
+            "evetevetkesinlikle",
+            "Завтра утром мы поедем на поезде в Москву.",
+        ] {
+            let backwards: String = text.chars().rev().collect();
+            let packs = |text: &str| ask_packs(Packs::All, text, Sensitivity::Medium);
+            assert_eq!(packs(&backwards), None, "{backwards}");
+            if packs(text).is_none() {
+                assert!(OTHER_LANGUAGES.is_empty(), "{text}");
+            }
         }
     }
 
