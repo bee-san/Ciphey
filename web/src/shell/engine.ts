@@ -21,7 +21,7 @@ export class EngineClient<Req extends WithId, Ev extends Event> {
     worker.onmessage = (e: MessageEvent<Ev>) => this.emit(e.data);
     worker.onerror = (e: ErrorEvent) => {
       e.preventDefault();
-      this.emit({ type: "error", id: null, message: `${this.name} stopped: ${e.message || "the worker failed to start"}` } as unknown as Ev);
+      this.emit({ type: "error", id: null, message: `${this.name} stopped: ${e.message || "it didn’t start"}` } as unknown as Ev);
     };
     this.worker = worker;
   }

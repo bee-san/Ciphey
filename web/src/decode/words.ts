@@ -1,14 +1,14 @@
 // The limits of a search, and the page's sentences about how one ended, kept apart from the
 // DOM so they can be tested.
 
-import { fromRegex, MAX_CRIB_CHARS } from "../lib/crib";
+import { fromRegex } from "../lib/crib";
 import { duration, preview } from "../lib/format";
 import { hashList, type HashName } from "../lib/hashes";
 import type { Ending } from "../lib/session";
 
 /** What the row says when Ciphey can't read its regular expression. */
 export const CRIB_INVALID = "This regular expression has a mistake in it, such as a bracket that isn’t closed. To look for exactly what is typed, clear the “Regular expression” checkbox.";
-export const CRIB_TOO_LONG = `This is too long: ${MAX_CRIB_CHARS.toLocaleString("en")} characters fit, and symbols such as { count as two. A shorter part of the answer does as well.`;
+export const CRIB_TOO_LONG = "This is too long. A shorter part of the answer does as well.";
 /** Under an answer that nothing but the crib speaks for. */
 export const WEAK_ANSWER = "Only the text asked for speaks for this answer, and short text turns up by chance. Check that it makes sense, or ask for a longer part of the answer.";
 /** Over the texts that the crib matched and the search rejected. */
@@ -51,7 +51,7 @@ export function checkInput(text: string, max = MAX_INPUT_CHARS): InputCheck {
   if (n > max) {
     const where =
       max < MAX_INPUT_CHARS
-        ? `On this device Ciphey takes up to ${max.toLocaleString("en")}, to stay within its memory; a computer takes up to ${MAX_INPUT_CHARS.toLocaleString("en")}.`
+        ? `On this device Ciphey takes up to ${max.toLocaleString("en")}; a computer takes up to ${MAX_INPUT_CHARS.toLocaleString("en")}.`
         : `Ciphey takes up to ${max.toLocaleString("en")} here.`;
     return { ok: false, message: `That’s ${n.toLocaleString("en")} characters. ${where}` };
   }

@@ -228,7 +228,7 @@ function textSection({ text, isAnswer }: Detail): Section {
         facts: [
           { label: "Characters", value: count(text.characters) },
           { label: "UTF-8 bytes", value: text.utf8Bytes === null ? "Unknown" : count(text.utf8Bytes) },
-          { label: "Cut short in the session", value: text.whole ? "No" : `Yes: only the first ${count(chars(text.value))} characters are kept` },
+          { label: "Cut short", value: text.whole ? "No" : `Yes: only the first ${count(chars(text.value))} characters are kept` },
         ],
       },
     ],
@@ -240,7 +240,6 @@ function madeSection({ made, path, session, branchesByHand }: Detail): Section {
   const facts: Fact[] = [];
   if (made) {
     facts.push({ label: "Decoder", value: made.name });
-    if (made.name !== made.decoder) facts.push({ label: "Decoder’s internal name", value: made.decoder, code: true });
     facts.push(made.key === null ? { label: "Key", value: "None" } : { label: "Key", value: made.key, code: true });
     facts.push({ label: "Step", value: String(path.length - 1) }, { label: "Added by hand", value: yes(made.byHand) });
     if (made.rule) facts.push({ label: "Rule", value: made.rule });
@@ -269,12 +268,12 @@ function formatSection(d: Detail): Section {
   if (accepted) {
     facts.push({ label: "Accepted as an answer", value: capitalise(accepted.as) });
     if (d.isWeak) facts.push({ label: "How sure it is", value: "Only a possible answer: nothing but the text asked for speaks for it, which could be in it by chance" });
-    if (accepted.checker === undefined) facts.push({ label: "Accepted by", value: "Unknown: the history doesn’t keep it" });
+    if (accepted.checker === undefined) facts.push({ label: "Accepted by", value: "Unknown" });
     else {
       facts.push({ label: "Accepted by", value: accepted.checkerName ?? accepted.checker ?? "Unknown" });
       if (accepted.description) facts.push({ label: "It said", value: accepted.description });
       if (typeof accepted.confidence === "number") facts.push({ label: "Confidence", value: fraction(accepted.confidence) });
-      if (accepted.deepPass) facts.push({ label: "Found by", value: "The deep pass, which tries many pairs of ciphers. Check that it makes sense" });
+      if (accepted.deepPass && !d.isWeak) facts.push({ label: "How sure it is", value: "Not certain. Check that it makes sense" });
       if (typeof accepted.elapsedMs === "number") facts.push({ label: "Found after", value: duration(accepted.elapsedMs) });
     }
   } else facts.push({ label: "Accepted as an answer", value: "No" });
@@ -329,7 +328,7 @@ function pathSection({ path, session, search }: Detail): Section {
   const cut = search === null && side >= KEPT_SIDE_NODES;
   return {
     title: "Steps",
-    blocks: cut ? [{ kind: "note", text: `The history keeps ${KEPT_SIDE_NODES} of the other texts tried, so there may have been more.` }] : [],
+    blocks: cut ? [{ kind: "note", text: "More texts may have been tried." }] : [],
     parts: path.map((p) => ({
       title: p.step === 0 ? "Input" : `Step ${p.step}: ${withKey(p.name, p.key)}`,
       facts: [
@@ -370,7 +369,7 @@ function searchSection({ search, session, path, filters }: Detail): Section {
         : { label: "Word lists", value: "None" },
     );
   } else {
-    facts.push({ label: "Search", value: session.ending === "identified" ? "None was needed" : session.ending === null ? "Not started" : "Its settings and time are unknown: the history doesn’t keep them" });
+    facts.push({ label: "Search", value: session.ending === "identified" ? "None was needed" : session.ending === null ? "Not started" : "Its settings and time are unknown" });
   }
   facts.push(
     { label: "Rarity range of formats", value: `${filters.minRarity} to ${filters.maxRarity}` },

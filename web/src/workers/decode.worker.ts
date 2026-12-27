@@ -7,6 +7,7 @@
 
 import init, { cipheyVersion, detectPlaintext, listDecoders, renderGraphSvg, Search, type SearchOptions, type SearchProgress, type SearchResult } from "../wasm/decode/ciphey_wasm.js";
 import wasmUrl from "../wasm/decode/ciphey_wasm_bg.wasm?url";
+import { aboutDecoder } from "../lib/how";
 import {
   type DecodeErrorKind,
   type DecodeEvent,
@@ -76,7 +77,7 @@ function describe(error: unknown): { message: string; kind?: DecodeErrorKind } {
 const ready = init({ module_or_path: wasmUrl })
   .then((output) => {
     memory = output.memory;
-    const decoders = (listDecoders() as DecoderInfo[]).map((d) => ({ name: d.name, tags: d.tags, description: d.description, link: d.link, aliases: d.aliases, keyFormat: d.keyFormat }));
+    const decoders = (listDecoders() as DecoderInfo[]).map((d) => ({ name: d.name, tags: d.tags, description: aboutDecoder(d.description), link: d.link, aliases: d.aliases, keyFormat: d.keyFormat }));
     post({ type: "ready", version: cipheyVersion(), decoders, live: true, reusable: true });
     return true;
   })

@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <title>Is It Language? — Ciphey</title>
-<meta name="description" content="Type some text and gibberish-or-not says whether it’s natural language or gibberish, the check Ciphey uses to know it has found the plaintext. Runs entirely in the browser.">
+<meta name="description" content="Type some text and gibberish-or-not says whether it’s natural language or gibberish. Runs entirely in the browser.">
 <!--shell:social-->
 <link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
@@ -18,7 +18,7 @@
 <main id="main" class="page page--language" tabindex="-1">
   <div class="page-intro">
     <h1>Is It Language?</h1>
-    <p class="lede"><a href="https://github.com/bee-san/gibberish-or-not">gibberish-or-not</a> tells natural language apart from gibberish. It’s how Ciphey knows a decoded text reads as words. Type, and its verdict follows.</p>
+    <p class="lede"><a href="https://github.com/bee-san/gibberish-or-not">gibberish-or-not</a> tells natural language apart from gibberish. Type, and its verdict follows.</p>
   </div>
 
   <div class="workbench">
@@ -39,7 +39,7 @@
           <input type="radio" name="sensitivity" id="sens-medium" value="medium" checked><label for="sens-medium">Medium</label>
           <input type="radio" name="sensitivity" id="sens-high" value="high"><label for="sens-high">High</label>
         </div>
-        <p class="field__hint">Low is the strictest: it needs the highest score to call text language. Ciphey uses Medium.</p>
+        <p class="field__hint">Low is the strictest.</p>
       </fieldset>
       <fieldset class="field">
         <legend>Examples</legend>
@@ -51,7 +51,6 @@
     <section class="panel panel--output" aria-labelledby="verdict-heading">
       <div class="panel__head">
         <h2 id="verdict-heading">Verdict</h2>
-        <span class="field__meta" id="verdict-meta"></span>
       </div>
       <div class="verdict verdict--empty" id="verdict">
         <div class="verdict__mark" aria-hidden="true"></div>
@@ -73,7 +72,7 @@
         </div>
         <p class="field__hint">The score is from 0 to 1. Text counts as language from 0.50 at High, 0.75 at Medium and 0.90 at Low.</p>
       </div>
-      <p class="notice" id="password-note" hidden>This is also one of the common passwords gibberish-or-not knows, which Ciphey’s password checker accepts.</p>
+      <p class="notice" id="password-note" hidden>This is also a common password.</p>
       <p class="field__hint" id="languages-note"></p>
     </section>
   </div>

@@ -41,7 +41,7 @@ export const CONNECTION_FORM = `<form class="disclosure__body ai__connection" id
           <div class="form__control">
             <div class="input-suffix"><input type="number" id="limit" min="1" max="100" step="1" inputmode="numeric" aria-describedby="limit-error limit-hint"><span>requests</span></div>
             <p class="field__error" id="limit-error" hidden></p>
-            <p class="field__hint" id="limit-hint">The AI is asked once or more per step. Each request is paid for, and is a little longer than the last.</p>
+            <p class="field__hint" id="limit-hint">Each request is paid for, and is a little longer than the last.</p>
           </div>
           <span class="form__label"></span>
           <div class="form__control">

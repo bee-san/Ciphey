@@ -142,7 +142,7 @@
           <button type="button" class="button" id="add-words" data-icon="add">Add Words</button>
           <button type="button" class="button" id="open-words" data-icon="open">Open Word List…</button>
         </div>
-        <p class="field__hint" id="words-hint">A search stops when the whole decoded text matches a line of a list. Use lists for names, passwords, or answers that aren’t ordinary English.</p>
+        <p class="field__hint" id="words-hint">The whole answer has to be a line of a list. Use lists for names, passwords, or answers that aren’t ordinary English.</p>
       </div>
       <label class="form__label" for="github-link">From GitHub:</label>
       <div class="form__control">
@@ -153,14 +153,14 @@
         </form>
         <p class="field__error" id="github-error" hidden></p>
         <button type="button" class="button" id="github-part" hidden></button>
-        <p class="field__hint" id="github-hint">Common lists from <a href="https://github.com/danielmiessler/SecLists">SecLists</a>, or a link to any public text file. The browser fetches the file from GitHub and keeps it on this device.</p>
+        <p class="field__hint" id="github-hint">Common lists from <a href="https://github.com/danielmiessler/SecLists">SecLists</a>, or a link to any public text file.</p>
       </div>
 
       <h2>Search</h2>
       <label class="form__label" for="timeout">Time limit:</label>
       <div class="form__control">
         <div class="input-suffix"><input type="number" id="timeout" min="1" max="60" step="1" inputmode="numeric" aria-describedby="timeout-hint"><span>seconds</span></div>
-        <p class="field__hint" id="timeout-hint">From 1 to 60. A long search can stop sooner, once it has used the memory the browser can give it.</p>
+        <p class="field__hint" id="timeout-hint">From 1 to 60.</p>
       </div>
       <span class="form__label" id="l-sens">Sensitivity:</span>
       <div class="form__control">
@@ -181,7 +181,7 @@
       <label class="form__label" for="rarity">Ignore vague matches:</label>
       <div class="form__control">
         <div class="input-suffix"><input type="range" id="rarity" min="0" max="1" step="0.1" aria-describedby="rarity-hint"><output for="rarity" id="rarity-value"></output></div>
-        <p class="field__hint" id="rarity-hint">Each kind of text has a rarity, from 0 to 1. A higher value hides kinds that ordinary text often matches by accident.</p>
+        <p class="field__hint" id="rarity-hint">A higher value hides kinds that ordinary text often matches by accident.</p>
       </div>
       <label class="form__label" for="ignore">Ignored kinds:</label>
       <div class="form__control">

@@ -27,7 +27,7 @@ async function shot(name, path, viewport, theme, prepare, saved) {
   await page.setViewport(viewport);
   await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: theme }]);
   await page.goto(base + path, { waitUntil: "load" });
-  await page.waitForFunction(() => performance.getEntriesByName("ciphey-ready").length > 0 || /is ready/.test(document.getElementById("engine-status")?.textContent ?? ""), { timeout: 60_000 });
+  await page.waitForFunction(() => performance.getEntriesByName("ciphey-ready").length > 0, { timeout: 60_000 });
   await prepare(page);
   // Settle: animations, the tree's last frame
   await new Promise((r) => setTimeout(r, 400));

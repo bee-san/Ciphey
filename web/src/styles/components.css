@@ -87,6 +87,8 @@
 .workbench { display: grid; gap: var(--grid); align-items: start; }
 @media (min-width: 960px) {
   .workbench { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  /* In one column its line stays, or the panel below would jump up */
+  .engine-status:empty { display: none; }
 }
 
 /* A framed view */

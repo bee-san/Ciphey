@@ -188,9 +188,7 @@ export function answerOf({ node, plaintext, reading, why, confidence: sure }: Pl
   const accepted = search.factsOf(node)?.accepted ?? null;
   const path = search.tree.pathTo(node).slice(1).map((n): PathStep => {
     const decoder = n.decoder ?? "";
-    const action = steps.numbered[steps.maker(n.id) - 1]?.action;
-    const given = action?.tool === "run_decoder" && action.key !== null;
-    return { title: withKey(decoder, n.key), how: rule(decoder, n.key, given) ?? decoders.find((d) => d.name === decoder)?.description ?? "", text: oneLine(n) };
+    return { title: withKey(decoder, n.key), how: rule(decoder, n.key) ?? decoders.find((d) => d.name === decoder)?.description ?? "", text: oneLine(n) };
   });
   const session = trimmed(search.tree.session);
   const nodes = session.nodes.map((n) => (n.id === node ? { ...n, plain: accepted ?? "the AI’s answer" } : n));
