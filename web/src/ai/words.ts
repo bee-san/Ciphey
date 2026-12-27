@@ -44,7 +44,7 @@ export function trouble({ kind, message }: AiError, host: string, service: Servi
   const tips = (kind === "unreachable" && service?.tips) || [];
   return {
     title: title(host),
-    text: tips.length ? `The browser doesn’t say why. For ${service?.name}, it’s usually one of these:` : message,
+    text: tips.length ? `For ${service?.name}, it’s usually one of these:` : message,
     tips,
     field,
     again: field ? "Continue" : "Try Again",

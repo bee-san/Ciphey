@@ -1,6 +1,5 @@
 import "../styles/main.css";
-import { capitalise, duration, fraction } from "../lib/format";
-import versions from "../wasm/versions.json";
+import { capitalise, fraction } from "../lib/format";
 import { isLanguageAt, languageName, listNames, THRESHOLDS } from "../lib/language";
 import type { LanguageEvent, LanguageRequest, LanguageVerdict, Sensitivity } from "../lib/protocol";
 import { announce, byId, characterCount, h, icon } from "../shell/dom";
@@ -24,7 +23,6 @@ const textCount = byId("text-count");
 const verdictBox = byId("verdict");
 const verdictTitle = byId("verdict-title");
 const verdictDetail = byId("verdict-detail");
-const verdictMeta = byId("verdict-meta");
 const scoreBox = byId("score");
 const scoreValue = byId("score-value");
 const scoreFill = byId("score-fill");
@@ -51,7 +49,8 @@ engine.on((event) => {
     case "ready": {
       ready = true;
       loadError = null;
-      engineStatus.textContent = `gibberish-or-not ${versions.gibberish} is ready`;
+      performance.mark("ciphey-ready");
+      engineStatus.replaceChildren();
       const names = event.languages.map(languageName);
       languagesNote.textContent = names.length
         ? `This version knows ${listNames(names)}. Text in another language may be called gibberish, or taken for one it knows.`
@@ -60,7 +59,7 @@ engine.on((event) => {
       return;
     }
     case "detected":
-      if (latest.settle(event.id)) show(event.verdict, event.elapsedMs);
+      if (latest.settle(event.id)) show(event.verdict);
       return;
     case "error":
       if (event.id === null) {
@@ -153,7 +152,6 @@ function showEmpty(): void {
   verdictBox.querySelector(".verdict__mark")?.replaceChildren();
   verdictTitle.textContent = "Type some text";
   verdictDetail.textContent = "The verdict, the language and the score show up here.";
-  verdictMeta.textContent = "";
   scoreValue.textContent = "–";
   scoreFill.style.width = "0";
   scoreBox.classList.remove("score--yes");
@@ -161,7 +159,7 @@ function showEmpty(): void {
   markCurrent();
 }
 
-function show(v: LanguageVerdict, ms: number): void {
+function show(v: LanguageVerdict): void {
   const s = sensitivity();
   const yes = isLanguageAt(v.score, s) && v.isLanguage;
   verdictBox.className = `verdict ${yes ? "verdict--yes" : "verdict--no"}`;
@@ -174,7 +172,6 @@ function show(v: LanguageVerdict, ms: number): void {
     : lenient.length
       ? `Language at ${listNames(lenient)} sensitivity, not at ${capitalise(s)}`
       : "Gibberish, or a language it doesn’t know";
-  verdictMeta.textContent = `checked in ${duration(ms)}`;
   scoreValue.textContent = fraction(v.score);
   scoreFill.style.width = `${Math.round(Math.max(0, Math.min(1, v.score)) * 100)}%`;
   scoreBox.classList.toggle("score--yes", yes);

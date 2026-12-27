@@ -29,12 +29,11 @@ const ready = init({ module_or_path: wasmUrl })
 self.onmessage = async (event: MessageEvent<LanguageRequest>) => {
   if (!(await ready)) return;
   const { id, text, sensitivity } = event.data;
-  const started = performance.now();
   try {
     const d = detect(text, sensitivity);
     const verdict = { isLanguage: d.isLanguage, language: d.language ?? null, score: d.score, isPassword: isPassword(text) };
     d.free();
-    post({ type: "detected", id, verdict, elapsedMs: performance.now() - started });
+    post({ type: "detected", id, verdict });
   } catch (error) {
     // A panic aborts the module: the page starts a new worker
     const crashed = error instanceof WebAssembly.RuntimeError;

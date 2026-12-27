@@ -249,10 +249,10 @@ async function sourceHtml(path) {
   }
 }
 
-/** Waits for the page's engine: the tools say so in words, the home page with a performance mark. */
+/** Waits for the page's engine, which every page marks as ready. */
 async function engineReady(page, timeout = 60_000) {
   await page.waitForFunction(
-    () => performance.getEntriesByName("ciphey-ready").length > 0 || /is ready/.test(document.getElementById("engine-status")?.textContent ?? ""),
+    () => performance.getEntriesByName("ciphey-ready").length > 0,
     { timeout },
   );
 }
@@ -1759,7 +1759,7 @@ await check("home: a pair of ciphers is solved in the deep pass, and the details
     await page.click("#details-open");
     await detailsReady(page);
     const details = await page.evaluate(() => document.getElementById("details").textContent);
-    assert(details.includes("The deep pass, which tries many pairs of ciphers"), "the details don't name the deep pass");
+    assert(details.includes("Not certain. Check that it makes sense"), "the details don't say that it isn't certain");
     return r.path;
   } finally {
     await page.closeAll();
@@ -2693,7 +2693,7 @@ await check("clip: with less motion it waits for Play, and after the first visit
 const identify = await open("identify/");
 await check("identify: pyWhat loads", async () => {
   await engineReady(identify);
-  return await text(identify, "#engine-status");
+  assert((await text(identify, "#engine-status")) === "", "it still says that pyWhat is loading");
 });
 
 async function identifyText(value) {
@@ -2915,7 +2915,7 @@ await check("hostile text in the language panel stays text", async () => {
 const language = await open("language/");
 await check("language: gibberish-or-not loads", async () => {
   await engineReady(language);
-  return await text(language, "#engine-status");
+  assert((await text(language, "#engine-status")) === "", "it still says that gibberish-or-not is loading");
 });
 for (const [input, verdict] of [
   ["The quick brown fox jumps over the lazy dog", "Language"],

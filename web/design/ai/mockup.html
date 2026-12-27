@@ -246,7 +246,7 @@ progress::-moz-progress-bar { background: var(--accent); }
           <p class="field__hint" id="model-hint">It has to be able to call tools.</p></div>
         <label class="form__label" for="limit">Request limit:</label>
         <div class="form__control"><div class="input-suffix"><input type="number" id="limit" min="1" max="100" value="20" aria-describedby="limit-hint"><span>requests</span></div>
-          <p class="field__hint" id="limit-hint">The AI is asked once or more per step. Each request is paid for, and is a little longer than the last.</p></div>
+          <p class="field__hint" id="limit-hint">Each request is paid for, and is a little longer than the last.</p></div>
         <span class="form__label"></span>
         <div class="form__control"><div class="actions"><button type="button" class="button" data-icon="link">Check Connection</button><span class="muted" role="status" id="checked"></span></div></div>
         </div>
@@ -526,7 +526,7 @@ const STATUS = {
   limit: () => ended("Stopped After 4 Requests", "The limit was reached before the AI decided. The steps are kept, and the AI can go on from them.", "Continue for 4 More"),
   badkey: () => note(`${HOST} Refused the Key`, h("p", {}, "Change it under Connection, then continue. Nothing is lost."), h("div", { class: "actions" }, button("Continue", "run", null, true))),
   unreachable: () => note(`Couldn’t Reach ${LOCAL}`,
-    h("p", {}, "The browser doesn’t say why. For Ollama, it’s usually one of these:"),
+    h("p", {}, "For Ollama, it’s usually one of these:"),
     h("ul", {}, h("li", {}, "Ollama isn’t running."), h("li", {}, "Ollama doesn’t accept this site yet. Start it with ", h("code", {}, "OLLAMA_ORIGINS=https://bee-san.github.io ollama serve"), "."), h("li", {}, "The browser asked to reach other apps on this device, and that was refused.")),
     h("div", { class: "actions" }, button("Try Again", "again", null, true))),
 };

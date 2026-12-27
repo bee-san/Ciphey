@@ -4,7 +4,7 @@
 /** The key of a Binary step that read groups of four bits as hexadecimal digits */
 const HEX_DIGITS = "4 bits";
 
-const RULES: Readonly<Record<string, (key: string | null, given: boolean) => string>> = {
+const RULES: Readonly<Record<string, (key: string | null) => string>> = {
   Base64: () => "Every 4 Base64 characters hold 3 bytes of text.",
   Base32: () => "Every 8 Base32 characters hold 5 bytes of text.",
   Hexadecimal: () => "Every 2 hex digits are one byte.",
@@ -13,10 +13,8 @@ const RULES: Readonly<Record<string, (key: string | null, given: boolean) => str
   URL: () => "Each % and the 2 hex digits after it are one byte.",
   Decimal: () => "Each number is one character code.",
   a1z26: () => "Each number is a letter’s place in the alphabet.",
-  caesar: (key, given) =>
-    key && /^\d+$/.test(key)
-      ? `Every letter moves on ${key} ${key === "1" ? "place" : "places"} in the alphabet.${given ? "" : " Ciphey tried all 25 keys."}`
-      : "Every letter moves the same number of places in the alphabet. Ciphey tried all 25 keys.",
+  caesar: (key) =>
+    key && /^\d+$/.test(key) ? `Every letter moves on ${key} ${key === "1" ? "place" : "places"} in the alphabet.` : "Every letter moves the same number of places in the alphabet.",
   atbash: () => "The alphabet is flipped, so A swaps with Z and B with Y.",
   Reverse: () => "The text is read backwards, so the last character comes first.",
   rot47: () => "Every printable character moves the same number of places along the ASCII table.",
@@ -26,10 +24,22 @@ const RULES: Readonly<Record<string, (key: string | null, given: boolean) => str
   JWT: () => "The middle part of the token is Base64 for its contents. The last part is a signature, which isn’t checked here.",
 };
 
-/** The rule in a sentence, or null for a decoder without one here. `given`: the key was known, not found. */
-export function rule(decoder: string, key: string | null, given = false): string | null {
-  return RULES[decoder]?.(key, given) ?? null;
+/** The rule in a sentence, or null for a decoder without one here. */
+export function rule(decoder: string, key: string | null): string | null {
+  return RULES[decoder]?.(key) ?? null;
 }
+
+/** How a sentence of the engine's begins, or what it has in it, if it's about Ciphey's search for the key and not about the cipher. */
+const INSIDE =
+  /^(Uses (Low|Medium|High) sensitivity|Tries |Finds |Recovers |Reads transforms |Ciphey (finds|reads|tries) |This (decoder|implementation) |It only takes a key |Only the shift whose |Only works end to end |The key is recovered |The cracker |Name That Hash |A built-in list |A crib recovers |With a crib |Words are looked up |The English words that )|\b(so (the|this) cracker|is worked out from the text)\b/;
+
+/** The engine's description of a decoder without how Ciphey finds its key, which is for the docs. */
+export const aboutDecoder = (description: string): string =>
+  description
+    .split(/(?<=[.!?]) (?=[A-Z])/)
+    .filter((sentence) => !INSIDE.test(sentence))
+    .join(" ")
+    .replace(/; (also tries|the decoder picks) [^.]*(?=\.|$)/, "");
 
 export interface Pair {
   from: string;

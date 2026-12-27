@@ -57,7 +57,7 @@ describe("an answer", () => {
     expect(answer).toMatchObject({ plaintext: PLAIN, sure: "High", accepted: "English words", language: "English, with a score of 0.97 out of 1" });
     expect(answer.path.map((s) => [s.title, s.text])).toEqual([["Base64", shift(PLAIN, 13)], ["Caesar, key 13", PLAIN]]);
     expect(answer.path[0]?.how).toMatch(/^Every 4 Base64 characters/);
-    expect(answer.path[1]?.how).toMatch(/Ciphey tried all 25 keys/);
+    expect(answer.path[1]?.how).toMatch(/^Every letter moves on \d+ places? in the alphabet\.$/);
     expect(answer.others).toEqual([]);
   });
   it("has its tree and its answer for the home page", async () => {

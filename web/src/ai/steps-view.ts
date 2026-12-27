@@ -254,7 +254,7 @@ export class StepsView {
         "div",
         { class: "how" },
         h("h3", {}, "How It’s Decoded"),
-        h("p", {}, rule(info.name, after?.key ?? key, key !== null) ?? info.description),
+        h("p", {}, rule(info.name, after?.key ?? key) ?? info.description),
         matched.length ? h("div", { class: "pairs" }, ...matched.map((p) => h("div", {}, h("span", {}, p.from), h("span", { class: "muted", "aria-label": "becomes" }, "→"), h("span", {}, p.to)))) : null,
         link ? h("a", { href: link, target: "_blank", rel: "noopener noreferrer" }, `Read more about ${decoderName(info.name)}`) : null,
       ),

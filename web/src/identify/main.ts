@@ -85,7 +85,8 @@ engine.on((event) => {
     case "ready": {
       ready = true;
       loadError = null;
-      engineStatus.textContent = `pyWhat ${event.version} is ready`;
+      performance.mark("ciphey-ready");
+      engineStatus.replaceChildren();
       byId("tag-list").replaceChildren(...event.tags.map((t) => h("option", { value: t })));
       refresh();
       return;

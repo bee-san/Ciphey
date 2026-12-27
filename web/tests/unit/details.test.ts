@@ -85,12 +85,11 @@ describe("everything about a box", () => {
     const d = details(known());
     const expected: Record<string, string[]> = {
       "UTF-8 bytes": ["15"],
-      "Cut short in the session": ["No"],
+      "Cut short": ["No"],
       Decoder: ["Caesar"],
-      "Decoder’s internal name": ["caesar"],
       Key: ["13"],
       Step: ["2"],
-      Rule: ["Every letter moves on 13 places in the alphabet. Ciphey tried all 25 keys."],
+      Rule: ["Every letter moves on 13 places in the alphabet."],
       "About the decoder": ["Shifts every letter."],
       "Decoder’s tags": ["caesar, shift"],
       "Read more": ["https://en.wikipedia.org/wiki/Caesar_cipher"],
@@ -152,21 +151,21 @@ describe("everything about a box", () => {
     const d = details(lone("x", { tree, node, text: null, found: null }));
     expect(values(d, "Characters")[0]).toBe("2,000");
     expect(values(d, "UTF-8 bytes")).toEqual(["Unknown"]);
-    expect(values(d, "Cut short in the session")).toEqual(["Yes: only the first 160 characters are kept"]);
-    expect(values(d, "Accepted by")).toEqual(["Unknown: the history doesn’t keep it"]);
+    expect(values(d, "Cut short")).toEqual(["Yes: only the first 160 characters are kept"]);
+    expect(values(d, "Accepted by")).toEqual(["Unknown"]);
     const md = toMarkdown(d);
     expect(md).toContain(`${"é".repeat(160)}…`);
     expect(md).toContain("Only the start of this text was kept, so its formats are unknown.");
     expect(values(details(lone("x")), "Search")).toEqual(["Not started"]);
     tree.session.ending = "found";
-    expect(values(details(lone("x", { tree })), "Search")).toEqual(["Its settings and time are unknown: the history doesn’t keep them"]);
+    expect(values(details(lone("x", { tree })), "Search")).toEqual(["Its settings and time are unknown"]);
     expect(toMarkdown(details(lone("x", { found: null })))).toContain("Ciphey couldn’t look for known formats.");
   });
 
-  it("says when only the deep pass found an answer", () => {
+  it("says that an answer only the deep pass found isn’t certain", () => {
     const accepted = (deepPass: boolean) => ({ checker: "english", checkerName: "English Checker", description: "Words", confidence: null, deepPass, elapsedMs: 5 });
-    expect(values(details(known({ accepted: accepted(true) })), "Found by")).toEqual(["The deep pass, which tries many pairs of ciphers. Check that it makes sense"]);
-    expect(values(details(known({ accepted: accepted(false) })), "Found by")).toEqual([]);
+    expect(values(details(known({ accepted: accepted(true) })), "How sure it is")).toEqual(["Not certain. Check that it makes sense"]);
+    expect(values(details(known({ accepted: accepted(false) })), "How sure it is")).toEqual([]);
   });
 
   it("writes out 100 formats and each regular expression once; the JSON has all of them", () => {

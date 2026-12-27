@@ -42,7 +42,7 @@ async function once(path, profile) {
   await cdp.send("Network.emulateNetworkConditions", { offline: false, ...PROFILES[profile] });
   const t0 = Date.now();
   await page.goto(base + path, { waitUntil: "load" });
-  await page.waitForFunction(() => performance.getEntriesByName("ciphey-ready").length > 0 || /is ready/.test(document.getElementById("engine-status")?.textContent ?? ""), {
+  await page.waitForFunction(() => performance.getEntriesByName("ciphey-ready").length > 0, {
     timeout: 120_000,
     polling: 20,
   });

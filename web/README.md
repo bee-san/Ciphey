@@ -60,7 +60,8 @@ A search, the history and a shared link only have the one regular expression tha
 Ciphey to say (`cribIsValid()`), so a mistake is explained under the row and nothing is searched. That
 check waits until the search's worker has loaded: two workers that download the module at once can
 abort each other. New Scan clears the row. It was a setting before: what was saved there is put in
-the row once (`takeOldCrib()`).
+the row once (`takeOldCrib()`). The regular expression can have 1,000 characters (`MAX_CRIB_CHARS`), and a
+symbol in plain text, such as {, takes two of them, for the \ in front of it.
 
 The result says what the answer had to contain, with Change, which goes back to the text and the row,
 and Search Without It. The history keeps a text's crib. A short crib is in many texts by chance, so
@@ -87,7 +88,8 @@ done is a box under Steps. Another engine, such as a translator, would add its o
 
 The result is a tree of boxes: the way to the plaintext in one straight row, the other texts
 Ciphey tried around it. Selecting a box opens a panel with the text before and after, how the
-decoder works (`src/lib/how.ts`), and what to do next: run Ciphey from that text, or choose a
+decoder works (`src/lib/how.ts`, or the engine's own description without its sentences about how
+Ciphey finds a key, which `aboutDecoder()` there leaves out), and what to do next: run Ciphey from that text, or choose a
 decoder, each shown with what it makes of the text. `src/lib/session.ts` keeps one tree per
 text checked, which searches and hand-made steps both add to; the sidebar's history is the
 list of those.
@@ -107,7 +109,11 @@ from it by `sections()`, so a new field goes there; Copy JSON copies the object 
 the dialog also shows as Raw Data. Copy Details is Markdown that makes sense on its own, to paste
 into a chat with a language model: texts are in code blocks with a longer fence than any they
 contain. The history doesn't keep a search's settings, its time or its checkers, so for a text
-from before the page was loaded, the details say that those are unknown.
+from before the page was loaded, the details say that those are unknown. It keeps 40 of the other
+texts tried (`KEPT_SIDE_NODES`). An answer that only
+[the deep pass](../docs/benchmark-e2e.md#the-deep-pass) found, which tries many pairs of ciphers, is
+called not certain. That it was the deep pass (`deepPass`), and the decoder's internal name
+(`decoder`), are only in the JSON.
 
 Download SVG and Copy SVG, over the steps and in the details, make a picture of the steps that
 shows without the site: a file for any browser or image viewer. Ciphey's module draws it
@@ -327,6 +333,10 @@ look like themselves:
 - **Words.** Title case on buttons and headings, sentence case and a colon on the labels in
   front of controls, an ellipsis on a button that asks for more before it acts (Share…,
   Open File…), typographic apostrophes, whole words for units, and no “you”.
+- **Nothing about the inside.** No text on a page explains how something is worked out, stored,
+  read or counted: that goes in this file or in [docs/](../docs/README.md). What stays is how a
+  text was decoded, what a term means, what to press, what went wrong and what to do about it,
+  where texts go and who can see them, and the licences.
 - **Undo instead of asking.** Removing a history entry, a branch or a word list, clearing the
   history and restoring the defaults happen at once, and a notification at the bottom offers
   Undo for ten seconds (also Ctrl+Z). The share dialog stays: it warns of something that

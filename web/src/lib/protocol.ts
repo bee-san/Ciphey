@@ -280,5 +280,5 @@ export type LanguageRequest = { type: "detect"; id: number; text: string; sensit
 
 export type LanguageEvent =
   | { type: "ready"; languages: string[] }
-  | { type: "detected"; id: number; verdict: LanguageVerdict; elapsedMs: number }
+  | { type: "detected"; id: number; verdict: LanguageVerdict }
   | { type: "error"; id: number | null; message: string; crashed?: boolean };

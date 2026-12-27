@@ -1,9 +1,10 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { identifies } from "../../src/decode/keys";
 import { nameAlphabet } from "../../src/lib/alphabets";
 import { toRegex } from "../../src/lib/crib";
 import { hashList, nameHash } from "../../src/lib/hashes";
-import { pairs, rule } from "../../src/lib/how";
+import { aboutDecoder, pairs, rule } from "../../src/lib/how";
 import { acceptedAs, explain, identifyByFormat, identifyLocally, insideMatches } from "../../src/lib/identity";
 import { BOX, edges, layout } from "../../src/lib/layout";
 import type { DecodeResult, IdentifyMatch } from "../../src/lib/protocol";
@@ -148,12 +149,24 @@ describe("identity", () => {
 
 describe("how a step was decoded", () => {
   it("gives a rule, with the key where there is one", () => {
-    expect(rule("caesar", "13")).toMatch(/on 13 places in the alphabet\. Ciphey tried/);
-    expect(rule("caesar", "13", true)).not.toMatch(/tried/);
+    expect(rule("caesar", "13")).toBe("Every letter moves on 13 places in the alphabet.");
     expect(rule("caesar", "1")).toMatch(/on 1 place /);
     expect(rule("Binary", null)).toMatch(/8 bits are one byte/);
     expect(rule("Binary", "4 bits")).toMatch(/4 bits are one hexadecimal digit/);
     expect(rule("Hill", null)).toBeNull();
+  });
+  it("leaves how Ciphey finds a key out of the engine’s descriptions", () => {
+    expect(aboutDecoder("Beaufort cipher, P = K − C. Finds the key length and key automatically. Uses Low sensitivity for gibberish detection.")).toBe("Beaufort cipher, P = K − C.");
+    expect(aboutDecoder("ROT5 rotates digits by 5; also tries ROT5 with the best-fitting Caesar shift. Uses Low sensitivity for gibberish detection.")).toBe("ROT5 rotates digits by 5.");
+    const dir = new URL("../../../src/decoders/", import.meta.url);
+    const descriptions = readdirSync(dir).filter((f) => f.endsWith(".rs")).flatMap((file) =>
+      [...readFileSync(new URL(file, dir), "utf8").matchAll(/\bdescription: "((?:[^"\\]|\\.)*)"/g)].map((m) => (m[1] as string).replace(/\\\n\s*/g, "")),
+    );
+    expect(descriptions.length).toBeGreaterThan(100);
+    // One that fails here has a new way to say how Ciphey finds the key: add its first words to INSIDE in src/lib/how.ts
+    const inside = /sensitivity|cracker\b|quadgram|statistics|annealing|\bchecks the\b|--?wordlist|\bCiphey (tries|finds|reads)/;
+    expect(descriptions.map(aboutDecoder).filter((d) => inside.test(d))).toEqual([]);
+    expect(descriptions.filter((d) => d !== "" && aboutDecoder(d) === "")).toEqual([]);
   });
   it("matches up the first pieces", () => {
     expect(pairs("Base64", "Q2lwaGV5", "Ciphey")).toEqual([{ from: "Q2lw", to: "Cip" }, { from: "aGV5", to: "hey" }]);
