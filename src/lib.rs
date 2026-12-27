@@ -231,8 +231,6 @@ pub fn perform_cracking_with_report(
     // * in top_results mode: every candidate has to be found by searching, and the one
     //   returned is just the first candidate, not a confirmed plaintext
     // WebAssembly builds have no cache: it is a SQLite database in the home directory.
-    // * for a token, which is read at once: earlier versions took one with words around it for
-    //   English, and that answer may be in the cache
     // * without a database: `DB_PATH` set to `None` (ciphey-mcp's workers and `ciphey --json`)
     // * in the library's unit tests: storage's tests count the rows of the database they
     //   share with every other test, so searches running alongside mustn't add any
@@ -240,7 +238,6 @@ pub fn perform_cracking_with_report(
     let use_cache = modified_config.regex.is_none()
         && !modified_config.top_results
         && !matches!(storage::database::DB_PATH.get(), Some(None))
-        && decoders::tokens::only_token(text).is_none()
         && !cfg!(test);
 
     // The search runs for this call's timeout; the rest of the config is the process's,
@@ -277,7 +274,7 @@ pub fn perform_cracking_with_report(
     match cache_result {
         Ok(Some(row)) => {
             log::debug!("Cache hit for text: {}", text);
-            if let Some(result) = cached_result(row) {
+            if let Some(result) = cached_result(&text, row) {
                 return Ok(Some((result, Vec::new())));
             }
             if let Err(e) = storage::database::delete_cache(&text) {
@@ -356,10 +353,10 @@ pub fn perform_cracking_with_report(
     Ok(found)
 }
 
-/// The result stored in a cache row, if its plaintext still passes the checkers (and the
-/// human checker, if it is on).
+/// The result stored in the cache row of `text`, if its plaintext still passes the checkers (and
+/// the human checker, if it is on).
 #[cfg(not(target_family = "wasm"))]
-fn cached_result(row: storage::database::CacheRow) -> Option<DecoderResult> {
+fn cached_result(text: &str, row: storage::database::CacheRow) -> Option<DecoderResult> {
     let path: Vec<CrackResult> = row
         .path
         .iter()
@@ -367,6 +364,12 @@ fn cached_result(row: storage::database::CacheRow) -> Option<DecoderResult> {
         .collect::<Result<_, _>>()
         .map_err(|e| log::warn!("Error deserializing cache result: {e}"))
         .ok()?;
+    // Earlier versions took a token with words around it for English
+    let token = decoders::tokens::only_token(text);
+    if token.is_some_and(|token| path.iter().all(|step| step.decoder != token.decoder)) {
+        log::debug!("The cached answer isn't what the token says");
+        return None;
+    }
     if !check_plaintext(&row.decoded_text).is_identified {
         log::debug!(
             "Cached plaintext {:?} is not accepted any more",
