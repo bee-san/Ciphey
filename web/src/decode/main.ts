@@ -15,7 +15,7 @@ import { indented, readToken } from "../lib/tokens";
 import { announce, button, byId, copyButton, copyText, drawIcons, h, icon, notify, printable, readTextFile, setError, showBlocks, wireFileInput } from "../shell/dom";
 import { EngineClient } from "../shell/engine";
 import { handOff, pickUp, pickUpSteps } from "../shell/handoff";
-import { languages, missingLanguages } from "../shell/languages";
+import { ENGLISH_ONLY, languages, missingLanguages } from "../shell/languages";
 import { initSounds } from "../shell/sounds";
 import { Clip } from "./clip";
 import { CribRow } from "./crib-row";
@@ -944,13 +944,14 @@ engine.start();
 languages.on(() => {
   // A search that is running has judged some texts for English only. One that waits hasn't begun
   if (languages.packs && search && !waiting) {
-    const { shown: s, graft, request, timeout, again } = search;
-    start(s, graft.from, request.input, timeout, again);
+    const { shown: s, graft, request, timeout, again, found } = search;
+    start(s, graft.from, request.input, timeout, again ?? (found[0] ? { was: found[0] } : null));
   }
   if (!shown) return;
   if (view === "result") {
     drawResult();
-    if (languages.failed && shown.session.englishOnly.length) announce(byId("english-only").querySelector("p")?.textContent ?? "");
+    // A search that is still running says so at its end
+    if (languages.failed && shown.session.englishOnly.length && !search) announce(ENGLISH_ONLY);
   }
   void searchTheRest(shown);
 });
@@ -1084,7 +1085,8 @@ function finish(ending: Ending, error: Shown["error"] = null, speak = true): voi
   const was = s.again?.was ?? null;
   // The line about the crib says what changed for a token
   const same = s.again !== null && (contents !== null || (first ?? null) === was);
-  if (s.again && !same && ending !== "stopped") s.shown.note = [nowInEveryLanguage(first !== undefined, was !== null), s.shown.note].filter(Boolean).join(" ");
+  // (one that was stopped may still have found it)
+  if (s.again && !same && (first || ending !== "stopped")) s.shown.note = [nowInEveryLanguage(first !== undefined, was !== null), s.shown.note].filter(Boolean).join(" ");
   // Whoever stops a search doesn't want it again
   if (ending === "stopped") session.englishOnly = speak ? [] : session.englishOnly;
   else {
@@ -1106,7 +1108,8 @@ function finish(ending: Ending, error: Shown["error"] = null, speak = true): voi
     if (from !== 0) panel.say(error?.message ?? found);
     // An error notice is an alert, which a screen reader says by itself
     if (speak && !error && !same) {
-      const answer = first ? `${headline(s.shown).title}: ${preview(first.text, 140)}` : title;
+      const missing = languages.failed && session.englishOnly.length ? ` ${ENGLISH_ONLY}` : "";
+      const answer = (first ? `${headline(s.shown).title}: ${preview(first.text, 140)}` : title) + missing;
       if (s.shown.missing) announce(cribMissing(s.shown.options.regex, session.answers.length > 1));
       // The contents of a token were announced before its search
       else if (!contents || from !== 0) announce(answer);

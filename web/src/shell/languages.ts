@@ -82,14 +82,15 @@ export class Languages {
 export const languages = new Languages();
 globalThis.window?.addEventListener("online", () => languages.retry());
 
-const ENGLISH_ONLY = "Only answers in English can be found.";
+/** What is missing without them, in a sentence. */
+export const ENGLISH_ONLY = "Only answers in English can be found.";
 
 /** Says that only English can be found, with a button to try again. `then` moves the focus on, since the button goes. */
 export function missingLanguages(then: () => void): HTMLElement {
   return h(
     "div",
     { class: "notice notice--warning notice--row", id: "english-only" },
-    h("p", {}, `${ENGLISH_ONLY} The other languages, such as Spanish, Russian, and Chinese, didn’t load. Check the connection, then press Load Languages.`),
+    h("p", {}, `${ENGLISH_ONLY} The other languages, such as Spanish, Russian, and Chinese, didn’t load. Check the internet connection, then press Load Languages.`),
     button("Load Languages", "languages", {
       onclick: () => {
         languages.retry();

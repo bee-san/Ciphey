@@ -278,14 +278,15 @@ describe("history", () => {
     session.ending = "found";
     session.crib = "(?i)in";
     session.possible = [{ text: "xinx", chain: "Caesar → Reverse" }];
+    session.englishOnly = [0];
     const answer = answerOf(session);
     if (answer) answer.weak = true;
     const [back] = parseHistory(JSON.parse(JSON.stringify([trimmed(session)])));
     expect(back).toEqual(session);
     expect(back && answerOf(back)?.weak).toBe(true);
     // From before there were any, and what isn't one
-    const [old] = parseHistory([{ id: "a", at: 1, input: "x", nodes: [], possible: [{ text: 1 }, null, { text: "a", chain: "b" }], crib: 5 }]);
-    expect(old).toMatchObject({ crib: "", possible: [{ text: "a", chain: "b" }] });
+    const [old] = parseHistory([{ id: "a", at: 1, input: "x", nodes: [], possible: [{ text: 1 }, null, { text: "a", chain: "b" }], crib: 5, englishOnly: ["0", 7] }]);
+    expect(old).toMatchObject({ crib: "", possible: [{ text: "a", chain: "b" }], englishOnly: [] });
   });
   it("keeps every path and a few of the other texts, cut short", () => {
     const session = newSession("s", 1, "x", null);

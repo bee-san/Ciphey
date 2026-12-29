@@ -27,7 +27,9 @@ async function shot(name, path, viewport, theme, prepare, saved) {
   await page.setViewport(viewport);
   await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: theme }]);
   await page.goto(base + path, { waitUntil: "load" });
-  await page.waitForFunction(() => performance.getEntriesByName("ciphey-ready").length > 0, { timeout: 60_000 });
+  // The pages with Ciphey then load its other languages, and search again once they're there
+  const mark = /^(identify|language)/.test(path) ? "ciphey-ready" : "ciphey-languages";
+  await page.waitForFunction((m) => performance.getEntriesByName(m).length > 0, { timeout: 60_000 }, mark);
   await prepare(page);
   // Settle: animations, the tree's last frame
   await new Promise((r) => setTimeout(r, 400));
