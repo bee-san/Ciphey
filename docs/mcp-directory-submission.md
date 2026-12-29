@@ -1,26 +1,33 @@
 # Submitting Ciphey to Claude's directory
 
-What to paste, answer and press to list Ciphey in [Anthropic's directory](https://claude.com/docs/directory/publish). It was written from their documentation as of 23 December 2026: check [Submit your plugin](https://claude.com/docs/plugins/submit) if the portal looks different.
+What to paste, answer and press to list Ciphey in [Anthropic's directory](https://claude.com/docs/directory/publish). It was written from their documentation as of 29 December 2026: check [Submit your plugin](https://claude.com/docs/plugins/submit) if the portal looks different.
 
 What gets submitted is the plugin in [`claude/directory-plugin`](../claude/directory-plugin). The directory no longer takes desktop extensions (`.mcpb`), and a plugin's files must be under 5 MiB each. `ciphey-mcp` is about 16 MB, so people install it themselves first, as the plugin's README says. `ciphey.mcpb` is the install without that step. It is offered on the releases page and in Ciphey's own marketplace, not in the directory.
 
 ## Before submitting
 
-Nothing is left to do here. 0.13.0 is the first release with `ciphey-mcp`, which the plugin's README tells people to download, and `ciphey.mcpb` and the five `ciphey-mcp-*` archives are in it.
+The organization that submits probably has to be **Verified** first. Anthropic's pages don't agree on this:
+
+- [Publish and distribute a plugin](https://code.claude.com/docs/en/plugins/publish#submit-to-anthropics-directory) says that the directory refuses a plugin with a local MCP server if the organization isn't Verified. Ciphey's server is one: a command that Claude starts on the user's computer.
+- [Publish to the directory](https://claude.com/docs/directory/publish#submit-your-plugin-and-your-mcp-server-as-a-connector) says to put a local server in a plugin bundle, and doesn't mention that condition there.
+
+`claude plugin validate` doesn't check it. **Validate** in the portal does more checks and sends nothing for review, so look at its report first. If it refuses the server, ask for the status: **Help and appeals** on the **Submissions** page, then **Request verified**. That needs a paid plan and a proven domain, and a person at Anthropic decides.
+
+Without the status, Ciphey can still be installed from its own marketplace ([how](mcp.md)). A connector listing would need a server on a public `https://` address, which Ciphey doesn't have.
 
 ## In the portal
 
 This needs a paid Claude plan (on Team and Enterprise, an owner).
 
 1. Open <https://claude.ai/directory/manage> and select **Submit new**, then **Plugin bundle**.
-2. **Source**: repository `bee-san/Ciphey`, plugin path `claude/directory-plugin`, and no branch or tag. Connect the GitHub account that owns the repository when asked. Select **Validate**.
+2. **Source**: repository `bee-san/Ciphey`, plugin path `claude/directory-plugin` (not `claude/plugin`, which downloads an `.mcpb` and is blocked), and no branch or tag. Connect the GitHub account that owns the repository when asked. Select **Validate**.
 3. **Listing details**: these come from `plugin.json` and the README. Compare them with the listing below.
 4. **Data handling**: the answers are below.
 5. **Compliance**: check the contact email and the four acknowledgements.
-6. **Review and submit**: under **How new versions reach the directory**, choose **Scheduled check only** (the other choice needs a webhook in the repository). Select **Submit for review**.
-7. When the version has passed, select **Publish** on the plugin's page.
+6. **Review and submit**: under **How new versions reach the directory**, choose **Scheduled check only** (the other choice needs a webhook in the repository). Turn **Auto-publish passing versions** off: the skill on `master` can name tools that the released `ciphey-mcp` doesn't have yet. Select **Submit for review**.
+7. When the version has passed, select **Publish** on the plugin's page. Do the same for later versions, after the Ciphey release they belong to.
 
-A finding marked **Policy hold** doesn't stop the submission: a person at Anthropic looks at it. **MCP server command wasn't read** is a likely one, because the server isn't in the plugin. A finding marked **Blocking** has to be fixed on `master` first, then **Re-validate**.
+A finding marked **Policy hold** doesn't stop the submission: a person at Anthropic looks at it. **MCP server command wasn't read** is a likely one, because the server isn't in the plugin. A finding marked **Blocking** has to be fixed on `master` first, then **Re-validate**. One marked **Will be refused** can be submitted, but the scan then refuses the version.
 
 ## Listing
 
@@ -29,7 +36,7 @@ A finding marked **Policy hold** doesn't stop the submission: a person at Anthro
 | Name | Ciphey |
 | Identifier | `ciphey` |
 | One line | Decode text without knowing how it was encoded: Base64, hex, Morse code, Caesar, Vigenère and many more, also in layers. Runs on your computer. |
-| Logo | [`claude/directory-plugin/logo.png`](../claude/directory-plugin/logo.png) (512 × 512, transparent) |
+| Icon | [`claude/directory-plugin/.claude-plugin/icon.png`](../claude/directory-plugin/.claude-plugin/icon.png) (512 × 512, transparent). The portal may take it only once, when the plugin is first saved or submitted. |
 | Documentation | <https://github.com/bee-san/Ciphey/blob/master/docs/mcp.md> |
 | Privacy policy | <https://bee-san.github.io/Ciphey/privacy.html> |
 | Support | <https://github.com/bee-san/Ciphey/issues> |
@@ -77,7 +84,7 @@ The plugin has one skill, `ciphey`: a text file that tells Claude when to use th
 
 ## Example prompts
 
-The results are from the released `ciphey-mcp` 0.13.0. `decode` and `decode_with` also return a picture of the steps.
+The results are from the released `ciphey-mcp` 0.16.0. `decode` and `decode_with` also return a picture of the steps.
 
 1. **Layers of encodings**
 
@@ -107,14 +114,14 @@ The results are from the released `ciphey-mcp` 0.13.0. `decode` and `decode_with
 
    > Ask Ciphey what `192.168.0.1` is.
 
-   `detect_plaintext` returns that it is plaintext: "Internet Protocol (IP) Address Version 4". Claude sometimes calls `decode` instead, which returns the text unchanged.
+   `identify` returns "Internet Protocol (IP) Address Version 4". Claude sometimes calls `detect_plaintext`, which says the same, or `decode`, which returns the text unchanged.
 
 ## What was checked
 
-With the released `ciphey-mcp` 0.13.0 and Claude Code 2.1.357, on 23 December 2026:
+With the released `ciphey-mcp` 0.16.0 and Claude Code 2.1.358, on 29 December 2026:
 
 - `claude plugin validate claude/directory-plugin --strict --profile directory` passes. The portal checks more than that.
 - Claude Code loaded the plugin and its skill, connected to `ciphey-mcp` and answered all five examples with its tools.
-- `ciphey-mcp` was traced while all nine tools ran: no network calls, and no files opened for writing.
-- The repository is 9 MB as an archive and has 700 files (the portal's limits are 50 MiB and 10,000).
+- `ciphey-mcp` was traced while all ten tools ran: no network connections, and no files opened for writing.
+- The repository is 11 MB as an archive and has about 930 files and folders (the portal's limits are 50 MiB and 10,000).
 - Not checked: Claude Desktop, Cowork and the portal, which need an account and a Mac or a Windows computer.
