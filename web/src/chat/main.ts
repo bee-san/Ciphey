@@ -20,6 +20,7 @@ import { preview } from "../lib/format";
 import type { DecoderInfo } from "../lib/protocol";
 import { loadSettings } from "../lib/settings";
 import { announce, byId, copyText, drawIcons, h, icon, notify, saveFile } from "../shell/dom";
+import { watchLanguages } from "../shell/languages";
 import { menuButton } from "../shell/menu";
 import { initPage } from "../shell/page";
 import { type Chat, Chats, newChat, titleOf } from "./chats";
@@ -822,6 +823,7 @@ window.addEventListener("pagehide", () => {
 
 drawConnection();
 drawOffline();
+watchLanguages(byId("composer"), toComposer);
 byId("model-button").append(icon("expand"));
 const left = chats.reopen();
 if (left) open(left);

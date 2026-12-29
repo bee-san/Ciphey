@@ -13,6 +13,7 @@ import { noPicture, pictureName, pictureOf } from "../lib/picture";
 import type { DecoderInfo } from "../lib/protocol";
 import { announce, button, byId, copyButton, drawIcons, h, icon, notify, readTextFile, setError, wireFileInput } from "../shell/dom";
 import { handOff } from "../shell/handoff";
+import { watchLanguages } from "../shell/languages";
 import { initPage } from "../shell/page";
 import type { ChatMessage } from "./client";
 import { Connection, explain, says } from "./connection";
@@ -70,6 +71,7 @@ const load = (): Promise<void> =>
     () => undefined,
   );
 void load();
+watchLanguages(byId("composer"), () => byId(run ? "run-title" : "input").focus({ preventScroll: true }));
 
 function start(): void {
   const check = checkInput(input.value, INPUT_LIMIT);

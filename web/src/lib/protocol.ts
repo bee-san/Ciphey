@@ -193,7 +193,9 @@ export type DecodeRequest =
   /** Draws the texts as an SVG: the input first, and every other text after its parent. */
   | { type: "draw"; id: number; nodes: PictureNode[] }
   /** Whether Ciphey can read `regex` as a regular expression. */
-  | { type: "check-crib"; id: number; regex: string };
+  | { type: "check-crib"; id: number; regex: string }
+  /** The languages besides English, for all that is asked from now on. */
+  | { type: "languages"; id: number; packs: ArrayBuffer };
 
 /** Why a search failed: a crib that isn't a regex, a panic in Ciphey, or memory running out. */
 export type DecodeErrorKind = "crib" | "crash" | "memory";
@@ -216,6 +218,8 @@ export type DecodeEvent =
   | { type: "ran"; id: number; made: Made[] }
   | { type: "drawn"; id: number; svg: string }
   | { type: "crib-checked"; id: number; ok: boolean }
+  /** The "languages" that came aren't any, so Ciphey still only knows English. */
+  | { type: "languages-refused" }
   | { type: "error"; id: number | null; message: string; kind?: DecodeErrorKind };
 
 // --- Identify (pyWhat) -------------------------------------------------------------------

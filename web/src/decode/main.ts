@@ -15,6 +15,7 @@ import { indented, readToken } from "../lib/tokens";
 import { announce, button, byId, copyButton, copyText, drawIcons, h, icon, notify, printable, readTextFile, setError, showBlocks, wireFileInput } from "../shell/dom";
 import { EngineClient } from "../shell/engine";
 import { handOff, pickUp, pickUpSteps } from "../shell/handoff";
+import { languages, missingLanguages } from "../shell/languages";
 import { initSounds } from "../shell/sounds";
 import { Clip } from "./clip";
 import { CribRow } from "./crib-row";
@@ -27,7 +28,7 @@ import { identifies } from "./keys";
 import { Panel } from "./panel";
 import { type PictureHost, pictureButtons, syncPictureButtons } from "./picture-buttons";
 import { SettingsView } from "./settings-view";
-import { checkInput, CRIB_INVALID, cribMissing, inputLimit, MAX_INPUT_CHARS, memoryBudget, nothingFound, POSSIBLE_ANSWERS, WEAK_ANSWER } from "./words";
+import { checkInput, CRIB_INVALID, cribMissing, ENGLISH_SO_FAR, inputLimit, MAX_INPUT_CHARS, memoryBudget, nothingFound, nowInEveryLanguage, POSSIBLE_ANSWERS, WEAK_ANSWER } from "./words";
 
 initSounds();
 
@@ -114,7 +115,7 @@ interface Shown {
   /** The last search's error, in words. */
   error: { message: string; kind: DecodeErrorKind | undefined; load: boolean } | null;
   elapsedMs: number;
-  /** Why the last search ended early although it had found something. */
+  /** Why the last search ended early although it had found something, or that it changed the answer by itself. */
   note: string | null;
   /** Whether the crib isn't in the contents of the token. */
   missing: boolean;
@@ -272,6 +273,7 @@ function open(s: Session): void {
     shown.missing = showContents(shown) && s.crib !== "" && answerOf(s)?.plain === CONTENTS;
   }
   showResult();
+  if (shown) void searchTheRest(shown);
 }
 
 function showResult(): void {
@@ -640,6 +642,9 @@ function drawResult(): void {
     if (session.possible.length) blocks.push(possibleList(session));
   }
   if (s.note) blocks.push(h("p", { class: "muted", id: "early" }, s.note));
+  if (session.englishOnly.length && !searching) {
+    blocks.push(languages.failed ? missingLanguages(() => byId("result-title").focus({ preventScroll: true })) : h("p", { class: "muted", id: "english-only" }, ENGLISH_SO_FAR));
+  }
   const others = otherAnswers(session);
   if (others) blocks.push(others);
   // Not when the answer already says what all of the text is
@@ -857,7 +862,7 @@ interface Search {
   id: number;
   shown: Shown;
   graft: Graft;
-  request: DecodeRequest;
+  request: Extract<DecodeRequest, { type: "decode" }>;
   started: number;
   expanded: number;
   memoryBytes: number;
@@ -867,6 +872,8 @@ interface Search {
   report: SearchReport | null;
   /** The seconds it may take. */
   timeout: number;
+  /** If the page started it, since the last one only knew English: the answer that one had. */
+  again: { was: SessionNode | null } | null;
 }
 
 /** Each text's last search, and who accepted each answer, for the details. The history doesn't keep them. */
@@ -903,6 +910,7 @@ engine.on((event) => {
       decoders = event.decoders;
       performance.mark("ciphey-ready");
       if (!started) clip.start();
+      void languages.load();
       started = true;
       if (search && waiting) {
         waiting = false;
@@ -933,24 +941,50 @@ engine.on((event) => {
   }
 });
 engine.start();
+languages.on(() => {
+  // A search that is running has judged some texts for English only. One that waits hasn't begun
+  if (languages.packs && search && !waiting) {
+    const { shown: s, graft, request, timeout, again } = search;
+    start(s, graft.from, request.input, timeout, again);
+  }
+  if (!shown) return;
+  if (view === "result") {
+    drawResult();
+    if (languages.failed && shown.session.englishOnly.length) announce(byId("english-only").querySelector("p")?.textContent ?? "");
+  }
+  void searchTheRest(shown);
+});
 // pyWhat answers first, so it loads with the page too
 identifier.start();
 
-function start(s: Shown, from: number, text: string, timeout = s.options.timeout): void {
+function start(s: Shown, from: number, text: string, timeout = s.options.timeout, again: Search["again"] = null): void {
   if (search) cancel(false);
   s.error = null;
   s.note = null;
   s.missing = false;
   s.session.possible = [];
   s.session.ending = null;
-  const request: DecodeRequest = { type: "decode", id: nextId++, input: text, options: { ...s.options, timeout }, memoryLimit: MEMORY_BUDGET };
-  search = { id: request.id, shown: s, graft: new Graft(s.tree, from), request, started: performance.now(), expanded: 0, memoryBytes: 0, frame: 0, found: [], report: null, timeout };
+  const request: Search["request"] = { type: "decode", id: nextId++, input: text, options: { ...s.options, timeout }, memoryLimit: MEMORY_BUDGET };
+  search = { id: request.id, shown: s, graft: new Graft(s.tree, from), request, started: performance.now(), expanded: 0, memoryBytes: 0, frame: 0, found: [], report: null, timeout, again };
   const { wordlist, ...options } = s.options;
   searches.set(s.session, { ...options, timeout, wordLists: listsOf.get(wordlist) ?? [], from, running: false, elapsedMs: 0, tried: 0, note: null });
   waiting = !ready;
   if (ready) engine.post(request);
   else if (loadError) restartEngine();
   tick();
+}
+
+/** Searches in every language what was only searched for English, unless something else is going on. */
+async function searchTheRest(s: Shown): Promise<void> {
+  const { session, tree } = s;
+  const node = session.englishOnly.map((id) => tree.get(id)).find((n) => n !== undefined);
+  if (!node || !languages.packs) return;
+  const text = await whole(tree, node);
+  if (text === null) session.englishOnly = session.englishOnly.filter((id) => id !== node.id);
+  if (text === null || search || identifying || s !== shown || !session.englishOnly.includes(node.id)) return;
+  const inToken = session.identity?.kind === "text" && node.id === 0;
+  start(s, node.id, text, inToken ? Math.min(s.options.timeout, TOKEN_SECONDS) : undefined, { was: answerOf(session) });
+  drawResult();
 }
 
 /** Moves the clock on while the search runs. */
@@ -966,7 +1000,8 @@ function tick(): void {
   const part = Math.min(1, elapsed / (timeout * 1000));
   // Twenty steps, so a screen reader isn't told of every frame
   if (!waiting) progressBar.value = Math.round(part * 20) / 20;
-  const tried = search.expanded ? `Decoding… ${plural(search.expanded, "text")} tried` : "Decoding…";
+  const doing = search.again ? "Searching in every language…" : "Decoding…";
+  const tried = search.expanded ? `${doing} ${plural(search.expanded, "text")} tried` : doing;
   const text = waiting ? "Loading Ciphey…" : late ? "Finishing the last step…" : tried;
   if (progressText.textContent !== text) progressText.textContent = text;
   search.frame = requestAnimationFrame(tick);
@@ -1045,13 +1080,23 @@ function finish(ending: Ending, error: Shown["error"] = null, speak = true): voi
     error: error?.message ?? null,
   };
   s.shown.note = s.found.length && ending in early ? early[ending as keyof typeof early] : null;
+  const first = s.found[0];
+  const was = s.again?.was ?? null;
+  // The line about the crib says what changed for a token
+  const same = s.again !== null && (contents !== null || (first ?? null) === was);
+  if (s.again && !same && ending !== "stopped") s.shown.note = [nowInEveryLanguage(first !== undefined, was !== null), s.shown.note].filter(Boolean).join(" ");
+  // Whoever stops a search doesn't want it again
+  if (ending === "stopped") session.englishOnly = speak ? [] : session.englishOnly;
+  else {
+    const rest = session.englishOnly.filter((id) => id !== s.graft.from);
+    session.englishOnly = languages.packs || error ? rest : [...rest, s.graft.from];
+  }
   searches.set(session, { ...(searches.get(session) as SearchFacts), elapsedMs: elapsed, tried: s.expanded, note: s.shown.note ?? error?.message ?? null, ...(s.report && { report: s.report }) });
 
   // A crashed module can't search again, and one that grew its memory can't give it back:
   // start a fresh one for the next search
   if (error?.kind === "crash" || error?.kind === "memory" || ending === "memory" || s.memoryBytes > FRESH_WORKER_ABOVE) restartEngine();
 
-  const first = s.found[0];
   if (s.shown === shown) {
     drawResult();
     if (hadFocus) byId("result-title").focus({ preventScroll: true });
@@ -1060,7 +1105,7 @@ function finish(ending: Ending, error: Shown["error"] = null, speak = true): voi
     const found = first ? (first.id === from ? `Nothing left to decode: ${first.plain}.` : `Decoded: ${preview(first.text, 140)}`) : title;
     if (from !== 0) panel.say(error?.message ?? found);
     // An error notice is an alert, which a screen reader says by itself
-    if (speak && !error) {
+    if (speak && !error && !same) {
       const answer = first ? `${headline(s.shown).title}: ${preview(first.text, 140)}` : title;
       if (s.shown.missing) announce(cribMissing(s.shown.options.regex, session.answers.length > 1));
       // The contents of a token were announced before its search
@@ -1068,6 +1113,7 @@ function finish(ending: Ending, error: Shown["error"] = null, speak = true): voi
     }
   }
   persist();
+  if (shown) void searchTheRest(shown);
 }
 
 byId("stop").addEventListener("click", () => stop());
