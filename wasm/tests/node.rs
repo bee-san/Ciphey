@@ -6,8 +6,8 @@
 #![cfg(all(target_family = "wasm", target_os = "unknown"))]
 
 use ciphey_wasm::{
-    ciphey_version, decode, detect_plaintext_js, list_decoders, render_graph_svg, DetectOptionsArg,
-    JsSearch, SearchOptionsArg,
+    add_language_packs_js, ciphey_version, decode, detect_plaintext_js, list_decoders,
+    render_graph_svg, DetectOptionsArg, JsSearch, SearchOptionsArg,
 };
 use serde_json::{json, Value};
 use wasm_bindgen::{JsCast, JsError, JsValue};
@@ -104,6 +104,15 @@ fn search_steps_report_the_tree_and_the_answer() {
         assert!(update.get(field).is_some(), "{field}");
     }
     assert_eq!(json(search.results().unwrap())[0], *result);
+}
+
+#[test]
+fn what_isnt_a_file_of_language_packs_is_refused() {
+    // A sign-in page of a network, say, in place of the file
+    assert!(add_language_packs_js(b"<!doctype html><title>Sign in</title>").is_err());
+    let sentence = "Morgen gaan we met de fiets naar het strand.";
+    let found = json(detect_plaintext_js(sentence, None).unwrap());
+    assert_eq!(found["description"], "Words (Dutch)");
 }
 
 #[test]

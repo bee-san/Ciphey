@@ -492,6 +492,22 @@ pub fn detect_plaintext(text: &str, options: &DetectOptions) -> Option<Detection
     })
 }
 
+/// Adds languages to a build that has only English (without the default feature `languages`), for
+/// a program that can't wait for all of them to load, such as Ciphey's website. From then on every
+/// check in this process knows them, as if they had been compiled in.
+///
+/// `packs` is the file that `SEPARATE_LANGUAGES=1 wasm/build.sh` writes (`docs/wasm.md`). It can be
+/// added once. A search that is running would judge some of its texts without the new languages and
+/// some with them, so start it again.
+///
+/// # Errors
+///
+/// [`CipheyError::InvalidLanguagePacks`] if `packs` isn't such a file, or if packs were added
+/// before. Nothing has changed then.
+pub fn add_language_packs(packs: &[u8]) -> Result<(), CipheyError> {
+    crate::checkers::english::add_language_packs(packs)
+}
+
 /// The default [`DetectOptions`], for [`is_plaintext`].
 static DEFAULT_OPTIONS: Lazy<DetectOptions> = Lazy::new(DetectOptions::default);
 
