@@ -114,7 +114,7 @@ The results are from the released `ciphey-mcp` 0.16.0. `decode` and `decode_with
 
    > Ask Ciphey what `192.168.0.1` is.
 
-   `identify` returns "Internet Protocol (IP) Address Version 4". Claude sometimes calls `detect_plaintext`, which says the same, or `decode`, which returns the text unchanged.
+   `identify` returns "Internet Protocol (IP) Address Version 4". Claude sometimes calls `explain`, `detect_plaintext` or `decode` instead, and they recognise it too.
 
 ## What was checked
 
