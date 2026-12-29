@@ -1978,14 +1978,24 @@ await check("languages: a text from the history that was only searched for Engli
   );
 });
 
-await check("languages: once they’re there, the page needs no connection", () =>
-  onHome(async (page) => {
-    await page.setOfflineMode(true);
-    await submit(page, inBase64(RUSSIAN));
-    const r = await decodeResult(page);
-    assert(r.plaintext === RUSSIAN, `got ${r.plaintext ?? r.title}`);
-    return r.title;
-  }),
+await check("languages: once they’re there, a search and the panel need no connection", () =>
+  onHome(
+    async (page) => {
+      const missed = [];
+      page.on("requestfailed", (r) => missed.push(r.url()));
+      await page.setOfflineMode(true);
+      await submit(page, inBase64(RUSSIAN));
+      const r = await decodeResult(page);
+      assert(r.plaintext === RUSSIAN, `got ${r.plaintext ?? r.title}`);
+      await page.$eval("#graph .box", (el) => el.click());
+      await page.waitForFunction((plain) => document.getElementById("panel").textContent.includes(plain), { timeout: 30_000 }, RUSSIAN.slice(0, 20));
+      // The tab's icon and what is only for show may be missing
+      const needed = missed.filter((url) => /\.(js|wasm|bin|css)$/.test(url));
+      assert(needed.length === 0, `it asked for ${needed}`);
+      return r.title;
+    },
+    { quiet: true },
+  ),
 );
 
 await check("languages: the panel’s decoders wait for them", () => {
