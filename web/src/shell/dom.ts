@@ -88,6 +88,8 @@ const ICONS = {
   search: '<circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/>',
   add: '<path d="M8 3v10M3 8h10"/>',
   open: '<path d="M2.5 12.5v-9h4l1.5 2h5.5v7z"/>',
+  // A globe
+  languages: '<circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5c-3.6 3.4-3.6 7.6 0 11M8 2.5c3.6 3.4 3.6 7.6 0 11"/>',
   // A framed landscape
   picture: '<path d="M2.5 3.5h11v9h-11zM2.5 11l3-3.5 3 3 2-2 3 2.5"/><circle cx="10.5" cy="6" r=".5"/>',
   download: '<path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M2.5 13.5h11"/>',

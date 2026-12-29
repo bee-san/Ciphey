@@ -5,8 +5,14 @@
 import type { DecodeEvent, DecodeOptions, DecoderInfo, DecodeRequest, Decoding, Identified, IdentifyEvent, IdentifyRequest, PictureNode, ReplayStep } from "../lib/protocol";
 import type { Settings } from "../lib/settings";
 import { EngineClient } from "../shell/engine";
+import { languages } from "../shell/languages";
 
-export const cipheyWorker = (): Worker => new Worker(new URL("../workers/decode.worker.ts", import.meta.url), { type: "module", name: "ciphey" });
+/** A worker that runs Ciphey. It only knows English until the page has the other languages. */
+export function cipheyWorker(): Worker {
+  const worker = new Worker(new URL("../workers/decode.worker.ts", import.meta.url), { type: "module", name: "ciphey" });
+  languages.give(worker);
+  return worker;
+}
 
 /** pyWhat, one text after another. */
 export class Identifier {
@@ -87,11 +93,16 @@ export class Bench {
     });
   }
 
-  /** Runs `decoders` on `text`; `onEach` gets each one's texts as they come. A new call replaces this one. */
+  /**
+   * Runs `decoders` on `text`; `onEach` gets each one's texts as they come. A new call replaces this one.
+   * It waits for the languages, or an answer in one of them wouldn't be marked as one.
+   */
   tryAll(text: string, decoders: readonly DecoderInfo[], options: DecodeOptions, onEach: (decoder: string, decodings: Decoding[], last: boolean) => void): void {
     const id = this.nextId++;
     this.trying = { id, onEach };
-    this.client.post({ type: "try", id, text, decoders: decoders.map((d) => d.name), options });
+    void languages.load().then(() => {
+      if (this.trying?.id === id) this.client.post({ type: "try", id, text, decoders: decoders.map((d) => d.name), options });
+    });
   }
 
   /** Forgets the last `tryAll`, and stops the worker if nothing else waits for it: a slow decoder may still be running. */

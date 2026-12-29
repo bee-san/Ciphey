@@ -13,8 +13,13 @@ publish = false
 # cdylib: the .wasm module; rlib: the bindings' native unit tests
 crate-type = ["cdylib", "rlib"]
 
+[features]
+default = ["languages"]
+# Without it the module only knows English, until `addLanguagePacks` (docs/wasm.md)
+languages = ["ciphey/languages"]
+
 [dependencies]
-ciphey = { path = ".." }
+ciphey = { path = "..", default-features = false }
 # JSON.parse and JSON.stringify: values cross to and from JavaScript as JSON
 js-sys = "0.3.107"
 serde = { version = "1.0.228", features = ["derive"] }

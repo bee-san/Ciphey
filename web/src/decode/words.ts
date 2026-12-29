@@ -99,6 +99,18 @@ export function cribMissing(regex: string, elsewhere: boolean): string {
   return `${missing}${elsewhere ? " It’s in a text decoded from them, listed under Other Answers." : ""}`;
 }
 
+/** Under what a search came to that only knew English, while the other languages load. */
+export const ENGLISH_SO_FAR = "Only English was looked for so far. When the other languages have loaded, this text is searched again.";
+
+/**
+ * What the page says when the search with every language changed something: it has another
+ * answer than the one for English only, or none. `before`: there was an answer.
+ */
+export function nowInEveryLanguage(found: boolean, before: boolean): string {
+  if (!found) return "This answer was found while Ciphey only knew English. With every language, it found none.";
+  return `This answer was found once the other languages had loaded.${before ? " The one before it is under Other Answers." : ""}`;
+}
+
 export function checkTimeout(raw: string): { ok: true; value: number } | { ok: false; message: string } {
   if (!/^\s*\d+\s*$/.test(raw)) return { ok: false, message: "The time limit is a whole number of seconds, from 1 to 60." };
   const value = Number(raw);

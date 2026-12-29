@@ -76,6 +76,23 @@ LTO, one codegen unit, `panic = "abort"`), runs `wasm-bindgen --target web` and 
 `ciphey_wasm.js` (ES module), `ciphey_wasm_bg.wasm` and `ciphey_wasm.d.ts` (TypeScript
 types for everything below).
 
+#### Languages in a file of their own
+
+The language packs besides English are 4.9 MB of the module's 11.8 MB, and hardly compress. A page that
+shouldn't wait for them builds with `SEPARATE_LANGUAGES=1 wasm/build.sh`: the module then only knows
+English, and the out dir also gets `ciphey_languages.bin`. Load that later, and add it:
+
+```js
+const packs = await (await fetch("ciphey_languages.bin")).arrayBuffer();
+addLanguagePacks(new Uint8Array(packs)); // takes about 35 ms
+```
+
+From then on every search gives what a module with all languages built in gives: 779 inputs had
+the same answers, steps and numbers of texts tried (2026-12-29). A search made before may
+have missed a text in another language, or taken junk for English, so search again. Ciphey's website
+works this way. In Rust, that is `default-features = false` (without the feature `languages`) and
+`ciphey::detection::add_language_packs`.
+
 ### Exports
 
 The names don't collide with pyWhat's and gibberish-or-not's WebAssembly bindings
@@ -94,6 +111,7 @@ link all three.
 | `decode(input, options?)` | The whole search at once: the first `SearchResult`, or `null`. Blocks up to the timeout |
 | `listDecoders()` | `[{name, id, aliases, tags, description, link, keyFormat}]` |
 | `detectPlaintext(text, options?)` | What Ciphey's plaintext checkers take `text` for: `{checker, checkerName, description, confidence}` or `null`. Options: `checkers` (ids), `sensitivity`, `regex` |
+| `addLanguagePacks(packs)` | Adds the languages that a module built with `SEPARATE_LANGUAGES=1` lacks (above). `packs` is a `Uint8Array` with `ciphey_languages.bin`. Throws if it's something else, or if languages were added before |
 | `renderGraphSvg(graph, options?)` | An SVG picture of how a text was decoded, as a string (below) |
 | `cipheyVersion()` | The library's version, such as `"0.12.1"` |
 

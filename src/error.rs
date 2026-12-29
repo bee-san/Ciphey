@@ -48,6 +48,10 @@ pub enum CipheyError {
         /// The decoder's name.
         decoder: &'static str,
     },
+    /// The data given to [`add_language_packs`](crate::detection::add_language_packs) can't be
+    /// used.
+    #[error("can't add the language packs: {0}")]
+    InvalidLanguagePacks(String),
     /// The input can't be used, for example text the encoding has no code for.
     #[error("{reason}")]
     InvalidInput {

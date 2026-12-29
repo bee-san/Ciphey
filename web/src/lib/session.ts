@@ -53,6 +53,8 @@ export interface Session {
   /** If there is none: what could be one. */
   possible: Possible[];
   ending: Ending | null;
+  /** The nodes from which only English was searched for, since the other languages hadn't loaded. */
+  englishOnly: number[];
 }
 
 const chars = (text: string): number => Array.from(text).length;
@@ -70,6 +72,7 @@ export function newSession(id: string, at: number, input: string, file: string |
     answers: [],
     possible: [],
     ending: null,
+    englishOnly: [],
   };
 }
 
@@ -80,7 +83,7 @@ export function forgetAnswers(tree: Tree): void {
     delete n.plain;
     delete n.weak;
   }
-  Object.assign(session, { answers: [], possible: [], inside: [], identity: null, ending: null });
+  Object.assign(session, { answers: [], possible: [], inside: [], identity: null, ending: null, englishOnly: [] });
   tree.remarkPaths();
 }
 
@@ -300,6 +303,7 @@ export function parseHistory(raw: unknown): Session[] {
       }
     }
     if (Array.isArray(v.answers)) s.answers = v.answers.filter((a): a is number => typeof a === "number" && known.has(a));
+    if (Array.isArray(v.englishOnly)) s.englishOnly = v.englishOnly.filter((n): n is number => typeof n === "number" && known.has(n));
     if (isRecord(v.identity)) {
       const { label, kind, about } = v.identity;
       if (typeof label === "string" && typeof about === "string" && (kind === "hash" || kind === "sure" || kind === "text")) s.identity = { label, kind, about };

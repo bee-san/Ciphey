@@ -668,20 +668,15 @@ design/                                                  the social card, and th
   pieces of about 10,000 characters (`src/lib/pieces.ts`: cut at line ends, else at spaces
   or punctuation, never inside a PEM or PGP block), and stops at 5,000 matches; it takes up
   to 100,000 characters.
-- **One module per tool.** The home page loads Ciphey's right away and pyWhat's with the
-  first text; the others load their own. Measured with `wasm-opt -Oz`:
+- **One module per tool.** The home page loads Ciphey's and pyWhat's right away; the others load
+  their own. Measured with `wasm-opt -Oz`:
 
-  | Module | Raw | gzip -9 |
+  | File | Raw | gzip -9 |
   | --- | ---: | ---: |
-  | Home (Ciphey) | 11,651,022 B | 7,742,086 B |
-  | Identify (pyWhat) | 1,527,397 B | 525,575 B |
-  | Is it language? (gibberish-or-not) | 6,146,184 B | 5,608,760 B |
-
-  The 12 language packs besides English are 4.6 MB of the first and the last (compressed), and
-  hardly compress. With them the home page is ready after 8.1 s instead of 4.4 s on a cold cache at
-  12 Mbit/s (`npm run measure`); its first paint doesn't wait for them. To leave them out of the home
-  page, give `gibberish-or-not` only the `en` feature for `wasm32` in Ciphey's `Cargo.toml`: Ciphey
-  then finds only English there, unlike everywhere else.
+  | Home, chat and AI page (Ciphey) | 6,897,628 B | 3,223,592 B |
+  | The same pages' other 12 languages | 4,882,306 B | 4,548,840 B |
+  | Identify (pyWhat) | 1,527,397 B | 525,566 B |
+  | Is it language? (gibberish-or-not) | 6,146,184 B | 5,608,751 B |
 
   `scripts/build-wasm.sh` writes the source paths the modules embed (in panic messages)
   relative to the cargo home, the repository and the target directory, so a build is the same
@@ -689,7 +684,22 @@ design/                                                  the social card, and th
 
   With one module, Identify would load over 8 MB instead of 0.5 MB, and every page would wait
   for the biggest one. Separate modules cost a visitor who opens all three pages about
-  5 MB more in total, because two of them have the language packs.
+  5 MB more in total, because the language packs come twice.
+- **The other languages come after Ciphey.** The language packs besides English hardly compress, so
+  they aren't in Ciphey's module, which only knows English at first. `src/shell/languages.ts` fetches
+  them once Ciphey is ready, and gives them to every Ciphey worker of the page
+  (`addLanguagePacks()`, [docs/wasm.md](../docs/wasm.md#languages-in-a-file-of-their-own)). On a cold
+  cache at 12 Mbit/s the home page is ready after 3.1 s, and has every language after 6.6 s. With all
+  in one module, it was ready after 6.2 s (`npm run measure` on a GitHub runner, 2026-12-29).
+  - With English only, a search can give another answer: it reads the Base64 of "Bom dia a todos" as
+    "Mob aid a sodot". So the page says under such a result that only English was looked for, and
+    searches again once the languages are there. A search that is running then starts again. If the
+    answer is another one, a line under it says so, and the one before is under Other Answers.
+    `englishOnly` in a session has the texts this is still to be done for, so it's done for one from
+    the history too.
+  - The panel's decoders, the chat and the AI page wait for the languages before they run a decoder.
+  - If they can't be loaded, all of it works for English. The page says what is missing, with a
+    button to try again, and tries by itself when the device is online again.
 - **The search tree.** Ciphey reports the nodes it *expands* (runs every decoder on), each
   with its parent, so the tree is always connected. The page draws the first 60 (more
   when asked) and every node on the way to a plaintext, folds a parent's outputs from one decoder (Caesar's 25
@@ -851,6 +861,11 @@ The target is WCAG 2.2 AA.
   a fresh worker; a phone without `deviceMemory` gets the small budget; and when the browser
   refuses memory below the budget (V8's `--wasm-max-mem-pages`), the page says Ciphey ran out
   of memory, not that the crib or Ciphey is wrong;
+- before the languages besides English are there, English is found and the page says that only that
+  was looked for; then the text is searched again, also one from the history or a shared link and one
+  whose search is still running, and another answer is announced as one; without them, or with a
+  network's sign-in page in their place, the home page, the chat and the AI page say what is missing,
+  and Load Languages brings them; and with them, the page works without a connection;
 - the tree grows while a search runs, a search without a plaintext ends with advice,
   Escape stops it, Enter and Ctrl+Enter identify and Shift+Enter makes a new line, Share
   makes a link with the text, its plaintext and the options that were changed, the link that the

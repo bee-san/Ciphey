@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds the site's three WebAssembly modules into web/src/wasm/<tool>/, where the pages'
 # workers import them:
-#   decode    Ciphey's browser API, the ciphey-wasm crate (../wasm), built by wasm/build.sh
+#   decode    Ciphey's browser API, the ciphey-wasm crate (../wasm), built by wasm/build.sh,
+#             with every language but English in a file of its own
 #   identify  pyWhat's `wasm` feature      } web/engine: cargo build, wasm-bindgen --target web,
 #   language  gibberish-or-not's `wasm`    }             then wasm-opt -Oz
 # and writes the three libraries' versions, which the footer shows, to src/wasm/versions.json.
@@ -40,11 +41,12 @@ rm -rf "$out/decode" "$out/identify" "$out/language"
 echo "== decode: Ciphey (ciphey-wasm)"
 if [ -n "${CIPHEY_WASM_PKG:-}" ]; then
   mkdir -p "$out/decode"
-  cp "$CIPHEY_WASM_PKG"/ciphey_wasm.js "$CIPHEY_WASM_PKG"/ciphey_wasm.d.ts "$CIPHEY_WASM_PKG"/ciphey_wasm_bg.wasm "$out/decode/"
+  cp "$CIPHEY_WASM_PKG"/ciphey_wasm.js "$CIPHEY_WASM_PKG"/ciphey_wasm.d.ts "$CIPHEY_WASM_PKG"/ciphey_wasm_bg.wasm "$CIPHEY_WASM_PKG"/ciphey_languages.bin "$out/decode/"
 else
-  "$repo/wasm/build.sh" "$out/decode"
+  SEPARATE_LANGUAGES=1 "$repo/wasm/build.sh" "$out/decode"
 fi
 size decode "$out/decode/ciphey_wasm_bg.wasm"
+size languages "$out/decode/ciphey_languages.bin"
 
 echo "== identify (pyWhat) and language (gibberish-or-not)"
 cargo build --manifest-path engine/Cargo.toml --locked --release --target wasm32-unknown-unknown \

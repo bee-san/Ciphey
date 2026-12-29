@@ -9,8 +9,9 @@ use crate::decoders::pig_latin_decoder::is_pig_latin;
 use crate::decoders::xxencode_decoder::is_xxencoded_file;
 use crate::decoders::zalgo_text_decoder::is_zalgo;
 use crate::storage::ngrams::{is_short_word, quadgram_score, quadgram_score_and_letters};
-use gibberish_or_not::{Detector, Lang, Sensitivity};
-use once_cell::sync::Lazy;
+use crate::CipheyError;
+use gibberish_or_not::{Detector, Lang, Pack, Sensitivity};
+use once_cell::sync::{Lazy, OnceCell};
 use pywhat::Identifier;
 
 use crate::checkers::checker_type::{Check, Checker};
@@ -49,7 +50,7 @@ use crate::checkers::checker_type::{Check, Checker};
 ///    wrong railfence keys, partly decrypted Vigenère); otherwise gibberish-or-not decides.
 ///
 /// Text the English rules reject is still accepted if gibberish-or-not finds it is
-/// another language Ciphey has a pack for ([`OTHER_LANGUAGES`]), and reported as that
+/// another language Ciphey has a pack for ([`Detectors::others`]), and reported as that
 /// language: `Words (French)`.
 pub struct EnglishChecker;
 
@@ -89,35 +90,83 @@ fn quadgram_veto(sensitivity: Sensitivity) -> f64 {
 /// Fewer letters give too few quadgrams for the veto to be reliable.
 const QUADGRAM_VETO_MIN_LETTERS: usize = 12;
 
-/// The languages Ciphey accepts text in besides English: the gibberish-or-not language
-/// packs it compiles in, one Cargo feature each (`Cargo.toml`). Which ones is decided by
-/// measurement, their recall against the false positives they add on junk
-/// (`docs/plaintext-detection.md`, "Languages").
-static OTHER_LANGUAGES: Lazy<Vec<Lang>> = Lazy::new(|| {
-    Detector::new()
-        .enabled()
-        .filter(|&lang| lang != Lang::En)
-        .collect()
-});
+/// gibberish-or-not with the languages Ciphey knows, at its most lenient sensitivity:
+/// [`language`] compares the score with the sensitivity asked for.
+struct Detectors {
+    /// Every language
+    all: Detector,
+    /// Only English
+    english: Detector,
+    /// Every language but English. Which ones Ciphey has is decided by measurement, their recall
+    /// against the false positives they add on junk (`docs/plaintext-detection.md`, "Languages")
+    others: Detector,
+}
 
-/// gibberish-or-not with every language Ciphey compiles in, at its most lenient
-/// sensitivity: [`language`] compares the score with the sensitivity asked for.
-static ALL_LANGUAGES: Lazy<Detector> = Lazy::new(|| Detector::new().sensitivity(Sensitivity::High));
+impl Detectors {
+    /// The detectors for the languages of `all`.
+    fn new(all: Detector) -> Self {
+        let all = all.sensitivity(Sensitivity::High);
+        let others: Vec<Lang> = all.enabled().filter(|&lang| lang != Lang::En).collect();
+        Detectors {
+            english: all.clone().languages(&[Lang::En]),
+            others: all.clone().languages(&others),
+            all,
+        }
+    }
 
-/// gibberish-or-not with English only, at its most lenient sensitivity.
-static ENGLISH_DETECTOR: Lazy<Detector> = Lazy::new(|| {
-    Detector::new()
-        .languages(&[Lang::En])
-        .sensitivity(Sensitivity::High)
-});
+    /// These detectors with the languages of `packs` as well, the way they are when compiled in:
+    /// on a tie, gibberish-or-not takes the earlier pack, so their order counts.
+    fn with_packs(&self, mut packs: Vec<Pack>) -> Self {
+        packs.sort_by_key(Pack::lang);
+        Self::new(
+            packs
+                .into_iter()
+                .fold(self.all.clone(), Detector::with_pack),
+        )
+    }
 
-/// gibberish-or-not with the [`OTHER_LANGUAGES`] only (none while Ciphey compiles in English
-/// only), at its most lenient sensitivity.
-static OTHER_LANGUAGE_DETECTOR: Lazy<Detector> = Lazy::new(|| {
-    Detector::new()
-        .languages(&OTHER_LANGUAGES)
-        .sensitivity(Sensitivity::High)
-});
+    /// Whether English is all there is.
+    fn is_english_only(&self) -> bool {
+        self.others.enabled().next().is_none()
+    }
+}
+
+/// The languages Ciphey compiles in: all of them, or with `--no-default-features` only English.
+static BUILT_IN: Lazy<Detectors> = Lazy::new(|| Detectors::new(Detector::new()));
+
+/// Those and the ones [`add_language_packs`] added.
+static WITH_ADDED: OnceCell<Detectors> = OnceCell::new();
+
+/// The languages Ciphey knows now.
+fn detectors() -> &'static Detectors {
+    WITH_ADDED.get().unwrap_or(&BUILT_IN)
+}
+
+/// See [`add_language_packs`](crate::detection::add_language_packs).
+pub(crate) fn add_language_packs(bytes: &[u8]) -> Result<(), CipheyError> {
+    let packs = read_packs(bytes).map_err(CipheyError::InvalidLanguagePacks)?;
+    WITH_ADDED
+        .set(BUILT_IN.with_packs(packs))
+        .map_err(|_| CipheyError::InvalidLanguagePacks("packs were added before".to_string()))
+}
+
+/// The packs in `bytes`: for each one its length, 4 bytes with the lowest first, and then the pack as
+/// [`Pack::from_bytes`] reads it. `wasm/build.sh` writes them.
+fn read_packs(mut bytes: &[u8]) -> Result<Vec<Pack>, String> {
+    let mut packs = Vec::new();
+    while let Some((length, rest)) = bytes.split_first_chunk() {
+        let (pack, rest) = usize::try_from(u32::from_le_bytes(*length))
+            .ok()
+            .and_then(|length| rest.split_at_checked(length))
+            .ok_or("the last pack is cut off")?;
+        packs.push(Pack::from_bytes(pack).map_err(|error| error.to_string())?);
+        bytes = rest;
+    }
+    if packs.is_empty() || !bytes.is_empty() {
+        return Err("not a file of language packs".to_string());
+    }
+    Ok(packs)
+}
 
 /// The language `detector` finds `text` to be at `sensitivity`, if any.
 fn language(detector: &Detector, text: &str, sensitivity: Sensitivity) -> Option<Lang> {
@@ -131,25 +180,26 @@ fn language(detector: &Detector, text: &str, sensitivity: Sensitivity) -> Option
     }
 }
 
-/// Which of the language packs Ciphey compiles in to ask.
+/// Which of the language packs Ciphey has to ask.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Packs {
     /// All of them
     All,
     /// Only English
     English,
-    /// Only the [`OTHER_LANGUAGES`]
+    /// All but English
     Others,
 }
 
 /// The language that `packs` find `text` to be at `sensitivity`, if any.
 fn ask_packs(packs: Packs, text: &str, sensitivity: Sensitivity) -> Option<Lang> {
+    let known = detectors();
     let detector = match packs {
-        Packs::All => &ALL_LANGUAGES,
+        Packs::All => &known.all,
         // It is all of them, which are asked first
-        Packs::English if OTHER_LANGUAGES.is_empty() => return None,
-        Packs::English => &ENGLISH_DETECTOR,
-        Packs::Others => &OTHER_LANGUAGE_DETECTOR,
+        Packs::English if known.is_english_only() => return None,
+        Packs::English => &known.english,
+        Packs::Others => &known.others,
     };
     language(detector, text, sensitivity)
         .filter(|&found| found == Lang::En || is_plausible_in_another_language(text, sensitivity))
@@ -165,7 +215,7 @@ fn is_likelier_backwards(detector: &Detector, text: &str) -> bool {
     detector.detect(&backwards).score > detector.detect(text).score
 }
 
-/// Whether `text`, which a pack of [`OTHER_LANGUAGES`] accepts, can be an answer. With twelve
+/// Whether `text`, which a pack of another language accepts, can be an answer. With twelve
 /// more languages, more of what a search asks about is language by chance:
 ///
 /// * **Short text.** Of the 311 affine keys of a text of 8 to 11 letters, one or more makes
@@ -927,7 +977,7 @@ fn word_coverage(letters: &str, min_length: usize) -> f64 {
 /// Whether `word`, in any case, is in gibberish-or-not's English word list. Its own `is_word`
 /// looks in the list of every language compiled in, where `maet` and `dias` are words too.
 pub(crate) fn is_word(word: &str) -> bool {
-    ENGLISH_DETECTOR.word_language(word).is_some()
+    BUILT_IN.english.word_language(word).is_some()
 }
 
 /// Whether `letters` (lower case ASCII letters) is a run of English words, such as
@@ -1527,13 +1577,57 @@ mod tests {
             (Lang::Ko, "오늘은 날씨가 좋아서 공원에 산책하러 갑니다."),
             (Lang::Ko, "내일 아침에 기차역에서 친구를 만날 거예요."),
         ] {
-            if OTHER_LANGUAGES.contains(&language) {
+            if detectors().others.enabled().any(|other| other == language) {
                 assert_eq!(
                     identify(text, Sensitivity::Medium),
                     Some(language),
                     "{text}"
                 );
             }
+        }
+    }
+
+    /// The website adds the packs to a module that has English only (`web/README.md`).
+    #[cfg(feature = "languages")]
+    #[test]
+    fn added_packs_are_like_compiled_in_ones() {
+        // In another order, which doesn't count
+        let file: Vec<u8> = BUILT_IN
+            .others
+            .packs()
+            .iter()
+            .rev()
+            .flat_map(|pack| {
+                let pack = pack.to_bytes();
+                [&(pack.len() as u32).to_le_bytes(), pack.as_slice()].concat()
+            })
+            .collect();
+        let english = Detectors::new(Detector::new().languages(&[Lang::En]));
+        assert!(english.is_english_only());
+        let added = english.with_packs(read_packs(&file).unwrap());
+        assert!(added.all.enabled().eq(BUILT_IN.all.enabled()));
+        for text in [
+            "Morgen gaan we met de fiets naar het strand.",
+            "Amanhã vou visitar os meus avós no campo.",
+            "gentil de m'inviter",
+            "computer",
+            "Завтра утром мы поедем на поезде в Москву.",
+            "明日の朝、駅で友達に会います。",
+            "hello there general",
+            "Wkh txlfn eurzq ira",
+        ] {
+            assert_eq!(added.all.detect(text), BUILT_IN.all.detect(text), "{text}");
+        }
+
+        let cut = &file[..file.len() - 1];
+        for damaged in [
+            cut,
+            &file[1..],
+            b"",
+            b"\x01",
+            b"<!doctype html><title>Log in",
+        ] {
+            assert!(read_packs(damaged).is_err());
         }
     }
 
@@ -1593,7 +1687,7 @@ mod tests {
             let packs = |text: &str| ask_packs(Packs::All, text, Sensitivity::Medium);
             assert_eq!(packs(&backwards), None, "{backwards}");
             if packs(text).is_none() {
-                assert!(OTHER_LANGUAGES.is_empty(), "{text}");
+                assert!(detectors().is_english_only(), "{text}");
             }
         }
     }

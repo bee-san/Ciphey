@@ -7,6 +7,9 @@
 #   4. prints the module's size, raw and gzipped, and fails if it is over a budget:
 #      MAX_WASM_BYTES and MAX_WASM_GZIP_BYTES (bytes; unset means no limit)
 #
+# With SEPARATE_LANGUAGES=1 the module only knows English, and the packs of the other languages go
+# in ciphey_languages.bin beside it, for addLanguagePacks().
+#
 # Needs the wasm32-unknown-unknown target, wasm-bindgen-cli 0.2.130 (the version
 # wasm/Cargo.toml pins) and binaryen's wasm-opt on PATH, and python3 for the sizes.
 # The out dir defaults to wasm/pkg.
@@ -18,7 +21,9 @@ out=$(realpath -m "${1:-$root/wasm/pkg}")
 target_dir=${CARGO_TARGET_DIR:-$root/target}
 
 cd "$root"
-cargo build -p ciphey-wasm --target wasm32-unknown-unknown --profile wasm
+features=()
+[ "${SEPARATE_LANGUAGES:-0}" != 1 ] || features=(--no-default-features)
+cargo build -p ciphey-wasm --target wasm32-unknown-unknown --profile wasm "${features[@]}"
 want=$(sed -n 's/^wasm-bindgen = "=\(.*\)"$/\1/p' wasm/Cargo.toml)
 have=$(wasm-bindgen --version | awk '{print $2}')
 if [ "$want" != "$have" ]; then
@@ -49,3 +54,24 @@ for line in over:
     print(f"build.sh: {line}", file=sys.stderr)
 sys.exit(1 if over else 0)
 PY
+
+if [ "${SEPARATE_LANGUAGES:-0}" = 1 ]; then
+  # The languages of Ciphey's `languages` feature, from the crate that has their packs: for each one
+  # the length of what follows, then the pack as gibberish-or-not's Pack::from_bytes reads it
+  metadata=$(mktemp)
+  trap 'rm -f "$metadata"' EXIT
+  cargo metadata --format-version 1 --locked >"$metadata"
+  python3 - "$metadata" "$out/ciphey_languages.bin" <<'PY'
+import json, pathlib, struct, sys
+packages = {p["name"]: p for p in json.load(open(sys.argv[1]))["packages"]}
+root = pathlib.Path(packages["gibberish-or-not"]["manifest_path"]).parent / "languages"
+codes = [f.removeprefix("gibberish-or-not/") for f in packages["ciphey"]["features"]["languages"]]
+data = b""
+for code in codes:
+    model = (root / code / "model.bin").read_bytes()
+    pack = b"GONP" + struct.pack("<I", len(model)) + model + (root / code / "calibration.txt").read_bytes()
+    data += struct.pack("<I", len(pack)) + pack
+pathlib.Path(sys.argv[2]).write_bytes(data)
+print(f"{sys.argv[2]}: {len(codes)} languages, {len(data):,} bytes")
+PY
+fi

@@ -12,6 +12,7 @@
 //! - `decode(input, options)` runs a whole search and returns its answer;
 //! - `listDecoders()` lists the decoders;
 //! - `detectPlaintext(text, options)` says whether a text is plaintext, and what it is;
+//! - `addLanguagePacks(packs)` adds the languages that a module built without them lacks;
 //! - `renderGraphSvg(graph, options)` draws how a text was decoded, as an SVG picture;
 //! - `cipheyVersion()` is the library's version.
 //!
@@ -26,7 +27,7 @@
 use std::time::Duration;
 
 use ciphey::agent::{NearMiss, NearMissStep, OuterLayers};
-use ciphey::detection::{CheckerKind, DetectOptions, Detection, Sensitivity};
+use ciphey::detection::{add_language_packs, CheckerKind, DetectOptions, Detection, Sensitivity};
 use ciphey::graph_svg::{render_svg, DecodeGraph, SvgOptions};
 use ciphey::search::{
     PathStep, Progress, Search, SearchNode, SearchOptions, SearchResult, SearchState,
@@ -454,6 +455,20 @@ pub fn detect_plaintext_js(
         text,
         from_js(options.map(JsValue::from))?,
     )?)
+}
+
+/// Adds the languages in `packs`, the `ciphey_languages.bin` that `SEPARATE_LANGUAGES=1
+/// wasm/build.sh` writes, to a module built without them. A running search would judge some texts
+/// without them and some with them: start it again.
+///
+/// # Errors
+///
+/// Throws if `packs` isn't such a file, or if packs were added before. The module works as before
+/// then.
+#[wasm_bindgen(js_name = addLanguagePacks)]
+pub fn add_language_packs_js(packs: &[u8]) -> Result<(), JsError> {
+    install_panic_hook();
+    Ok(add_language_packs(packs).map_err(Error::from)?)
 }
 
 /// Draws `graph` as an SVG picture, like the "Steps" graph on Ciphey's website, and returns

@@ -31,7 +31,11 @@ bench = false
 required-features = ["mcp"]
 
 [features]
-default = []
+default = ["languages"]
+# Plaintext in 12 languages besides English: 4.8 MB. The website leaves them out of its module and
+# adds them once the page can be used (docs/wasm.md, "Languages in a file of their own"). Which
+# ones there are is measured in docs/plaintext-detection.md ("Languages")
+languages = ["gibberish-or-not/es", "gibberish-or-not/fr", "gibberish-or-not/de", "gibberish-or-not/it", "gibberish-or-not/pt", "gibberish-or-not/nl", "gibberish-or-not/pl", "gibberish-or-not/tr", "gibberish-or-not/ru", "gibberish-or-not/zh", "gibberish-or-not/ja", "gibberish-or-not/ko"]
 # Builds the `ciphey-mcp` binary. Off by default so the `ciphey` CLI and the
 # library don't pull in the MCP SDK or an async runtime.
 mcp = ["dep:memory-stats", "dep:png", "dep:resvg", "dep:rmcp", "dep:rmcp-macros", "dep:tokio"]
@@ -41,9 +45,8 @@ mcp = ["dep:memory-stats", "dep:png", "dep:resvg", "dep:rmcp", "dep:rmcp-macros"
 [dependencies]
 chrono = "0.4.45"
 termcolor = "1.4"
-# Is a text natural language? One feature per language pack: Ciphey compiles in the ones
-# measured in docs/plaintext-detection.md ("Languages")
-gibberish-or-not = { version = "6.1", default-features = false, features = ["en", "es", "fr", "de", "it", "pt", "nl", "pl", "tr", "ru", "zh", "ja", "ko"] }
+# Is a text natural language? One feature per language pack: the others are in `languages`
+gibberish-or-not = { version = "6.1", default-features = false, features = ["en"] }
 lazy-regex = "3.6.0"
 lazy_static = "1.4.0"
 log = "0.4"

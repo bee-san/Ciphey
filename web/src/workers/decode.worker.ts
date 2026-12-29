@@ -4,8 +4,10 @@
 // reads its messages, so a "cancel" stops the search; the page terminates the worker if a
 // step takes too long to get there. A second worker of the same kind runs single decoders for
 // the panel beside the tree, and draws the steps as an SVG, so neither waits for a search.
+// The module only knows English at first: the page sends the other languages once it has them
+// (src/shell/languages.ts), and starts a search again that was running.
 
-import init, { cipheyVersion, detectPlaintext, listDecoders, renderGraphSvg, Search, type SearchOptions, type SearchProgress, type SearchResult } from "../wasm/decode/ciphey_wasm.js";
+import init, { addLanguagePacks, cipheyVersion, detectPlaintext, listDecoders, renderGraphSvg, Search, type SearchOptions, type SearchProgress, type SearchResult } from "../wasm/decode/ciphey_wasm.js";
 import wasmUrl from "../wasm/decode/ciphey_wasm_bg.wasm?url";
 import { aboutDecoder } from "../lib/how";
 import {
@@ -322,6 +324,14 @@ self.onmessage = async (event: MessageEvent<DecodeRequest>) => {
         post({ type: "drawn", id: message.id, svg: renderGraphSvg({ nodes: message.nodes }) });
       } catch (error) {
         fail(message.id, error);
+      }
+      return;
+    case "languages":
+      try {
+        addLanguagePacks(new Uint8Array(message.packs));
+      } catch (error) {
+        console.error(error);
+        post({ type: "languages-refused" });
       }
       return;
     case "check-crib":

@@ -464,7 +464,8 @@ decoders that make most of it are careful about what they ask:
 
 gibberish-or-not has one Cargo feature per language pack, and Ciphey compiles in all 13:
 English, Spanish, French, German, Italian, Portuguese, Dutch, Polish, Turkish, Russian,
-Chinese, Japanese and Korean (`gibberish-or-not`'s `features` in `Cargo.toml`). The English
+Chinese, Japanese and Korean (the feature `languages` in `Cargo.toml` has all but English, and is on by
+default; the website adds them [after it has loaded](wasm.md#languages-in-a-file-of-their-own)). The English
 checker asks the other languages' packs about text its English rules reject (rules 2, 3 and 5
 to 7 above) and about text it leaves to gibberish-or-not, and reports their language
 (`Words (Spanish)`). Decoder output (rule 1) is rejected in every language.

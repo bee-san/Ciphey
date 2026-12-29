@@ -423,15 +423,16 @@ describe("CipheyBench", () => {
     }
   }
   const DECODERS = [info("Base64")];
+  const languages = { load: () => Promise.resolve() };
   /** A bench whose workers answer with `run` and `score`. */
-  function bench(run: (r: Record<string, unknown>) => unknown, score: (r: Record<string, unknown>) => unknown = () => null, ready: unknown = { type: "ready", decoders: DECODERS }) {
+  function bench(run: (r: Record<string, unknown>) => unknown, score: (r: Record<string, unknown>) => unknown = () => null, ready: unknown = { type: "ready", decoders: DECODERS }, others = languages) {
     FakeWorker.all = [];
     const ciphey = () => {
       const w = new FakeWorker(run);
       w.say(ready);
       return w as unknown as Worker;
     };
-    return new CipheyBench(ciphey, () => new FakeWorker(score) as unknown as Worker);
+    return new CipheyBench(ciphey, () => new FakeWorker(score) as unknown as Worker, others);
   }
   const options = (more: Partial<RunOptions> = {}): RunOptions => ({ timeoutMs: 1000, signal: forget(), ...more });
 
@@ -441,6 +442,18 @@ describe("CipheyBench", () => {
     expect(await b.run("aGk=", "Base64", options({ key: "k", mustMatch: "h" }))).toEqual([made("hi")]);
     expect(FakeWorker.all).toHaveLength(1);
     expect(FakeWorker.all[0]?.posted).toEqual([{ type: "run", id: expect.any(Number), text: "aGk=", decoder: "Base64", key: "k", options: expect.objectContaining({ regex: "h", sensitivity: "medium" }) }]);
+  });
+  it("waits for the languages before it runs a decoder", async () => {
+    let loaded = () => {};
+    const load = vi.fn(() => new Promise<void>((resolve) => (loaded = resolve)));
+    const b = bench((r) => ({ type: "ran", id: r.id, made: [] }), undefined, undefined, { load });
+    await b.decoders();
+    expect(load).toHaveBeenCalled();
+    const ran = b.run("x", "Base64", options());
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(FakeWorker.all[0]?.posted).toEqual([]);
+    loaded();
+    expect(await ran).toEqual([]);
   });
   it("passes on what Ciphey says of a wrong key, and works on", async () => {
     let bad = true;
@@ -487,6 +500,7 @@ describe("CipheyBench", () => {
         return w as unknown as Worker;
       },
       () => new FakeWorker(() => null) as unknown as Worker,
+      languages,
     );
     await expect(b.run("x", "Base64", options())).rejects.toMatchObject({ fatal: true, message: "Couldn’t download Ciphey." });
     ready = { type: "ready", decoders: DECODERS };

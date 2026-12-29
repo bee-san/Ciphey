@@ -6,8 +6,9 @@
 //
 // Without --url it serves dist/ like GitHub Pages does (scripts/serve.mjs: gzip, no brotli).
 // Each run is a new browser context (empty cache). Per page it reports the bytes transferred
-// (compressed, as sent over the network) by kind, the first contentful paint, and "ready":
-// when the page's engine has loaded and the tool can be used (the status line says so, or the home page sets a performance mark).
+// (compressed, as sent over the network) by kind, the first contentful paint, and "ready": when the
+// page's engine has loaded and the tool can be used (it sets a performance mark). The home page then loads
+// the languages besides English: "every language" is when it has those, and its bytes include them.
 // Prints a Markdown table of the medians.
 import puppeteer from "puppeteer-core";
 import { serve } from "./serve.mjs";
@@ -32,7 +33,7 @@ if (!base) {
 }
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME, headless: true, args: ["--no-sandbox", "--disable-gpu"] });
 
-async function once(path, profile) {
+async function once(path, profile, languages) {
   const context = await browser.createBrowserContext();
   const page = await context.newPage();
   await page.setViewport({ width: 1280, height: 900 });
@@ -47,6 +48,8 @@ async function once(path, profile) {
     polling: 20,
   });
   const ready = await page.evaluate(() => performance.now());
+  if (languages) await page.waitForFunction(() => performance.getEntriesByName("ciphey-languages").length > 0, { timeout: 120_000, polling: 20 });
+  const all = await page.evaluate(() => performance.now());
   const fcp = await page.evaluate(() => performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? null);
   // Bytes from Resource Timing (transferSize: compressed body plus headers), in the page and
   // in its workers, which fetch the WebAssembly
@@ -54,15 +57,15 @@ async function once(path, profile) {
     ...performance.getEntriesByType("navigation").map((e) => [e.name, "Document", e.transferSize]),
     ...performance.getEntriesByType("resource").map((e) => [e.name, e.initiatorType, e.transferSize]),
   ];
-  const all = [...(await page.evaluate(entries))];
-  for (const worker of page.workers()) all.push(...(await worker.evaluate(entries)));
+  const files = [...(await page.evaluate(entries))];
+  for (const worker of page.workers()) files.push(...(await worker.evaluate(entries)));
   const bytes = { html: 0, css: 0, js: 0, wasm: 0, other: 0 };
-  for (const [url, type, size] of all) {
-    const k = url.endsWith(".wasm") ? "wasm" : type === "Document" ? "html" : url.endsWith(".css") ? "css" : url.endsWith(".js") ? "js" : "other";
+  for (const [url, type, size] of files) {
+    const k = /\.(wasm|bin)$/.test(url) ? "wasm" : type === "Document" ? "html" : url.endsWith(".css") ? "css" : url.endsWith(".js") ? "js" : "other";
     bytes[k] += size;
   }
   await context.close();
-  return { ready, fcp, bytes, wall: Date.now() - t0 };
+  return { ready, all, fcp, bytes, wall: Date.now() - t0 };
 }
 
 const median = (xs) => {
@@ -75,19 +78,20 @@ console.log(`Cold cache, ${runs} runs each, median; ${base}`);
 for (const profile of profiles) {
   const p = PROFILES[profile];
   console.log(`\n**${profile}**: ${Math.round((p.downloadThroughput * 8) / 1e6)} Mbit/s down, ${p.latency} ms latency\n`);
-  console.log("| Page | Transferred | HTML | CSS | JS | WebAssembly | First paint | Ready |");
-  console.log("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
-  for (const [name, path] of [
-    ["Home", ""],
+  console.log("| Page | Transferred | HTML | CSS | JS | WebAssembly and languages | First paint | Ready | Every language |");
+  console.log("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
+  for (const [name, path, languages] of [
+    ["Home", "", true],
     ["Identify", "identify/"],
     ["Is it language?", "language/"],
   ]) {
     const all = [];
-    for (let i = 0; i < runs; i++) all.push(await once(path, profile));
+    for (let i = 0; i < runs; i++) all.push(await once(path, profile, languages));
     const total = (r) => Object.values(r.bytes).reduce((a, b) => a + b, 0);
     const m = (f) => median(all.map((run) => f(run)));
+    const seconds = (f) => `${(m(f) / 1000).toFixed(2)} s`;
     console.log(
-      `| ${name} | ${kb(m(total))} | ${kb(m((r) => r.bytes.html))} | ${kb(m((r) => r.bytes.css))} | ${kb(m((r) => r.bytes.js))} | ${kb(m((r) => r.bytes.wasm))} | ${Math.round(m((r) => r.fcp ?? 0))} ms | ${(m((r) => r.ready) / 1000).toFixed(2)} s |`,
+      `| ${name} | ${kb(m(total))} | ${kb(m((r) => r.bytes.html))} | ${kb(m((r) => r.bytes.css))} | ${kb(m((r) => r.bytes.js))} | ${kb(m((r) => r.bytes.wasm))} | ${Math.round(m((r) => r.fcp ?? 0))} ms | ${seconds((r) => r.ready)} | ${languages ? seconds((r) => r.all) : "–"} |`,
     );
   }
 }

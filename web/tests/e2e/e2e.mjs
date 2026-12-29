@@ -12,6 +12,8 @@
 // row under the box takes a part of the answer, as text or as a regular expression; Share makes a link with a preview, and the link that one leads
 // to opens and runs its search; every button clicks like a key of a
 // keyboard, unless that is switched off, and typing does if it's switched on.
+// Before the languages besides English have loaded, and if they can't be, English is found, the page
+// says what is missing, and what was searched is searched again once they're there.
 // Identify: a few strings are identified and highlighted, and the filters and sorting work. Is it language?: a sentence
 // is language, a keyboard mash isn't. The AI page and the chat: a scripted model steers the real decoders to
 // a plaintext, the chat streams, keeps and edits its conversations, and what can go wrong with a service is explained. On every page: axe-core finds no WCAG 2.2 A/AA or
@@ -164,9 +166,10 @@ function listen() {
  * `theme` is the device's, and `saved` one picked in the settings before. `stored` is what else
  * localStorage has. `budget` replaces the memory budget, in MiB, that the page gives its searches;
  * `window.__budgets` has the page's own. With `audio`, what is played is written down (see listen());
- * `without` names something this browser doesn't have.
+ * `without` names something this browser doesn't have. `languages` gets the request for the file of
+ * languages, to answer it. With `quiet`, what the console says about a failed download is expected.
  */
-async function open(path, { width = 1280, height = 900, theme = "light", saved, stored, reducedMotion = false, deviceMemory, budget, userAgent, on = browser, github, audio, without } = {}) {
+async function open(path, { width = 1280, height = 900, theme = "light", saved, stored, reducedMotion = false, deviceMemory, budget, userAgent, on = browser, github, audio, without, languages, quiet = false } = {}) {
   const context = await on.createBrowserContext();
   const page = await context.newPage();
   if (userAgent) await page.setUserAgent(userAgent);
@@ -198,10 +201,11 @@ async function open(path, { width = 1280, height = 900, theme = "light", saved, 
     const u = r.url();
     if (!u.startsWith("data:") && !u.startsWith("blob:") && new URL(u).origin !== origin && !(github && u in github)) problems.foreign.add(u);
   });
-  if (github) {
+  if (github || languages) {
     await page.setRequestInterception(true);
     page.on("request", async (r) => {
-      const reply = github[r.url()];
+      if (languages && r.url().endsWith(".bin")) return languages(r);
+      const reply = github?.[r.url()];
       if (reply === undefined) return r.continue();
       const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization,content-type" };
       // The browser asks first whether it may send the headers
@@ -220,7 +224,7 @@ async function open(path, { width = 1280, height = 900, theme = "light", saved, 
   await watchSockets(await page.createCDPSession());
   page.on("workercreated", (worker) => void watchSockets(worker.client));
   page.on("console", (m) => {
-    if (m.type() === "error") problems.console.push(`${path}: ${m.text()}`);
+    if (m.type() === "error" && !quiet) problems.console.push(`${path}: ${m.text()}`);
   });
   page.on("pageerror", (e) => problems.console.push(`${path}: ${e.message}`));
   await page.evaluateOnNewDocument(() => {
@@ -249,10 +253,16 @@ async function sourceHtml(path) {
   }
 }
 
-/** Waits for the page's engine, which every page marks as ready. */
+/**
+ * Waits for the page's engine, which every page marks as ready, and where that is Ciphey, for the
+ * languages besides English, which load after it.
+ */
 async function engineReady(page, timeout = 60_000) {
   await page.waitForFunction(
-    () => performance.getEntriesByName("ciphey-ready").length > 0,
+    () => {
+      const has = (mark) => performance.getEntriesByName(mark).length > 0;
+      return has("ciphey-ready") && (/\/(identify|language)\/$/.test(location.pathname) || has("ciphey-languages"));
+    },
     { timeout },
   );
 }
@@ -1777,7 +1787,7 @@ await check("home: the clock waits for Ciphey to load (a share link on a slow co
     await page.goto(`${base}#input=${encodeURIComponent(example.input)}&timeout=3`, { waitUntil: "load" });
     const seen = new Set();
     let firstAfterLoad = null;
-    // The module is about 8 MB: 11 s
+    // The module is about 3 MB: 5 s
     for (let i = 0; i < 600; i++) {
       const s = await page.evaluate(() => {
         const bar = document.getElementById("progress-bar");
@@ -1801,6 +1811,205 @@ await check("home: the clock waits for Ciphey to load (a share link on a slow co
   } finally {
     await context.close();
   }
+});
+
+// --- The languages besides English ----------------------------------------------------------
+// They load after Ciphey (src/shell/languages.ts). `languages` in open() stands between the page and
+// their file
+
+const inBase64 = (plain) => Buffer.from(plain).toString("base64");
+/** With English only, Ciphey reads this as "Mob aid a sodot". */
+const PORTUGUESE = "Bom dia a todos";
+/** With English only, nothing. */
+const RUSSIAN = "Завтра утром мы поедем на поезде в Москву.";
+const SIGN_IN = "<!doctype html><title>Sign in to this network</title>";
+/** The file of languages, held back until `now()`. */
+function late() {
+  let now;
+  const until = new Promise((resolve) => (now = resolve));
+  return { now, languages: async (r) => (await until, r.continue()) };
+}
+/** Opens `path` when only Ciphey itself has loaded. */
+async function onEnglish(languages, fn, path = "", options = {}) {
+  const page = await open(path, { ...options, languages });
+  try {
+    await page.waitForFunction(() => performance.getEntriesByName("ciphey-ready").length > 0, { timeout: 60_000 });
+    return await fn(page);
+  } finally {
+    await page.closeAll();
+  }
+}
+const under = (page) =>
+  page.evaluate(() => ({
+    languages: document.querySelector("#english-only")?.textContent ?? null,
+    note: document.querySelector("#early")?.textContent ?? null,
+    others: [...document.querySelectorAll(".others__item code")].map((el) => el.textContent),
+  }));
+/** Waits until nothing is left to search in the other languages. */
+async function inEveryLanguage(page) {
+  await page.waitForFunction(() => performance.getEntriesByName("ciphey-languages").length > 0 && !document.querySelector("#english-only") && document.getElementById("progress").hidden, { timeout: 40_000 });
+  return { ...(await decodeResult(page)), ...(await under(page)) };
+}
+const loadLanguages = (page) => page.$$eval("#english-only button", (els) => els.find((el) => el.textContent === "Load Languages").click());
+
+await check("languages: Ciphey finds English before they’re there, and says that it only looked for that", () => {
+  const { now, languages } = late();
+  return onEnglish(languages, async (page) => {
+    await submit(page, inBase64("hello there general"));
+    const first = await decodeResult(page);
+    const said = await under(page);
+    assert(first.plaintext === "hello there general", `got ${first.plaintext ?? first.title}`);
+    assert(/^Only English was looked for so far/.test(said.languages), `says ${said.languages}`);
+    now();
+    const r = await inEveryLanguage(page);
+    assert(r.plaintext === first.plaintext && r.note === null && r.others.length === 0, `then ${JSON.stringify(r)}`);
+    return first.path;
+  });
+});
+
+await check("languages: a shared link gets another answer once they’re there, and the page says so", () => {
+  const { now, languages } = late();
+  return onEnglish(
+    languages,
+    async (page) => {
+      const first = await decodeResult(page);
+      assert(first.plaintext === "Mob aid a sodot" && (await under(page)).languages, `at first ${first.plaintext ?? first.title}`);
+      now();
+      const r = await inEveryLanguage(page);
+      assert(r.plaintext === PORTUGUESE && r.title === "Decoded: Words (Portuguese)", `then ${r.title}: ${r.plaintext}`);
+      assert(/^This answer was found once the other languages had loaded\. The one before it is under Other Answers\.$/.test(r.note), `says ${r.note}`);
+      assert(r.others.includes(first.plaintext), `others: ${r.others}`);
+      return r.note;
+    },
+    `#input=${encodeURIComponent(inBase64(PORTUGUESE))}`,
+  );
+});
+
+await check("languages: a search that is running when they come starts again with them", () => {
+  const { now, languages } = late();
+  return onEnglish(
+    languages,
+    async (page) => {
+      await settings(page, { timeout: 60 });
+      await submit(page, inBase64(RUSSIAN), NEVER);
+      await tried(page);
+      now();
+      await page.waitForFunction(() => window.__budgets.length === 2, { timeout: 30_000 });
+      await page.keyboard.press("Escape");
+      await decodeResult(page);
+      // Whoever stops it doesn't want it to start once more
+      await new Promise((r) => setTimeout(r, 500));
+      const searches = await page.evaluate(() => window.__budgets.length);
+      assert(searches === 2 && (await under(page)).languages === null, `${searches} searches`);
+      return `${searches} searches`;
+    },
+    "",
+    { budget: 512 },
+  );
+});
+
+await check("languages: an answer that a running search had already shown is kept, and the new one announced", () => {
+  const { now, languages } = late();
+  return onEnglish(languages, async (page) => {
+    await settings(page, { timeout: 60, every: true });
+    await submit(page, inBase64(PORTUGUESE));
+    const answer = (plain) => page.waitForFunction((p) => document.querySelector("#answer .answer__text")?.textContent === p, { timeout: 30_000 }, plain);
+    await answer("Mob aid a sodot");
+    now();
+    await answer(PORTUGUESE);
+    await page.keyboard.press("Escape");
+    const r = { ...(await decodeResult(page)), ...(await under(page)) };
+    assert(r.plaintext === PORTUGUESE && /once the other languages had loaded/.test(r.note) && r.others.includes("Mob aid a sodot"), `then ${JSON.stringify(r)}`);
+    return r.note;
+  });
+});
+
+await check("languages: without them English still works, the page says what is missing, and Load Languages brings them", async () => {
+  // Not to be had, and then a network's sign-in page in their place
+  let answer = (r) => r.abort("failed");
+  return onEnglish(
+    (r) => answer(r),
+    async (page) => {
+      await submit(page, inBase64("hello there general"));
+      const english = await decodeResult(page);
+      assert(english.plaintext === "hello there general", `got ${english.plaintext ?? english.title}`);
+      await submit(page, inBase64(RUSSIAN));
+      const none = await decodeResult(page);
+      const missing = (await under(page)).languages;
+      assert(none.plaintext === null && /^Only answers in English can be found\. The other languages, .* didn’t load\./.test(missing), `says ${missing}`);
+      await axe(page, "the languages are missing");
+      const { overflow, out } = await sideways(page);
+      assert(overflow <= 0, `the page scrolls sideways by ${overflow} px (${out})`);
+
+      answer = (r) => r.respond({ status: 200, contentType: "text/html", body: SIGN_IN });
+      await loadLanguages(page);
+      const focus = await page.evaluate(() => document.activeElement.id);
+      assert(focus === "result-title", `the focus is on ${focus}`);
+      await page.waitForFunction(() => document.getElementById("progress").hidden && document.querySelector("#english-only button"), { timeout: 40_000 });
+
+      answer = (r) => r.continue();
+      await loadLanguages(page);
+      const r = await inEveryLanguage(page);
+      assert(r.plaintext === RUSSIAN && /once the other languages had loaded/.test(r.note), `then ${JSON.stringify(r)}`);
+      return missing;
+    },
+    "",
+    { width: 390, height: 844, quiet: true },
+  );
+});
+
+await check("languages: a text from the history that was only searched for English is searched again", () => {
+  let there = false;
+  return onEnglish(
+    (r) => (there ? r.continue() : r.abort("failed")),
+    async (page) => {
+      await submit(page, inBase64(RUSSIAN));
+      await decodeResult(page);
+      there = true;
+      await page.reload({ waitUntil: "load" });
+      await engineReady(page);
+      await page.click("#history-list button");
+      const r = await inEveryLanguage(page);
+      assert(r.plaintext === RUSSIAN, `got ${r.plaintext ?? r.title}`);
+      return r.title;
+    },
+    "",
+    { quiet: true },
+  );
+});
+
+await check("languages: once they’re there, a search and the panel need no connection", () =>
+  onHome(
+    async (page) => {
+      const missed = [];
+      page.on("requestfailed", (r) => missed.push(r.url()));
+      await page.setOfflineMode(true);
+      await submit(page, inBase64(RUSSIAN));
+      const r = await decodeResult(page);
+      assert(r.plaintext === RUSSIAN, `got ${r.plaintext ?? r.title}`);
+      await page.$eval("#graph .box", (el) => el.click());
+      await page.waitForFunction((plain) => document.getElementById("panel").textContent.includes(plain), { timeout: 30_000 }, RUSSIAN.slice(0, 20));
+      // The tab's icon and what is only for show may be missing
+      const needed = missed.filter((url) => /\.(js|wasm|bin|css)$/.test(url));
+      assert(needed.length === 0, `it asked for ${needed}`);
+      return r.title;
+    },
+    { quiet: true },
+  ),
+);
+
+await check("languages: the panel’s decoders wait for them", () => {
+  const { now, languages } = late();
+  return onEnglish(languages, async (page) => {
+    await submit(page, inBase64(RUSSIAN), NEVER);
+    await page.waitForSelector("#graph .box");
+    await page.keyboard.press("Escape");
+    await decodeResult(page);
+    await page.$eval("#graph .box", (el) => el.click());
+    now();
+    await page.waitForFunction((plain) => document.getElementById("panel").textContent.includes(plain), { timeout: 60_000 }, RUSSIAN.slice(0, 20));
+    return "found in the panel";
+  });
 });
 
 await check("home: a failed download says so, offers Try again, and recovers", async () => {
@@ -3024,7 +3233,9 @@ async function openAi(script, options = {}, connection = CONNECTED) {
   const page = await open(options.path ?? "ai/", { ...options, github: { [`${SERVICE}/chat/completions`]: reply, [`${SERVICE}/models`]: list, ...options.github }, stored: connection && { "ciphey-ai": connection } });
   page.asked = asked;
   page.listed = () => listed;
-  await engineReady(page);
+  // Without the languages, the notice about them says that Ciphey is ready
+  if (options.languages) await page.waitForSelector("#english-only", { timeout: 60_000 });
+  else await engineReady(page);
   return page;
 }
 async function steer(page, input, hint = "") {
@@ -3293,6 +3504,31 @@ const chord = async (page, keys, key) => {
   for (const k of keys) await page.keyboard.up(k);
 };
 const FOUND = [...LIGHTHOUSE, { say: "It’s a **sentence** in English." }];
+
+for (const path of ["chat/", "ai/"]) {
+  await check(`languages: without them ${path} says what is missing, and still finds English`, async () => {
+    let there = false;
+    const page = await openAi(LIGHTHOUSE.concat({ say: "A sentence." }), { path, width: 390, height: 844, quiet: true, languages: (r) => (there ? r.continue() : r.abort("failed")) });
+    try {
+      const missing = await page.waitForSelector("#english-only").then(() => text(page, "#english-only p"));
+      assert(/^Only answers in English can be found\./.test(missing), `says ${missing}`);
+      await axe(page, `${path} without languages`);
+      const { overflow, out } = await sideways(page);
+      assert(overflow <= 0, `the page scrolls sideways by ${overflow} px (${out})`);
+      if (path === "ai/") await steer(page, LAYERS);
+      else await say(page, `What is this? \`${LAYERS}\``);
+      const title = path === "ai/" ? await steered(page) : await answered(page);
+      assert(title === "Plaintext Found", `the run ended with ${title}`);
+      assert(await page.evaluate((plain) => document.querySelector("main").textContent.includes(plain), LIGHTHOUSE_TEXT), "no plaintext");
+      there = true;
+      await loadLanguages(page);
+      await page.waitForFunction(() => performance.getEntriesByName("ciphey-languages").length > 0 && !document.querySelector("#english-only"), { timeout: 30_000 });
+      return title;
+    } finally {
+      await page.closeAll();
+    }
+  });
+}
 
 await check("chat: every page links to it, and it can be listed", async () => {
   for (const path of ["", "chat/", "identify/", "language/", "ai/", "privacy.html"]) {

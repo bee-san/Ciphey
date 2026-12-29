@@ -5,6 +5,7 @@ import { cipheyWorker } from "../decode/engines";
 import type { DecodeEvent, DecoderInfo, DecodeRequest, LanguageEvent, LanguageRequest, LanguageVerdict, Made } from "../lib/protocol";
 import { DEFAULTS } from "../lib/settings";
 import { EngineClient } from "../shell/engine";
+import { languages, type Languages } from "../shell/languages";
 
 /**
  * A decoder that can't do what was asked, in words for the model. `fatal` if Ciphey can't run at
@@ -50,12 +51,18 @@ export class CipheyBench implements Workbench {
   private running: { id: number; settle: (made: Made[] | null, error?: unknown) => void } | null = null;
   private readonly scoring = new Map<number, (verdict: LanguageVerdict | null) => void>();
 
-  constructor(ciphey: () => Worker = cipheyWorker, language: () => Worker = languageWorker) {
+  constructor(
+    ciphey: () => Worker = cipheyWorker,
+    language: () => Worker = languageWorker,
+    private readonly others: Pick<Languages, "load"> = languages,
+  ) {
     this.ciphey = new EngineClient(ciphey, "Ciphey");
     this.language = new EngineClient(language, "gibberish-or-not");
     this.ciphey.on((event) => {
-      if (event.type === "ready") this.loaded?.settle(event.decoders);
-      else if (event.type === "ran" && event.id === this.running?.id) this.running.settle(event.made);
+      if (event.type === "ready") {
+        this.loaded?.settle(event.decoders);
+        void this.others.load();
+      } else if (event.type === "ran" && event.id === this.running?.id) this.running.settle(event.made);
       else if (event.type === "error") {
         // Without an id it didn't load; with a kind, the module aborted
         const error = new BenchError(event.message, event.id === null, event.kind === "crash" || event.kind === "memory");
@@ -89,8 +96,10 @@ export class CipheyBench implements Workbench {
   }
 
   async run(text: string, decoder: string, { key = null, mustMatch = "", timeoutMs, signal }: RunOptions): Promise<Made[]> {
-    // The time it takes to load isn't the decoder's
+    // The time it takes to load isn't the decoder's. Without the other languages, an answer in one of
+    // them would be missed
     await this.decoders();
+    await this.others.load();
     signal.throwIfAborted();
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
