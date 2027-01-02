@@ -526,7 +526,7 @@ pub fn failed_to_decode() {
 const FAILED: &str = "⛔️ ciphey has failed to decode the text.";
 
 /// Where to ask when nothing was found.
-const MORE_HELP: &str = "If you want more help, please ask in #coded-messages in our Discord http://discord.skerritt.blog";
+const MORE_HELP: &str = "If you want more help, please ask in #coded-messages in our Discord https://characterdictionary.tokyo/discord";
 
 /// How many hash types [`failed_to_decode_hash`] names.
 const NAMED_HASHES: usize = 3;
