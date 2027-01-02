@@ -14,8 +14,8 @@ impl Check for Checker<DefaultChecker> {
     fn new() -> Self {
         Checker {
             name: "Template checker",
-            description: "This is a default template checker. If you're seeing this, it's an error. Please contact us on Discord http://discord.skerritt.blog",
-            link: "http://discord.skerritt.blog",
+            description: "This is a default template checker. If you're seeing this, it's an error. Please contact us on Discord https://characterdictionary.tokyo/discord",
+            link: "https://characterdictionary.tokyo/discord",
             tags: vec![],
             expected_runtime: 0.0,
             popularity: 0.0,

@@ -6,7 +6,7 @@
 //! that has one in it (`Failed to crack the safe`) is a text like any other.
 
 /// What the command prints when it finds nothing.
-pub(crate) const FAILED_TO_DECODE: &str = "⛔️ ciphey has failed to decode the text.\nIf you want more help, please ask in #coded-messages in our Discord http://discord.skerritt.blog";
+pub(crate) const FAILED_TO_DECODE: &str = "⛔️ ciphey has failed to decode the text.\nIf you want more help, please ask in #coded-messages in our Discord https://characterdictionary.tokyo/discord";
 
 /// The messages, as Ciphey and the Discord bot write them.
 const FAILURE_MESSAGES: &[&str] = &[
